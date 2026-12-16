@@ -443,8 +443,26 @@ Memory falls as planned: one field saves 0.51\,GB (one $512^3$ mesh, 0.54\,GB), 
 cuts the c2r time from 149 to 26\,s, but ghost creation rose from 16 to 273\,s: the ghost search looked
 up the rank of every cell in the support$^3$ window (216 lookups per particle for support 6, including the
 undecomposed $z$ axis). Commit \code{39d3f99} looks up the distinct process coordinates along $x$ and $y$
-instead (same ghosts; $20\times$ faster at $64^3$); the $512^3$ job includes it. Accuracy of these runs against
-pkdgrav3 follows from the analysis stage of the job.
+instead (same ghosts; $20\times$ faster at $64^3$); the $512^3$ job includes it.
+
+Accuracy against pkdgrav3 at $z=0$ (same analysis as Section~\ref{sec:sweep}; $P$ ratio, $r(k)$, ratio of FOF halo
+counts per particle-number bin):
+\begin{center}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+run & $P(1)$ & $P(2)$ & $P(5)$ & $r(5)$ & $n_{20-50}$ & $n_{50-200}$ & $n_{200-1000}$ & $n_{>1000}$\\
+\midrule
+\code{def_s40_B2} & 0.937 & 0.854 & 0.704 & 0.9861 & 0.734 & 0.837 & 0.940 & 0.994\\
+\code{lean_s40_B2} & 0.937 & 0.854 & 0.704 & 0.9861 & 0.736 & 0.835 & 0.941 & 1.000\\
+\code{lean_s40_B2_a1.5} & 0.937 & 0.854 & 0.704 & 0.9861 & 0.736 & 0.837 & 0.942 & 0.998\\
+\code{lean_s40_B1.5} & 0.941 & 0.861 & 0.718 & 0.9866 & 0.568 & 0.678 & 0.847 & 0.963\\
+\bottomrule
+\end{tabular}
+\end{center}
+The lean layout reproduces the default run to the third decimal in $P(k)$ and $r(k)$ at every output, and
+halo counts within 0.3\% (above 1000 particles, 309 halos, within 2\%). The halo bias ratio and $r_{hh}$
+per mass bin agree with the default run to 1--2\%, the scatter expected from changing particle
+positions at the $10^{-5}$ level near FOF linking thresholds. The lean layout therefore costs no accuracy.
 
 \subsection{MPI ranks versus OpenMP threads}\label{sec:layout}
 Job \code{fpm_layout}: $256^3/25\Mpch$, 40 steps, $B=2$, no snapshots, 32 cores (node4 shared with other
