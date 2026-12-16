@@ -1,6 +1,6 @@
 #!/bin/bash -l
 #PBS -N fpm512b
-#PBS -l select=1:ncpus=64:mpiprocs=64:mem=64gb
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=48gb
 #PBS -l walltime=08:00:00
 #PBS -j oe
 # FastPM at 512^3 / 50 Mpc/h (production spacing, matched pkdgrav3 ICs, seed 63048; same box as the
@@ -27,7 +27,7 @@ for v in lean; do
   rsync -a --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
         --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/build_$v/
   [ $v = lean ] && sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/build_$v/Makefile.local
-  ( cd $LOC/build_$v && make -j64 > build.log 2>&1 ) || { echo "build $v failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
+  ( cd $LOC/build_$v && make -j32 > build.log 2>&1 ) || { echo "build $v failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
   mkdir -p $BIN/$v && cp $LOC/build_$v/src/fastpm $LOC/build_$v/src/fastpm-fof $LOC/build_$v/build.log $BIN/$v/
 done
 rm -rf $LOC/build_*
@@ -38,12 +38,11 @@ LEAN="--extra lean_store=true --extra force_realspace_gradient=true"
 # build name ranks threads args ; keep = what to copy to /storage
 TRIM="--extra store_trim_slack=0"
 RUNS=(
- "lean l_s40_B2_r16_pkc101   16 3 --steps 40 --B 2   --np-alloc 3.0 $LEAN $TRIM --pkc"
+ "lean l_s40_B2_r32_pkc101   32 1 --steps 40 --B 2   --np-alloc 3.0 $LEAN $TRIM --pkc"
  "lean l_s40_B2_r32          32 1 --steps 40 --B 2   --np-alloc 3.0 $LEAN $TRIM $O6"
  "lean l_s40_B1.5_r32        32 1 --steps 40 --B 1.5 --np-alloc 3.0 $LEAN $TRIM $O6"
  "lean l_s80_B2_r32          32 1 --steps 80 --B 2   --np-alloc 3.0 $LEAN $TRIM $O6"
  "lean l_s40_B2_r32_notrim   32 1 --steps 40 --B 2   --np-alloc 3.0 $LEAN --no-snapshot $O6"
- "lean l_s40_B2_r64          64 1 --steps 40 --B 2   --np-alloc 4.5 $LEAN $TRIM --no-snapshot $O6"
 )
 printf "# name build ranks threads wall_s peak_pss_GB local_GB max_load_imbalance rc args\n" >> $W/summary.txt
 for r in "${RUNS[@]}"; do
