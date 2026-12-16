@@ -1,0 +1,55 @@
+#!/bin/bash -l
+#PBS -N fpm_io256
+#PBS -l select=1:ncpus=32:mpiprocs=4:mem=64gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Output cost at 256^3 / 25 Mpc/h, 40 steps, B = 2: no snapshots, 101 .pkc outputs, 101 .pkc + bigfile.
+# Node-local disk; one .pkc output is decoded with pkdgrav3's reader as a check.
+set -u
+W=/storage/shadab/fastpm_dev/sweep256
+T=/storage/shadab/fastpm_dev/tools
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+FPM=/storage/shadab/fastpm_dev/fastpm_pkd/src/fastpm
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+export OMP_NUM_THREADS=8
+LOC=/var/tmp/shadab_fpm_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp $W/pk_z49.txt $LOC/ && cd $LOC
+COMMON="--nc 256 --box 25 --seed 63048 --np-alloc 2.0 --pk pk_z49.txt --no-sort --steps 40 --B 2"
+RUNS=(
+ "io_none    --outputs all --no-snapshot"
+ "io_pkc     --outputs all --pkc"
+ "io_pkc_bf  --outputs all --pkc --bigfile"
+)
+printf "# name wall_s peak_pss_GB local_GB\n" >> $W/summary_io.txt
+for r in "${RUNS[@]}"; do
+  set -- $r; name=$1; shift
+  $PY $T/make_fastpm_lua.py $COMMON "$@" --outdir $name > $name.lua
+  mkdir -p $name
+  t0=$(date +%s.%N)
+  mpirun --map-by slot:PE=8 --bind-to core -np 4 $FPM $name.lua > $name.log 2>&1 &
+  pid=$!
+  bash $T/memmon.sh $pid $name.mem.tsv 1 &
+  wait $pid; rc=$?
+  t1=$(date +%s.%N)
+  peak=$(awk '!/^#/{if($3>m)m=$3} END{printf "%.2f", m/1048576}' $name.mem.tsv)
+  wall=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}')
+  size=$(du -sk $name | awk '{printf "%.2f", $1/1048576}')
+  echo "$name $wall $peak $size rc=$rc" | tee -a $W/summary_io.txt
+  if [ $name = io_pkc ]; then
+    $PY - <<PYEOF
+import sys
+sys.path.insert(0, '/storage/shadab/pkdgrav3_io/pkdgrav3/tools/pkcreader')
+from pkcreader import PkcSnapshot
+import numpy as np
+s = PkcSnapshot('$name/snap.02126'); d = s.read()
+ids = np.sort(d['ids'].astype(np.int64))
+print('decode check: n', len(ids), 'unique ids', np.all(np.diff(ids) == 1), 'z', s.redshift, 'pos range', d['pos'].min(), d['pos'].max(), 'vel std', d['vel'].std())
+PYEOF
+    ls $name | grep -c pkc; cat $name/snapnames.txt | wc -l
+    grep "pkc snapshot" $name.log | tail -2
+    mkdir -p $W/$name && cp $name/snapnames.txt $name/snap.02126.* $W/$name/
+  fi
+  cp $name.lua $name.log $name.mem.tsv $W/
+  rm -rf $name
+done
+cd / && rm -rf $LOC

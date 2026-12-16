@@ -13,9 +13,13 @@ Example:
       --outputs 18,27,46,64,100 > run.lua
 """
 import argparse
+import os
 import numpy as np
 
 PROD = '/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048'
+_here = os.path.dirname(os.path.abspath(__file__))
+PSTEPS = next((f for f in (os.path.join(_here, 'p.par.r3'), os.path.join(_here, '..', 'config', 'L200N2048', 'p.par.r3'))
+               if os.path.exists(f)), None)
 
 
 def main():
@@ -44,11 +48,16 @@ def main():
     ap.add_argument('--no-sort', action='store_true',
                     help='sort_snapshot = false: skip the global sort by ID before each snapshot')
     ap.add_argument('--painter', default=None, help='painter_type (default cic)')
+    ap.add_argument('--pkc', action='store_true',
+                    help='write .pkc snapshots (write_pkc = <outdir>/snap) with pkdgrav3 step numbers')
+    ap.add_argument('--psteps', default=PSTEPS,
+                    help='p.par whose nSteps give the pkdgrav3 step number of each output')
+    ap.add_argument('--bigfile', action='store_true', help='with --pkc: also write bigfile snapshots')
     a = ap.parse_args()
 
     aout = np.loadtxt(a.outputs_file)
-    if a.outputs != 'all':
-        aout = aout[[int(i) for i in a.outputs.split(',')]]
+    idx = np.arange(len(aout)) if a.outputs == 'all' else np.array([int(i) for i in a.outputs.split(',')])
+    aout = aout[idx]
     zout = 1 / aout - 1
     a0 = 1 / (1 + (a.zstart if a.zinit is None else a.zinit))
     if a.scheme == 'lin':
@@ -80,7 +89,17 @@ def main():
         L.append('sort_snapshot = false')
     if a.painter:
         L.append('painter_type = "%s"' % a.painter)
-    if not a.no_snapshot:
+    if a.pkc:
+        import re
+        txt = open(a.psteps).read()
+        nsteps = [int(v) for v in re.search(r'^nSteps\s*=\s*\[([^\]]*)\]', txt, re.M).group(1).split(',')]
+        steps = np.cumsum(nsteps)[idx]
+        L.append('write_pkc = "%s/snap"' % a.outdir)
+        L.append('pkc_steps = {%s}' % ', '.join('%d' % v for v in steps))
+        L.append('pkc_sim_name = "%s"' % a.outdir)
+        L.append('pkc_n_s = 0.9649')
+        L.append('pkc_sigma8 = 0.83048239')
+    if not a.no_snapshot and (not a.pkc or a.bigfile):
         L.append('write_snapshot = "%s/fastpm"' % a.outdir)
     L.append('write_powerspectrum = "%s/powerspec"' % a.outdir)
     if a.fof:
