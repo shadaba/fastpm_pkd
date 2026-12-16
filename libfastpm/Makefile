@@ -46,7 +46,9 @@ LIBSOURCES = libfastpm.c \
     fof.c \
     rfof.c \
     version.c \
-    thermalvelocity.c
+    thermalvelocity.c \
+    pkdgrav3_noise.c \
+    pkd_rngstream.c
 
 PFFTLIBS0 = libpfft_omp.a libpfftf_omp.a
 PFFTLIBS0 += libfftw3_omp.a libfftw3_mpi.a libfftw3.a

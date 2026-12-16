@@ -473,6 +473,14 @@ prepare_deltak(FastPMSolver * fastpm, PM * pm, FastPMFloat * delta_k, RunData * 
         goto induce;
     }
 
+    if(CONF(prr->lua, pkdgrav3_seed) > 0) {
+        fastpm_info("Generating pkdgrav3 white noise with iSeed = %d (fixed = %d, phase = %g).\n",
+            CONF(prr->lua, pkdgrav3_seed), CONF(prr->lua, pkdgrav3_fixed), CONF(prr->lua, pkdgrav3_phase));
+        fastpm_ic_fill_pkdgrav3(pm, delta_k, CONF(prr->lua, pkdgrav3_seed),
+            CONF(prr->lua, pkdgrav3_fixed), CONF(prr->lua, pkdgrav3_phase));
+        goto induce;
+    }
+
     /* Nothing to read from, just generate a gadget IC with the seed. */
     fastpm_ic_fill_gaussiank(pm, delta_k, CONF(prr->lua, random_seed), FASTPM_DELTAK_GADGET);
 

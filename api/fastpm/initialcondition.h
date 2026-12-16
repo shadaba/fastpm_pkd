@@ -15,4 +15,9 @@ fastpm_ic_remove_variance(PM * pm, FastPMFloat * delta_k);
 void
 fastpm_ic_induce_correlation(PM * pm, FastPMFloat * delta_k, fastpm_fkfunc pk, void * pkdata);
 
+/* Gaussian white noise identical to pkdgrav3's IC generator (seed = iSeed). */
+void
+fastpm_ic_fill_pkdgrav3(PM * pm, FastPMFloat * delta_k,
+        unsigned long seed, int bFixed, double fPhase);
+
 FASTPM_END_DECLS

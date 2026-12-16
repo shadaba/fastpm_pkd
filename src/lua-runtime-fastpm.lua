@@ -187,6 +187,15 @@ schema.declare{name='read_whitenoisek',         type='string'}
 
 schema.declare{name='sigma8',             type='number', default=0, help='normalize linear power spectrumt to sigma8(z); this shall be sigma8 at linear_density_redshift, not z=0.'}
 schema.declare{name='random_seed',         type='int'}
+schema.declare{name='pkdgrav3_seed',     type='int', default=0, help='If > 0, generate the white noise exactly as pkdgrav3 does with iSeed = pkdgrav3_seed (use read_powerspectrum with the P(k) pkdgrav3 uses, shift = false; pkdgrav3 positions = FastPM positions + 0.5 cell).'}
+schema.declare{name='pkdgrav3_fixed',    type='boolean', default=false, help='pkdgrav3 bFixed: fixed-amplitude noise.'}
+schema.declare{name='pkdgrav3_phase',    type='number', default=0, help='pkdgrav3 dFixedAmpPhasePI * pi (phase added with pkdgrav3_fixed).'}
+function schema.pkdgrav3_seed.action (pkdgrav3_seed)
+    if pkdgrav3_seed ~= nil and pkdgrav3_seed > 0 then
+        schema.random_seed.required = false
+        schema.read_powerspectrum.required = true
+    end
+end
 schema.declare{name='shift',             type='boolean', default=false}
 schema.declare{name='inverted_ic',             type='boolean', default=false}
 schema.declare{name='remove_cosmic_variance',  type='boolean', default=false}
