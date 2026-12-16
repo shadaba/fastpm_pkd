@@ -593,6 +593,54 @@ $B=1.5$ fits on one node with room to spare at any rank count. $B=2$ fits only i
 scale (FFT buffers do not grow with $N$ per rank as fast); the $512^3$ round gives the overhead with
 trimming.
 
+
+\subsection{$512^3/50\Mpch$, round 2: trimmed store (job \code{fpm512b})}\label{sec:f512b}
+32 MPI ranks $\times$ 1 thread, lean build, $\alpha=3$ (address space only), \code{store_trim_slack = 0}
+unless noted; node4 shared. The largest rank held 2.93 times the mean at $z=0$ in every run.
+\begin{center}
+\begin{tabular}{lrrrl}
+\toprule
+run & wall [s] & peak PSS [GB] & core-h & outputs\\
+\midrule
+40 steps, $B=2$ & 509 & 12.25 & 4.5 & 6 bigfile\\
+40 steps, $B=2$, 101 \code{.pkc} & 1047 & 12.21 & 9.3 & 101 \code{.pkc} (104\,GB)\\
+40 steps, $B=1.5$ & 387 & 10.13 & 3.4 & 6 bigfile\\
+80 steps, $B=2$ & 1011 & 12.70 & 9.0 & 6 bigfile\\
+40 steps, $B=2$, no trimming & 543 & 13.57 & 4.8 & none\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item With trimming the memory follows the total particle number. For $\alpha=1$ the model gives 10.2\,GB
+        ($B=2$) and 7.7\,GB ($B=1.5$); measured 12.25 and 10.13\,GB. The 2.0--2.4\,GB on top are mostly fixed per
+        process (32 processes) plus ghosts and exchange buffers. Untouched slots alone (lazy mapping, no trimming)
+        give 13.57\,GB; trimming saves another 1.3\,GB (ghost and migration high-water marks). Without either,
+        $\alpha=3$ would cost about 22\,GB.
+  \item Time (40 steps, $B=2$): force 421\,s, of which r2c+c2r 177\,s, readout 114\,s, ghost reduction 70\,s,
+        ghosts 32\,s, decomposition 33\,s, painting 20\,s. The particle loops run at the pace of the
+        busiest rank (2.9 times the mean here, 2.1 at $2048^3$ with 192 ranks).
+  \item Cost relative to pkdgrav3 at the same size: the pkdgrav3 reference had used 48 cores for 5\,h
+        (240 core-h) at step 1154 of 2126 ($z=0.81$); FastPM takes 4.5 core-h for the whole run.
+  \item Scaling to $2048^3$ ($64\times$ the particles, $N\log N$): about 300 core-h, 1.7\,h on 192 cores,
+        $\approx50\times$ less than pkdgrav3 (15\,000 core-h), before output.
+\end{itemize}
+
+\subsection{Output volume is the limit at $2048^3$}\label{sec:io}
+\begin{itemize}
+  \item 101 \code{.pkc} outputs at $512^3$: 104\,GB (6.4--8.3 bytes per particle), 426\,s. With 32 ranks
+        each output took 4.2\,s against 2.4\,s with 16, so the time is set by the disk, not by compression.
+  \item node4 local storage (job \code{diskprobe}): one 1.5\,TB SSD volume behind a MegaRAID controller,
+        1.2\,TB free, 0.77\,GB/s (1 stream) to 0.87\,GB/s (8 streams) with direct writes. \code{/tmp} is the same disk.
+  \item The production pipeline drains snapshots from the node to NFS at 115--135\,MB/s (r3
+        \code{drain.*.log}: 75\,GB per $z=0$ snapshot in 11 minutes).
+  \item 101 full outputs at $2048^3$ are about 7.6\,TB: about 2.5\,h to the local disk, which holds only about
+        16 of them, and about 17\,h to drain to NFS. For pkdgrav3 (80\,h) this was hidden; for FastPM it would
+        be ten times the compute time.
+\end{itemize}
+Options (decision pending): full particles only at a subset of redshifts and the small subsamples
+(1--5\%) at the rest; halo finding on the node before draining; draining to \code{/user} and
+\code{/storage} (separate NFS servers) in parallel; throttling the run when the local disk fills.
+
 %======================================================================
 \section{Scaling tests}\label{sec:scaling}
 %======================================================================
@@ -687,6 +735,8 @@ draining as the pkdgrav3 production runs.
     with 16 ranks out of slots; pencil imbalance measured on the production $2048^3$ snapshots
     (Section~\ref{sec:pencil}); lazily backed particle store with trimming (Section~\ref{sec:trim});
     round 2 submitted (\code{fpm512b}).
+  \item[2026-12-16, night] Round 2 (Section~\ref{sec:f512b}): trimming confirmed (12.25\,GB at imbalance 2.9);
+    4.5 core-h for 40 steps at $512^3$; output volume identified as the limit at $2048^3$ (Section~\ref{sec:io}).
 \end{description}
 
 \end{document}
