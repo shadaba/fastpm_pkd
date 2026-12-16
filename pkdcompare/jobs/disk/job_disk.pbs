@@ -1,0 +1,19 @@
+#!/bin/bash -l
+#PBS -N diskprobe
+#PBS -l select=1:ncpus=8:mem=16gb
+#PBS -l walltime=00:30:00
+#PBS -j oe
+# Node-local storage on the compute node: devices, mounts, and write bandwidth of /var/tmp with
+# 1 and 8 concurrent streams (8 GB total each, direct I/O); files removed afterwards.
+echo "node $(hostname)"
+lsblk -o NAME,SIZE,TYPE,ROTA,TRAN,MODEL,MOUNTPOINT
+df -h -x tmpfs -x devtmpfs
+for d in /var/tmp /tmp /scratch /local /nvme /localscratch; do [ -d $d ] && [ -w $d ] && echo "writable: $d $(df -h $d | tail -1)"; done
+D=/var/tmp/shadab_disk_${PBS_JOBID%%.*}; mkdir -p $D
+for n in 1 8; do
+  sz=$((8192 / n)); t0=$(date +%s.%N)
+  for i in $(seq $n); do dd if=/dev/zero of=$D/f$i bs=1M count=$sz oflag=direct status=none & done; wait
+  t1=$(date +%s.%N); awk -v a=$t0 -v b=$t1 -v n=$n 'BEGIN{printf "streams %d: 8 GB in %.1f s = %.2f GB/s\n", n, b-a, 8/(b-a)}'
+  rm -f $D/f*
+done
+rm -rf $D

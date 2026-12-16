@@ -1,0 +1,46 @@
+#!/bin/bash -l
+#PBS -N fpm_ana512
+#PBS -l select=1:ncpus=16:mpiprocs=16:mem=128gb
+#PBS -l walltime=12:00:00
+#PBS -j oe
+# 512^3 / 50 Mpc/h accuracy against the pkdgrav3 reference ref/L50N512_s63048 (seed 63048):
+# FOF (b = 0.2, fastpm-fof) on both, P(k), r(k), halo counts and halo clustering per mass bin, at the six
+# analysis outputs. Runs listed in $RUNFILE (default $W/runs_ana512.txt). A run directory with
+# snap.<step>.s*.pkc instead of fastpm_* snapshots (101-output .pkc run) is converted to bigfile first,
+# which also checks the FastPM .pkc output end to end.
+set -u
+W=/storage/shadab/fastpm_dev/f512b
+R=/storage/shadab/fastpm_dev/ref/L50N512_s63048
+T=/storage/shadab/fastpm_dev/tools
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+FOF=/storage/shadab/fastpm_dev/bin/v3/lean/fastpm-fof
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+export OMP_NUM_THREADS=16
+mkdir -p $W/ana $R/bigfile
+OUTS="7:264 18:485 27:667 46:1045 64:1404 100:2126"
+TMPL=$(ls -d $W/l_s40_B2_r32/fastpm_* | head -1)
+for o in $OUTS; do
+  st=${o#*:}; stp=$(printf %05d $st)
+  if [ ! -d $R/bigfile/snap.$stp/LL-0.200 ]; then
+    $PY $T/pkc_to_bigfile.py $R/compressed/snap.$stp $TMPL $R/bigfile/snap.$stp
+    mpirun --bind-to none -np 1 $FOF $R/bigfile/snap.$stp 0.2 > $R/bigfile/fof.$stp.log 2>&1
+  fi
+done
+for name in $(grep -v "^#" ${RUNFILE:-$W/runs_ana512.txt}); do
+  run=$W/$name
+  k=0
+  for o in $OUTS; do
+    k=$((k+1)); i=${o%:*}; st=${o#*:}; stp=$(printf %05d $st)
+    if ls $run/snap.$stp.s*.pkc > /dev/null 2>&1; then
+      snap=$run/bigfile/snap.$stp
+      [ -d $snap ] || $PY $T/pkc_to_bigfile.py $run/snap.$stp $TMPL $snap
+    else
+      snap=$(ls -d $run/fastpm_*/ | sed "s:/$::" | sort | sed -n "${k}p")
+    fi
+    [ -d $snap/LL-0.200 ] || mpirun --bind-to none -np 1 $FOF $snap 0.2 > $snap.fof.log 2>&1
+    $PY $T/compare_snap.py $snap $R/bigfile/snap.$stp $W/ana/${name}_o$i.npz 512 > $W/ana/${name}_o$i.txt
+    $PY $T/compare_halos.py $snap $R/bigfile/snap.$stp $W/ana/${name}_o${i}_h.npz 256 > $W/ana/${name}_o${i}_h.txt
+  done
+done
+$PY $T/summarize_ana.py $W/ana > $W/ana/summary_512.txt
+echo done
