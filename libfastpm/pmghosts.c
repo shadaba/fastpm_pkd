@@ -53,28 +53,40 @@ pm_iter_ghosts(PM * pm, PMGhostData * pgd,
             right[d] = floor(pos[d] * pm->InvCellSize[d] + pgd->Above[d]);
         }
 
-        /* probe neighbours */
-        int j[3];
-        int ranks[1000];
-        int used = 0;
-        localppd.ipar = i;
-        /* no need to run the z loop because the decomposition is in xy */
-        for(j[2] = left[2]; j[2] <= right[2]; j[2] ++)
-        for(j[0] = left[0]; j[0] <= right[0]; j[0] ++)
-        for(j[1] = left[1]; j[1] <= right[1]; j[1] ++)
-        {
-            rank = pm_ipos_to_rank(pm, j);
-            if(LIKELY(rank == pm->ThisTask))  continue;
-            int ptr;
-            for(ptr = 0; ptr < used; ptr++) {
-                if(rank == ranks[ptr]) break;
-            } 
-            if(UNLIKELY(ptr == used)) {
-                ranks[used++] = rank;
-                localppd.rank = rank;
-                localppd.reason = j;
-                iter_func(pm, &localppd, userdata);
+        /* probe neighbours: the decomposition is in x and y only, so find the distinct
+         * process-grid coordinates the window touches along each of them (a few table
+         * lookups) instead of the rank of every cell of the window (support^3 lookups). */
+        int cart[2][64];
+        int cell[2][64];
+        int ncart[2] = {0, 0};
+        for(d = 0; d < 2; d ++) {
+            int x;
+            for(x = left[d]; x <= right[d]; x ++) {
+                int ipos = x % (int) pm->Nmesh[d];
+                if(ipos < 0) ipos += pm->Nmesh[d];
+                int c = pm->Grid.MeshtoCart[d][ipos];
+                int k;
+                for(k = 0; k < ncart[d]; k ++) if(cart[d][k] == c) break;
+                if(k == ncart[d] && k < 64) {
+                    cart[d][k] = c;
+                    cell[d][k] = x;
+                    ncart[d] ++;
+                }
             }
+        }
+        int j[3];
+        localppd.ipar = i;
+        int a, b;
+        for(a = 0; a < ncart[0]; a ++)
+        for(b = 0; b < ncart[1]; b ++) {
+            rank = cart[0][a] * pm->Nproc[1] + cart[1][b];
+            if(LIKELY(rank == pm->ThisTask)) continue;
+            j[0] = cell[0][a];
+            j[1] = cell[1][b];
+            j[2] = left[2];
+            localppd.rank = rank;
+            localppd.reason = j;
+            iter_func(pm, &localppd, userdata);
         }
     }
 }
