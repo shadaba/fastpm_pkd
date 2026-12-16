@@ -252,10 +252,35 @@ fastpm_store_init_details(FastPMStore * p,
         }
         if(it == 0) {
             p->_base = fastpm_memory_alloc_details(p->mem, "FastPMStore", size, loc, file, line);
-            /* zero out all memory */
-            memset(p->_base, 0, size);
+            /* zero out all memory; a mapped block is zero already and must
+             * not be touched, so that unused slots use no memory */
+            if(!fastpm_memory_is_mapped(p->mem, p->_base))
+                memset(p->_base, 0, size);
         }
     };
+}
+
+/* Release the memory of the unused slots above np * (1 + slack) of every
+ * column, if the store is a mapped block.  With all ranks on one node, the
+ * resident particle memory is then sum(np) rather than NTask * np_upper:
+ * np_alloc_factor only reserves address space for the load imbalance.
+ * Returns the bytes of the columns still allowed to be resident. */
+size_t
+fastpm_store_trim(FastPMStore * p, double slack)
+{
+    if(!p->_base || !fastpm_memory_is_mapped(p->mem, p->_base)) return 0;
+    size_t keep = p->np + (size_t)(slack * p->np);
+    if(keep > p->np_upper) keep = p->np_upper;
+    size_t resident = 0;
+    int ci;
+    for(ci = 0; ci < 32; ci ++) {
+        if(!p->columns[ci]) continue;
+        size_t el = p->_column_info[ci].elsize;
+        char * c = (char *) p->columns[ci];
+        fastpm_memory_release(c + el * keep, el * (p->np_upper - keep));
+        resident += el * keep;
+    }
+    return resident;
 }
 
 void

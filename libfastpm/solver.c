@@ -633,6 +633,8 @@ fastpm_decompose(FastPMSolver * fastpm, PM * pm) {
         {
             fastpm_raise(-1, "Out of particle storage space\n");
         }
+        if(fastpm->config->store_trim_slack >= 0)
+            fastpm_store_trim(p, fastpm->config->store_trim_slack);
     }
 }
 

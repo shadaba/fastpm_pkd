@@ -56,6 +56,15 @@ fastpm_memory_destroy(FastPMMemory * m);
 void
 fastpm_memory_free(FastPMMemory * m, void * p);
 
+int
+fastpm_memory_is_mapped(FastPMMemory * m, void * p);
+
+void
+fastpm_memory_release(void * start, size_t bytes);
+
+/* floating blocks at least this large come from an anonymous mmap */
+#define FASTPM_MEMORY_MMAP_THRESHOLD (16L << 20)
+
 void *
 fastpm_memory_alloc_details(FastPMMemory * m, const char * name, size_t s, enum FastPMMemoryLocation loc, const char * file, const int line);
 

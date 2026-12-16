@@ -1,0 +1,19 @@
+#!/bin/bash
+#PBS -N pencilimb
+#PBS -l select=1:ncpus=4:mem=24gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Read-only: counts particles per FastPM pencil domain in the production
+# pkdgrav3 L200N2048 r3 snapshots (1% and 3% subsamples).
+cd /storage/shadab/fastpm_dev/imbalance
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh >/dev/null 2>&1
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+T=/storage/shadab/fastpm_dev/tools/pencil_imbalance.py
+P=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/compressed
+for step in 02126 01404 01045; do
+  for B in 3072 4096; do
+    $PY $T $P/snap.$step s01 $B
+  done
+done > imb_s01.txt 2>&1
+$PY $T $P/snap.02126 s03 3072 > imb_s03.txt 2>&1
+echo done > imb.done

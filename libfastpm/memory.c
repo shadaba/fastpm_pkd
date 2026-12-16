@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/mman.h>
 
 #include <fastpm/libfastpm.h>
 #include <fastpm/memory.h>
@@ -12,6 +13,7 @@ struct MemoryBlock {
     void * p;
     size_t size;
     MemoryBlock * prev; /* pointer to previous block */
+    int mapped; /* 1: anonymous mmap (zero filled, pages backed on first touch) */
     char tag[128]; /* tag */
 };
 
@@ -199,6 +201,7 @@ fastpm_memory_alloc0(FastPMMemory * m, size_t s, enum FastPMMemoryLocation pool)
         loc = FASTPM_MEMORY_FLOATING;
     }
     entry->size = s;
+    entry->mapped = 0;
 
     switch(loc) {
         case FASTPM_MEMORY_HEAP:
@@ -210,7 +213,15 @@ fastpm_memory_alloc0(FastPMMemory * m, size_t s, enum FastPMMemoryLocation pool)
             m->top -= s;
         break;
         case FASTPM_MEMORY_FLOATING:
-            entry->p = _sys_malloc(m, s);
+            if(s >= FASTPM_MEMORY_MMAP_THRESHOLD) {
+                entry->p = mmap(NULL, s, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+                if(entry->p == MAP_FAILED) {
+                    _sys_abort(m);
+                }
+                entry->mapped = 1;
+            } else {
+                entry->p = _sys_malloc(m, s);
+            }
         break;
     }
 
@@ -256,6 +267,34 @@ MemoryBlock * _delist(MemoryBlock ** start, void * p, int * isfirst)
 }
 
 
+/* 1 if p starts a block from an anonymous mmap: zero filled, and its pages
+ * use memory only once touched (see fastpm_memory_release). */
+int
+fastpm_memory_is_mapped(FastPMMemory * m, void * p)
+{
+    MemoryBlock * entry;
+    int pool;
+    for(pool = 0; pool < FASTPM_MEMORY_MAX; pool++) {
+        for(entry = m->pools[pool]; entry != &head; entry = entry->prev) {
+            if(entry->p == p) return entry->mapped;
+        }
+    }
+    return 0;
+}
+
+/* Give the whole pages inside [start, start + bytes) back to the system.
+ * Only for memory inside a mapped block; the pages read as zero afterwards
+ * (Linux) and use memory again once written. */
+void
+fastpm_memory_release(void * start, size_t bytes)
+{
+    size_t page = (size_t) sysconf(_SC_PAGESIZE);
+    size_t b = ((size_t) start + page - 1) / page * page;
+    size_t e = ((size_t) start + bytes) / page * page;
+    if(e > b)
+        madvise((void *) b, e - b, MADV_DONTNEED);
+}
+
 void
 fastpm_memory_free(FastPMMemory * m, void * p)
 {
@@ -281,7 +320,10 @@ fastpm_memory_free(FastPMMemory * m, void * p)
                     m->base -= entry->size;
                 break;
                 case FASTPM_MEMORY_FLOATING:
-                    free(entry->p);
+                    if(entry->mapped)
+                        munmap(entry->p, entry->size);
+                    else
+                        free(entry->p);
                 break;
             }
             goto exit;

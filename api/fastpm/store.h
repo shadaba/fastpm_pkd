@@ -174,6 +174,9 @@ fastpm_store_init_details(FastPMStore * p, const char * name, size_t np_upper, F
 
 #define fastpm_store_init(p, name, np_upper, attributes, loc) fastpm_store_init_details(p, name, np_upper, attributes, loc, __FILE__, __LINE__)
 
+size_t
+fastpm_store_trim(FastPMStore * p, double slack);
+
 void
 fastpm_store_set_name(FastPMStore * store, const char * name);
 
