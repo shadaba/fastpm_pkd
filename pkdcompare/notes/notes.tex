@@ -197,7 +197,11 @@ FastPM noise is bit-identical for 1, 2 and 8 MPI ranks and any thread count.
 pkdgrav3, production r3 parameter file with only the size changed: $256^3$ in
 $L=25\Mpch$ (same spacing, same softening in units of the spacing, same \code{iSeed}=63048,
 same 101 outputs and step count). Job \code{pkdcompare/jobs/ref/L25N256_s63048}; 32 cores.
-\todo{wall time and memory of the reference}
+Cost (\code{/usr/bin/time -v}): 1\,h\,25\,min\,51\,s wall on 32 cores $=45.8$ core-hours; maximum RSS
+7.97\,GB; 101 compressed outputs, 13\,GB. Scaled by particle number ($\times512$) this is
+$\approx23\,000$ core-h for $2048^3$, the same order as the production run's $\approx15\,000$, so cost
+ratios measured at $256^3$ are a fair guide.
+
 
 \subsection{FastPM runs}
 Grid of time steps $S\in\{10,20,40,80\}$ (linear in $a$ from $z=49$) and force mesh factor
@@ -239,6 +243,16 @@ $\sim$4.7\,s step+output budget) and sets the memory peak. \code{sort_snapshot =
 same \code{fastpm-fof} (linking length 0.2) is run on both codes; \code{tools/compare_snap.py}
 computes CIC $P(k)$ (window deconvolved) on $256^3$, the ratio $P_\mathrm{FastPM}/P_\mathrm{pkd}$,
 $r(k) = P_{fp}/\sqrt{P_{ff}P_{pp}}$, and halo counts in log bins of particle number.
+\code{tools/compare_halos.py} adds, per bin of halo particle number (20--50, 50--150, 150--500,
+500--2000, $>2000$; particle mass $8.1\times10^7\,h^{-1}M_\odot$ as in production), the halo auto power of
+each code, the halo--matter cross power of each code, the FastPM--pkdgrav3 halo cross power, and from them
+the bias ratio $b_\mathrm{FastPM}/b_\mathrm{pkd}$ ($b=P_{hm}/P_{mm}$) and $r_{hh}$.
+\code{tools/summarize_ana.py} tabulates all runs.
+
+\paragraph{Bug found and fixed.} The first conversion of the pkdgrav3 outputs to bigfile lacked the
+\code{1/header} block file (the particle group is itself a bigfile block) and kept the template's scale
+factor; \code{fastpm-fof} aborted on them. \code{pkc_to_bigfile.py} now copies \code{1/header} and sets
+\code{Time}, \code{ScalingFactor}, \code{a.x}, \code{a.v}. P(k) results were not affected.
 \todo{results}
 
 %======================================================================
@@ -254,7 +268,20 @@ $r(k) = P_{fp}/\sqrt{P_{ff}P_{pp}}$, and halo counts in log bins of particle num
 %======================================================================
 \section{Output formats and run-manager integration}\label{sec:format}
 %======================================================================
-\todo{.pkc alignment; halo catalogue format of sahyadri run-manager; plan}
+The Sahyadri pipeline (\code{docs/pkdgrav3_pipeline_pawna.md} of sahyadri-sandbox) is
+pkdgrav3 (\code{snap.<step>.s<pct>.<writer>.pkc}, \code{snapnames.txt}) $\to$ Rockstar reading \code{.pkc}
+directly $\to$ consistent-trees $\to$ value-added catalogues (\code{.vahc}, \code{.tens}) $\to$ FITS.
+The \code{.pkc} format (pkdgrav3 \code{docs/snapcomp_format.md}, version 3) stores positions as a cell key
+plus offset, velocities quantised in km/s, IDs (Lagrangian coder when IDs are lattice indices), the
+cosmology in a binary block, and splits particles into disjoint subsamples (1,3,5,9,10,12,15,20,25\%).
+Its reference encoder \code{io/snapcomp} depends only on C++17 and zstd (no pkdgrav3 headers).
+
+Plan: link \code{snapcomp} into FastPM through a small \code{extern "C"} wrapper and write \code{.pkc}
+directly at each output (positions shifted by $+\tfrac12L/N$ and IDs converted to pkdgrav3's lattice
+convention so that the Lagrangian ID coder applies; velocities in km/s), with names
+\code{snap.<k>.s<pct>.<rank>.pkc} and a \code{snapnames.txt}. Particles need no sort: the encoder orders
+them by cell within each block. Then Rockstar, consistent-trees, vahc and FITS run unchanged.
+\todo{implement; measure write time and size}
 
 %======================================================================
 \section{Operational notes}
@@ -276,7 +303,8 @@ $r(k) = P_{fp}/\sqrt{P_{ff}P_{pp}}$, and halo counts in log bins of particle num
   \item[2026-12-16] Plan reviewed; FastPM built on macOS and pawna; production L200N2048
     configuration located; pkdgrav3 white noise ported and validated at $128^3$; branch
     \code{pkdgrav3-ic} pushed; pkdgrav3 reference $256^3/25\Mpch$ and FastPM sweep
-    ($S\times B$ = 12 runs) run on pawna.
+    ($S\times B$ = 12 runs) run on pawna; sweep 2 (schemes, start redshift, $B=1.5$, no sort, 101-output
+    I/O) submitted; halo clustering per mass bin added to the analysis; converter bug fixed.
 \end{description}
 
 \end{document}

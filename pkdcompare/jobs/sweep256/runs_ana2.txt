@@ -1,0 +1,11 @@
+lin_s10_B2_ns
+lin_s20_B2_ns
+loglin_s10_n3_B2
+loglin_s20_n5_B2
+loglin_s20_n10_B2
+loglin_s40_n10_B2
+zi19_s20_B2
+zi9_s20_B2
+zi19_s10_B2
+lin_s20_B1.5
+lin_s40_B1.5

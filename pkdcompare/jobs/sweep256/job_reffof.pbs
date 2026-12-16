@@ -1,0 +1,22 @@
+#!/bin/bash -l
+#PBS -N fpm_reffof
+#PBS -l select=1:ncpus=16:mpiprocs=1:mem=64gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Re-convert the pkdgrav3 reference outputs (fixed pkc_to_bigfile.py: 1/header, scale factor) and run FOF.
+set -u
+W=/storage/shadab/fastpm_dev/sweep256
+R=/storage/shadab/fastpm_dev/ref/L25N256_s63048
+T=/storage/shadab/fastpm_dev/tools
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+FOF=/storage/shadab/fastpm_dev/fastpm_pkd/src/fastpm-fof
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+export OMP_NUM_THREADS=16
+TMPL=$(ls -d $W/lin_s40_B2/fastpm_*/ | sed "s:/$::" | head -1)
+for st in 264 485 667 1045 1404 2126; do
+  stp=$(printf %05d $st)
+  $PY $T/pkc_to_bigfile.py $R/compressed/snap.$stp $TMPL $R/bigfile/snap.$stp
+  mpirun --bind-to none -np 1 $FOF $R/bigfile/snap.$stp 0.2 > $R/bigfile/fof.$stp.log 2>&1
+  echo "$stp rc=$? $(ls $R/bigfile/snap.$stp/LL-0.200 2>/dev/null | wc -l) blocks"
+done
+$PY $T/compare_halos.py $W/lin_s10_B1/fastpm_1.0000 $R/bigfile/snap.02126 $W/halotest.npz 128

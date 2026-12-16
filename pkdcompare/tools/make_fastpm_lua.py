@@ -23,7 +23,10 @@ def main():
     ap.add_argument('--nc', type=int, required=True)
     ap.add_argument('--box', type=float, required=True, help='Mpc/h')
     ap.add_argument('--seed', type=int, required=True, help='pkdgrav3 iSeed')
-    ap.add_argument('--zstart', type=float, default=49.0)
+    ap.add_argument('--zstart', type=float, default=49.0,
+                    help='redshift of the input P(k) (linear_density_redshift)')
+    ap.add_argument('--zinit', type=float, default=None,
+                    help='redshift of the first FastPM step (2LPT ICs there); default = zstart')
     ap.add_argument('--steps', type=int, default=40)
     ap.add_argument('--scheme', choices=['lin', 'loglin'], default='lin')
     ap.add_argument('--nlog', type=int, default=0)
@@ -47,7 +50,7 @@ def main():
     if a.outputs != 'all':
         aout = aout[[int(i) for i in a.outputs.split(',')]]
     zout = 1 / aout - 1
-    a0 = 1 / (1 + a.zstart)
+    a0 = 1 / (1 + (a.zstart if a.zinit is None else a.zinit))
     if a.scheme == 'lin':
         ts = np.linspace(a0, 1, a.steps + 1)
     else:

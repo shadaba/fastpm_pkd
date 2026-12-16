@@ -1,0 +1,11 @@
+#!/bin/bash -l
+#PBS -N fpm_halotest
+#PBS -l select=1:ncpus=4:mem=16gb
+#PBS -l walltime=00:30:00
+#PBS -j oe
+# Test of compare_halos.py on lin_s10_B1 z=0 against the pkdgrav3 reference.
+W=/storage/shadab/fastpm_dev/sweep256; T=/storage/shadab/fastpm_dev/tools
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+R=/storage/shadab/fastpm_dev/ref/L25N256_s63048/bigfile
+/usr/bin/time -v $PY $T/compare_halos.py $W/lin_s10_B1/fastpm_1.0000 $R/snap.02126 $W/halotest.npz 128 2>&1 | grep -v "^\s*\(Page\|Swap\|File\|Socket\|Signal\|Vol\|Invol\|Average\|Major\|Minor\|Percent\|System\|User\|Command\|Exit\)"
+$PY $T/summarize_ana.py $W/ana

@@ -1,0 +1,37 @@
+#!/bin/bash -l
+#PBS -N fpm_ana2
+#PBS -l select=1:ncpus=16:mpiprocs=16:mem=96gb
+#PBS -l walltime=08:00:00
+#PBS -j oe
+# Analysis (generic: runs listed one per line in $RUNFILE, default $W/runs_ana2.txt) of the 256^3 sweep against the pkdgrav3 reference: FOF (b = 0.2, fastpm-fof) on both, P(k), r(k), HMF.
+set -u
+W=/storage/shadab/fastpm_dev/sweep256
+R=/storage/shadab/fastpm_dev/ref/L25N256_s63048
+T=/storage/shadab/fastpm_dev/tools
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+FOF=/storage/shadab/fastpm_dev/fastpm_pkd/src/fastpm-fof
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+export OMP_NUM_THREADS=16
+mkdir -p $W/ana $R/bigfile
+# output index : pkdgrav3 step
+OUTS="7:264 18:485 27:667 46:1045 64:1404 100:2126"
+TMPL=$(ls -d $W/lin_s40_B2/fastpm_* | head -1)
+for o in $OUTS; do
+  st=${o#*:}; stp=$(printf %05d $st)
+  if [ ! -d $R/bigfile/snap.$stp/LL-0.200 ]; then
+    $PY $T/pkc_to_bigfile.py $R/compressed/snap.$stp $TMPL $R/bigfile/snap.$stp
+    mpirun --bind-to none -np 1 $FOF $R/bigfile/snap.$stp 0.2 > $R/bigfile/fof.$stp.log 2>&1
+  fi
+done
+for name in $(grep -v "^#" ${RUNFILE:-$W/runs_ana2.txt}); do
+  run=$W/$name
+  for o in $OUTS; do
+    i=${o%:*}; st=${o#*:}; stp=$(printf %05d $st)
+    snap=$(ls -d $run/fastpm_*/ | sed "s:/$::" | sort | sed -n "$(echo $OUTS | tr ' ' '\n' | grep -n "^$i:" | cut -d: -f1)p")
+    [ -d $snap/LL-0.200 ] || mpirun --bind-to none -np 1 $FOF $snap 0.2 > $snap.fof.log 2>&1
+    $PY $T/compare_snap.py $snap $R/bigfile/snap.$stp $W/ana/${name}_o$i.npz 256 > $W/ana/${name}_o$i.txt
+    $PY $T/compare_halos.py $snap $R/bigfile/snap.$stp $W/ana/${name}_o${i}_h.npz 128 > $W/ana/${name}_o${i}_h.txt
+  done
+done
+$PY $T/summarize_ana.py $W/ana > $W/ana/summary_$(basename ${RUNFILE:-sweep1}).txt
+echo done

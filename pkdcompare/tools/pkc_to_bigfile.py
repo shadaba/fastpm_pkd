@@ -8,7 +8,7 @@ units of the template FastPM snapshot (the template's Header and 1/Velocity attr
 
 usage: pkc_to_bigfile.py <pkc prefix, e.g. compressed/snap.02126> <template FastPM snapshot dir> <out dir>
 """
-import os, sys, shutil
+import os, sys, shutil, struct
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, '/storage/shadab/pkdgrav3_io/pkdgrav3/tools/pkcreader')
@@ -36,7 +36,25 @@ for name, arr, dt in [('Position', pos, 'f4'), ('Velocity', vel, 'f4'), ('ID', f
     src = os.path.join(tmpl, '1', name, 'attr-v2')
     lines = open(src).readlines() if os.path.exists(src) else None
     write_block(os.path.join(out, '1', name), arr.astype(dt), lines)
-a1 = os.path.join(tmpl, '1', 'attr-v2')
-if os.path.exists(a1):
-    shutil.copy(a1, os.path.join(out, '1', 'attr-v2'))
+for f in ('attr-v2', 'header'):   # the '1' group itself is a bigfile block (fastpm-fof opens 1/header)
+    src = os.path.join(tmpl, '1', f)
+    if os.path.exists(src):
+        shutil.copy(src, os.path.join(out, '1', f))
+
+
+def set_f8_attrs(path, values):
+    """Rewrite scalar <f8 attributes (hex payload and human-readable copy) in a bigfile attr-v2 file."""
+    lines = open(path).readlines()
+    for i, ln in enumerate(lines):
+        name = ln.split(' ', 1)[0]
+        if name in values:
+            v = float(values[name])
+            lines[i] = '%s <f8 1 %s #HUMANE [ %g ]\n' % (name, struct.pack('<d', v).hex().upper(), v)
+    open(path, 'w').writelines(lines)
+
+
+# the template is another output time: set this snapshot's scale factor
+a = s.scale
+set_f8_attrs(os.path.join(out, 'Header', 'attr-v2'), {'Time': a, 'ScalingFactor': a})
+set_f8_attrs(os.path.join(out, '1', 'attr-v2'), {'a.x': a, 'a.v': a})
 print('wrote %s: N = %d^3, L = %g, z = %.5f (pkc z = %.5f)' % (out, N, L, 1 / s.scale - 1, s.redshift))

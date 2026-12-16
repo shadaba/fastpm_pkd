@@ -27,9 +27,11 @@ for run in $(ls -d $W/lin_s*_B* | grep -v "\." ); do
   name=$(basename $run)
   for o in $OUTS; do
     i=${o%:*}; st=${o#*:}; stp=$(printf %05d $st)
-    snap=$(ls -d $run/fastpm_* | sort | sed -n "$(echo $OUTS | tr ' ' '\n' | grep -n "^$i:" | cut -d: -f1)p")
+    snap=$(ls -d $run/fastpm_*/ | sed "s:/$::" | sort | sed -n "$(echo $OUTS | tr ' ' '\n' | grep -n "^$i:" | cut -d: -f1)p")
     [ -d $snap/LL-0.200 ] || mpirun --bind-to none -np 1 $FOF $snap 0.2 > $snap.fof.log 2>&1
     $PY $T/compare_snap.py $snap $R/bigfile/snap.$stp $W/ana/${name}_o$i.npz 256 > $W/ana/${name}_o$i.txt
+    $PY $T/compare_halos.py $snap $R/bigfile/snap.$stp $W/ana/${name}_o${i}_h.npz 128 > $W/ana/${name}_o${i}_h.txt
   done
 done
+$PY $T/summarize_ana.py $W/ana > $W/ana/summary_$(basename ${RUNFILE:-sweep1}).txt
 echo done
