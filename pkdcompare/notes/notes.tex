@@ -642,6 +642,101 @@ Options (decision pending): full particles only at a subset of redshifts and the
 \code{/storage} (separate NFS servers) in parallel; throttling the run when the local disk fills.
 
 %======================================================================
+\section{Halo finding: production chain or on the fly}\label{sec:halos}
+%======================================================================
+\subsection{Cost of the production chain}
+The Sahyadri production halo chain is Rockstar (phase-space FOF, run on the \code{.pkc} outputs)
+$\to$ consistent-trees $\to$ value-added catalogues (\code{vahc_fast.py}: \code{.vahc}, \code{.tens},
+\code{.vpot}) $\to$ FITS. For \code{L200N2048/r8} (run-manager logs):
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+Stage & wall [h] & cores & core-h & memory\\
+\midrule
+Rockstar & 31.6 & 64 & $\approx2000$ & 480\,GB\\
+consistent-trees & 27.3 & 20 & $\approx550$ & \\
+vahc/tens/vpot & 29.3 & 96 & $\approx2800$ & \\
+FITS & 10.9 & 16 & $\approx170$ & \\
+\midrule
+total & & & $\approx5500$ & \\
+\bottomrule
+\end{tabular}
+\end{center}
+That is $\approx18\times$ the predicted FastPM run at $2048^3$ ($\approx300$ core-h, Section~\ref{sec:f512b}):
+with the production chain the halo catalogues, not the simulation, set the cost.
+A PM code does not resolve halo interiors (at $B=2$ the PM cell is $L/2N$; a 100-particle halo has
+$R_{200b}$ of about one cell), so phase-space substructure, unbinding and tree repairs add little for FastPM,
+while a FOF/SO catalogue with particle-ID links between outputs is nearly free when computed in the run.
+
+\subsection{On-the-fly halos in FastPM (\texttt{halo\_otf})}
+New option \code{halo_otf = "<dir>"} (\code{src/halo_otf.c}); at every output, after the snapshot is written:
+\begin{enumerate}
+  \item FOF (FastPM's own, $b=0.2$, $\ge20$ particles); primary groups get a global index (ranks own
+        contiguous ranges); file halo ID $=(\mathrm{snap}\ll32)+\mathrm{index}$, snap = index of the output
+        among the sorted output times (= Rockstar snapshot number of the \code{.pkc}).
+  \item Merger links: a 4-byte particle column \code{hprev} holds the group (+1) of each particle at the
+        previous output. Pairs (previous group, new group) are counted locally, reduced at the owner of the
+        previous group (descendant = the group receiving most of its particles) and at the owner of the new
+        group (main progenitor = the largest donor among the groups that descend into it).
+  \item Centre: shrinking sphere over the group's members (Power et al.\ 2003) from the FOF centre of mass,
+        $R_0=2.5R_{200b}(N_\mathrm{fof})$, $R\to0.85R$, until fewer than $\max(10,N_\mathrm{fof}/100)$ members.
+        (The PM potential is smooth on the mesh scale; its minimum is a poor centre for small groups, and a
+        sphere over all particles walks into massive neighbours: both tried and rejected at $64^3$.)
+  \item Spherical overdensity around that centre, all particles: 50 log radial bins, then 64 linear bins in
+        $[0.8,1.2]\times$ each estimate; $M_\Delta$ = particles inside the radius where the mean density
+        crosses $\Delta$ (Rockstar convention): $M_{200b}$, $M_\mathrm{vir}$ (Bryan \& Norman), $M_{200c}$,
+        $M_{500c}$, $V_\mathrm{max}$, $r_s$ from $V_\mathrm{max}/V_\mathrm{vir}$ (Klypin).
+        Queries go to the ranks whose pencils overlap the sphere; particles are in a cell list.
+  \item Value-added fields exactly as \code{vahc_fast.py}: CIC density and potential-weighted grids
+        (pkdgrav3 frame) on the production grid (\code{PP_GRID}), CIC deconvolution, the 30 \code{RGtab} plus
+        2, 3, 5\,Mpc/h Gaussian kernels, tidal tensor and Hessian at the halo's nearest grid point, $n\times
+        R_{200b}$ scales interpolated over \code{RGtab}, eigenvalues, $b_1$ from the binned $P(k)$; mean
+        potential within $r_s$, $R_{200b}$, $0.5/1/1.5\,R_\mathrm{vir}$ and Gaussian-weighted at the 7 scales
+        (\code{.vpot}, $z\le0.5$). Constants come from the production classes
+        (\code{pkdcompare/tools/otf_tables.py} writes them as Lua tables).
+\end{enumerate}
+Output per output: \code{out_<snap>.fofso}, \code{.links}, \code{.vahc}, \code{.tens}, \code{.vpot}, all
+in the \code{halo_table_io} binary format (\code{\#SAHYADRI-BINARY v1}). Option
+\code{halo_otf_vahc_redshifts} restricts the value-added fields (the dearest part) to chosen outputs.
+
+\paragraph{Potential in \code{.pkc}.} \code{pkc_pot_step}, \code{pkc_pot_maxz} (production: 100\,(km/s)$^2$,
+$z\le0.5$) store the potential as pkdgrav3 does. FastPM has no self term; the stored value is the PM
+potential plus pkdgrav3's $-\tfrac{105}{64}m/\epsilon$ for the production softening ($1/60$ of the spacing,
+written to the info JSON), so \code{vahc_fast.self_term} removes it again. 1.7\,B per particle.
+
+\paragraph{Validation at $64^3/25\Mpch$} (laptop, 4 ranks, 5 outputs; \code{pkdcompare/tools/validate_otf.py}
+runs the production \code{vahc_fast.streamed_fields} + \code{FastAddValue} on the \code{.pkc} of the same
+output with the OTF centres and masses, and exact sphere sums with a $k$-d tree):
+\begin{itemize}
+  \item \code{.vahc}, \code{.tens}, \code{.vpot}: every column agrees with production to $\le4\times10^{-4}$
+        (\code{vahc}, \code{tens}) and $\le7\times10^{-3}$ (\code{vpot}) of its range; the differences come
+        from the 1.95\,kpc/h position quantum of \code{.pkc} (OTF uses the exact positions).
+  \item SO masses equal the exact particle counts for the median halo (float precision); 1\% of halos with
+        $\ge20$ particles differ by 10--15\% where the profile crosses the threshold more than once.
+        $V_\mathrm{max}$ 2\% (binned profile).
+  \item Links: shared counts never exceed group sizes; one main descendant per progenitor; 113 of 116 groups
+        with $\ge100$ particles have a main progenitor at the previous output.
+  \item Trajectories with OTF on and off agree to the floating-point summation order (rms 0.02 \code{.pkc}
+        quanta); 2 vs 4 ranks: 437 of 443 groups identical.
+  \item Cost: 0.5--0.65\,s per output at $64^3$, $>80\%$ in the value-added FFTs (33 scales $\times$ 6
+        components $+$ Hessian $+$ potential $\approx280$ inverse FFTs on the \code{PP_GRID} mesh).
+\end{itemize}
+\paragraph{$b_1$ in small boxes.} Production $k_\mathrm{max}=0.1\,h/$Mpc lies below the first $P(k)$ bin for
+$L\le50\Mpch$ (first bin centre 0.133 at $L=50$), where \code{vahc_fast} raises. The comparison at $L=50$
+uses $k_\mathrm{max}=0.3$ in both (\code{PP_KMAX}; OTF writes \code{nan} if no bin qualifies).
+
+\subsection{Comparison at $512^3/50\Mpch$ (running)}
+\begin{itemize}
+  \item \code{otf512} (job 2539600): FastPM l\_s40\_B2\_r32 with \code{halo_otf} at all 101 outputs and
+        \code{.pkc} with the potential; measures what OTF adds to time and memory.
+  \item Production chain (\code{jobs/pipe/job_pipe.pbs}, production install read only, all stages in one job)
+        on the pkdgrav3 reference (\code{pkd512}) and on the FastPM \code{.pkc} (\code{fpm512}).
+  \item Then: mass functions, value-added columns of matched halos, main-branch histories from the links
+        against consistent-trees (formation time, $M_\mathrm{peak}$, mergers), FastPM-OTF vs FastPM-Rockstar
+        vs pkdgrav3-Rockstar. The decision on particle output follows from this.
+\end{itemize}
+
+%======================================================================
 \section{Scaling tests}\label{sec:scaling}
 %======================================================================
 \todo{after the best setting is chosen}
@@ -737,6 +832,9 @@ draining as the pkdgrav3 production runs.
     round 2 submitted (\code{fpm512b}).
   \item[2026-12-16, night] Round 2 (Section~\ref{sec:f512b}): trimming confirmed (12.25\,GB at imbalance 2.9);
     4.5 core-h for 40 steps at $512^3$; output volume identified as the limit at $2048^3$ (Section~\ref{sec:io}).
+  \item[2026-12-16, late night] On-the-fly halos (\code{halo_otf}: FOF, SO, ID links, value-added tables)
+    and the potential in \code{.pkc} implemented and validated at $64^3$ against production \code{vahc_fast}
+    (Section~\ref{sec:halos}); $512^3$ OTF run and production chains submitted.
 \end{description}
 
 \end{document}
