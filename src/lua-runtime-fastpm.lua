@@ -257,6 +257,7 @@ schema.declare{name='halo_otf_k2edges',  type='array:number', required=false, he
 schema.declare{name='halo_otf_ktab',     type='array:number', required=false, help='PowerSpectrum.ktab.'}
 schema.declare{name='halo_otf_isize',    type='array:number', required=false, help='PowerSpectrum.I_SIZE.'}
 schema.declare{name='halo_otf_kmax_b1',  type='number', default=0.1, help='kmax of the b1 filter, h/Mpc (AddValue kmax).'}
+schema.declare{name='halo_otf_coarse',   type='number', default=4, help='Smoothing scales R with coarse L/R < pp_grid use a coarse grid of >= this many cells per L/R (tricubic readout); 0 = every scale on pp_grid as vahc_fast.'}
 schema.declare{name='halo_otf_tiny',     type='number', default=1e-15}
 schema.declare{name='pkc_pot_step',     type='number', default=0, help='Store the potential in .pkc with this quantum, (km/s)^2 (pkdgrav3 dCompPotStep; production 100); 0: no potential. Needs compute_potential. The stored value is the PM potential plus pkdgrav3 softened self term -(105/64) m/eps for eps = pkc_softening_kpch, which readers (vahc_fast self_term) remove again.'}
 schema.declare{name='pkc_pot_maxz',     type='number', default=1e30, help='Potential only in outputs at z <= this (pkdgrav3 dCompPotMaxRedshift; production 0.5).'}

@@ -436,6 +436,76 @@ typedef struct {
     int32_t kind;    /* 0 NGP, 1 CIC (b1) */
 } Req;
 
+/* owner rank of a global k-space index of a PM (Cartesian decomposition of ORegion) */
+typedef struct {
+    int G[3];
+    int * id[3];          /* index -> interval id per axis */
+    int nint[3];
+    int * rank;           /* (id0, id1, id2) -> rank */
+} KOwner;
+
+static void
+kowner_init(KOwner * ko, PM * pm, MPI_Comm comm)
+{
+    int NTask, r, d;
+    MPI_Comm_size(comm, &NTask);
+    int64_t mine[6], * all = malloc(sizeof(int64_t) * 6 * NTask);
+    for(d = 0; d < 3; d ++) { mine[d] = pm->ORegion.start[d]; mine[3 + d] = pm->ORegion.size[d]; }
+    MPI_Allgather(mine, 6, MPI_INT64_T, all, 6, MPI_INT64_T, comm);
+    for(d = 0; d < 3; d ++) {
+        ko->G[d] = d == 2 ? pm->Nmesh[2] / 2 + 1 : pm->Nmesh[d];
+        ko->id[d] = malloc(sizeof(int) * ko->G[d]);
+        int j;
+        for(j = 0; j < ko->G[d]; j ++) ko->id[d][j] = -1;
+        /* interval ids: number the distinct starts in order */
+        int n = 0;
+        for(j = 0; j < ko->G[d]; j ++) {
+            for(r = 0; r < NTask; r ++)
+                if(all[6 * r + 3 + d] > 0 && all[6 * r + d] == j) break;
+            if(r < NTask) n ++;
+            ko->id[d][j] = n - 1;
+        }
+        ko->nint[d] = n;
+    }
+    ko->rank = malloc(sizeof(int) * ko->nint[0] * ko->nint[1] * ko->nint[2]);
+    for(r = 0; r < ko->nint[0] * ko->nint[1] * ko->nint[2]; r ++) ko->rank[r] = -1;
+    for(r = 0; r < NTask; r ++) {
+        if(all[6 * r + 3] <= 0 || all[6 * r + 4] <= 0 || all[6 * r + 5] <= 0) continue;
+        int i0 = ko->id[0][all[6 * r]], i1 = ko->id[1][all[6 * r + 1]], i2 = ko->id[2][all[6 * r + 2]];
+        ko->rank[(i0 * ko->nint[1] + i1) * ko->nint[2] + i2] = r;
+    }
+    free(all);
+}
+
+static int
+kowner_rank(KOwner * ko, const int i[3])
+{
+    int r = ko->rank[(ko->id[0][i[0]] * ko->nint[1] + ko->id[1][i[1]]) * ko->nint[2] + ko->id[2][i[2]]];
+    if(r < 0) fastpm_raise(-1, "halo_otf: no owner for k index %d %d %d\n", i[0], i[1], i[2]);
+    return r;
+}
+
+static void
+kowner_free(KOwner * ko)
+{
+    int d;
+    for(d = 0; d < 3; d ++) free(ko->id[d]);
+    free(ko->rank);
+}
+
+/* 6-point Lagrange weights at nodes -2..3 for t in [0, 1) */
+#define NLAG 6
+static void
+lagrange6(double t, double w[NLAG])
+{
+    int j, k;
+    for(j = 0; j < NLAG; j ++) {
+        double v = 1;
+        for(k = 0; k < NLAG; k ++) if(k != j) v *= (t - (k - 2)) / (double) (j - k);
+        w[j] = v;
+    }
+}
+
 /* ------------------------------------------------------------------ main */
 
 void
@@ -1144,11 +1214,66 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
 
         /* smoothed tensors at the NGP cells */
         double * K0 = malloc(sizeof(double) * G), * K1 = malloc(sizeof(double) * G), * K2 = malloc(sizeof(double) * G);
+        /* sin(2 pi m / G) per axis index: the 3 sines per mode were most of the loop cost */
+        double * S01 = malloc(sizeof(double) * G), * S2 = malloc(sizeof(double) * G);
+        for(k = 0; k < G; k ++) {
+            S01[k] = sin(2 * M_PI * signed_index(k, G, 0) / G);
+            S2[k] = sin(2 * M_PI * signed_index(k, G, 1) / G);
+        }
+        double tf_fft = 0, tf_loop = 0, tf_read = 0, tf_t;
+#define TF(acc) do { double _t = MPI_Wtime(); acc += _t - tf_t; tf_t = _t; } while(0)
+        tf_t = MPI_Wtime();
         int sidx;
+        /* grid per scale: pp_grid, or (halo_otf_coarse > 0) the smallest G / 2^j >= coarse_c L / R, read out
+         * with 6-point Lagrange interpolation at the pp_grid NGP point; the Gaussian is < exp(-pi^2 c^2 / 2)
+         * at the coarse Nyquist frequency, so only the interpolation differs (~1e-4 of the rms at c = 4) */
+        int * Gs = malloc(sizeof(int) * nS);
+        int gmin = 2 * (pp->Nproc[0] > pp->Nproc[1] ? pp->Nproc[0] : pp->Nproc[1]);
+        if(gmin < 32) gmin = 32;
+        double * Kall = malloc(sizeof(double) * G * nS);   /* vahc_fast 1-D kernel per scale */
+        for(sidx = 0; sidx < nS; sidx ++) {
+            double scale = sidx < P->n_rg ? P->rgtab[sidx] : (sidx == P->n_rg ? 2.0 : sidx == P->n_rg + 1 ? 3.0 : 5.0);
+            double * Ks = Kall + (size_t) sidx * G;
+            kernel1d(G, scale / L, Ks);
+            Gs[sidx] = G;
+            if(P->coarse_c > 0)
+                while(Gs[sidx] % 2 == 0 && Gs[sidx] / 2 >= gmin && Gs[sidx] / 2 >= P->coarse_c * L / scale) {
+                    /* the kernel is the DFT of a Gaussian wrapped in the box: when R is not << L it has a
+                     * high-k floor, so test the dropped modes themselves */
+                    int gt = Gs[sidx] / 2, j;
+                    double tail = 0;
+                    for(j = gt / 2; j <= G / 2; j ++) if(fabs(Ks[j]) > tail) tail = fabs(Ks[j]);
+                    if(tail > 1e-7 * fabs(Ks[0])) break;
+                    Gs[sidx] = gt;
+                }
+        }
+        /* the 8 modes with every index 0 or G/2 (sin = 0): absent from the tidal trace, present in W * delta */
+        double Bcorner[8] = {0};
+        {
+            int cc;
+            for(cc = 0; cc < 8; cc ++) {
+                ptrdiff_t ci[3] = { (cc & 1) ? G / 2 : 0, (cc & 2) ? G / 2 : 0, (cc & 4) ? G / 2 : 0 };
+                int d, in = 1;
+                ptrdiff_t off = 0;
+                for(d = 0; d < 3; d ++) {
+                    ptrdiff_t r = ci[d] - pp->ORegion.start[d];
+                    if(r < 0 || r >= pp->ORegion.size[d]) in = 0;
+                    off += r * pp->ORegion.strides[d];
+                }
+                if(in) Bcorner[cc] = B[2 * off];
+            }
+            MPI_Allreduce(MPI_IN_PLACE, Bcorner, 8, MPI_DOUBLE, MPI_SUM, comm);
+        }
+        double * Kcorner = calloc(nS * 2, sizeof(double));   /* K0[0], K0[G/2] per scale */
+        int nfine = 0;
         FastPMFloat * BK = pm_alloc(pp);
         for(sidx = 0; sidx < nS; sidx ++) {
             double scale = sidx < P->n_rg ? P->rgtab[sidx] : (sidx == P->n_rg ? 2.0 : sidx == P->n_rg + 1 ? 3.0 : 5.0);
-            kernel1d(G, scale / L, K0);
+            (void) scale;
+            memcpy(K0, Kall + (size_t) sidx * G, sizeof(double) * G);
+            Kcorner[2 * sidx] = K0[0]; Kcorner[2 * sidx + 1] = K0[G / 2];
+            if(Gs[sidx] != G) continue;
+            nfine ++;
             memcpy(K1, K0, sizeof(double) * G);
             memcpy(K2, K0, sizeof(double) * G);
             PMKIter kiter;
@@ -1162,39 +1287,235 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             for(tsel = 0; tsel < (hess ? 2 : 1); tsel ++) {
                 int c;
                 for(c = 0; c < 6; c ++) {
+                    int c1 = c < 3 ? c : (c == 3 ? 0 : c == 4 ? 0 : 1);
+                    int c2 = c < 3 ? c : (c == 3 ? 1 : c == 4 ? 2 : 2);
                     for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
-                        double s[3];
-                        int d;
-                        for(d = 0; d < 3; d ++) s[d] = sin(2 * M_PI * signed_index(kiter.iabs[d], G, d == 2) / G);
-                        int c1 = c < 3 ? c : (c == 3 ? 0 : c == 4 ? 0 : 1);
-                        int c2 = c < 3 ? c : (c == 3 ? 1 : c == 4 ? 2 : 2);
+                        double s[3] = { S01[kiter.iabs[0]], S01[kiter.iabs[1]], S2[kiter.iabs[2]] };
                         double f = s[c1] * s[c2];
                         if(tsel == 0) f /= (s[0] * s[0] + s[1] * s[1] + s[2] * s[2] + P->tiny);
                         else f = -f;
                         work[kiter.ind] = BK[kiter.ind] * f;
                         work[kiter.ind + 1] = BK[kiter.ind + 1] * f;
                     }
+                    TF(tf_loop);
                     pm_c2r(pp, work);
+                    TF(tf_fft);
                     int slot = tsel == 0 ? sidx * 6 + c : nS * 6 + (sidx - (nS - 2)) * 6 + c;
                     for(a = 0; a < nr; a ++) if(q[a].kind == 0) qv[a * NF + slot] = work[q[a].cell];
+                    TF(tf_read);
                 }
             }
             if(with_pot) {
-                /* num = W * potgrid, den = nbar (1 + W * delta) at the cell */
+                /* num = W * potgrid at the cell; den = nbar (1 + W * delta) is the tidal trace plus the corner
+                 * modes (filled in at the halo owner) */
                 for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
                     double K = K0[kiter.iabs[0]] * K1[kiter.iabs[1]] * K2[kiter.iabs[2]];
                     work[kiter.ind] = Bpot[kiter.ind] * K;
                     work[kiter.ind + 1] = Bpot[kiter.ind + 1] * K;
                 }
+                TF(tf_loop);
                 pm_c2r(pp, work);
+                TF(tf_fft);
                 for(a = 0; a < nr; a ++) if(q[a].kind == 0) qv[a * NF + nS * 6 + 12 + sidx] = work[q[a].cell];
-                memcpy(work, BK, sizeof(FastPMFloat) * pm_allocsize(pp));
-                pm_c2r(pp, work);
-                for(a = 0; a < nr; a ++) if(q[a].kind == 0) qv[a * NF + nS * 6 + 12 + nS + sidx] = work[q[a].cell];
+                TF(tf_read);
             }
         }
+        double tf_coarse = MPI_Wtime();
+        /* coarse grids, largest first */
+        int gc;
+        for(gc = G / 2; gc >= gmin; gc /= 2) {
+            int nsc = 0, nsl = 0;
+            for(sidx = 0; sidx < nS; sidx ++) if(Gs[sidx] == gc) { nsc ++; nsl += 6 + (sidx >= nS - 2 ? 6 : 0) + (with_pot ? 1 : 0); }
+            if(nsc == 0) continue;
+            PM * pc = fastpm_create_pm(gc, fastpm->config->NprocY, 1, L, comm);
+            KOwner ko;
+            kowner_init(&ko, pc, comm);
+            /* modes |m| < gc / 2 of B (and Bpot) to the coarse layout */
+            typedef struct { int32_t i[3]; float b[4]; } KRec;
+            size_t nk = 0;
+            PMKIter kiter;
+            for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                int m0 = signed_index(kiter.iabs[0], G, 0), m1 = signed_index(kiter.iabs[1], G, 0), m2 = (int) kiter.iabs[2];
+                if(abs(m0) < gc / 2 && abs(m1) < gc / 2 && m2 < gc / 2) nk ++;
+            }
+            KRec * kr = malloc(sizeof(KRec) * (nk + 1));
+            int * kd = malloc(sizeof(int) * (nk + 1));
+            nk = 0;
+            for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                int m0 = signed_index(kiter.iabs[0], G, 0), m1 = signed_index(kiter.iabs[1], G, 0), m2 = (int) kiter.iabs[2];
+                if(!(abs(m0) < gc / 2 && abs(m1) < gc / 2 && m2 < gc / 2)) continue;
+                kr[nk].i[0] = (m0 + gc) % gc; kr[nk].i[1] = (m1 + gc) % gc; kr[nk].i[2] = m2;
+                kr[nk].b[0] = B[kiter.ind]; kr[nk].b[1] = B[kiter.ind + 1];
+                kr[nk].b[2] = with_pot ? Bpot[kiter.ind] : 0; kr[nk].b[3] = with_pot ? Bpot[kiter.ind + 1] : 0;
+                kd[nk] = kowner_rank(&ko, kr[nk].i);
+                nk ++;
+            }
+            size_t nkr;
+            KRec * kg = exchange(kr, kd, nk, sizeof(KRec), &nkr, comm);
+            free(kr); free(kd);
+            FastPMFloat * Bc = pm_alloc(pc);
+            FastPMFloat * Bpc = with_pot ? pm_alloc(pc) : NULL;
+            FastPMFloat * Wc = pm_alloc(pc);
+            FastPMFloat * BKc = pm_alloc(pc);
+            pm_clear(pc, Bc);
+            if(Bpc) pm_clear(pc, Bpc);
+            for(a = 0; a < nkr; a ++) {
+                ptrdiff_t off = 0;
+                int d;
+                for(d = 0; d < 3; d ++) off += (kg[a].i[d] - pc->ORegion.start[d]) * pc->ORegion.strides[d];
+                Bc[2 * off] = kg[a].b[0]; Bc[2 * off + 1] = kg[a].b[1];
+                if(Bpc) { Bpc[2 * off] = kg[a].b[2]; Bpc[2 * off + 1] = kg[a].b[3]; }
+            }
+            free(kg);
+            kowner_free(&ko);
+            /* readout requests: each allowed halo to every rank holding part of its 6^3 stencil */
+            typedef struct { int64_t hslot; int32_t src; int32_t i0[3]; double t[3]; } CReq;
+            size_t ncq = 0, ccap = 4 * (size_t) nown + 16;
+            CReq * cq = malloc(sizeof(CReq) * ccap);
+            int * cqd = malloc(sizeof(int) * ccap);
+            for(k = 0; k < nown; k ++) {
+                if(!allowed[k]) continue;
+                CReq r;
+                int d, ranks[64], nrk = 0;
+                r.hslot = k; r.src = ThisTask;
+                for(d = 0; d < 3; d ++) {
+                    int ig = (int) fmod(nearbyint(wrap(H[k].cen[d] + shift, L) * G / L), G);
+                    double u = (double) ig * gc / G;
+                    r.i0[d] = (int) floor(u);
+                    r.t[d] = u - r.i0[d];
+                }
+                int jx, jy;
+                for(jx = -2; jx <= 3; jx ++) for(jy = -2; jy <= 3; jy ++) {
+                    if((r.t[0] == 0 && jx != 0) || (r.t[1] == 0 && jy != 0)) continue;
+                    int ip[3] = { ((r.i0[0] + jx) % gc + gc) % gc, ((r.i0[1] + jy) % gc + gc) % gc, 0 };
+                    int rk = pm_ipos_to_rank(pc, ip), e;
+                    for(e = 0; e < nrk; e ++) if(ranks[e] == rk) break;
+                    if(e == nrk && nrk < 64) ranks[nrk ++] = rk;
+                }
+                int e;
+                for(e = 0; e < nrk; e ++) {
+                    if(ncq == ccap) { ccap *= 2; cq = realloc(cq, sizeof(CReq) * ccap); cqd = realloc(cqd, sizeof(int) * ccap); }
+                    cq[ncq] = r; cqd[ncq ++] = ranks[e];
+                }
+            }
+            size_t ncr;
+            CReq * cr = exchange(cq, cqd, ncq, sizeof(CReq), &ncr, comm);
+            free(cq); free(cqd);
+            float * cv = calloc((ncr + 1) * nsl, sizeof(float));
+            double * K0c = malloc(sizeof(double) * gc), * K2c = malloc(sizeof(double) * (gc / 2 + 1));
+            int jsl = 0;
+            for(sidx = 0; sidx < nS; sidx ++) {
+                if(Gs[sidx] != gc) continue;
+                memcpy(K0, Kall + (size_t) sidx * G, sizeof(double) * G);
+                int j;
+                for(j = 0; j < gc; j ++) K0c[j] = K0[(signed_index(j, gc, 0) + G) % G];
+                for(j = 0; j <= gc / 2; j ++) K2c[j] = K0[j];
+                for(pm_kiter_init(pc, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                    double K = (kiter.iabs[0] == gc / 2 || kiter.iabs[1] == gc / 2 || kiter.iabs[2] == gc / 2) ? 0 :
+                               K0c[kiter.iabs[0]] * K0c[kiter.iabs[1]] * K2c[kiter.iabs[2]];
+                    BKc[kiter.ind] = Bc[kiter.ind] * K;
+                    BKc[kiter.ind + 1] = Bc[kiter.ind + 1] * K;
+                }
+                int hess = sidx >= nS - 2;
+                int nfld = 6 * (hess ? 2 : 1) + (with_pot ? 1 : 0), fl;
+                for(fl = 0; fl < nfld; fl ++) {
+                    int tsel = fl < 6 ? 0 : (fl < 12 && hess ? 1 : 2), c = fl % 6;
+                    if(tsel < 2) {
+                        int c1 = c < 3 ? c : (c == 3 ? 0 : c == 4 ? 0 : 1);
+                        int c2 = c < 3 ? c : (c == 3 ? 1 : c == 4 ? 2 : 2);
+                        for(pm_kiter_init(pc, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                            int f0 = (signed_index(kiter.iabs[0], gc, 0) + G) % G, f1 = (signed_index(kiter.iabs[1], gc, 0) + G) % G;
+                            double s[3] = { S01[f0], S01[f1], S2[kiter.iabs[2]] };
+                            double f = s[c1] * s[c2];
+                            if(tsel == 0) f /= (s[0] * s[0] + s[1] * s[1] + s[2] * s[2] + P->tiny);
+                            else f = -f;
+                            Wc[kiter.ind] = BKc[kiter.ind] * f;
+                            Wc[kiter.ind + 1] = BKc[kiter.ind + 1] * f;
+                        }
+                    } else {
+                        for(pm_kiter_init(pc, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                            double K = (kiter.iabs[0] == gc / 2 || kiter.iabs[1] == gc / 2 || kiter.iabs[2] == gc / 2) ? 0 :
+                                       K0c[kiter.iabs[0]] * K0c[kiter.iabs[1]] * K2c[kiter.iabs[2]];
+                            Wc[kiter.ind] = Bpc[kiter.ind] * K;
+                            Wc[kiter.ind + 1] = Bpc[kiter.ind + 1] * K;
+                        }
+                    }
+                    TF(tf_loop);
+                    pm_c2r(pc, Wc);
+                    TF(tf_fft);
+                    for(a = 0; a < ncr; a ++) {
+                        double w[3][NLAG];
+                        int d;
+                        for(d = 0; d < 3; d ++) lagrange6(cr[a].t[d], w[d]);
+                        double sum = 0;
+                        int jx, jy, jz;
+                        for(jx = 0; jx < NLAG; jx ++) {
+                            if(w[0][jx] == 0) continue;
+                            ptrdiff_t gx = ((cr[a].i0[0] + jx - 2) % gc + gc) % gc - pc->IRegion.start[0];
+                            if(gx < 0 || gx >= pc->IRegion.size[0]) continue;
+                            for(jy = 0; jy < NLAG; jy ++) {
+                                if(w[1][jy] == 0) continue;
+                                ptrdiff_t gy = ((cr[a].i0[1] + jy - 2) % gc + gc) % gc - pc->IRegion.start[1];
+                                if(gy < 0 || gy >= pc->IRegion.size[1]) continue;
+                                for(jz = 0; jz < NLAG; jz ++) {
+                                    if(w[2][jz] == 0) continue;
+                                    ptrdiff_t gz = ((cr[a].i0[2] + jz - 2) % gc + gc) % gc - pc->IRegion.start[2];
+                                    if(gz < 0 || gz >= pc->IRegion.size[2]) continue;
+                                    sum += w[0][jx] * w[1][jy] * w[2][jz] *
+                                        Wc[gx * pc->IRegion.strides[0] + gy * pc->IRegion.strides[1] + gz * pc->IRegion.strides[2]];
+                                }
+                            }
+                        }
+                        cv[a * nsl + jsl + fl] = sum;
+                    }
+                    TF(tf_read);
+                }
+                jsl += nfld;
+            }
+            free(K0c); free(K2c);
+            pm_free(pc, BKc);
+            pm_free(pc, Wc);
+            if(Bpc) pm_free(pc, Bpc);
+            pm_free(pc, Bc);
+            fastpm_free_pm(pc);
+            /* partial sums back to the halo owners */
+            size_t el = sizeof(int64_t) + sizeof(float) * nsl;
+            char * rb = malloc(el * (ncr + 1));
+            int * rd = malloc(sizeof(int) * (ncr + 1));
+            for(a = 0; a < ncr; a ++) {
+                memcpy(rb + a * el, &cr[a].hslot, 8);
+                memcpy(rb + a * el + 8, cv + a * nsl, sizeof(float) * nsl);
+                rd[a] = cr[a].src;
+            }
+            free(cr); free(cv);
+            size_t m;
+            char * got = exchange(rb, rd, ncr, el, &m, comm);
+            free(rb); free(rd);
+            /* slot map of this grid */
+            int * slots = malloc(sizeof(int) * nsl);
+            jsl = 0;
+            for(sidx = 0; sidx < nS; sidx ++) {
+                if(Gs[sidx] != gc) continue;
+                int hess = sidx >= nS - 2, c;
+                for(c = 0; c < 6; c ++) slots[jsl ++] = sidx * 6 + c;
+                if(hess) for(c = 0; c < 6; c ++) slots[jsl ++] = nS * 6 + (sidx - (nS - 2)) * 6 + c;
+                if(with_pot) slots[jsl ++] = nS * 6 + 12 + sidx;
+            }
+            for(a = 0; a < m; a ++) {
+                int64_t hs;
+                memcpy(&hs, got + a * el, 8);
+                float * fv = (float *) (got + a * el + 8);
+                for(jsl = 0; jsl < nsl; jsl ++) vals[hs * NF + slots[jsl]] += fv[jsl];
+            }
+            free(got); free(slots);
+            fastpm_info("halo_otf: %d scales on a %d^3 grid (%zu stencil requests)\n", nsc, gc, ncr);
+        }
+        tf_coarse = MPI_Wtime() - tf_coarse;
+        fastpm_info("halo_otf: fields: %d of %d scales on %d^3; kernels/filters %.2f s, c2r %.2f s, readout %.2f s, coarse grids %.2f s (rank 0)\n",
+                    nfine, nS, G, tf_loop, tf_fft, tf_read, tf_coarse);
+#undef TF
         pm_free(pp, BK);
-        free(K0); free(K1); free(K2);
+        free(K0); free(K1); free(K2); free(S01); free(S2);
         if(Bpot) pm_free(pp, Bpot);
         pm_free(pp, B);
         pm_free(pp, work);
@@ -1225,13 +1546,36 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         for(a = 0; a < m; a ++) {
             int64_t hs;
             memcpy(&hs, got + a * el, 8);
-            memcpy(vals + hs * NF, got + a * el + 8, sizeof(float) * NF);
+            float * fv = (float *) (got + a * el + 8);
+            int j;
+            for(j = 0; j < NF; j ++) vals[hs * NF + j] += fv[j];   /* coarse-grid slots were added already */
         }
         free(got);
         BRep * gb = exchange(cb, cdest, ncic, sizeof(BRep), &m, comm);
         free(cb); free(cdest);
         for(a = 0; a < m; a ++) b1[gb[a].hslot] += gb[a].b;
         free(gb);
+        if(with_pot) {
+            /* W * delta at the NGP cell = tidal trace + the 8 modes with sin = 0 on every axis */
+            for(k = 0; k < nown; k ++) {
+                if(!allowed[k]) continue;
+                int ig[3], d;
+                for(d = 0; d < 3; d ++) ig[d] = (int) fmod(nearbyint(wrap(H[k].cen[d] + shift, L) * G / L), G);
+                float * vv = vals + (size_t) k * NF;
+                for(sidx = 0; sidx < nS; sidx ++) {
+                    double den = (double) vv[sidx * 6] + vv[sidx * 6 + 1] + vv[sidx * 6 + 2];
+                    int cc;
+                    for(cc = 0; cc < 8; cc ++) {
+                        double Kc = 1;
+                        int sg = 0;
+                        for(d = 0; d < 3; d ++) { int bit = (cc >> d) & 1; Kc *= Kcorner[2 * sidx + bit]; if(bit) sg += ig[d]; }
+                        den += Bcorner[cc] * Kc * ((sg & 1) ? -1 : 1);
+                    }
+                    vv[nS * 6 + 12 + nS + sidx] = den;
+                }
+            }
+        }
+        free(Gs); free(Kcorner); free(Kall);
     }
     fastpm_free_pm(pp);
     LAP(5);

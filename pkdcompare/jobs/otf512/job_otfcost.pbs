@@ -1,0 +1,61 @@
+#!/bin/bash -l
+#PBS -N otfcost
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=64gb
+#PBS -l walltime=03:00:00
+#PBS -j oe
+# Cost of the halo_otf value-added fields at 512^3 / 50 Mpc/h, grid 512, 32 ranks (the otf512 setting) with
+# halo_otf_coarse = 0 (every scale on the 512 grid, as vahc_fast) and 4 (large scales on coarser grids, 6-point
+# readout; tidal trace replaces the W*delta FFT in both). Three outputs (indices 70, 85, 100); the z = 0 output
+# of each run is checked against production vahc_fast on its own .pkc (validate_otf.py).
+set -u
+W=/storage/shadab/fastpm_dev/otfcost
+T=/storage/shadab/fastpm_dev/tools
+BIN=/storage/shadab/fastpm_dev/bin/v5
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+PKR=/user/shadab/sahyadri_prod/pkdgrav3_io/pkdgrav3/tools/pkcreader      # production reader, read only
+source $SRC/env_pawna.sh
+mkdir -p $W
+LOC=/var/tmp/shadab_otfcost_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
+echo "node $(hostname) local dir $LOC" | tee -a $W/job.log
+
+v=lean
+rsync -a --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+      --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/build_$v/
+sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/build_$v/Makefile.local
+( cd $LOC/build_$v && make -j32 > build.log 2>&1 ) || { echo "build failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
+mkdir -p $BIN/$v && cp $LOC/build_$v/src/fastpm $LOC/build_$v/build.log $BIN/$v/
+rm -rf $LOC/build_*
+echo "built $(date)" | tee -a $W/job.log
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { echo "tables failed"; exit 1; }
+
+export OMP_NUM_THREADS=1
+for c in 0 4; do
+    name=cost_c$c
+    LEAN="--extra lean_store=true --extra force_realspace_gradient=true --extra store_trim_slack=0"
+    OTF="--extra compute_potential=true --extra pkc_pot_step=100 --extra pkc_pot_maxz=0.5 --extra halo_otf=\"$name/halos\""
+    $PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed 63048 --pk pk_z49.txt --no-sort --steps 40 --B 2 --np-alloc 3.0 \
+        --outputs 70,85,100 $LEAN $OTF --pkc --outdir $name > $name.lua
+    cat tables.lua >> $name.lua
+    echo 'halo_otf_kmax_b1 = 0.3' >> $name.lua
+    echo "halo_otf_coarse = $c" >> $name.lua
+    mkdir -p $name
+    t0=$(date +%s.%N)
+    mpirun --map-by slot:PE=1 --bind-to core -np 32 $BIN/$v/fastpm $name.lua > $name.log 2>&1
+    rc=$?
+    t1=$(date +%s.%N)
+    echo "$name rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}')" | tee -a $W/summary.txt
+    grep -E "halo_otf: fields:|grid \(|halo_otf snap" $name.log | cut -c1-260 | tee -a $W/summary.txt
+    snap=$(ls $name/halos/*.fofso | sed 's/.*out_\([0-9]*\).fofso/\1/' | sort -n | tail -1)
+    pkc=$(ls $name/snap.*.pkc | sort | tail -1 | sed 's/\.s[0-9]*\..*//; s/\.pkc$//')
+    echo "validate snap $snap pkc $pkc" | tee -a $W/summary.txt
+    SAHYADRI_LIBDIR=$PP $PY $T/validate_otf.py $PP $PKR $name/halos $pkc $snap 512 0.3 > $name.validate.txt 2>&1
+    grep -E "^(vahc|tens|vpot):|M200b|Vmax" $name.validate.txt | tee -a $W/summary.txt
+    cp $name.lua $name.log $name.validate.txt $W/
+    mkdir -p $W/$name && cp -r $name/halos $W/$name/
+    rm -rf $name
+done
+cd / && rm -rf $LOC
+echo "done $(date)" | tee -a $W/job.log

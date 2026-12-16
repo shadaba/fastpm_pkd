@@ -1607,6 +1607,7 @@ run_halo_otf(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, double aou
     P.om_def = CONF(prr->lua, halo_otf_om_def);
     P.mmin = CONF(prr->lua, halo_otf_mmin);
     P.kmax_b1 = CONF(prr->lua, halo_otf_kmax_b1);
+    P.coarse_c = CONF(prr->lua, halo_otf_coarse);
     P.tiny = CONF(prr->lua, halo_otf_tiny);
 
     int ThisTask;

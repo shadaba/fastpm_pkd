@@ -31,6 +31,7 @@ typedef struct {
     int nbin; double * k2edges; double * ktab; double * isize; /* PowerSpectrum bins (k2_compare in grid units) */
     double kmax_b1;
     double tiny;
+    double coarse_c;          /* > 0: a scale R uses a grid of >= coarse_c L / R cells (tricubic readout); 0: all on pp_grid */
 } HaloOTFParams;
 
 typedef struct {
