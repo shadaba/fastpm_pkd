@@ -1,0 +1,75 @@
+#!/bin/bash -l
+#PBS -N fpm_lean
+#PBS -l select=1:ncpus=32:mpiprocs=4:mem=96gb
+#PBS -l walltime=08:00:00
+#PBS -j oe
+# Lean memory layout check at 256^3 / 25 Mpc/h (matched pkdgrav3 ICs, seed 63048).
+# 1. Build two FastPM binaries on node-local disk: default (double positions) and
+#    lean (-DFASTPM_POS_PRECISION=32); install to /storage/shadab/fastpm_dev/bin/{default,lean}.
+# 2. Runs at 40 steps: default force, single-field force (force_realspace_gradient),
+#    lean store + float positions + single-field force at np_alloc 2.0 / 1.5 / 1.2, and B = 1.5.
+# 3. Same analysis as job_ana2 (FOF, P(k), r(k), HMF, halo clustering) against the pkdgrav3 reference.
+set -u
+W=/storage/shadab/fastpm_dev/sweep256
+T=/storage/shadab/fastpm_dev/tools
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+BIN=/storage/shadab/fastpm_dev/bin
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+source $SRC/env_pawna.sh
+LOC=/var/tmp/shadab_fpm_${PBS_JOBID%%.*}
+mkdir -p $LOC && cd $LOC
+echo "node $(hostname) local dir $LOC  $(df -h /var/tmp | tail -1)"
+
+# ---- build
+for v in default lean; do
+  rsync -a --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+        --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/build_$v/
+  if [ $v = lean ]; then
+    sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/build_$v/Makefile.local
+  fi
+  ( cd $LOC/build_$v && make -j32 > build.log 2>&1 ) || { echo "build $v failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
+  mkdir -p $BIN/$v && cp $LOC/build_$v/src/fastpm $LOC/build_$v/src/fastpm-fof $LOC/build_$v/build.log $BIN/$v/
+  grep CPPFLAGS $LOC/build_$v/Makefile.local
+done
+rm -rf $LOC/build_*
+
+# ---- runs
+cp $W/pk_z49.txt $LOC/
+export OMP_NUM_THREADS=8
+O6="--outputs 7,18,27,46,64,100"
+COMMON="--nc 256 --box 25 --seed 63048 --pk pk_z49.txt --no-sort --steps 40 $O6"
+RS="--extra force_realspace_gradient=true"
+LEAN="--extra lean_store=true $RS"
+RUNS=(
+ "default def_s40_B2      --B 2 --np-alloc 2.0"
+ "default rs_s40_B2       --B 2 --np-alloc 2.0 $RS"
+ "lean    lean_s40_B2     --B 2 --np-alloc 2.0 $LEAN"
+ "lean    lean_s40_B2_a1.5 --B 2 --np-alloc 1.5 $LEAN"
+ "lean    lean_s40_B2_a1.2 --B 2 --np-alloc 1.2 $LEAN"
+ "lean    lean_s40_B1.5   --B 1.5 --np-alloc 1.5 $LEAN"
+)
+printf "# name build wall_s peak_pss_GB rc args\n" >> $W/summary_lean.txt
+: > $W/runs_lean.txt
+for r in "${RUNS[@]}"; do
+  set -- $r; v=$1; name=$2; shift 2; args="$*"
+  $PY $T/make_fastpm_lua.py $COMMON $args --outdir $name > $name.lua
+  mkdir -p $name
+  t0=$(date +%s.%N)
+  mpirun --map-by slot:PE=8 --bind-to core -np 4 $BIN/$v/fastpm $name.lua > $name.log 2>&1 &
+  pid=$!
+  bash $T/memmon.sh $pid $name.mem.tsv 1 &
+  wait $pid; rc=$?
+  t1=$(date +%s.%N)
+  peak=$(awk '!/^#/{if($3>m)m=$3} END{printf "%.2f", m/1048576}' $name.mem.tsv)
+  wall=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}')
+  echo "$name $v $wall $peak rc=$rc $args" | tee -a $W/summary_lean.txt
+  cp -r $name $name.lua $name.log $name.mem.tsv $W/
+  [ $rc = 0 ] && echo $name >> $W/runs_lean.txt
+  rm -rf $name
+done
+cd / && rm -rf $LOC
+
+# ---- analysis (FOF with the default build; it reads f4 or f8 positions)
+sed "s:^FOF=.*:FOF=$BIN/default/fastpm-fof:" $W/job_ana2.pbs > $W/job_ana2.lean.sh
+RUNFILE=$W/runs_lean.txt bash $W/job_ana2.lean.sh
+echo all done

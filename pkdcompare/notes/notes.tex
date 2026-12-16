@@ -360,6 +360,63 @@ Conclusions (to be confirmed at $512^3$ with $\alpha\approx1.2$):
   \item FOF on the fly would need its own memory; halo finding is done afterwards (Rockstar on \code{.pkc}).
 \end{itemize}
 
+\subsection{Lean layout (implemented, being validated)}\label{sec:lean}
+The pkdgrav3 production run fits $2048^3$ in one node because it keeps compact particles and few
+full-size work arrays. Two changes bring FastPM to the same footing (branch \code{pkdgrav3-ic}, commits
+\code{1812e6a}, \code{e90aef2}):
+\begin{enumerate}
+  \item \textbf{Lean particles.} Build option \code{-DFASTPM_POS_PRECISION=32} makes positions
+        \code{float} (new type \code{FastPMPosType}; bigfile column \code{f4}); the lua option
+        \code{lean_store = true} drops the \code{mask} and \code{rand} columns, which only in-run FOF, the
+        lightcone and \code{particle_fraction}$<1$ use (the run refuses those combinations). A slot is
+        then 44\,B: position 12, velocity 12, acceleration 12, ID 8. The acceleration stays: kicks and
+        the interpolation to output times use it. The \code{.pkc} writer accepts either position type.
+  \item \textbf{One mesh field per force.} \code{force_realspace_gradient = true}: the density is painted
+        into the \code{delta_k} buffer and transformed in place (a new in-place r2c plan); the potential
+        $-\delta/k^2$ is formed in place and transformed back once; the acceleration is read out at each
+        particle with the 4-point difference
+        $g_j = [8(\phi_{j+1}-\phi_{j-1}) - (\phi_{j+2}-\phi_{j-2})]/(12h)$ folded into the CIC weights
+        (6 cells along the derivative, 2 across). This is the same operator as the \code{1_4} kernel's
+        Fourier-space gradient $ik_\mathrm{f} = i(8\sin w-\sin2w)/(6h)$, so the result is equal up to
+        rounding. Ghost particles get a support of 6 cells instead of 2. The default path keeps
+        \code{delta_k} and a second \code{canvas} field and does three c2r per force; this one does one
+        field and one c2r. The force event (power spectrum output) is emitted before the potential step;
+        the CIC deconvolution it needs is applied and undone around it.
+\end{enumerate}
+Checks at $64^3$ (4 ranks $\times$ 2 threads, \code{1_4_DIFF0}): rerunning the default build gives
+rms position differences of $2\times10^{-7}\Mpch$ (summation order); single-field force vs default
+$5\times10^{-6}\Mpch$, power spectra within $10^{-5}$; float positions, lean store and single-field force
+together $8\times10^{-6}\Mpch$ (cell size $0.1\Mpch$); \code{.pkc} from the float build decodes within half a
+quantum. The $256^3$ comparison (P(k), r(k), halo counts and clustering against pkdgrav3, memory and
+time) is job \code{fpm_lean}; results go in Table~\ref{tab:lean}.
+
+Memory timeline of the default run at $256^3$, $B=2$, $\alpha=2$: 2.19\,GB between forces
+($16.8\times10^6\times2\times61$\,B $=2.05$\,GB plus libraries) and 3.25\,GB during a force, i.e.\ two
+$512^3$ single-precision fields (1.07\,GB). The 2LPT initial conditions run on the $N^3$ mesh and peak lower.
+
+Revised $2048^3$ prediction with lean particles and one field ($(2048B)^3\times4$\,B: 67\,GB at $B=1.25$,
+116\,GB at $B=1.5$, 275\,GB at $B=2$):
+\begin{center}
+\begin{tabular}{lrrrrr}
+\toprule
+layout & $\alpha$ & particles [GB] & $+B=1.25$ & $+B=1.5$ & $+B=2$\\
+\midrule
+lean, 1 field & 1.2 & 454 & 521 & 570 & 729\\
+lean, 1 field & 1.1 & 416 & 483 & 532 & 691\\
+lean, 2 fields & 1.1 & 416 & 550 & 648 & 966\\
+\bottomrule
+\end{tabular}
+\end{center}
+Ghosts (a layer of about 5 cells on the faces of each rank's pencil), MPI buffers and the libraries come on
+top: at $2048^3$ with $B=2$ and 16--48 ranks that is of order 10--30\,GB. So $B=1.5$ fits comfortably
+and $B=2$ fits only with $\alpha\lesssim1.15$; the $512^3$ run will measure $\alpha$ and the overheads.
+
+\begin{table}[h]
+\centering
+\caption{Lean layout at $256^3/25\Mpch$, 40 steps, 4 ranks $\times$ 8 threads (job \code{fpm_lean}).}\label{tab:lean}
+\todo{results pending}
+\end{table}
+
 %======================================================================
 \section{Scaling tests}\label{sec:scaling}
 %======================================================================
@@ -446,6 +503,10 @@ draining as the pkdgrav3 production runs.
     I/O) run; halo clustering per mass bin added to the analysis; converter bug fixed; \code{.pkc} output
     written into FastPM (\code{write_pkc}), checked at $64^3$ and $256^3$, I/O cost measured; sweep 3
     (80--160 steps, PGD correction) submitted.
+  \item[2026-12-16, later] Sweeps 2--3 analysed (Section~\ref{sec:sweep}). Lean layout implemented: float
+    positions and \code{lean_store} (44\,B per particle), single-field force with a real-space 4-point
+    gradient; checked at $64^3$; $256^3$ comparison submitted (\code{fpm_lean}); pkdgrav3 $512^3/50\Mpch$
+    reference running.
 \end{description}
 
 \end{document}
