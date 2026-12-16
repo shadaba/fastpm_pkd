@@ -13,6 +13,7 @@ T=/storage/shadab/fastpm_dev/tools
 BIN=/storage/shadab/fastpm_dev/bin/v5
 SRC=/storage/shadab/fastpm_dev/fastpm_pkd
 PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python   # production venv (pandas) for validate_otf
 PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
 PKR=/user/shadab/sahyadri_prod/pkdgrav3_io/pkdgrav3/tools/pkcreader      # production reader, read only
 source $SRC/env_pawna.sh
@@ -51,7 +52,7 @@ for c in 0 4; do
     snap=$(ls $name/halos/*.fofso | sed 's/.*out_\([0-9]*\).fofso/\1/' | sort -n | tail -1)
     pkc=$(ls $name/snap.*.pkc | sort | tail -1 | sed 's/\.s[0-9]*\..*//; s/\.pkc$//')
     echo "validate snap $snap pkc $pkc" | tee -a $W/summary.txt
-    SAHYADRI_LIBDIR=$PP $PY $T/validate_otf.py $PP $PKR $name/halos $pkc $snap 512 0.3 > $name.validate.txt 2>&1
+    SAHYADRI_LIBDIR=$PP $PYP $T/validate_otf.py $PP $PKR $name/halos $pkc $snap 512 0.3 > $name.validate.txt 2>&1
     grep -E "^(vahc|tens|vpot):|M200b|Vmax" $name.validate.txt | tee -a $W/summary.txt
     cp $name.lua $name.log $name.validate.txt $W/
     mkdir -p $W/$name && cp -r $name/halos $W/$name/

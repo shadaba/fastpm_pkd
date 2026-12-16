@@ -1,0 +1,70 @@
+#!/bin/bash -l
+#PBS -N otf512b
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=64gb
+#PBS -l walltime=08:00:00
+#PBS -j oe
+# Rerun of otf512 with the FOF float-position fix (16c2bae: the lean FOF fragmented halos, so the otf512
+# halo tables are invalid; its particles are not affected) and halo_otf_coarse = 4 (ba03159). Halos only are
+# copied (the .pkc of otf512 serve the production chain); the z = 0 tables are validated against production.
+# FastPM 512^3 / 50 Mpc/h (matched pkdgrav3 ICs, seed 63048), the l_s40_B2_r32_pkc101 setting of f512b
+# (lean build, 40 steps, B = 2, 32 ranks, 101 outputs) with on-the-fly halos (halo_otf: FOF + SO + ID links +
+# vahc/tens/vpot at every output, grid 512 = production PP_GRID for N = 512) and .pkc with the potential at
+# z <= 0.5 (as production), so the production chain (Rockstar -> ctrees -> vahc -> FITS) can also run on the
+# FastPM particles. Measures the time and memory that halo_otf adds (compare l_s40_B2_r32_pkc101: 1047 s,
+# 12.2 GB). Runs on node-local disk; halos and all .pkc are copied to $W.
+set -u
+W=/storage/shadab/fastpm_dev/otf512b
+T=/storage/shadab/fastpm_dev/tools
+BIN=/storage/shadab/fastpm_dev/bin/v6
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+PKR=/user/shadab/sahyadri_prod/pkdgrav3_io/pkdgrav3/tools/pkcreader      # production reader, read only
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python                     # production venv (pandas)
+source $SRC/env_pawna.sh
+mkdir -p $W
+LOC=/var/tmp/shadab_otfb_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
+echo "node $(hostname) local dir $LOC  $(df -h /var/tmp | tail -1)" | tee -a $W/job.log
+
+v=lean
+rsync -a --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+      --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/build_$v/
+sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/build_$v/Makefile.local
+( cd $LOC/build_$v && make -j32 > build.log 2>&1 ) || { echo "build failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
+mkdir -p $BIN/$v && cp $LOC/build_$v/src/fastpm $LOC/build_$v/build.log $BIN/$v/
+rm -rf $LOC/build_*
+echo "built $(date)" | tee -a $W/job.log
+
+# value-added tables (production PowerSpectrum / AddValue constants for grid 512, L 50, N 512)
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { echo "tables failed"; exit 1; }
+cp tables.lua $W/
+
+name=otf_s40_B2_r32
+LEAN="--extra lean_store=true --extra force_realspace_gradient=true --extra store_trim_slack=0"
+OTF="--extra compute_potential=true --extra pkc_pot_step=100 --extra pkc_pot_maxz=0.5 --extra halo_otf=\"$name/halos\""
+$PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed 63048 --pk pk_z49.txt --no-sort --steps 40 --B 2 --np-alloc 3.0 \
+    $LEAN $OTF --pkc --outdir $name > $name.lua
+cat tables.lua >> $name.lua
+echo 'halo_otf_kmax_b1 = 0.3   -- production 0.1 is below the first k bin at L = 50 (pipeline uses PP_KMAX = 0.3)' >> $name.lua
+mkdir -p $name
+export OMP_NUM_THREADS=1
+t0=$(date +%s.%N)
+mpirun --map-by slot:PE=1 --bind-to core -np 32 $BIN/$v/fastpm $name.lua > $name.log 2>&1 &
+pid=$!
+bash $T/memmon.sh $pid $name.mem.tsv 1 &
+wait $pid; rc=$?
+t1=$(date +%s.%N)
+peak=$(awk '!/^#/{if($3>m)m=$3} END{printf "%.2f", m/1048576}' $name.mem.tsv)
+wall=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}')
+otf=$(grep "halo_otf snap" $name.log | sed 's/.*total \([0-9.]*\) s.*/\1/' | awk '{s+=$1} END{print s}')
+echo "$name wall_s=$wall peak_pss_GB=$peak halo_otf_total_s=$otf rc=$rc" | tee -a $W/summary.txt
+cp $name.lua $name.log $name.mem.tsv $W/
+t2=$(date +%s)
+mkdir -p $W/$name && cp -r $name/halos $W/$name/
+pkc=$(ls $name/snap.02126.s*.pkc | head -1 | sed 's/\.s[0-9]*\..*//')
+SAHYADRI_LIBDIR=$PP $PYP $T/validate_otf.py $PP $PKR $name/halos $pkc 100 512 0.3 > $W/$name.validate.txt 2>&1
+grep -E "^(M200b|Mvir|Vmax|vahc|tens|vpot|links|halos with)" $W/$name.validate.txt | tee -a $W/summary.txt
+echo "copied $(du -sh $W/$name | cut -f1) in $(( $(date +%s) - t2 )) s" | tee -a $W/job.log
+cd / && rm -rf $LOC
+echo "done $(date)" | tee -a $W/job.log

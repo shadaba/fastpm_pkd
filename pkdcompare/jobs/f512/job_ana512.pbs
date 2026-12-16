@@ -13,7 +13,7 @@ W=/storage/shadab/fastpm_dev/f512b
 R=/storage/shadab/fastpm_dev/ref/L50N512_s63048
 T=/storage/shadab/fastpm_dev/tools
 PY=/storage/shadab/pkdgrav3_io/venv/bin/python
-FOF=/storage/shadab/fastpm_dev/bin/v3/lean/fastpm-fof
+FOF=/storage/shadab/fastpm_dev/bin/default/fastpm-fof   # double positions: the lean (float) FOF before 16c2bae fragmented halos
 source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
 export OMP_NUM_THREADS=16
 mkdir -p $W/ana $R/bigfile
