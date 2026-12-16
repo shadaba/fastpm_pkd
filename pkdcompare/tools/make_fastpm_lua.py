@@ -53,6 +53,8 @@ def main():
     ap.add_argument('--psteps', default=PSTEPS,
                     help='p.par whose nSteps give the pkdgrav3 step number of each output')
     ap.add_argument('--bigfile', action='store_true', help='with --pkc: also write bigfile snapshots')
+    ap.add_argument('--extra', action='append', default=[],
+                    help='extra lua line(s), e.g. --extra "pgdc = true" --extra "pgdc_alpha0 = 0.4"')
     a = ap.parse_args()
 
     aout = np.loadtxt(a.outputs_file)
@@ -104,6 +106,7 @@ def main():
     L.append('write_powerspectrum = "%s/powerspec"' % a.outdir)
     if a.fof:
         L.append('write_fof = "%s/fof"' % a.outdir)
+    L.extend(a.extra)
     print('\n'.join(L))
 
 

@@ -1,0 +1,9 @@
+lin_s80_B2_ns
+lin_s160_B2_ns
+lin_s80_B1.5_ns
+lin_s160_B1.5_ns
+pgd_s20_B2
+pgd_s40_B2
+pgd_s40_B2_a0.4
+pgd_s40_B2_ks20
+pgd_s20_B1.5

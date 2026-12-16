@@ -1,0 +1,58 @@
+#!/bin/bash -l
+#PBS -N fpm_sweep3
+#PBS -l select=1:ncpus=32:mpiprocs=4:mem=64gb
+#PBS -l walltime=12:00:00
+#PBS -j oe
+# Sweep 3 at 256^3 / 25 Mpc/h: step convergence (80, 160 steps) and PGD correction (Dai et al. 2018) variants.
+
+set -u
+W=/storage/shadab/fastpm_dev/sweep256
+T=/storage/shadab/fastpm_dev/tools
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+FPM=/storage/shadab/fastpm_dev/fastpm_pkd/src/fastpm
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+export OMP_NUM_THREADS=8
+LOC=/var/tmp/shadab_fpm_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp $W/pk_z49.txt $LOC/
+cd $LOC
+echo "node $(hostname) local dir $LOC  $(df -h /var/tmp | tail -1)"
+O6="--outputs 7,18,27,46,64,100"
+COMMON="--nc 256 --box 25 --seed 63048 --np-alloc 2.0 --pk pk_z49.txt --no-sort"
+RUNS=(
+ "lin_s80_B2_ns       --steps 80 --B 2 $O6"
+ "lin_s160_B2_ns      --steps 160 --B 2 $O6"
+ "lin_s80_B1.5_ns     --steps 80 --B 1.5 $O6"
+ "lin_s160_B1.5_ns    --steps 160 --B 1.5 $O6"
+ "pgd_s20_B2          --steps 20 --B 2 $O6 --extra pgdc=true"
+ "pgd_s40_B2          --steps 40 --B 2 $O6 --extra pgdc=true"
+ "pgd_s40_B2_a0.4     --steps 40 --B 2 $O6 --extra pgdc=true --extra pgdc_alpha0=0.4"
+ "pgd_s40_B2_ks20     --steps 40 --B 2 $O6 --extra pgdc=true --extra pgdc_kl=4 --extra pgdc_ks=20"
+ "pgd_s20_B1.5        --steps 20 --B 1.5 $O6 --extra pgdc=true"
+)
+printf "# name wall_s peak_pss_GB local_GB args\n" >> $W/summary3.txt
+for r in "${RUNS[@]}"; do
+  set -- $r; name=$1; shift; args="$*"
+  extra=$COMMON
+  [[ $name == *_sort ]] && extra=${COMMON/--no-sort/}
+  $PY $T/make_fastpm_lua.py $extra $args --outdir $name > $name.lua
+  mkdir -p $name
+  t0=$(date +%s.%N)
+  mpirun --map-by slot:PE=8 --bind-to core -np 4 $FPM $name.lua > $name.log 2>&1 &
+  pid=$!
+  bash $T/memmon.sh $pid $name.mem.tsv 1 &
+  wait $pid; rc=$?
+  t1=$(date +%s.%N)
+  peak=$(awk '!/^#/{if($3>m)m=$3} END{printf "%.2f", m/1048576}' $name.mem.tsv)
+  wall=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}')
+  size=$(du -sk $name | awk '{printf "%.2f", $1/1048576}')
+  echo "$name $wall $peak $size rc=$rc $args" | tee -a $W/summary3.txt
+  if [[ $name == all101* ]]; then
+    # keep only the log and P(k) of the 101-output runs; snapshots are not needed for accuracy
+    mkdir -p $W/$name && cp $name/powerspec* $W/$name/ 2>/dev/null
+    cp $name.lua $name.log $name.mem.tsv $W/
+  else
+    cp -r $name $name.lua $name.log $name.mem.tsv $W/
+  fi
+  rm -rf $name
+done
+cd / && rm -rf $LOC
