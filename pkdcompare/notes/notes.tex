@@ -260,7 +260,62 @@ $B$ barely changes it. $P_\mathrm{FastPM}/P_\mathrm{pkd}$ at $z=0$, $k=1\,h\,\ma
 Halo counts are set by $B$: at $z=0$ the fraction of pkdgrav3's 20--50 particle FOF halos found is 0.38
 ($B=1$), 0.75--0.82 ($B=2$) and 0.88--0.93 ($B=3$), nearly independent of the step count; above 200
 particles all $B\ge2$ runs are within $\sim5\%$. Skipping the snapshot sort changes nothing (identical results).
-Full tables follow when the analysis is complete. \todo{tables, halo clustering per mass bin}
+
+\subsection{All sweeps: summary}
+Runs (all matched ICs, 256$^3$, $25\Mpch$): sweep 1 ($S\in\{10,20,40,80\}$ linear in $a$, $B\in\{1,2,3\}$),
+sweep 2 (log-linear schedules, later start $z_i=19,9$, $B=1.5$, no sort, 101 outputs), sweep 3 ($S=80,160$ for
+$B=1.5,2$; PGD correction). Figures~\ref{fig:pk} and \ref{fig:hmf}; full tables are
+\code{ana/summary_*.txt} (\code{tools/summarize_ana.py}).
+
+\begin{figure}[h]
+\centering\includegraphics[width=\textwidth]{fig/pk_steps.pdf}
+\caption{Matter power ratio and cross-correlation with pkdgrav3 versus the number of FastPM steps
+(linear in $a$ from $z=49$, $B=2$). Grey band: $\pm1\%$.}\label{fig:pk}
+\end{figure}
+\begin{figure}[h]
+\centering\includegraphics[width=\textwidth]{fig/hmf_B.pdf}
+\caption{FOF halo counts relative to pkdgrav3 (same FOF code on both) versus halo particle number, for the
+force-mesh factor $B$, 80 steps.}\label{fig:hmf}
+\end{figure}
+
+\begin{center}
+\begin{tabular}{lccccccc}
+\toprule
+$z=0$, $B=2$ & \multicolumn{3}{c}{$P_\mathrm{FastPM}/P_\mathrm{pkd}$ at $k$ [$h$/Mpc]} & $r(5)$ &
+\multicolumn{3}{c}{halo count ratio, particles}\\
+steps & 1 & 2 & 5 & & 20--50 & 50--200 & 200--1000\\
+\midrule
+10  & 0.814 & 0.611 & 0.244 & 0.876 & 0.82 & 0.87 & 0.94\\
+20  & 0.892 & 0.769 & 0.482 & 0.961 & 0.75 & 0.85 & 0.96\\
+40  & 0.937 & 0.854 & 0.704 & 0.986 & 0.73 & 0.84 & 0.94\\
+80  & 0.981 & 0.952 & 0.881 & 0.997 & 0.72 & 0.83 & 0.94\\
+160 & 0.997 & 0.989 & 0.938 & 0.998 & 0.73 & 0.85 & 0.94\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Findings:
+\begin{enumerate}
+  \item \textbf{Steps set the matter power.} The deficit at $k\ge1$ shrinks roughly as $1/S$; 160 steps reach
+    $<1\%$ at $k\le2$ and 6\% at $k=5\,h$/Mpc ($z=0$). $B$ changes $P(k)$ by $\lesssim1\%$ at fixed $S$.
+  \item \textbf{$B$ sets the small halos.} Fraction of pkdgrav3's 20--50 particle halos found: 0.37 ($B=1$), 0.55
+    ($B=1.5$), 0.73 ($B=2$), 0.86 ($B=3$), at any $S\ge20$. Above $\sim500$ particles all $B\ge1.5$ agree within
+    $\sim5\%$ (box-limited statistics).
+  \item \textbf{Halo clustering.} For $B\ge2$, $S\ge40$: large-scale bias ratio within 2--5\% in every mass bin,
+    $r_{hh}\approx0.99$ (halos in the same places). $B=1$: low-mass bias 50\% too high (only the most massive
+    progenitors survive). The $25\Mpch$ box limits this test; the $512^3$/$50\Mpch$ reference (running) will tighten it.
+  \item \textbf{Schedules.} Log-linear early steps help $z\ge3$ but hurt $z=0$ at fixed $S$; starting later
+    ($z_i=19,9$) does not help at $z=0$ and loses high-$z$ halos. Linear in $a$ from $z=49$ is kept.
+  \item \textbf{PGD} (Dai et al.\ 2018, default calibration) over-boosts $k\gtrsim5$ and merges small halos into
+    large ones (up to $1.7\times$ too many halos with $>1000$ particles): not used.
+  \item \textbf{Sort.} \code{sort_snapshot=false} gives identical results.
+\end{enumerate}
+
+\paragraph{Cost.} The pkdgrav3 reference took 45.8 core-h. FastPM on 32 cores, no sort, 6 outputs: 10 steps
+49\,s (0.43 core-h, $106\times$ cheaper), 20 steps 85\,s ($61\times$), 40 steps $\approx$155\,s ($33\times$),
+80 steps 250--520\,s, 160 steps 770\,s (6.8 core-h, $6.7\times$). The 80/160-step timings were taken while the
+node was shared with other jobs and are upper limits; FFTs are 60\% of the time (r2c 134\,s, c2r 326\,s of
+765\,s at 160 steps). A clean timing and layout study is in Section~\ref{sec:scaling}.
 
 %======================================================================
 \section{Memory model and the $2048^3$ prediction}\label{sec:mem}

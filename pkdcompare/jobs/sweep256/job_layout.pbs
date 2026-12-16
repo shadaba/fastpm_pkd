@@ -1,0 +1,34 @@
+#!/bin/bash -l
+#PBS -N fpm_layout
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=64gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# MPI x OpenMP layout at 256^3 / 25 Mpc/h, 40 steps, B = 2, no snapshots (P(k) only), 32 cores.
+set -u
+W=/storage/shadab/fastpm_dev/sweep256
+T=/storage/shadab/fastpm_dev/tools
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+FPM=/storage/shadab/fastpm_dev/fastpm_pkd/src/fastpm
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+LOC=/var/tmp/shadab_fpm_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp $W/pk_z49.txt $LOC/ && cd $LOC
+printf "# name ranks threads np_alloc wall_s peak_pss_GB force_s r2c_s c2r_s decompose_s ghosts_s\n" >> $W/summary_layout.txt
+for L in "4 8 2.0" "8 4 2.0" "16 2 3.0" "32 1 4.0" "2 16 1.5"; do
+  set -- $L; R=$1; TH=$2; A=$3; name=lay_${R}x${TH}
+  $PY $T/make_fastpm_lua.py --nc 256 --box 25 --seed 63048 --np-alloc $A --pk pk_z49.txt --no-sort --steps 40 --B 2 \
+      --outputs 100 --no-snapshot --outdir $name > $name.lua
+  mkdir -p $name
+  export OMP_NUM_THREADS=$TH
+  t0=$(date +%s.%N)
+  mpirun --map-by slot:PE=$TH --bind-to core -np $R $FPM $name.lua > $name.log 2>&1 &
+  pid=$!
+  bash $T/memmon.sh $pid $name.mem.tsv 1 &
+  wait $pid; rc=$?
+  t1=$(date +%s.%N)
+  peak=$(awk '!/^#/{if($3>m)m=$3} END{printf "%.2f", m/1048576}' $name.mem.tsv)
+  wall=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}')
+  g() { grep " $1 : $2" $name.log | awk '{print $5}' | head -1; }
+  echo "$name $R $TH $A $wall $peak $(g force fastpm_do_force) $(g r2c _fastpm_solver_compute_delta_k) $(g c2r _fastpm_solver_compute_force) $(g decompose fastpm_do_force) $(g ghosts _fastpm_solver_create_ghosts) rc=$rc" | tee -a $W/summary_layout.txt
+  cp $name.lua $name.log $name.mem.tsv $W/ ; rm -rf $name
+done
+cd / && rm -rf $LOC
