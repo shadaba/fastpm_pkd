@@ -29,6 +29,7 @@
 #include "lua-config.h"
 #include "param.h"
 #include "prepare.h"
+#include "pkcwrite.h"
 
 /* c99 has no pi. */
 #ifndef M_PI
@@ -1407,6 +1408,118 @@ run_usmesh_fof(FastPMSolver * fastpm,
     fastpm_memory_free(p->mem, keep_for_tail);
 }
 
+/* Compressed snapshot in pkdgrav3's .pkc format (src/pkcwrite.h). */
+static void
+write_pkc_snapshot(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, double aout)
+{
+    int ThisTask, NTask;
+    MPI_Comm_rank(fastpm->comm, &ThisTask);
+    MPI_Comm_size(fastpm->comm, &NTask);
+
+    /* index of this output among the sorted output scale factors */
+    int nout = CONF(prr->lua, n_aout);
+    double * as = malloc(sizeof(double) * nout);
+    memcpy(as, CONF(prr->lua, aout), sizeof(double) * nout);
+    qsort(as, nout, sizeof(double), cmp_double);
+    int iout = 0, i;
+    for(i = 1; i < nout; i ++)
+        if(fabs(as[i] - aout) < fabs(as[iout] - aout)) iout = i;
+    free(as);
+    uint64_t step = iout;
+    if(HAS(prr->lua, pkc_steps)) {
+        if(CONF(prr->lua, n_pkc_steps) != nout)
+            fastpm_raise(-1, "pkc_steps must have one entry per output (%d)\n", nout);
+        step = (uint64_t) CONF(prr->lua, pkc_steps)[iout];
+    }
+    char prefix[1100];
+    snprintf(prefix, sizeof prefix, "%s.%05lu", CONF(prr->lua, write_pkc), (unsigned long) step);
+
+    FastPMPkcParams par;
+    memset(&par, 0, sizeof par);
+    par.prefix = prefix;
+    par.step = step;
+    par.lattice_n = fastpm->config->nc;
+    par.n_total = (uint64_t) fastpm->config->nc * fastpm->config->nc * fastpm->config->nc;
+    par.boxsize = fastpm->config->boxsize;
+    par.a = aout;
+    par.omega_m = fastpm->cosmology->Omega_m;
+    par.omega_l = fastpm->cosmology->Omega_Lambda;
+    par.h = fastpm->cosmology->h;
+    par.omega_b = CONF(prr->lua, pkc_omega_b);
+    par.sigma8 = CONF(prr->lua, pkc_sigma8);
+    par.n_s = CONF(prr->lua, pkc_n_s);
+    par.pos_step_kpch = CONF(prr->lua, pkc_pos_step);
+    par.vel_step_kms = CONF(prr->lua, pkc_vel_step);
+    par.n_subsamples = CONF(prr->lua, n_pkc_subsamples);
+    if(par.n_subsamples < 1 || par.n_subsamples > 16)
+        fastpm_raise(-1, "pkc_subsamples: 1 to 16 entries\n");
+    for(i = 0; i < par.n_subsamples; i ++) par.percents[i] = CONF(prr->lua, pkc_subsamples)[i];
+    par.subsample_seed = CONF(prr->lua, pkc_seed);
+    par.block_size = CONF(prr->lua, pkc_block_size);
+    par.zstd_level = CONF(prr->lua, pkc_level);
+
+    FastPMGrowthInfo gi;
+    fastpm_growth_info_init(&gi, aout, fastpm->cosmology);
+    double L = par.boxsize;
+    double mpart = 2.77536627e11 * par.omega_m * L * L * L / (double) par.n_total;
+    double zinit = 1.0 / CONF(prr->lua, time_step)[0] - 1.0;
+    char info[3700];
+    snprintf(info, sizeof info,
+        "{\"code\":\"FastPM %s\",\"pos_step_kpch_requested\":%.10g,\"vel_step_kms\":%.10g,\"pot_step_kms2\":0,\"name\":\"%s\","
+        "\"sim\":{\"name\":\"%s\",\"set\":\"\",\"comment\":\"FastPM PM run, pkdgrav3 frame and IDs\",\"code\":\"FastPM %s\",\"code_git\":\"%s\",\"mpi_processes\":%d},"
+        "\"box\":{\"L_mpch\":%.10g,\"L_mpc\":%.10g,\"n_particles\":%lu,\"n_grid\":%lu,\"particle_mass_msunh\":%.10g,\"particle_mass_msun\":%.10g,\"softening_kpch\":0,\"softening_source\":\"particle mesh (no softening)\"},"
+        "\"ic\":{\"z_initial\":%.10g,\"lpt_order\":2,\"seed\":%d,\"linear_density_redshift\":%.10g,\"input_file\":\"%s\"},"
+        "\"cosmology\":{\"h\":%.10g,\"H0\":%.10g,\"Omega_m\":%.10g,\"Omega_lambda\":%.10g,\"Omega_b\":%.10g,\"Omega_rad\":0,\"Omega_DE\":0,\"Omega_K\":0,\"w0\":-1,\"wa\":0,"
+        "\"sigma8\":%.10g,\"n_s\":%.10g,\"redshift\":%.10g,\"scale_factor\":%.10g,\"E_z\":%.10g,\"growth_D\":%.10g,\"growth_f\":%.10g},"
+        "\"numerics\":{\"code\":\"fastpm\",\"pm_nc_factor\":%.6g,\"n_time_steps\":%d,\"force_mode\":%d,\"kernel_type\":%d,\"np_alloc_factor\":%.6g},"
+        "\"steps\":{\"step\":%lu,\"output_index\":%d,\"n_outputs\":%d}}",
+        LIBFASTPM_VERSION, par.pos_step_kpch, par.vel_step_kms, prefix,
+        CONF(prr->lua, pkc_sim_name), LIBFASTPM_VERSION, LIBFASTPM_VERSION, NTask,
+        L, L / par.h, (unsigned long) par.n_total, (unsigned long) (fastpm->config->nc * CONF(prr->lua, pm_nc_factor)[0]), mpart, mpart / par.h,
+        zinit, CONF(prr->lua, pkdgrav3_seed), CONF(prr->lua, linear_density_redshift),
+        CONF(prr->lua, read_powerspectrum) ? CONF(prr->lua, read_powerspectrum) : "",
+        par.h, 100 * par.h, par.omega_m, par.omega_l, par.omega_b, par.sigma8, par.n_s,
+        1.0 / aout - 1.0, aout, HubbleEa(aout, fastpm->cosmology), gi.D1, gi.f1,
+        CONF(prr->lua, pm_nc_factor)[0], CONF(prr->lua, n_time_step) - 1,
+        (int) fastpm->config->FORCE_TYPE, (int) fastpm->config->KERNEL_TYPE, CONF(prr->lua, np_alloc_factor),
+        (unsigned long) step, iout, nout);
+    par.info = info;
+
+    char err[512] = "";
+    FastPMPkcStats st;
+    if(0 != fastpm_pkc_write(&par, ThisTask, NTask, cdm->np, (const double (*)[3]) cdm->x, (const float (*)[3]) cdm->v,
+                             (const uint64_t *) cdm->id, &st, err, sizeof err)) {
+        fastpm_raise(-1, "pkc output %s failed: %s\n", prefix, err);
+    }
+    uint64_t nb = st.nbytes, nw = st.nwritten;
+    double tw = st.t_wall;
+    MPI_Allreduce(MPI_IN_PLACE, &nb, 1, MPI_UINT64_T, MPI_SUM, fastpm->comm);
+    MPI_Allreduce(MPI_IN_PLACE, &nw, 1, MPI_UINT64_T, MPI_SUM, fastpm->comm);
+    MPI_Allreduce(MPI_IN_PLACE, &tw, 1, MPI_DOUBLE, MPI_MAX, fastpm->comm);
+    if(nw != par.n_total)
+        fastpm_raise(-1, "pkc output %s: wrote %lu of %lu particles\n", prefix, (unsigned long) nw, (unsigned long) par.n_total);
+    fastpm_info("pkc snapshot %s: %lu particles, %.1f MB (%.3f B/particle), slowest rank %.2f s, step %lu, z = %.4f\n",
+        prefix, (unsigned long) nw, nb / 1e6, (double) nb / nw, tw, (unsigned long) step, 1.0 / aout - 1.0);
+
+    /* <prefix>.done once every rank has closed its files (the Allreduce above), and snapnames.txt next to the
+     * snapshots: one zero-padded step per output, in output order (as pkdgrav3) */
+    if(ThisTask == 0) {
+        char marker[1200];
+        snprintf(marker, sizeof marker, "%s.done", prefix);
+        FILE * fm = fopen(marker, "w");
+        if(!fm) fastpm_raise(-1, "cannot write %s\n", marker);
+        fprintf(fm, "{\"files\":%d,\"processes\":%d}\n", par.n_subsamples * NTask, NTask);
+        fclose(fm);
+        const char * base = CONF(prr->lua, write_pkc);
+        const char * slash = strrchr(base, '/');
+        char path[1100];
+        if(slash) snprintf(path, sizeof path, "%.*s/snapnames.txt", (int) (slash - base), base);
+        else snprintf(path, sizeof path, "snapnames.txt");
+        FILE * f = fopen(path, iout == 0 ? "w" : "a");
+        if(f) { fprintf(f, "%05lu\n", (unsigned long) step); fclose(f); }
+    }
+}
+
 static int
 take_a_snapshot(FastPMSolver * fastpm, RunData * prr)
 {
@@ -1493,6 +1606,12 @@ take_a_snapshot(FastPMSolver * fastpm, RunData * prr)
 
         LEAVE(io);
         fastpm_info("snapshot %s [%s] written at z = %6.4f a = %6.4f \n", filebase, "1", z_out, aout);
+    }
+
+    if(CONF(prr->lua, write_pkc)) {
+        ENTER(io);
+        write_pkc_snapshot(fastpm, cdm, prr, aout);
+        LEAVE(io);
     }
 
     if(CONF(prr->lua, write_fof)) {

@@ -1,0 +1,56 @@
+/* Compressed snapshot output in pkdgrav3's snapcomp (.pkc) format, so that FastPM outputs can go
+ * through the Sahyadri halo pipeline (Rockstar reading .pkc, consistent-trees, value added, FITS)
+ * unchanged. Format: pkdgrav3 docs/snapcomp_format.md (version 3); encoder: src/snapcomp/ (copied from
+ * pkdgrav3 io/snapcomp, commit 10a9b1f4).
+ *
+ * Particles are written in pkdgrav3's frame: position = FastPM position + 0.5 L/N (pkdgrav3 lattice at
+ * (i + 0.5) L/N), ID = ix + N (iy + N iz) (FastPM: iz + N (iy + N ix)), velocity = peculiar km/s (FastPM's
+ * own unit). With matched ICs (pkdgrav3_seed) particle IDs then agree between the two codes.
+ *
+ * Each MPI rank writes one file per subsample, <prefix>.s<pct>.<rank>.pkc; the caller writes <prefix>.done
+ * once all ranks are done (as pkdgrav3 does). OpenMP threads encode blocks in parallel.
+ */
+#ifndef FASTPM_PKCWRITE_H
+#define FASTPM_PKCWRITE_H
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+    const char * prefix;      /* e.g. "out/snap.02126" */
+    uint64_t step;            /* step number stored in the header */
+    uint64_t lattice_n;       /* N (particles per side) */
+    uint64_t n_total;         /* N^3 */
+    double boxsize;           /* Mpc/h */
+    double a;                 /* scale factor of the snapshot */
+    double omega_m, omega_l, h, omega_b, sigma8, n_s;
+    double pos_step_kpch;     /* requested position quantum (kpc/h); pkdgrav3 default 1.95 */
+    double vel_step_kms;      /* velocity quantum (km/s); pkdgrav3 default 2.44 */
+    int n_subsamples;
+    double percents[16];      /* must sum to 100 */
+    uint64_t subsample_seed;
+    uint32_t block_size;      /* particles per block; pkdgrav3 default 65536 */
+    int zstd_level;           /* pkdgrav3 default 3 */
+    const char * info;        /* JSON text stored in the header (at most 3711 characters) */
+} FastPMPkcParams;
+
+typedef struct {
+    uint64_t nbytes;          /* bytes written by this rank */
+    uint64_t nwritten;        /* particles written by this rank */
+    double t_encode, t_write; /* summed over threads, s */
+    double t_wall;            /* wall time of the call, s */
+} FastPMPkcStats;
+
+/* Write the np local particles (FastPM frame and IDs; x in Mpc/h, v peculiar km/s) of this rank.
+ * Returns 0 on success, nonzero on error (message in errbuf). */
+int fastpm_pkc_write(const FastPMPkcParams * par, int rank, int nranks,
+                     size_t np, const double (*x)[3], const float (*v)[3], const uint64_t * id,
+                     FastPMPkcStats * stats, char * errbuf, size_t errlen);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

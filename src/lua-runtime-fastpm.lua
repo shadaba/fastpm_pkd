@@ -235,6 +235,18 @@ schema.declare{name='write_snapshot',      type='string'}
 schema.declare{name='write_nonlineark',      type='string'}
 schema.declare{name='write_runpb_snapshot', type='string'}
 schema.declare{name='particle_fraction',    type='number', default=1.0, help='Fraction of particles to save in the snapshot (sub-sampling)'}
+schema.declare{name='write_pkc',        type='string', help='Prefix of compressed snapshots in pkdgrav3 snapcomp (.pkc) format, e.g. "out/snap": files <prefix>.<step>.s<pct>.<rank>.pkc, pkdgrav3 frame and IDs; <dir>/snapnames.txt lists the steps. Needs no sort_snapshot.'}
+schema.declare{name='pkc_steps',        type='array:number', required=false, help='Step number for each output (same order as the sorted output scale factors); default: output index. Use the pkdgrav3 step numbers to reuse the pkdgrav3 file names.'}
+schema.declare{name='pkc_subsamples',   type='array:number', default={1, 3, 5, 9, 10, 12, 15, 20, 25}, help='Subsample percents (sum 100), as pkdgrav3 lstCompSubsamples.'}
+schema.declare{name='pkc_pos_step',     type='number', default=1.95, help='Position quantum, kpc/h (pkdgrav3 dCompPosStep).'}
+schema.declare{name='pkc_vel_step',     type='number', default=2.44, help='Velocity quantum, km/s (pkdgrav3 dCompVelStep).'}
+schema.declare{name='pkc_block_size',   type='int', default=65536, help='Particles per block (pkdgrav3 iCompBlockSize).'}
+schema.declare{name='pkc_level',        type='int', default=3, help='zstd level (pkdgrav3 iCompLevel).'}
+schema.declare{name='pkc_seed',         type='int', default=0, help='Subsample seed (pkdgrav3 iCompSubsampleSeed).'}
+schema.declare{name='pkc_sim_name',     type='string', default='', help='Simulation name stored in the .pkc info.'}
+schema.declare{name='pkc_n_s',          type='number', default=0, help='n_s stored in the .pkc header (information only).'}
+schema.declare{name='pkc_sigma8',       type='number', default=0, help='sigma8 (z = 0) stored in the .pkc header (information only).'}
+schema.declare{name='pkc_omega_b',      type='number', default=0, help='Omega_b stored in the .pkc header (information only).'}
 schema.declare{name='sort_snapshot',    type='boolean', default=true, help='sort snapshots by ID; very large communication is incurred during snapshots.'}
 
 schema.declare{name='write_fof',      type='string', help='Path to save the fof catalog, will be in the FOF-0.200 dataset. (or other linking length).'}

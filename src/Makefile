@@ -15,6 +15,11 @@ FASTPM_LUA_SOURCES = fastpm-lua.c param.c lua-main.c lua-runtime.c lua-config.c
 FASTPM_FOF_SOURCES = fastpm-fof.c param-mpi.c param.c lua-main.c lua-runtime.c lua-config.c stacktrace.c
 FASTPM_RFOF_SOURCES = fastpm-rfof.c param-mpi.c param.c prepare.c lua-main.c lua-runtime.c lua-config.c stacktrace.c
 
+# pkdgrav3 .pkc output (C++17 + zstd): src/pkcwrite.cxx, src/snapcomp/ (copied from pkdgrav3 io/snapcomp)
+CXX ?= mpicxx
+ZSTD_LIBS ?= -lzstd
+PKC_OBJS = .objs/pkcwrite.o .objs/snapcomp/snapcomp.o
+
 SOURCES = $(FASTPM_SOURCES) $(TEST_SOURCES)
 .PHONY: all
 
@@ -33,8 +38,13 @@ all: fastpm-lua \
 fastpm-lua: $(FASTPM_LUA_SOURCES:%.c=.objs/%.o) ../lua/liblua.a $(LIBFASTPM_LIBS)
 	$(CC) $(OPTIMIZE) $(OPENMP) -o $@ $^ $(LDFLAGS) -lm 
 
-fastpm: $(FASTPM_SOURCES:%.c=.objs/%.o) ../lua/liblua.a $(LIBFASTPM_LIBS)
-	$(CC) $(OPTIMIZE) $(OPENMP) -o $@ $^ $(LDFLAGS) $(GSL_LIBS) -lm
+fastpm: $(FASTPM_SOURCES:%.c=.objs/%.o) $(PKC_OBJS) ../lua/liblua.a $(LIBFASTPM_LIBS)
+	$(CXX) $(OPTIMIZE) $(OPENMP) -o $@ $^ $(LDFLAGS) $(GSL_LIBS) $(ZSTD_LIBS) -lm
+
+.objs/%.o : %.cxx pkcwrite.h snapcomp/snapcomp.h
+	@mkdir -p $(dir $@)
+	@echo Compiling $@
+	@$(CXX) $(OPTIMIZE) $(OPENMP) -std=c++17 -c $(CPPFLAGS) $(ZSTD_CFLAGS) -o $@ $<
 
 fastpm-fof: $(FASTPM_FOF_SOURCES:%.c=.objs/%.o) ../lua/liblua.a $(LIBFASTPM_LIBS)
 	$(CC) $(OPTIMIZE) $(OPENMP) -o $@ $^ $(LDFLAGS) $(GSL_LIBS) -lm
