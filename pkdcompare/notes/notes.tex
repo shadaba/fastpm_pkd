@@ -253,7 +253,14 @@ the bias ratio $b_\mathrm{FastPM}/b_\mathrm{pkd}$ ($b=P_{hm}/P_{mm}$) and $r_{hh
 \code{1/header} block file (the particle group is itself a bigfile block) and kept the template's scale
 factor; \code{fastpm-fof} aborted on them. \code{pkc_to_bigfile.py} now copies \code{1/header} and sets
 \code{Time}, \code{ScalingFactor}, \code{a.x}, \code{a.v}. P(k) results were not affected.
-\todo{results}
+\subsection{First results (sweep 1, P(k) and halo counts)}
+The number of time steps dominates the matter power at $k\gtrsim0.5\,h\,\mathrm{Mpc}^{-1}$; the mesh factor
+$B$ barely changes it. $P_\mathrm{FastPM}/P_\mathrm{pkd}$ at $z=0$, $k=1\,h\,\mathrm{Mpc}^{-1}$: 0.81 (10 steps),
+0.89 (20), 0.95 (40), roughly converging as $1/S$; at $z=6$ the 10-step run is already 4.5\% low at $k=1$.
+Halo counts are set by $B$: at $z=0$ the fraction of pkdgrav3's 20--50 particle FOF halos found is 0.38
+($B=1$), 0.75--0.82 ($B=2$) and 0.88--0.93 ($B=3$), nearly independent of the step count; above 200
+particles all $B\ge2$ runs are within $\sim5\%$. Skipping the snapshot sort changes nothing (identical results).
+Full tables follow when the analysis is complete. \todo{tables, halo clustering per mass bin}
 
 %======================================================================
 \section{Memory model and the $2048^3$ prediction}\label{sec:mem}
@@ -276,12 +283,51 @@ plus offset, velocities quantised in km/s, IDs (Lagrangian coder when IDs are la
 cosmology in a binary block, and splits particles into disjoint subsamples (1,3,5,9,10,12,15,20,25\%).
 Its reference encoder \code{io/snapcomp} depends only on C++17 and zstd (no pkdgrav3 headers).
 
-Plan: link \code{snapcomp} into FastPM through a small \code{extern "C"} wrapper and write \code{.pkc}
-directly at each output (positions shifted by $+\tfrac12L/N$ and IDs converted to pkdgrav3's lattice
-convention so that the Lagrangian ID coder applies; velocities in km/s), with names
-\code{snap.<k>.s<pct>.<rank>.pkc} and a \code{snapnames.txt}. Particles need no sort: the encoder orders
-them by cell within each block. Then Rockstar, consistent-trees, vahc and FITS run unchanged.
-\todo{implement; measure write time and size}
+\subsection{FastPM writes \code{.pkc} directly (done)}
+\code{snapcomp} is linked into FastPM through a small \code{extern "C"} wrapper
+(\code{src/pkcwrite.h}, \code{src/pkcwrite.cxx}; encoder copied unchanged from pkdgrav3
+\code{io/snapcomp} at commit \code{10a9b1f4} into \code{src/snapcomp/}; built with \code{CXX} in C++17 and
+linked with zstd). New parameters:
+\begin{lstlisting}
+write_pkc = "out/snap"          -- out/snap.<step>.s<pct>.<rank>.pkc, out/snap.<step>.done, out/snapnames.txt
+pkc_steps = {124, 144, ...}     -- step number of each output (pkdgrav3's: same file names as production)
+pkc_subsamples = {1,3,5,9,10,12,15,20,25}   -- defaults follow the production p.par / pkdgrav3
+pkc_pos_step = 1.95  pkc_vel_step = 2.44  pkc_block_size = 65536  pkc_level = 3  pkc_seed = 0
+pkc_sim_name, pkc_n_s, pkc_sigma8, pkc_omega_b    -- stored in the header / info JSON
+\end{lstlisting}
+Particles are written in pkdgrav3's frame (position $+\tfrac12L/N$, ID $i_x+N(i_y+Ni_z)$, peculiar km/s),
+so with matched ICs a particle has the same ID in both codes, and the Lagrangian ID coder applies. No sort
+is needed: each OpenMP thread encodes a contiguous slice of its rank's particles, one pass per subsample,
+appending blocks to the shared per-subsample file (as pkdgrav3). Rank 0 writes the \code{.done} marker after
+all ranks have closed their files, and appends the step to \code{snapnames.txt}. The info JSON carries the
+groups the FITS stage reads (\code{sim}, \code{box} with \code{particle_mass_msunh}, \code{n_grid},
+\code{softening_kpch}=0) plus FastPM numerics. The header \code{time} field holds the scale factor.
+
+\paragraph{Checks.} $64^3$ on the laptop with 2 and 4 ranks: decoded with the Sahyadri \code{pkcreader.py},
+IDs identical to the bigfile snapshot (after the ID conversion), positions within $0.977$\,kpc/h and
+velocities within $1.22$\,km/s, i.e.\ half a quantum. $256^3$ on pawna: all $16\,777\,216$ IDs present once.
+
+\paragraph{Cost at $256^3$} (40 steps, $B=2$, 101 outputs, 4 ranks $\times$ 8 threads, node-local disk;
+\code{jobs/sweep256/job_io.pbs}):
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Outputs & wall [s] & peak PSS [GB] & disk [GB]\\
+\midrule
+none (P(k) only) & 185.0 & 3.32 & 0\\
+101 \code{.pkc} & 225.5 & 3.81 & 11.95\\
+101 \code{.pkc} + bigfile & 320.4 & 3.91 & 62.5\\
+101 bigfile, no sort (sweep 2) & 237.1 & 3.37 & 50.5\\
+101 bigfile, sorted by ID (sweep 2) & 538.5 & 4.43 & 50.5\\
+\bottomrule
+\end{tabular}
+\end{center}
+\code{.pkc}: 7.9 bytes per particle, 0.38\,s per output for the slowest rank, $\approx0.4$\,s per output in
+total including the interpolation to the output time. The default ID sort costs $\approx3$\,s per output
+and doubles the run: never sort for production. At $2048^3$ one output is $\approx68$\,GB, so 101 outputs
+are $\approx6.9$\,TB (as for pkdgrav3); the node-local disk (1.4\,TB on node4) needs the same staging and
+draining as the pkdgrav3 production runs.
+\todo{run Rockstar from the pipeline on a FastPM .pkc output}
 
 %======================================================================
 \section{Operational notes}
@@ -304,7 +350,9 @@ them by cell within each block. Then Rockstar, consistent-trees, vahc and FITS r
     configuration located; pkdgrav3 white noise ported and validated at $128^3$; branch
     \code{pkdgrav3-ic} pushed; pkdgrav3 reference $256^3/25\Mpch$ and FastPM sweep
     ($S\times B$ = 12 runs) run on pawna; sweep 2 (schemes, start redshift, $B=1.5$, no sort, 101-output
-    I/O) submitted; halo clustering per mass bin added to the analysis; converter bug fixed.
+    I/O) run; halo clustering per mass bin added to the analysis; converter bug fixed; \code{.pkc} output
+    written into FastPM (\code{write_pkc}), checked at $64^3$ and $256^3$, I/O cost measured; sweep 3
+    (80--160 steps, PGD correction) submitted.
 \end{description}
 
 \end{document}
