@@ -417,6 +417,29 @@ and $B=2$ fits only with $\alpha\lesssim1.15$; the $512^3$ run will measure $\al
 \todo{results pending}
 \end{table}
 
+\subsection{MPI ranks versus OpenMP threads}\label{sec:layout}
+Job \code{fpm_layout}: $256^3/25\Mpch$, 40 steps, $B=2$, no snapshots, 32 cores (node4 shared with other
+jobs, so times are indicative).
+\begin{center}
+\begin{tabular}{rrrrrrrr}
+\toprule
+ranks$\times$threads & $\alpha$ & wall [s] & peak PSS [GB] & force [s] & r2c [s] & c2r [s] & decompose [s]\\
+\midrule
+2$\times$16 & 1.5 & 558 & 2.75 & 488 & 140 & 290 & 37\\
+4$\times$8  & 2.0 & 269 & 3.44 & 214 & 47 & 122 & 20\\
+8$\times$4  & 2.0 & 119 & 3.46 & 89 & 17 & 42 & 12\\
+16$\times$2 & 3.0 & 96 & 4.50 & 73 & 12 & 34 & 7\\
+32$\times$1 & 4.0 & 87 & 5.33 & 65 & 10 & 32 & 6\\
+\bottomrule
+\end{tabular}
+\end{center}
+The threaded FFTs and painting scale poorly: pure MPI is $3\times$ faster than 4$\times$8, so the speed
+figures of the sweeps (4$\times$8) are pessimistic by about that factor. More ranks need a larger
+\code{np_alloc_factor} because each rank holds a thin pencil (32 ranks: $6\times3\Mpch$ cross-section),
+whose particle count reaches $3.8\times$ the mean at $z=0$ (the log's ``Load imbalance'' line). At
+$2048^3/200\Mpch$ with 192 ranks a pencil is about $17\times12.5\Mpch$ across, like 16 ranks at
+$512^3/50\Mpch$ ($12.5\times12.5\Mpch$); the $512^3$ job measures the imbalance there.
+
 %======================================================================
 \section{Scaling tests}\label{sec:scaling}
 %======================================================================

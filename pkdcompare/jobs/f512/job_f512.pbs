@@ -1,0 +1,64 @@
+#!/bin/bash -l
+#PBS -N fpm512
+#PBS -l select=1:ncpus=48:mpiprocs=16:mem=48gb
+#PBS -l walltime=08:00:00
+#PBS -j oe
+# FastPM at 512^3 / 50 Mpc/h (production spacing, matched pkdgrav3 ICs, seed 63048; same box as the
+# pkdgrav3 reference ref/L50N512_s63048). Measures memory (per-particle + mesh model, np_alloc needed),
+# time, and .pkc I/O with 101 outputs. Runs on node-local disk; only what the analysis needs is copied.
+#   lean    = build with -DFASTPM_POS_PRECISION=32 + lean_store + force_realspace_gradient
+#   default = stock layout and force
+set -u
+W=/storage/shadab/fastpm_dev/f512
+T=/storage/shadab/fastpm_dev/tools
+BIN=/storage/shadab/fastpm_dev/bin
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+mkdir -p $W
+LOC=/var/tmp/shadab_fpm_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
+echo "node $(hostname) local dir $LOC  $(df -h /var/tmp | tail -1)" | tee -a $W/job.log
+
+O6="--outputs 7,18,27,46,64,100"
+COMMON="--nc 512 --box 50 --seed 63048 --pk pk_z49.txt --no-sort"
+LEAN="--extra lean_store=true --extra force_realspace_gradient=true"
+# build name ranks threads args ; keep = what to copy to /storage
+RUNS=(
+ "lean    l_s40_B2_r16_pkc101  16  3 --steps 40 --B 2 --np-alloc 1.6 $LEAN --pkc"
+ "lean    l_s40_B1.5_r16       16  3 --steps 40 --B 1.5 --np-alloc 1.6 $LEAN $O6"
+ "lean    l_s80_B2_r16         16  3 --steps 80 --B 2 --np-alloc 1.6 $LEAN $O6"
+ "lean    l_s40_B2_r4_a1.2      4 12 --steps 40 --B 2 --np-alloc 1.2 $LEAN --no-snapshot $O6"
+ "lean    l_s40_B2_r32         32  1 --steps 40 --B 2 --np-alloc 2.0 $LEAN --no-snapshot $O6"
+ "default d_s40_B2_r16         16  3 --steps 40 --B 2 --np-alloc 2.0 --no-snapshot $O6"
+)
+printf "# name build ranks threads wall_s peak_pss_GB local_GB max_load_imbalance rc args\n" >> $W/summary.txt
+for r in "${RUNS[@]}"; do
+  set -- $r; v=$1; name=$2; R=$3; TH=$4; shift 4; args="$*"
+  $PY $T/make_fastpm_lua.py $COMMON $args --outdir $name > $name.lua
+  mkdir -p $name
+  export OMP_NUM_THREADS=$TH
+  t0=$(date +%s.%N)
+  mpirun --map-by slot:PE=$TH --bind-to core -np $R $BIN/$v/fastpm $name.lua > $name.log 2>&1 &
+  pid=$!
+  bash $T/memmon.sh $pid $name.mem.tsv 1 &
+  wait $pid; rc=$?
+  t1=$(date +%s.%N)
+  peak=$(awk '!/^#/{if($3>m)m=$3} END{printf "%.2f", m/1048576}' $name.mem.tsv)
+  wall=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}')
+  size=$(du -sk $name | awk '{printf "%.2f", $1/1048576}')
+  imb=$(grep "Load imbalance" $name.log | awk '{for(i=1;i<=NF;i++) if($i=="max") print $(i+2)}' | sort -g | tail -1)
+  echo "$name $v $R $TH $wall $peak $size imb_max=$imb rc=$rc $args" | tee -a $W/summary.txt
+  cp $name.lua $name.log $name.mem.tsv $W/
+  mkdir -p $W/$name && cp $name/powerspec* $W/$name/ 2>/dev/null
+  if [[ $name == *pkc101 ]]; then
+    ls $name > $W/$name.files.txt; du -sk $name/snap.* | awk '{s+=$1} END{print s/1048576, "GB pkc"}' >> $W/$name.files.txt
+    # keep the .pkc of the six analysis outputs (pkdgrav3 steps), drop the rest
+    for st in 00264 00485 00667 01045 01404 02126; do cp $name/snap.$st.* $W/$name/; done
+    cp $name/snapnames.txt $W/$name/ 2>/dev/null
+  else
+    cp -r $name/fastpm_* $W/$name/ 2>/dev/null
+  fi
+  rm -rf $name
+done
+cd / && rm -rf $LOC
+echo "done $(date)" | tee -a $W/job.log
