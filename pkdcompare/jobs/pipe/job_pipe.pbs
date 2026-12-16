@@ -1,0 +1,36 @@
+#!/bin/bash -l
+#PBS -N pipe512
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=64gb
+#PBS -l walltime=48:00:00
+#PBS -j oe
+# The production halo chain (Rockstar -> consistent-trees -> vahc/tens/vpot -> FITS, production sahyadri install,
+# read only) on one 512^3/50 Mpc/h run, all stages in this one job (dependent jobs get system holds on pawna).
+# qsub -v RUNTAG=<name>,PKC_SRC=<dir with snap.<step>.s*.pkc and snap.<step>.done or snapnames.txt> job_pipe.pbs
+set -u
+W=/storage/shadab/fastpm_dev/pipe
+P=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/pkdgrav3_pipeline
+PKD_PAR_IN=/storage/shadab/fastpm_dev/ref/L50N512_s63048/p.par     # cosmology and settings of the matched runs
+STEM=fastpm_cmp/$RUNTAG
+CONFR=$W/conf/$RUNTAG.conf
+mkdir -p $W/conf
+sed "s#\${STEM_IN}#$STEM#; s#\${PKD_PAR_IN}#$PKD_PAR_IN#; s#\${RUNTAG}#$RUNTAG#" $W/pipe512.conf > $CONFR
+SIM_DIR=$W/sims/$STEM/r1
+mkdir -p $SIM_DIR
+ln -sfn $PKC_SRC $SIM_DIR/compressed
+cp $PKD_PAR_IN $SIM_DIR/p.par
+if [ -s $PKC_SRC/snapnames.txt ]; then cp $PKC_SRC/snapnames.txt $SIM_DIR/
+else ls $PKC_SRC | sed -n 's/^snap\.\([0-9]*\)\.done$/\1/p' | sort > $SIM_DIR/snapnames.txt; fi
+echo "$(date) $RUNTAG: $(wc -l < $SIM_DIR/snapnames.txt) outputs from $PKC_SRC on $(hostname)" | tee -a $W/pipe.log
+# vahc: production job_vahc.pbs with run_addvalue --kmax $PP_KMAX added (production kmax = 0.1 is below the
+# first P(k) bin of a 50 Mpc/h box, where b1 raises); the copy lives in this work dir, production is not touched
+sed 's#--down-to "$PP_DOWN_TO"#--down-to "$PP_DOWN_TO" --kmax "${PP_KMAX:-0.1}"#' $P/job_vahc.pbs > $W/conf/job_vahc_kmax.pbs
+grep -q -- '--kmax' $W/conf/job_vahc_kmax.pbs || { echo "job_vahc.pbs changed: --kmax not inserted"; exit 1; }
+for st in ${STAGES:-rockstar ctrees vahc fits}; do
+  t0=$(date +%s)
+  JF=$P/job_$st.pbs
+  [ $st = vahc ] && JF=$W/conf/job_vahc_kmax.pbs
+  CONF=$CONFR PIPE_ENV=$P/pipeline_env.sh STAGE=$st bash $JF
+  rc=$?
+  echo "$(date) $RUNTAG: stage $st rc=$rc $(( $(date +%s) - t0 )) s" | tee -a $W/pipe.log
+  [ $rc = 0 ] || exit $rc
+done

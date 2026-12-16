@@ -1,0 +1,1431 @@
+/*
+ * On-the-fly halo catalogues: see halo_otf.h.
+ *
+ * Steps at each output (all ranks; particles are the interpolated snapshot store, positions Mpc/h in the
+ * FastPM frame, velocities km/s, potential Phi / c^2 from the last force step):
+ *   1. FOF (libfastpm/fof.c). Each primary halo gets a global index g (ranks own contiguous ranges).
+ *   2. Merger links: every particle carries in column hprev the index (+1) of its halo at the previous output;
+ *      (previous halo, new halo) pairs are counted and reduced at the owner of the previous halo (descendant =
+ *      the new halo receiving most of its particles) and at the owner of the new halo (main progenitor = the
+ *      previous halo whose descendant it is and that gives it most particles). hprev is then updated.
+ *   3. Centre: shrinking sphere over all particles from the FOF centre of mass (the PM potential is smooth on the
+ *      mesh scale, so its minimum is a poor centre for small groups); the lowest potential is kept as phi_min.
+ *   4. Particles are decomposed onto the pencils of the value-added grid; each halo is sent to the ranks its
+ *      search sphere overlaps, which return radial counts (pass 1: SO radii, Vmax, rs) and, for the final
+ *      radii, exact sphere counts, potential sums and the core velocity (pass 2).
+ *   5. Value-added fields as vahc_fast.py: CIC density and potential-weighted grids (pkdgrav3 frame), CIC
+ *      deconvolution, Gaussian kernels from sampled real-space Gaussians, tidal tensor s_i s_j / s^2 and
+ *      Hessian -s_i s_j with s = sin(2 pi m / G), values at the halo's nearest grid point, b1 from the binned
+ *      power spectrum; n x R200b scales interpolated over the RG table.
+ */
+#include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <math.h>
+#include <float.h>
+#include <mpi.h>
+
+#include <fastpm/libfastpm.h>
+#include <fastpm/logging.h>
+#include <fastpm/fof.h>
+#include "../libfastpm/pmpfft.h"
+#include "../libfastpm/pmghosts.h"
+#include "halo_otf.h"
+
+#define RHO_CRIT 2.77519737e11     /* (Msun/h) / (Mpc/h)^3, as Rockstar */
+#define G_NEWTON 4.30091727e-9     /* Mpc (km/s)^2 / Msun */
+#define C_KMS 299792.458
+#define NB 50                      /* radial bins of pass 1 */
+#define DEX 2.5                    /* bins span R_search * 10^-DEX .. R_search */
+#define NSPH 5                     /* rs, R200b, 0.5 Rvir, Rvir, 1.5 Rvir */
+#define NB2 64                     /* linear bins of the SO refinement */
+#define SHRINK_NMIN 10             /* shrinking sphere stops below max(this, Nfof / 100) members */
+#define NSTR 7                     /* scale strings */
+#define NRSTR 4                    /* n x R200b scale strings */
+
+static const char * SCALE_STR[NSTR] = {"R2R200b", "R4R200b", "R6R200b", "R8R200b", "R2Mpch", "R3Mpch", "R5Mpch"};
+static const char * SPH_STR[NSPH] = {"rs", "R200b", "R0p5vir", "Rvir", "R1p5vir"};
+
+typedef struct {
+    int64_t g;
+    int32_t length;
+    double xcm[3];
+    double vfof[3];
+    double cen[3];
+    double phimin;
+    double rsearch;
+    double m200b, r200b, mvir, rvir, m200c, r200c, m500c, r500c, vmax, rvmax, rs;
+    int64_t flags;
+    double vel[3];
+    int64_t nsph[NSPH];
+    double phisph[NSPH];
+    int64_t prog, prog_n, nprog;
+} OTFHalo;
+
+typedef struct { uint64_t minid; int64_t g; int32_t src; int32_t idx; } IdRec;
+typedef struct { uint64_t key; int64_t n; } Pair;
+static int cmp_idrec(const void * a, const void * b) {
+    uint64_t x = ((const IdRec *) a)->minid, y = ((const IdRec *) b)->minid;
+    return x < y ? -1 : x > y;
+}
+static int cmp_u64(const void * a, const void * b) {
+    uint64_t x = *(const uint64_t *) a, y = *(const uint64_t *) b;
+    return x < y ? -1 : x > y;
+}
+static int cmp_pair(const void * a, const void * b) {
+    uint64_t u = ((const Pair *) a)->key, v = ((const Pair *) b)->key;
+    return u < v ? -1 : u > v;
+}
+
+/* ------------------------------------------------------------------ communication helpers */
+
+/* Send n records of el bytes to ranks dest[i]; returns the received records (malloc) and their count. */
+static void *
+exchange(const void * send, const int * dest, size_t n, size_t el, size_t * nrecv, MPI_Comm comm)
+{
+    int NTask, r;
+    MPI_Comm_size(comm, &NTask);
+    int * sc = calloc(NTask, sizeof(int));
+    int * rc = calloc(NTask, sizeof(int));
+    int * sd = calloc(NTask, sizeof(int));
+    int * rd = calloc(NTask, sizeof(int));
+    size_t * off = calloc(NTask, sizeof(size_t));
+    size_t i;
+    for(i = 0; i < n; i ++) sc[dest[i]] ++;
+    for(r = 1; r < NTask; r ++) off[r] = off[r - 1] + sc[r - 1];
+    char * buf = malloc(n * el + 1);
+    for(i = 0; i < n; i ++) memcpy(buf + (off[dest[i]] ++) * el, (const char *) send + i * el, el);
+    MPI_Alltoall(sc, 1, MPI_INT, rc, 1, MPI_INT, comm);
+    size_t ntot = 0;
+    for(r = 0; r < NTask; r ++) ntot += rc[r];
+    double sb = 0, rb = 0;
+    for(r = 0; r < NTask; r ++) { sb += (double) sc[r] * el; rb += (double) rc[r] * el; }
+    if(sb > 2e9 || rb > 2e9) fastpm_raise(-1, "halo_otf exchange too large for int counts\n");
+    for(r = 0; r < NTask; r ++) { sc[r] *= el; rc[r] *= el; }
+    for(r = 1; r < NTask; r ++) { sd[r] = sd[r - 1] + sc[r - 1]; rd[r] = rd[r - 1] + rc[r - 1]; }
+    char * rbuf = malloc(ntot * el + 1);
+    MPI_Alltoallv(buf, sc, sd, MPI_BYTE, rbuf, rc, rd, MPI_BYTE, comm);
+    free(buf); free(sc); free(rc); free(sd); free(rd); free(off);
+    *nrecv = ntot;
+    return rbuf;
+}
+
+static int
+owner_of(int64_t g, const int64_t * offs, int NTask)
+{
+    int lo = 0, hi = NTask - 1;
+    while(lo < hi) {
+        int mid = (lo + hi + 1) / 2;
+        if(offs[mid] <= g) lo = mid; else hi = mid - 1;
+    }
+    return lo;
+}
+
+static double
+periodic(double d, double L)
+{
+    if(d > 0.5 * L) d -= L;
+    if(d < -0.5 * L) d += L;
+    return d;
+}
+
+static double
+wrap(double x, double L)
+{
+    x = fmod(x, L);
+    if(x < 0) x += L;
+    if(x >= L) x -= L;
+    return x;
+}
+
+/* ------------------------------------------------------------------ table output (halo_table_io binary) */
+
+typedef struct {
+    char name[40];
+    char type; /* 'q' int64, 'f' float32 */
+} Col;
+
+static void
+write_table(const char * path, const char * header, Col * cols, int ncol, const char * rows, int64_t nrows, MPI_Comm comm)
+{
+    int ThisTask;
+    MPI_Comm_rank(comm, &ThisTask);
+    size_t rowsize = 0;
+    int c;
+    for(c = 0; c < ncol; c ++) rowsize += cols[c].type == 'q' ? 8 : 4;
+    int64_t off = 0, tot = 0;
+    MPI_Exscan(&nrows, &off, 1, MPI_INT64_T, MPI_SUM, comm);
+    if(ThisTask == 0) off = 0;
+    MPI_Allreduce(&nrows, &tot, 1, MPI_INT64_T, MPI_SUM, comm);
+
+    size_t hcap = strlen(header) + 64 * ncol + 256;
+    char * h = malloc(hcap);
+    size_t hl = snprintf(h, hcap, "%s#SAHYADRI-BINARY v1 rows=%ld dtype=[", header, (long) tot);
+    for(c = 0; c < ncol; c ++)
+        hl += snprintf(h + hl, hcap - hl, "%s[\"%s\", \"%s\"]", c ? ", " : "", cols[c].name, cols[c].type == 'q' ? "<i8" : "<f4");
+    hl += snprintf(h + hl, hcap - hl, "]\n");
+
+    char * part = malloc(strlen(path) + 8);
+    sprintf(part, "%s.part", path);
+    MPI_File fh;
+    if(MPI_SUCCESS != MPI_File_open(comm, part, MPI_MODE_CREATE | MPI_MODE_WRONLY, MPI_INFO_NULL, &fh))
+        fastpm_raise(-1, "halo_otf: cannot open %s\n", part);
+    MPI_File_set_size(fh, 0);
+    if(ThisTask == 0)
+        MPI_File_write_at(fh, 0, h, hl, MPI_BYTE, MPI_STATUS_IGNORE);
+    MPI_Offset where = hl + (MPI_Offset) off * rowsize;
+    size_t bytes = nrows * rowsize, done = 0;
+    while(done < bytes) {   /* chunks below 1 GB (int counts) */
+        size_t chunk = bytes - done > (1L << 30) ? (1L << 30) : bytes - done;
+        MPI_File_write_at(fh, where + done, (void *) (rows + done), (int) chunk, MPI_BYTE, MPI_STATUS_IGNORE);
+        done += chunk;
+    }
+    MPI_File_close(&fh);
+    MPI_Barrier(comm);
+    if(ThisTask == 0) rename(part, path);
+    MPI_Barrier(comm);
+    free(part);
+    free(h);
+}
+
+static char *
+put_q(char * b, int64_t v) { memcpy(b, &v, 8); return b + 8; }
+static char *
+put_f(char * b, double v) { float f = v; memcpy(b, &f, 4); return b + 4; }
+
+/* ------------------------------------------------------------------ small numerics */
+
+/* eigenvalues of a symmetric 3x3 matrix (c = 11, 22, 33, 12, 13, 23), ascending; Jacobi rotations */
+static void
+eig3(const double c[6], double out[3])
+{
+    double a[3][3] = {{c[0], c[3], c[4]}, {c[3], c[1], c[5]}, {c[4], c[5], c[2]}};
+    int it, p, q, k;
+    for(it = 0; it < 50; it ++) {
+        double off = a[0][1] * a[0][1] + a[0][2] * a[0][2] + a[1][2] * a[1][2];
+        double scale = a[0][0] * a[0][0] + a[1][1] * a[1][1] + a[2][2] * a[2][2] + off;
+        if(off <= 1e-30 * scale || off == 0) break;
+        for(p = 0; p < 2; p ++) for(q = p + 1; q < 3; q ++) {
+            if(a[p][q] == 0) continue;
+            double theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
+            double t = (theta >= 0 ? 1 : -1) / (fabs(theta) + sqrt(theta * theta + 1));
+            double cs = 1 / sqrt(t * t + 1), sn = t * cs;
+            for(k = 0; k < 3; k ++) {   /* A <- J^T A J */
+                double akp = a[k][p], akq = a[k][q];
+                a[k][p] = cs * akp - sn * akq;
+                a[k][q] = sn * akp + cs * akq;
+            }
+            for(k = 0; k < 3; k ++) {
+                double apk = a[p][k], aqk = a[q][k];
+                a[p][k] = cs * apk - sn * aqk;
+                a[q][k] = sn * apk + cs * aqk;
+            }
+        }
+    }
+    double e[3] = {a[0][0], a[1][1], a[2][2]};
+    int i, j;
+    for(i = 0; i < 3; i ++) for(j = i + 1; j < 3; j ++) if(e[j] < e[i]) { double t = e[i]; e[i] = e[j]; e[j] = t; }
+    out[0] = e[0]; out[1] = e[1]; out[2] = e[2];
+}
+
+/* np.interp formula of vahc_fast._interp_rows for one row */
+static double
+interp_row(double x, const double * xp, const double * fp, int n)
+{
+    if(x < xp[0]) return fp[0];
+    if(x >= xp[n - 1]) return fp[n - 1];
+    int j = 0;
+    while(j < n - 2 && xp[j + 1] <= x) j ++;
+    double slope = (fp[j + 1] - fp[j]) / (xp[j + 1] - xp[j]);
+    return slope * (x - xp[j]) + fp[j];
+}
+
+static double
+klypin_c(double ratio2)
+{
+    /* solve 0.216 c / f(c) = (Vmax / Vvir)^2 for c >= 2.163 (Rockstar rs_klypin) */
+    double lo = 2.163, hi = 1e4;
+#define GK(c) (0.216 * (c) / (log(1 + (c)) - (c) / (1 + (c))))
+    if(ratio2 <= GK(lo)) return lo;
+    if(ratio2 >= GK(hi)) return hi;
+    int i;
+    for(i = 0; i < 100; i ++) {
+        double mid = sqrt(lo * hi);
+        if(GK(mid) < ratio2) lo = mid; else hi = mid;
+    }
+#undef GK
+    return sqrt(lo * hi);
+}
+
+/* ------------------------------------------------------------------ cell list of local particles */
+
+typedef struct {
+    int M;            /* cells per box side */
+    double cs;        /* cell size */
+    int cx0, cy0, ncx, ncy;
+    int64_t * start;  /* ncx * ncy * M + 1 */
+} CellList;
+
+static void
+cell_list_build(CellList * cl, FastPMStore * p, PM * pp, double L)
+{
+    int M = (int) (L / 0.4);
+    if(M > 1024) M = 1024;
+    if(M < 8) M = 8;
+    cl->M = M;
+    cl->cs = L / M;
+    double x0 = pp->IRegion.start[0] * pp->CellSize[0];
+    double x1 = (pp->IRegion.start[0] + pp->IRegion.size[0]) * pp->CellSize[0];
+    double y0 = pp->IRegion.start[1] * pp->CellSize[1];
+    double y1 = (pp->IRegion.start[1] + pp->IRegion.size[1]) * pp->CellSize[1];
+    cl->cx0 = (int) floor(x0 / cl->cs) - 1;
+    cl->cy0 = (int) floor(y0 / cl->cs) - 1;
+    cl->ncx = (int) floor(x1 / cl->cs) + 2 - cl->cx0;
+    cl->ncy = (int) floor(y1 / cl->cs) + 2 - cl->cy0;
+    int64_t ncell = (int64_t) cl->ncx * cl->ncy * M;
+    cl->start = calloc(ncell + 1, sizeof(int64_t));
+    int * key = malloc(sizeof(int) * (p->np + 1));
+    ptrdiff_t i;
+    for(i = 0; i < p->np; i ++) {
+        int ix = (int) floor(p->x[i][0] / cl->cs) - cl->cx0;
+        int iy = (int) floor(p->x[i][1] / cl->cs) - cl->cy0;
+        int iz = (int) floor(p->x[i][2] / cl->cs);
+        if(ix < 0) ix = 0; if(ix >= cl->ncx) ix = cl->ncx - 1;
+        if(iy < 0) iy = 0; if(iy >= cl->ncy) iy = cl->ncy - 1;
+        if(iz < 0) iz = 0; if(iz >= M) iz = M - 1;
+        key[i] = (int) (((int64_t) ix * cl->ncy + iy) * M + iz);
+        cl->start[key[i] + 1] ++;
+    }
+    int64_t c;
+    for(c = 0; c < ncell; c ++) cl->start[c + 1] += cl->start[c];
+    int64_t * fill = malloc(sizeof(int64_t) * (ncell + 1));
+    memcpy(fill, cl->start, sizeof(int64_t) * (ncell + 1));
+    int * perm = malloc(sizeof(int) * (p->np + 1));
+    for(i = 0; i < p->np; i ++) perm[fill[key[i]] ++] = i;
+    free(fill);
+    free(key);
+    fastpm_store_permute(p, perm);
+    free(perm);
+}
+
+/* calls body for every local particle i within distance R of c (periodic); dx[3], r2 available */
+#define FOR_SPHERE(cl, p, L, c, R, BODY) do { \
+    int _ix0 = (int) floor(((c)[0] - (R)) / (cl)->cs), _ix1 = (int) floor(((c)[0] + (R)) / (cl)->cs); \
+    int _iy0 = (int) floor(((c)[1] - (R)) / (cl)->cs), _iy1 = (int) floor(((c)[1] + (R)) / (cl)->cs); \
+    int _iz0 = (int) floor(((c)[2] - (R)) / (cl)->cs), _iz1 = (int) floor(((c)[2] + (R)) / (cl)->cs); \
+    if(_ix1 - _ix0 >= (cl)->M) { _ix0 = 0; _ix1 = (cl)->M - 1; } \
+    if(_iy1 - _iy0 >= (cl)->M) { _iy0 = 0; _iy1 = (cl)->M - 1; } \
+    if(_iz1 - _iz0 >= (cl)->M) { _iz0 = 0; _iz1 = (cl)->M - 1; } \
+    double _R2 = (R) * (R); \
+    int _a, _b, _cz; \
+    for(_a = _ix0; _a <= _ix1; _a ++) { \
+        int _ax = ((_a % (cl)->M) + (cl)->M) % (cl)->M - (cl)->cx0; \
+        if(_ax < 0 || _ax >= (cl)->ncx) continue; \
+        for(_b = _iy0; _b <= _iy1; _b ++) { \
+            int _by = ((_b % (cl)->M) + (cl)->M) % (cl)->M - (cl)->cy0; \
+            if(_by < 0 || _by >= (cl)->ncy) continue; \
+            for(_cz = _iz0; _cz <= _iz1; _cz ++) { \
+                int _zz = ((_cz % (cl)->M) + (cl)->M) % (cl)->M; \
+                int64_t _cell = ((int64_t) _ax * (cl)->ncy + _by) * (cl)->M + _zz; \
+                int64_t _j; \
+                for(_j = (cl)->start[_cell]; _j < (cl)->start[_cell + 1]; _j ++) { \
+                    ptrdiff_t i = _j; \
+                    double dx[3]; \
+                    dx[0] = periodic((p)->x[i][0] - (c)[0], L); \
+                    dx[1] = periodic((p)->x[i][1] - (c)[1], L); \
+                    dx[2] = periodic((p)->x[i][2] - (c)[2], L); \
+                    double r2 = dx[0] * dx[0] + dx[1] * dx[1] + dx[2] * dx[2]; \
+                    if(r2 >= _R2) continue; \
+                    BODY \
+                } \
+            } \
+        } \
+    } \
+} while(0)
+
+/* ranks whose pencil (x, y) overlaps [c - R, c + R]; returns count, ranks in out (size NTask) */
+static int
+overlap_ranks(PM * pp, const double c[3], double R, int * out, int * stamp, int tag)
+{
+    int n = 0;
+    int ix0 = (int) floor((c[0] - R) * pp->InvCellSize[0]), ix1 = (int) floor((c[0] + R) * pp->InvCellSize[0]);
+    int iy0 = (int) floor((c[1] - R) * pp->InvCellSize[1]), iy1 = (int) floor((c[1] + R) * pp->InvCellSize[1]);
+    if(ix1 - ix0 >= pp->Nmesh[0]) { ix0 = 0; ix1 = pp->Nmesh[0] - 1; }
+    if(iy1 - iy0 >= pp->Nmesh[1]) { iy0 = 0; iy1 = pp->Nmesh[1] - 1; }
+    int a, b;
+    for(a = ix0; a <= ix1; a ++) for(b = iy0; b <= iy1; b ++) {
+        int ipos[3] = {a, b, 0};
+        int r = pm_ipos_to_rank(pp, ipos);
+        if(stamp[r] != tag) { stamp[r] = tag; out[n ++] = r; }
+    }
+    return n;
+}
+
+/* ------------------------------------------------------------------ grid helpers */
+
+static double
+np_sinc(double x) { return x == 0 ? 1.0 : sin(M_PI * x) / (M_PI * x); }
+
+static int
+signed_index(ptrdiff_t i, ptrdiff_t N, int halved) { return (!halved && i >= N / 2) ? (int) (i - N) : (int) i; }
+
+/* CIC deposit with the cell and weight arithmetic of cic_update.c (grid point j at x = j L / G), positions
+ * shifted by off; only cells in the local region are written (ghosts supply the rest). */
+static void
+deposit(PM * pp, FastPMFloat * canvas, FastPMStore * p, size_t n, double off, double L, int use_pot)
+{
+    ptrdiff_t i;
+    int G = pp->Nmesh[0];
+    for(i = 0; i < n; i ++) {
+        double w = use_pot ? p->potential[i] * C_KMS * C_KMS : 1.0;
+        int ic[3]; double d[3];
+        int k;
+        for(k = 0; k < 3; k ++) {
+            double cx = wrap(p->x[i][k] + off, L) * pp->InvCellSize[k];
+            ic[k] = (int) cx;
+            d[k] = fabs(cx - ic[k]);
+        }
+        int a, b, c;
+        for(a = 0; a < 2; a ++) {
+            ptrdiff_t ix = (ic[0] + a) % G - pp->IRegion.start[0];
+            if(ix < 0 || ix >= pp->IRegion.size[0]) continue;
+            double wa = a ? d[0] : 1 - d[0];
+            for(b = 0; b < 2; b ++) {
+                ptrdiff_t iy = (ic[1] + b) % G - pp->IRegion.start[1];
+                if(iy < 0 || iy >= pp->IRegion.size[1]) continue;
+                double wb = b ? d[1] : 1 - d[1];
+                for(c = 0; c < 2; c ++) {
+                    ptrdiff_t iz = (ic[2] + c) % G - pp->IRegion.start[2];
+                    if(iz < 0 || iz >= pp->IRegion.size[2]) continue;
+                    double wc = c ? d[2] : 1 - d[2];
+                    canvas[ix * pp->IRegion.strides[0] + iy * pp->IRegion.strides[1] + iz * pp->IRegion.strides[2]]
+                        += w * wa * wb * wc;
+                }
+            }
+        }
+    }
+}
+
+/* 1-D kernel of vahc_fast._kernel: DFT of exp(-x^2 / 2 Rs^2) sampled at x = kf / G (box units), normalised */
+static void
+kernel1d(int G, double Rs, double * K)
+{
+    double * g = malloc(sizeof(double) * G);
+    int j, m;
+    double sum = 0;
+    for(j = 0; j < G; j ++) {
+        int jw = j >= G / 2 ? j - G : j;
+        g[j] = exp(-0.5 * (double) jw * jw / ((double) G * Rs) / ((double) G * Rs));
+        sum += g[j];
+    }
+    for(m = 0; m < G; m ++) {
+        double s = 0;
+        for(j = 0; j < G; j ++) s += g[j] * cos(2 * M_PI * (double) j * m / G);
+        K[m] = s / sum;
+    }
+    free(g);
+}
+
+/* request for a field value at a grid cell (NGP) or a weighted cell (CIC corner) */
+typedef struct {
+    int64_t hslot;   /* index in the requester's halo array */
+    int64_t cell;    /* local offset at the owner, filled by the owner */
+    int32_t ipos[3];
+    int32_t src;
+    float w;
+    int32_t kind;    /* 0 NGP, 1 CIC (b1) */
+} Req;
+
+/* ------------------------------------------------------------------ main */
+
+void
+halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMStore * p, int snap, double aout)
+{
+    MPI_Comm comm = fastpm->comm;
+    int ThisTask, NTask;
+    MPI_Comm_rank(comm, &ThisTask);
+    MPI_Comm_size(comm, &NTask);
+    double L = P->boxsize;
+    double Ntot = (double) P->nc * P->nc * P->nc;
+    double mp = P->Om * RHO_CRIT * L * L * L / Ntot;
+    double shift = 0.5 * L / P->nc;   /* pkdgrav3 frame */
+    double zout = 1 / aout - 1;
+    int with_pot = p->potential != NULL && zout <= P->pot_maxz + 1e-6;
+    double t0 = MPI_Wtime(), tl = t0;
+    double tim[8] = {0};
+#define LAP(k) do { double _t = MPI_Wtime(); tim[k] += _t - tl; tl = _t; } while(0)
+
+    /* ---------------- 1. FOF */
+    FastPMStore halos[1];
+    fastpm_store_set_name(halos, "OTF");
+    FastPMFOFFinder fof = { .periodic = 1, .nmin = P->nmin, .kdtree_thresh = P->kdtree_thresh };
+    double ll = P->ll * L / P->nc;
+    fastpm_fof_init(&fof, ll, p, fastpm->basepm);
+    ptrdiff_t * head = fastpm_fof_execute(&fof, ll, halos, NULL);
+    ptrdiff_t nh = halos->np, i, k;
+
+    int64_t nown = 0;
+    for(i = 0; i < nh; i ++) if(halos->mask[i]) nown ++;
+    int64_t myoff = 0, ntot = 0;
+    MPI_Exscan(&nown, &myoff, 1, MPI_INT64_T, MPI_SUM, comm);
+    if(ThisTask == 0) myoff = 0;
+    MPI_Allreduce(&nown, &ntot, 1, MPI_INT64_T, MPI_SUM, comm);
+    int64_t * offs = malloc(sizeof(int64_t) * (NTask + 1));
+    MPI_Allgather(&myoff, 1, MPI_INT64_T, offs, 1, MPI_INT64_T, comm);
+    offs[NTask] = ntot;
+
+    OTFHalo * H = calloc(nown + 1, sizeof(OTFHalo));
+    int64_t * hg = malloc(sizeof(int64_t) * (nh + 1));
+    {
+        int64_t j = 0;
+        for(i = 0; i < nh; i ++) {
+            hg[i] = -1;
+            if(!halos->mask[i]) continue;
+            hg[i] = myoff + j;
+            OTFHalo * h = &H[j ++];
+            h->g = hg[i];
+            h->length = halos->length[i];
+            int d;
+            for(d = 0; d < 3; d ++) {
+                h->xcm[d] = wrap(halos->x[i][d], L);
+                h->vfof[d] = halos->v[i][d];
+                h->cen[d] = h->xcm[d];
+            }
+            h->phimin = DBL_MAX;
+            h->prog = -1;
+        }
+    }
+    /* global index of the non-primary copies, through the rank minid % NTask */
+    {
+        IdRec * s = malloc(sizeof(IdRec) * (nh + 1));
+        int * dest = malloc(sizeof(int) * (nh + 1));
+        for(i = 0; i < nh; i ++) {
+            s[i].minid = halos->minid[i]; s[i].g = hg[i]; s[i].src = ThisTask; s[i].idx = i;
+            dest[i] = (int) (halos->minid[i] % (uint64_t) NTask);
+        }
+        size_t nr;
+        IdRec * r = exchange(s, dest, nh, sizeof(IdRec), &nr, comm);
+        free(s); free(dest);
+        qsort(r, nr, sizeof(IdRec), cmp_idrec);
+        size_t a = 0;
+        while(a < nr) {
+            size_t b = a;
+            int64_t g = -1;
+            while(b < nr && r[b].minid == r[a].minid) { if(r[b].g >= 0) g = r[b].g; b ++; }
+            size_t c;
+            for(c = a; c < b; c ++) r[c].g = g;
+            a = b;
+        }
+        dest = malloc(sizeof(int) * (nr + 1));
+        for(a = 0; a < nr; a ++) dest[a] = r[a].src;
+        size_t nb;
+        IdRec * back = exchange(r, dest, nr, sizeof(IdRec), &nb, comm);
+        free(r); free(dest);
+        for(a = 0; a < nb; a ++) hg[back[a].idx] = back[a].g;
+        free(back);
+    }
+    LAP(0);
+
+    /* ---------------- 2. merger links */
+    typedef struct { int64_t prev, desc, n, main; } LinkRow;
+    LinkRow * links = NULL;
+    size_t nlinks = 0;
+    if(p->hprev && S->have_prev) {
+        size_t npair = 0;
+        for(i = 0; i < p->np; i ++) if(head[i] >= 0 && p->hprev[i] > 0) npair ++;
+        uint64_t * key = malloc(sizeof(uint64_t) * (npair + 1));
+        npair = 0;
+        for(i = 0; i < p->np; i ++)
+            if(head[i] >= 0 && p->hprev[i] > 0)
+                key[npair ++] = ((uint64_t) (p->hprev[i] - 1) << 32) | (uint64_t) hg[head[i]];
+        qsort(key, npair, sizeof(uint64_t), cmp_u64);
+        Pair * pr = malloc(sizeof(Pair) * (npair + 1));
+        size_t nu = 0, a = 0;
+        while(a < npair) {
+            size_t b = a;
+            while(b < npair && key[b] == key[a]) b ++;
+            pr[nu].key = key[a]; pr[nu].n = b - a; nu ++;
+            a = b;
+        }
+        free(key);
+        int * dest = malloc(sizeof(int) * (nu + 1));
+        for(a = 0; a < nu; a ++) dest[a] = owner_of((int64_t) (pr[a].key >> 32), S->prev_offs, NTask);
+        size_t nr;
+        Pair * r = exchange(pr, dest, nu, sizeof(Pair), &nr, comm);
+        free(pr); free(dest);
+        qsort(r, nr, sizeof(Pair), cmp_pair);
+        /* merge duplicates */
+        size_t m = 0;
+        for(a = 0; a < nr; a ++) {
+            if(m > 0 && r[m - 1].key == r[a].key) r[m - 1].n += r[a].n;
+            else r[m ++] = r[a];
+        }
+        nr = m;
+        links = malloc(sizeof(LinkRow) * (nr + 1));
+        typedef struct { int64_t g, prev, n, isdesc; } ProgRec;
+        ProgRec * pg = malloc(sizeof(ProgRec) * (nr + 1));
+        dest = malloc(sizeof(int) * (nr + 1));
+        a = 0;
+        while(a < nr) {
+            size_t b = a, best = a;
+            while(b < nr && (r[b].key >> 32) == (r[a].key >> 32)) {
+                if(r[b].n > r[best].n) best = b;
+                b ++;
+            }
+            size_t c;
+            for(c = a; c < b; c ++) {
+                int64_t prev = (int64_t) (r[c].key >> 32), g = (int64_t) (r[c].key & 0xffffffffu);
+                links[nlinks].prev = ((int64_t) S->prev_snap << 32) | prev;
+                links[nlinks].desc = ((int64_t) snap << 32) | g;
+                links[nlinks].n = r[c].n;
+                links[nlinks].main = c == best;
+                nlinks ++;
+                pg[c].g = g; pg[c].prev = prev; pg[c].n = r[c].n; pg[c].isdesc = c == best;
+                dest[c] = owner_of(g, offs, NTask);
+            }
+            a = b;
+        }
+        free(r);
+        ProgRec * q = exchange(pg, dest, nr, sizeof(ProgRec), &m, comm);
+        free(pg); free(dest);
+        for(a = 0; a < m; a ++) {
+            if(!q[a].isdesc) continue;
+            OTFHalo * h = &H[q[a].g - myoff];
+            h->nprog ++;
+            if(q[a].n > h->prog_n || (q[a].n == h->prog_n && q[a].prev < (h->prog & 0xffffffffLL))) {
+                h->prog_n = q[a].n;
+                h->prog = ((int64_t) S->prev_snap << 32) | q[a].prev;
+            }
+        }
+        free(q);
+    }
+    if(p->hprev) {
+        for(i = 0; i < p->np; i ++) p->hprev[i] = head[i] >= 0 ? (uint32_t) (hg[head[i]] + 1) : 0;
+        free(S->prev_offs);
+        S->prev_offs = malloc(sizeof(int64_t) * (NTask + 1));
+        memcpy(S->prev_offs, offs, sizeof(int64_t) * (NTask + 1));
+        S->prev_snap = snap;
+        S->have_prev = 1;
+    }
+    LAP(1);
+
+    /* ---------------- 3. lowest particle potential in each group (phi_min column) */
+    if(p->potential) {
+        typedef struct { int64_t g; double phi, x[3]; } CRec;
+        double * pmin = malloc(sizeof(double) * (nh + 1));
+        ptrdiff_t * imin = malloc(sizeof(ptrdiff_t) * (nh + 1));
+        for(i = 0; i < nh; i ++) { pmin[i] = DBL_MAX; imin[i] = -1; }
+        for(i = 0; i < p->np; i ++) {
+            ptrdiff_t h = head[i];
+            if(h < 0) continue;
+            if(p->potential[i] < pmin[h]) { pmin[h] = p->potential[i]; imin[h] = i; }
+        }
+        size_t nc = 0;
+        for(i = 0; i < nh; i ++) if(imin[i] >= 0 && hg[i] >= 0) nc ++;
+        CRec * s = malloc(sizeof(CRec) * (nc + 1));
+        int * dest = malloc(sizeof(int) * (nc + 1));
+        nc = 0;
+        for(i = 0; i < nh; i ++) {
+            if(imin[i] < 0 || hg[i] < 0) continue;
+            s[nc].g = hg[i]; s[nc].phi = pmin[i];
+            int d;
+            for(d = 0; d < 3; d ++) s[nc].x[d] = p->x[imin[i]][d];
+            dest[nc ++] = owner_of(hg[i], offs, NTask);
+        }
+        size_t nr;
+        CRec * r = exchange(s, dest, nc, sizeof(CRec), &nr, comm);
+        free(s); free(dest); free(pmin); free(imin);
+        size_t a;
+        for(a = 0; a < nr; a ++) {
+            OTFHalo * h = &H[r[a].g - myoff];
+            if(r[a].phi < h->phimin) h->phimin = r[a].phi;
+        }
+        free(r);
+    }
+    fastpm_memory_free(p->mem, head);
+    fastpm_fof_destroy(&fof);
+    fastpm_store_destroy(halos);
+    free(hg);
+    LAP(2);
+
+    /* ---------------- 4. SO properties */
+    PM * pp = fastpm_create_pm(P->pp_grid, fastpm->config->NprocY, 1, L, comm);
+    if(0 != fastpm_store_decompose(p, (fastpm_store_target_func) FastPMTargetPM, pp, comm))
+        fastpm_raise(-1, "halo_otf: out of particle storage space in the value-added decomposition\n");
+    CellList cl[1];
+    cell_list_build(cl, p, pp, L);
+
+    double a3 = aout * aout * aout;
+    double Oma = P->Om / a3 / (P->Om / a3 + 1 - P->Om);
+    double xx = Oma - 1;
+    double rhom = P->Om * RHO_CRIT;
+    double thr[4] = { 200 * rhom, (18 * M_PI * M_PI + 82 * xx - 39 * xx * xx) / Oma * rhom, 200 * rhom / Oma, 500 * rhom / Oma };
+    for(k = 0; k < nown; k ++) {
+        double rguess = cbrt(3 * H[k].length * mp / (4 * M_PI * 200 * rhom));
+        H[k].rsearch = 2.5 * rguess;
+    }
+    int * stamp = malloc(sizeof(int) * NTask);
+    int * ranks = malloc(sizeof(int) * NTask);
+    for(k = 0; k < NTask; k ++) stamp[k] = -1;
+
+    /* centre: shrinking sphere over the group's members (Power et al. 2003; members from hprev, which holds the
+     * current group + 1 here; all particles if links are off), from the FOF centre of mass and R0 = 2.5 R200b(N_fof):
+     * mean position within R, R -> 0.85 R, until fewer than max(SHRINK_NMIN, Nfof / 100) members remain.
+     * (The PM potential is smooth on the mesh scale, so its minimum is not a good centre for small groups.) */
+    {
+        typedef struct { int64_t slot; double c[3], R; int32_t src; uint32_t g1; } QS;
+        typedef struct { int64_t slot; double s[3]; int64_t n; } AS;
+        double * R = malloc(sizeof(double) * (nown + 1));
+        int * active = malloc(sizeof(int) * (nown + 1));
+        for(k = 0; k < nown; k ++) {
+            R[k] = H[k].rsearch;
+            active[k] = 1;
+            memcpy(H[k].cen, H[k].xcm, sizeof(double) * 3);
+        }
+        int it, tag = 0;
+        for(it = 0; it < 60; it ++) {
+            int64_t nact = 0;
+            for(k = 0; k < nown; k ++) nact += active[k];
+            MPI_Allreduce(MPI_IN_PLACE, &nact, 1, MPI_INT64_T, MPI_SUM, comm);
+            if(nact == 0) break;
+            size_t nq = 0, cap = nown + 16;
+            QS * s = malloc(sizeof(QS) * cap);
+            int * dest = malloc(sizeof(int) * cap);
+            for(k = 0; k < nown; k ++) {
+                if(!active[k]) continue;
+                int nr = overlap_ranks(pp, H[k].cen, R[k], ranks, stamp, tag ++);
+                int j;
+                for(j = 0; j < nr; j ++) {
+                    if(nq == cap) { cap *= 2; s = realloc(s, sizeof(QS) * cap); dest = realloc(dest, sizeof(int) * cap); }
+                    s[nq].slot = k; memcpy(s[nq].c, H[k].cen, sizeof(double) * 3); s[nq].R = R[k];
+                    s[nq].g1 = (uint32_t) (H[k].g + 1);
+                    s[nq].src = ThisTask; dest[nq ++] = ranks[j];
+                }
+            }
+            size_t nr;
+            QS * q = exchange(s, dest, nq, sizeof(QS), &nr, comm);
+            free(s); free(dest);
+            AS * ans = calloc(nr + 1, sizeof(AS));
+            dest = malloc(sizeof(int) * (nr + 1));
+            size_t a;
+#pragma omp parallel for schedule(dynamic, 64)
+            for(a = 0; a < nr; a ++) {
+                ans[a].slot = q[a].slot;
+                dest[a] = q[a].src;
+                FOR_SPHERE(cl, p, L, q[a].c, q[a].R, {
+                    if(p->hprev && p->hprev[i] != q[a].g1) continue;   /* members of this group only */
+                    ans[a].s[0] += dx[0]; ans[a].s[1] += dx[1]; ans[a].s[2] += dx[2];
+                    ans[a].n ++;
+                });
+            }
+            free(q);
+            AS * r = exchange(ans, dest, nr, sizeof(AS), &nq, comm);
+            free(ans); free(dest);
+            double (*sum)[4] = calloc(nown + 1, sizeof(double) * 4);
+            for(a = 0; a < nq; a ++) {
+                int d;
+                for(d = 0; d < 3; d ++) sum[r[a].slot][d] += r[a].s[d];
+                sum[r[a].slot][3] += r[a].n;
+            }
+            free(r);
+            for(k = 0; k < nown; k ++) {
+                if(!active[k]) continue;
+                double nstop = H[k].length / 100.0 > SHRINK_NMIN ? H[k].length / 100.0 : SHRINK_NMIN;
+                if(sum[k][3] < nstop) { active[k] = 0; continue; }
+                int d;
+                for(d = 0; d < 3; d ++) H[k].cen[d] = wrap(H[k].cen[d] + sum[k][d] / sum[k][3], L);
+                R[k] *= 0.85;
+            }
+            free(sum);
+            for(k = 0; k < NTask; k ++) stamp[k] = -1;
+            tag = 0;
+        }
+        free(R); free(active);
+    }
+    for(k = 0; k < NTask; k ++) stamp[k] = -1;
+
+    /* pass 1: radial counts */
+    {
+        typedef struct { int64_t g; double c[3], R; int32_t src, pad; } Q1;
+        typedef struct { int64_t g; double cnt[NB + 1]; } A1;
+        size_t nq = 0, cap = nown + 16;
+        Q1 * s = malloc(sizeof(Q1) * cap);
+        int * dest = malloc(sizeof(int) * cap);
+        for(k = 0; k < nown; k ++) {
+            int nr = overlap_ranks(pp, H[k].cen, H[k].rsearch, ranks, stamp, (int) k);
+            int j;
+            for(j = 0; j < nr; j ++) {
+                if(nq == cap) { cap *= 2; s = realloc(s, sizeof(Q1) * cap); dest = realloc(dest, sizeof(int) * cap); }
+                s[nq].g = H[k].g; memcpy(s[nq].c, H[k].cen, sizeof(double) * 3); s[nq].R = H[k].rsearch;
+                s[nq].src = ThisTask; dest[nq ++] = ranks[j];
+            }
+        }
+        for(k = 0; k < NTask; k ++) stamp[k] = -1;
+        size_t nr;
+        Q1 * q = exchange(s, dest, nq, sizeof(Q1), &nr, comm);
+        free(s); free(dest);
+        A1 * ans = calloc(nr + 1, sizeof(A1));
+        dest = malloc(sizeof(int) * (nr + 1));
+        size_t a;
+#pragma omp parallel for schedule(dynamic, 64)
+        for(a = 0; a < nr; a ++) {
+            ans[a].g = q[a].g;
+            dest[a] = q[a].src;
+            double R = q[a].R, lr0 = log10(R) - DEX;
+            FOR_SPHERE(cl, p, L, q[a].c, R, {
+                double lr = 0.5 * log10(r2 > 0 ? r2 : 1e-300);
+                int bin = lr < lr0 ? 0 : (int) floor((lr - lr0) / DEX * NB) + 1;
+                if(bin > NB) bin = NB;
+                ans[a].cnt[bin] += 1;
+            });
+        }
+        free(q);
+        A1 * r = exchange(ans, dest, nr, sizeof(A1), &nq, comm);
+        free(ans); free(dest);
+        double (*cnt)[NB + 1] = calloc(nown + 1, sizeof(double) * (NB + 1));
+        for(a = 0; a < nq; a ++) {
+            int j;
+            for(j = 0; j <= NB; j ++) cnt[r[a].g - myoff][j] += r[a].cnt[j];
+        }
+        free(r);
+        for(k = 0; k < nown; k ++) {
+            OTFHalo * h = &H[k];
+            double R = h->rsearch, rk[NB + 1], cum[NB + 1], dens[NB + 1];
+            int j;
+            double acc = 0;
+            for(j = 0; j <= NB; j ++) {
+                rk[j] = R * pow(10, -DEX + DEX * j / NB);
+                acc += cnt[k][j];
+                cum[j] = acc;
+                dens[j] = cum[j] * mp / (4.0 / 3 * M_PI * rk[j] * rk[j] * rk[j]);
+            }
+            double rad[4], mass[4];
+            int t;
+            for(t = 0; t < 4; t ++) {
+                rad[t] = 0; mass[t] = 0;
+                int jj = -1;
+                for(j = NB; j >= 0; j --) if(dens[j] >= thr[t] && cum[j] >= 2) { jj = j; break; }
+                if(jj < 0) continue;
+                if(jj == NB) { rad[t] = rk[NB]; h->flags |= 1 << t; }
+                else {
+                    double f = (log(thr[t]) - log(dens[jj])) / (log(dens[jj + 1]) - log(dens[jj]));
+                    rad[t] = exp(log(rk[jj]) + f * (log(rk[jj + 1]) - log(rk[jj])));
+                }
+                mass[t] = thr[t] * 4.0 / 3 * M_PI * rad[t] * rad[t] * rad[t];
+            }
+            h->r200b = rad[0]; h->m200b = mass[0];
+            h->rvir = rad[1]; h->mvir = mass[1];
+            h->r200c = rad[2]; h->m200c = mass[2];
+            h->r500c = rad[3]; h->m500c = mass[3];
+            h->vmax = 0; h->rvmax = 0;
+            for(j = 1; j <= NB; j ++) {
+                if(rk[j] > h->rvir) break;
+                double v2 = G_NEWTON * cum[j] * mp / (aout * rk[j]);
+                if(v2 > h->vmax * h->vmax) { h->vmax = sqrt(v2); h->rvmax = rk[j]; }
+            }
+            h->rs = 0;
+            if(h->rvir > 0 && h->vmax > 0) {
+                double vvir2 = G_NEWTON * h->mvir / (aout * h->rvir);
+                h->rs = h->rvir / klypin_c(h->vmax * h->vmax / vvir2);
+            }
+        }
+        free(cnt);
+    }
+    /* pass 1b: refine each SO radius with NB2 linear bins over [0.8, 1.2] x the estimate; within the crossing bin
+     * the enclosed count is taken linear in r^3, and M(r) = thr 4/3 pi r^3 solved exactly */
+    {
+        typedef struct { int64_t slot; double c[3], r[4]; int32_t src, pad; } Q3;
+        typedef struct { int64_t slot; double cnt[4][NB2 + 1]; } A3;
+        size_t nq = 0, cap = nown + 16;
+        Q3 * s = malloc(sizeof(Q3) * cap);
+        int * dest = malloc(sizeof(int) * cap);
+        for(k = 0; k < NTask; k ++) stamp[k] = -1;
+        for(k = 0; k < nown; k ++) {
+            OTFHalo * h = &H[k];
+            double r4[4] = {h->r200b, h->rvir, h->r200c, h->r500c}, rmax = 0;
+            int t;
+            for(t = 0; t < 4; t ++) if(r4[t] > rmax) rmax = r4[t];
+            if(rmax <= 0) continue;
+            int nr = overlap_ranks(pp, h->cen, 1.2 * rmax, ranks, stamp, (int) k);
+            int j;
+            for(j = 0; j < nr; j ++) {
+                if(nq == cap) { cap *= 2; s = realloc(s, sizeof(Q3) * cap); dest = realloc(dest, sizeof(int) * cap); }
+                s[nq].slot = k; memcpy(s[nq].c, h->cen, sizeof(double) * 3); memcpy(s[nq].r, r4, sizeof(r4));
+                s[nq].src = ThisTask; dest[nq ++] = ranks[j];
+            }
+        }
+        size_t nr;
+        Q3 * q = exchange(s, dest, nq, sizeof(Q3), &nr, comm);
+        free(s); free(dest);
+        A3 * ans = calloc(nr + 1, sizeof(A3));
+        dest = malloc(sizeof(int) * (nr + 1));
+        size_t a;
+#pragma omp parallel for schedule(dynamic, 64)
+        for(a = 0; a < nr; a ++) {
+            ans[a].slot = q[a].slot;
+            dest[a] = q[a].src;
+            double rmax = 0;
+            int t;
+            for(t = 0; t < 4; t ++) if(q[a].r[t] > rmax) rmax = q[a].r[t];
+            FOR_SPHERE(cl, p, L, q[a].c, 1.2 * rmax, {
+                double rr = sqrt(r2);
+                for(t = 0; t < 4; t ++) {
+                    double r0 = q[a].r[t];
+                    if(r0 <= 0) continue;
+                    double u = (rr / r0 - 0.8) / 0.4 * NB2;   /* edge e at r0 (0.8 + 0.4 e / NB2) */
+                    int e = u < 0 ? 0 : (int) ceil(u);           /* counted below every edge >= rr */
+                    if(e <= NB2) ans[a].cnt[t][e] += 1;
+                }
+            });
+        }
+        free(q);
+        A3 * r = exchange(ans, dest, nr, sizeof(A3), &nq, comm);
+        free(ans); free(dest);
+        double (*cnt)[4][NB2 + 1] = calloc(nown + 1, sizeof(double) * 4 * (NB2 + 1));
+        for(a = 0; a < nq; a ++) {
+            int t, e;
+            for(t = 0; t < 4; t ++) for(e = 0; e <= NB2; e ++) cnt[r[a].slot][t][e] += r[a].cnt[t][e];
+        }
+        free(r);
+        for(k = 0; k < nown; k ++) {
+            OTFHalo * h = &H[k];
+            double * rp[4] = {&h->r200b, &h->rvir, &h->r200c, &h->r500c};
+            double * mpp[4] = {&h->m200b, &h->mvir, &h->m200c, &h->m500c};
+            int t, e;
+            for(t = 0; t < 4; t ++) {
+                double r0 = *rp[t];
+                if(r0 <= 0 || (h->flags & (1 << t))) continue;
+                double cum[NB2 + 1], re[NB2 + 1], acc = 0;
+                for(e = 0; e <= NB2; e ++) {
+                    acc += cnt[k][t][e];
+                    cum[e] = acc;                 /* particles with r <= re[e] */
+                    re[e] = r0 * (0.8 + 0.4 * e / NB2);
+                }
+                int last = -1;
+                for(e = NB2; e >= 0; e --)
+                    if(cum[e] >= 2 && cum[e] * mp >= thr[t] * 4.0 / 3 * M_PI * re[e] * re[e] * re[e]) { last = e; break; }
+                if(last < 0 || last == NB2) continue;    /* crossing outside the window: keep pass 1 */
+                double v0 = re[last] * re[last] * re[last], v1 = re[last + 1] * re[last + 1] * re[last + 1];
+                double c0 = cum[last] * mp, c1 = cum[last + 1] * mp, kk = 4.0 / 3 * M_PI * thr[t];
+                /* c0 + (c1 - c0) (v - v0) / (v1 - v0) = kk v */
+                double slope = (c1 - c0) / (v1 - v0);
+                double v = (c0 - slope * v0) / (kk - slope);
+                if(!(v >= v0 && v <= v1)) v = v0;
+                *rp[t] = cbrt(v);
+                *mpp[t] = kk * v;
+            }
+        }
+        free(cnt);
+        for(k = 0; k < nown; k ++) {   /* rs from the refined Rvir, Mvir */
+            OTFHalo * h = &H[k];
+            h->rs = 0;
+            if(h->rvir > 0 && h->vmax > 0) {
+                double vvir2 = G_NEWTON * h->mvir / (aout * h->rvir);
+                h->rs = h->rvir / klypin_c(h->vmax * h->vmax / vvir2);
+            }
+        }
+    }
+    LAP(3);
+
+    /* pass 2: exact spheres (potential sums) and the core velocity (within 0.1 Rvir) */
+    {
+        typedef struct { int64_t g; double c[3], r[NSPH + 1]; int32_t src, pad; } Q2;
+        typedef struct { int64_t g; int64_t n[NSPH + 1]; double phi[NSPH], v[3]; } A2;
+        size_t nq = 0, cap = nown + 16;
+        Q2 * s = malloc(sizeof(Q2) * cap);
+        int * dest = malloc(sizeof(int) * cap);
+        for(k = 0; k < nown; k ++) {
+            OTFHalo * h = &H[k];
+            double r[NSPH + 1] = { h->rs, h->r200b, 0.5 * h->rvir, h->rvir, 1.5 * h->rvir,
+                                   h->rvir > 0 ? 0.1 * h->rvir : 0.1 * h->r200b };
+            double rmax = 0;
+            int j;
+            for(j = 0; j <= NSPH; j ++) if(r[j] > rmax) rmax = r[j];
+            if(rmax <= 0) continue;
+            int nr = overlap_ranks(pp, h->cen, rmax, ranks, stamp, (int) k);
+            for(j = 0; j < nr; j ++) {
+                if(nq == cap) { cap *= 2; s = realloc(s, sizeof(Q2) * cap); dest = realloc(dest, sizeof(int) * cap); }
+                s[nq].g = h->g; memcpy(s[nq].c, h->cen, sizeof(double) * 3); memcpy(s[nq].r, r, sizeof(r));
+                s[nq].src = ThisTask; dest[nq ++] = ranks[j];
+            }
+        }
+        size_t nr;
+        Q2 * q = exchange(s, dest, nq, sizeof(Q2), &nr, comm);
+        free(s); free(dest);
+        A2 * ans = calloc(nr + 1, sizeof(A2));
+        dest = malloc(sizeof(int) * (nr + 1));
+        size_t a;
+#pragma omp parallel for schedule(dynamic, 64)
+        for(a = 0; a < nr; a ++) {
+            ans[a].g = q[a].g;
+            dest[a] = q[a].src;
+            double rmax = 0, r2s[NSPH + 1];
+            int j;
+            for(j = 0; j <= NSPH; j ++) { if(q[a].r[j] > rmax) rmax = q[a].r[j]; r2s[j] = q[a].r[j] * q[a].r[j]; }
+            FOR_SPHERE(cl, p, L, q[a].c, rmax, {
+                double phi = p->potential ? p->potential[i] * C_KMS * C_KMS : 0;
+                for(j = 0; j < NSPH; j ++)
+                    if(r2 < r2s[j]) { ans[a].n[j] ++; ans[a].phi[j] += phi; }
+                if(r2 < r2s[NSPH]) {
+                    ans[a].n[NSPH] ++;
+                    ans[a].v[0] += p->v[i][0]; ans[a].v[1] += p->v[i][1]; ans[a].v[2] += p->v[i][2];
+                }
+            });
+        }
+        free(q);
+        A2 * r = exchange(ans, dest, nr, sizeof(A2), &nq, comm);
+        free(ans); free(dest);
+        int64_t * nv = calloc(nown + 1, sizeof(int64_t));
+        for(a = 0; a < nq; a ++) {
+            OTFHalo * h = &H[r[a].g - myoff];
+            int j;
+            for(j = 0; j < NSPH; j ++) { h->nsph[j] += r[a].n[j]; h->phisph[j] += r[a].phi[j]; }
+            nv[r[a].g - myoff] += r[a].n[NSPH];
+            for(j = 0; j < 3; j ++) h->vel[j] += r[a].v[j];
+        }
+        free(r);
+        for(k = 0; k < nown; k ++) {
+            OTFHalo * h = &H[k];
+            int j;
+            for(j = 0; j < NSPH; j ++) h->phisph[j] = h->nsph[j] > 0 ? h->phisph[j] / h->nsph[j] : NAN;
+            for(j = 0; j < 3; j ++) h->vel[j] = nv[k] > 0 ? h->vel[j] / nv[k] : h->vfof[j];
+        }
+        free(nv);
+    }
+    free(stamp); free(ranks);
+    free(cl->start);
+    LAP(4);
+
+    /* ---------------- 5. value-added fields */
+    int G = P->pp_grid;
+    int nS = P->n_rg + 3;                   /* RG table, then 2, 3, 5 Mpc/h */
+    int NF = nS * 6 + 2 * 6 + (with_pot ? 2 * nS : 0);   /* NGP values per halo */
+    float * vals = NULL;                    /* nown x NF */
+    double * b1 = calloc(nown + 1, sizeof(double));
+    int * allowed = calloc(nown + 1, sizeof(int));
+    for(k = 0; k < nown; k ++) allowed[k] = (float) H[k].m200b > P->mmin;   /* as the float32 column */
+    if(P->vahc) {
+        vals = calloc((size_t) (nown + 1) * NF, sizeof(float));
+        /* requests: NGP cell of every allowed halo; 8 CIC corners for b1 of every halo */
+        size_t nq = 0, cap = 9 * nown + 16;
+        Req * s = malloc(sizeof(Req) * cap);
+        int * dest = malloc(sizeof(int) * cap);
+        for(k = 0; k < nown; k ++) {
+            double hp[3];
+            int d;
+            for(d = 0; d < 3; d ++) hp[d] = wrap(H[k].cen[d] + shift, L);
+            if(allowed[k]) {
+                for(d = 0; d < 3; d ++) s[nq].ipos[d] = (int) fmod(nearbyint(hp[d] * G / L), G);
+                s[nq].hslot = k; s[nq].src = ThisTask; s[nq].w = 1; s[nq].kind = 0;
+                dest[nq] = pm_ipos_to_rank(pp, s[nq].ipos);
+                nq ++;
+            }
+            double hgp[3], fr[3];
+            int hc[3];
+            for(d = 0; d < 3; d ++) { hgp[d] = hp[d] * G / L; hc[d] = (int) fmod(hgp[d], G); fr[d] = fabs(hgp[d] - floor(hgp[d])); }
+            int a, b, c;
+            for(a = 0; a < 2; a ++) for(b = 0; b < 2; b ++) for(c = 0; c < 2; c ++) {
+                s[nq].ipos[0] = (hc[0] + a) % G; s[nq].ipos[1] = (hc[1] + b) % G; s[nq].ipos[2] = (hc[2] + c) % G;
+                s[nq].w = (a ? fr[0] : 1 - fr[0]) * (b ? fr[1] : 1 - fr[1]) * (c ? fr[2] : 1 - fr[2]);
+                s[nq].hslot = k; s[nq].src = ThisTask; s[nq].kind = 1;
+                dest[nq] = pm_ipos_to_rank(pp, s[nq].ipos);
+                nq ++;
+            }
+        }
+        size_t nr;
+        Req * q = exchange(s, dest, nq, sizeof(Req), &nr, comm);
+        free(s); free(dest);
+        size_t a;
+        for(a = 0; a < nr; a ++) {
+            ptrdiff_t ix = q[a].ipos[0] - pp->IRegion.start[0], iy = q[a].ipos[1] - pp->IRegion.start[1],
+                      iz = q[a].ipos[2] - pp->IRegion.start[2];
+            if(ix < 0 || ix >= pp->IRegion.size[0] || iy < 0 || iy >= pp->IRegion.size[1] || iz < 0 || iz >= pp->IRegion.size[2])
+                fastpm_raise(-1, "halo_otf: cell request sent to the wrong rank\n");
+            q[a].cell = ix * pp->IRegion.strides[0] + iy * pp->IRegion.strides[1] + iz * pp->IRegion.strides[2];
+        }
+        float * qv = calloc((size_t) (nr + 1) * NF, sizeof(float));   /* NGP answers, NF per request */
+        double * qb = calloc(nr + 1, sizeof(double));                 /* CIC answers */
+
+        /* density and potential grids in the pkdgrav3 frame */
+        FastPMFloat * work = pm_alloc(pp);
+        FastPMFloat * B = pm_alloc(pp);
+        FastPMFloat * Bpot = with_pot ? pm_alloc(pp) : NULL;
+        PMGhostData * pgd = pm_ghosts_create(pp, p, COLUMN_POS | (with_pot ? COLUMN_POTENTIAL : 0), 4);
+        pm_ghosts_send(pgd, COLUMN_POS | (with_pot ? COLUMN_POTENTIAL : 0));
+        int pass;
+        for(pass = 0; pass < (with_pot ? 2 : 1); pass ++) {
+            pm_clear(pp, work);
+            deposit(pp, work, p, p->np, shift, L, pass);
+            deposit(pp, work, pgd->p, pgd->p->np, shift, L, pass);
+            if(pass == 0) {
+                double sum = 0;
+                ptrdiff_t n;
+                PMXIter xi;
+                for(pm_xiter_init(pp, &xi); !pm_xiter_stop(&xi); pm_xiter_next(&xi)) sum += work[xi.ind];
+                MPI_Allreduce(MPI_IN_PLACE, &sum, 1, MPI_DOUBLE, MPI_SUM, comm);
+                double norm = (double) G * G * G / Ntot;
+                for(pm_xiter_init(pp, &xi); !pm_xiter_stop(&xi); pm_xiter_next(&xi)) work[xi.ind] = work[xi.ind] * norm - 1.0;
+                (void) n;
+                fastpm_info("halo_otf: density grid %d^3 holds %.6g of %.6g particles\n", G, sum, Ntot);
+            }
+            FastPMFloat * dst = pass == 0 ? B : Bpot;
+            pm_r2c(pp, work, dst);
+            /* CIC deconvolution, as vahc_fast: divide by (sinc(kx/G) sinc(ky/G) sinc(kz/G))^2 */
+            PMKIter kiter;
+            for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                double w = 1;
+                int d;
+                for(d = 0; d < 3; d ++) w *= np_sinc((double) signed_index(kiter.iabs[d], G, d == 2) / G);
+                w = w * w;
+                dst[kiter.ind] /= w;
+                dst[kiter.ind + 1] /= w;
+            }
+        }
+        pm_ghosts_free(pgd);
+
+        /* b1 (vahc_fast.calc_b1_fast) */
+        {
+            int nbin = P->nbin;
+            double * psum = calloc(nbin, sizeof(double));
+            double * nmod = calloc(nbin, sizeof(double));
+            PMKIter kiter;
+            for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                int m0 = signed_index(kiter.iabs[0], G, 0), m1 = signed_index(kiter.iabs[1], G, 0), m2 = (int) kiter.iabs[2];
+                double KK = (double) m0 * m0 + (double) m1 * m1 + (double) m2 * m2;
+                int lo = 0, hi = nbin + 1;   /* kbin = searchsorted(k2edges, KK, 'right') - 1 */
+                while(lo < hi) { int mid = (lo + hi) / 2; if(P->k2edges[mid] <= KK) lo = mid + 1; else hi = mid; }
+                int kb = lo - 1;
+                if(kb < 0 || kb >= nbin) continue;
+                double w = (m2 == 0 || (G % 2 == 0 && m2 == G / 2)) ? 1.0 : 2.0;
+                psum[kb] += w * (B[kiter.ind] * B[kiter.ind] + B[kiter.ind + 1] * B[kiter.ind + 1]);
+                nmod[kb] += w;
+            }
+            MPI_Allreduce(MPI_IN_PLACE, psum, nbin, MPI_DOUBLE, MPI_SUM, comm);
+            MPI_Allreduce(MPI_IN_PLACE, nmod, nbin, MPI_DOUBLE, MPI_SUM, comm);
+            int j;
+            for(j = 0; j < nbin; j ++)
+                if(fabs(nmod[j] - P->isize[j]) > 0.5)
+                    fastpm_raise(-1, "halo_otf: mode count %g in bin %d differs from the table (%g)\n", nmod[j], j, P->isize[j]);
+            double Vbox = L * L * L;
+            double * Pk = malloc(sizeof(double) * nbin);
+            for(j = 0; j < nbin; j ++) Pk[j] = psum[j] * Vbox / (P->isize[j] + P->tiny);
+            int last = -1;
+            for(j = 0; j < nbin; j ++) if(P->ktab[j] <= P->kmax_b1) last = j;
+            double kmaxf = last < nbin / 2.0 ? last : nbin / 2.0;
+            int kend = (int) ceil(kmaxf);
+            int kmin = -1;
+            for(j = 0; j < nbin; j ++) if(Pk[j] > 0) { kmin = j; break; }
+            int b1ok = last >= 0 && kmin >= 0 && kmin < kmaxf;
+            if(!b1ok) {
+                fastpm_info("halo_otf: no P(k) bin with k <= kmax_b1 = %g (vahc_fast would fail); b1 = nan\n", P->kmax_b1);
+                kmin = kend = 0;
+            }
+            double * cbin = calloc(nbin + 1, sizeof(double));
+            double wsum = 0;
+            for(j = kmin; j < kend; j ++) wsum += (Pk[j] > 0 ? P->isize[j] : 0) * (Pk[j] + P->tiny);
+            for(j = kmin; j < kend; j ++) {
+                double wt = (Pk[j] > 0 ? P->isize[j] : 0) * (Pk[j] + P->tiny) / wsum;
+                cbin[j] = Vbox * wt / ((P->isize[j] + P->tiny) * (Pk[j] + P->tiny));
+            }
+            for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                int m0 = signed_index(kiter.iabs[0], G, 0), m1 = signed_index(kiter.iabs[1], G, 0), m2 = (int) kiter.iabs[2];
+                double KK = (double) m0 * m0 + (double) m1 * m1 + (double) m2 * m2;
+                int lo = 0, hi = nbin + 1;
+                while(lo < hi) { int mid = (lo + hi) / 2; if(P->k2edges[mid] <= KK) lo = mid + 1; else hi = mid; }
+                int kb = lo - 1;
+                double c = (kb >= 0 && kb < nbin) ? cbin[kb] : 0;
+                work[kiter.ind] = c * B[kiter.ind];
+                work[kiter.ind + 1] = c * B[kiter.ind + 1];
+            }
+            pm_c2r(pp, work);
+            for(a = 0; a < nr; a ++) if(q[a].kind == 1) qb[a] = b1ok ? q[a].w * work[q[a].cell] : NAN;
+            free(psum); free(nmod); free(Pk); free(cbin);
+        }
+
+        /* smoothed tensors at the NGP cells */
+        double * K0 = malloc(sizeof(double) * G), * K1 = malloc(sizeof(double) * G), * K2 = malloc(sizeof(double) * G);
+        int sidx;
+        FastPMFloat * BK = pm_alloc(pp);
+        for(sidx = 0; sidx < nS; sidx ++) {
+            double scale = sidx < P->n_rg ? P->rgtab[sidx] : (sidx == P->n_rg ? 2.0 : sidx == P->n_rg + 1 ? 3.0 : 5.0);
+            kernel1d(G, scale / L, K0);
+            memcpy(K1, K0, sizeof(double) * G);
+            memcpy(K2, K0, sizeof(double) * G);
+            PMKIter kiter;
+            for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                double K = K0[kiter.iabs[0]] * K1[kiter.iabs[1]] * K2[kiter.iabs[2]];
+                BK[kiter.ind] = B[kiter.ind] * K;
+                BK[kiter.ind + 1] = B[kiter.ind + 1] * K;
+            }
+            int hess = sidx >= nS - 2;   /* Hessian at 3 and 5 Mpc/h */
+            int tsel;
+            for(tsel = 0; tsel < (hess ? 2 : 1); tsel ++) {
+                int c;
+                for(c = 0; c < 6; c ++) {
+                    for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                        double s[3];
+                        int d;
+                        for(d = 0; d < 3; d ++) s[d] = sin(2 * M_PI * signed_index(kiter.iabs[d], G, d == 2) / G);
+                        int c1 = c < 3 ? c : (c == 3 ? 0 : c == 4 ? 0 : 1);
+                        int c2 = c < 3 ? c : (c == 3 ? 1 : c == 4 ? 2 : 2);
+                        double f = s[c1] * s[c2];
+                        if(tsel == 0) f /= (s[0] * s[0] + s[1] * s[1] + s[2] * s[2] + P->tiny);
+                        else f = -f;
+                        work[kiter.ind] = BK[kiter.ind] * f;
+                        work[kiter.ind + 1] = BK[kiter.ind + 1] * f;
+                    }
+                    pm_c2r(pp, work);
+                    int slot = tsel == 0 ? sidx * 6 + c : nS * 6 + (sidx - (nS - 2)) * 6 + c;
+                    for(a = 0; a < nr; a ++) if(q[a].kind == 0) qv[a * NF + slot] = work[q[a].cell];
+                }
+            }
+            if(with_pot) {
+                /* num = W * potgrid, den = nbar (1 + W * delta) at the cell */
+                for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                    double K = K0[kiter.iabs[0]] * K1[kiter.iabs[1]] * K2[kiter.iabs[2]];
+                    work[kiter.ind] = Bpot[kiter.ind] * K;
+                    work[kiter.ind + 1] = Bpot[kiter.ind + 1] * K;
+                }
+                pm_c2r(pp, work);
+                for(a = 0; a < nr; a ++) if(q[a].kind == 0) qv[a * NF + nS * 6 + 12 + sidx] = work[q[a].cell];
+                memcpy(work, BK, sizeof(FastPMFloat) * pm_allocsize(pp));
+                pm_c2r(pp, work);
+                for(a = 0; a < nr; a ++) if(q[a].kind == 0) qv[a * NF + nS * 6 + 12 + nS + sidx] = work[q[a].cell];
+            }
+        }
+        pm_free(pp, BK);
+        free(K0); free(K1); free(K2);
+        if(Bpot) pm_free(pp, Bpot);
+        pm_free(pp, B);
+        pm_free(pp, work);
+
+        /* answers back to the halo owners */
+        typedef struct { int64_t hslot; double b; } BRep;
+        int * rdest = malloc(sizeof(int) * (nr + 1));
+        size_t nngp = 0, ncic = 0;
+        for(a = 0; a < nr; a ++) { if(q[a].kind == 0) nngp ++; else ncic ++; }
+        size_t el = sizeof(int64_t) + sizeof(float) * NF;
+        char * rb = malloc(el * (nngp + 1));
+        BRep * cb = malloc(sizeof(BRep) * (ncic + 1));
+        int * cdest = malloc(sizeof(int) * (ncic + 1));
+        size_t u = 0, v = 0;
+        for(a = 0; a < nr; a ++) {
+            if(q[a].kind == 0) {
+                memcpy(rb + u * el, &q[a].hslot, 8);
+                memcpy(rb + u * el + 8, qv + a * NF, sizeof(float) * NF);
+                rdest[u ++] = q[a].src;
+            } else {
+                cb[v].hslot = q[a].hslot; cb[v].b = qb[a]; cdest[v ++] = q[a].src;
+            }
+        }
+        free(q); free(qv); free(qb);
+        size_t m;
+        char * got = exchange(rb, rdest, nngp, el, &m, comm);
+        free(rb); free(rdest);
+        for(a = 0; a < m; a ++) {
+            int64_t hs;
+            memcpy(&hs, got + a * el, 8);
+            memcpy(vals + hs * NF, got + a * el + 8, sizeof(float) * NF);
+        }
+        free(got);
+        BRep * gb = exchange(cb, cdest, ncic, sizeof(BRep), &m, comm);
+        free(cb); free(cdest);
+        for(a = 0; a < m; a ++) b1[gb[a].hslot] += gb[a].b;
+        free(gb);
+    }
+    fastpm_free_pm(pp);
+    LAP(5);
+
+    /* ---------------- 6. tables */
+    char path[2048];
+    {
+        Col cols[] = {
+            {"haloID", 'q'}, {"Nfof", 'q'}, {"x", 'f'}, {"y", 'f'}, {"z", 'f'}, {"vx", 'f'}, {"vy", 'f'}, {"vz", 'f'},
+            {"x_cm", 'f'}, {"y_cm", 'f'}, {"z_cm", 'f'}, {"vx_fof", 'f'}, {"vy_fof", 'f'}, {"vz_fof", 'f'},
+            {"Mfof", 'f'}, {"M200b", 'f'}, {"R200b", 'f'}, {"Mvir", 'f'}, {"Rvir", 'f'}, {"M200c", 'f'}, {"R200c", 'f'},
+            {"M500c", 'f'}, {"R500c", 'f'}, {"Vmax", 'f'}, {"Rvmax", 'f'}, {"rs", 'f'}, {"phi_min", 'f'},
+            {"prog_haloID", 'q'}, {"prog_nshared", 'q'}, {"n_prog", 'q'}, {"flags", 'q'} };
+        int ncol = sizeof(cols) / sizeof(cols[0]);
+        size_t rs = 0;
+        int c;
+        for(c = 0; c < ncol; c ++) rs += cols[c].type == 'q' ? 8 : 4;
+        char * rows = malloc(rs * (nown + 1));
+        for(k = 0; k < nown; k ++) {
+            OTFHalo * h = &H[k];
+            char * b = rows + k * rs;
+            b = put_q(b, ((int64_t) snap << 32) | h->g);
+            b = put_q(b, h->length);
+            int d;
+            for(d = 0; d < 3; d ++) b = put_f(b, wrap(h->cen[d] + shift, L));
+            for(d = 0; d < 3; d ++) b = put_f(b, h->vel[d]);
+            for(d = 0; d < 3; d ++) b = put_f(b, wrap(h->xcm[d] + shift, L));
+            for(d = 0; d < 3; d ++) b = put_f(b, h->vfof[d]);
+            b = put_f(b, h->length * mp);
+            b = put_f(b, h->m200b); b = put_f(b, h->r200b * 1000);
+            b = put_f(b, h->mvir); b = put_f(b, h->rvir * 1000);
+            b = put_f(b, h->m200c); b = put_f(b, h->r200c * 1000);
+            b = put_f(b, h->m500c); b = put_f(b, h->r500c * 1000);
+            b = put_f(b, h->vmax); b = put_f(b, h->rvmax * 1000); b = put_f(b, h->rs * 1000);
+            b = put_f(b, h->phimin < DBL_MAX ? h->phimin * C_KMS * C_KMS : NAN);
+            b = put_q(b, h->prog); b = put_q(b, h->prog_n); b = put_q(b, h->nprog); b = put_q(b, h->flags);
+        }
+        char header[1024];
+        snprintf(header, sizeof header,
+            "# FastPM on-the-fly halos: FOF b = %g (>= %d particles), centre = shrinking sphere over members (from the FOF centre of mass to < max(%d, Nfof/100) members), phi_min = lowest particle potential in the group, "
+            "spherical overdensity around it; a = %.6f, z = %.6f, particle mass %.6g Msun/h; positions Mpc/h (pkdgrav3 frame), "
+            "velocities km/s, masses Msun/h, radii kpc/h comoving; prog = main progenitor at the previous output\n#",
+            P->ll, P->nmin, SHRINK_NMIN, aout, zout, mp);
+        size_t hl = strlen(header);
+        for(c = 0; c < ncol; c ++) hl += snprintf(header + hl, sizeof header - hl, " %s", cols[c].name);
+        snprintf(header + hl, sizeof header - hl, "\n");
+        snprintf(path, sizeof path, "%s/out_%d.fofso", P->prefix, snap);
+        write_table(path, header, cols, ncol, rows, nown, comm);
+        free(rows);
+    }
+    if(nlinks > 0 || S->have_prev) {
+        Col cols[] = { {"prog_haloID", 'q'}, {"desc_haloID", 'q'}, {"nshared", 'q'}, {"is_main_desc", 'q'} };
+        char * rows = malloc(32 * (nlinks + 1));
+        size_t a;
+        for(a = 0; a < nlinks; a ++) {
+            char * b = rows + 32 * a;
+            b = put_q(b, links[a].prev); b = put_q(b, links[a].desc); b = put_q(b, links[a].n); b = put_q(b, links[a].main);
+        }
+        char header[512];
+        snprintf(header, sizeof header,
+            "# FastPM on-the-fly merger links: particles of halo prog_haloID (previous output) in halo desc_haloID "
+            "(output %d); is_main_desc = 1 for the descendant receiving most of them\n# prog_haloID desc_haloID nshared is_main_desc\n", snap);
+        snprintf(path, sizeof path, "%s/out_%d.links", P->prefix, snap);
+        write_table(path, header, cols, 4, rows, nlinks, comm);
+        free(rows);
+    }
+    free(links);
+
+    if(P->vahc) {
+        double lgrg[64];
+        int j;
+        for(j = 0; j < P->n_rg; j ++) lgrg[j] = log10(P->rgtab[j]);
+        int ns;
+        /* .vahc */
+        Col * cols = malloc(sizeof(Col) * 64);
+        int nc = 0;
+        strcpy(cols[nc].name, "haloID"); cols[nc ++].type = 'q';
+        for(ns = 0; ns < NSTR; ns ++) for(j = 1; j <= 3; j ++) { sprintf(cols[nc].name, "lam%d_%s", j, SCALE_STR[ns]); cols[nc ++].type = 'f'; }
+        for(ns = NSTR - 2; ns < NSTR; ns ++) for(j = 1; j <= 3; j ++) { sprintf(cols[nc].name, "lamH%d_%s", j, SCALE_STR[ns]); cols[nc ++].type = 'f'; }
+        strcpy(cols[nc].name, "b1"); cols[nc ++].type = 'f';
+        size_t rs = 8 + 4 * (nc - 1);
+        char * rows = malloc(rs * (nown + 1));
+        /* .tens */
+        size_t rst = 8 + 4 * 6 * NSTR;
+        char * rowt = malloc(rst * (nown + 1));
+        /* .vpot */
+        size_t rsp = 8 + (8 + 4) * NSPH + 4 * NSTR;
+        char * rowp = malloc(rsp * (nown + 1));
+        double * lam = malloc(sizeof(double) * 3 * nS);
+        double * fp = malloc(sizeof(double) * nS);
+        for(k = 0; k < nown; k ++) {
+            OTFHalo * h = &H[k];
+            float * V = vals + (size_t) k * NF;
+            int64_t id = ((int64_t) snap << 32) | h->g;
+            char * b = put_q(rows + k * rs, id);
+            char * bt = put_q(rowt + k * rst, id);
+            char * bp = put_q(rowp + k * rsp, id);
+            double lgRG[NRSTR];
+            for(ns = 0; ns < NRSTR; ns ++)
+                lgRG[ns] = log10((ns + 1) * P->rg_norm * cbrt((h->m200b / P->m_norm) * (P->om_def / P->Om)));
+            if(allowed[k]) {
+                int sidx;
+                for(sidx = 0; sidx < nS; sidx ++) {
+                    double cc[6];
+                    for(j = 0; j < 6; j ++) cc[j] = V[sidx * 6 + j];
+                    eig3(cc, lam + 3 * sidx);
+                }
+            }
+            /* eigenvalues per scale string */
+            for(ns = 0; ns < NSTR; ns ++) for(j = 0; j < 3; j ++) {
+                double v = 0;
+                if(allowed[k]) {
+                    if(ns < NRSTR) {
+                        int sidx;
+                        for(sidx = 0; sidx < P->n_rg; sidx ++) fp[sidx] = lam[3 * sidx + j];
+                        v = interp_row(lgRG[ns], lgrg, fp, P->n_rg);
+                    } else v = lam[3 * (P->n_rg + ns - NRSTR) + j];
+                }
+                b = put_f(b, v);
+            }
+            for(ns = 0; ns < 2; ns ++) {
+                double cc[6], e[3] = {0, 0, 0};
+                if(allowed[k]) { for(j = 0; j < 6; j ++) cc[j] = V[nS * 6 + ns * 6 + j]; eig3(cc, e); }
+                for(j = 0; j < 3; j ++) b = put_f(b, e[j]);
+            }
+            b = put_f(b, b1[k]);
+            /* tensor components per scale string */
+            for(ns = 0; ns < NSTR; ns ++) for(j = 0; j < 6; j ++) {
+                double v = 0;
+                if(allowed[k]) {
+                    if(ns < NRSTR) {
+                        int sidx;
+                        for(sidx = 0; sidx < P->n_rg; sidx ++) fp[sidx] = V[sidx * 6 + j];
+                        v = interp_row(lgRG[ns], lgrg, fp, P->n_rg);
+                    } else v = V[(P->n_rg + ns - NRSTR) * 6 + j];
+                }
+                bt = put_f(bt, v);
+            }
+            /* potential */
+            for(j = 0; j < NSPH; j ++) { bp = put_q(bp, h->nsph[j]); bp = put_f(bp, h->phisph[j]); }
+            for(ns = 0; ns < NSTR; ns ++) {
+                double v = NAN;
+                if(allowed[k] && with_pot) {
+                    int sidx;
+                    for(sidx = 0; sidx < nS; sidx ++) {
+                        double num = V[nS * 6 + 12 + sidx];
+                        double den = Ntot / ((double) G * G * G) * (1.0 + V[nS * 6 + 12 + nS + sidx]);
+                        fp[sidx] = den > 0 ? num / den : NAN;
+                    }
+                    v = ns < NRSTR ? interp_row(lgRG[ns], lgrg, fp, P->n_rg) : fp[P->n_rg + ns - NRSTR];
+                }
+                bp = put_f(bp, v);
+            }
+        }
+        char header[4096];
+        size_t hl = snprintf(header, sizeof header, "# Value added halo catalog. All quantities computed on %d^3 grid\n# haloID", G);
+        for(j = 1; j < nc; j ++) hl += snprintf(header + hl, sizeof header - hl, " %s", cols[j].name);
+        snprintf(header + hl, sizeof header - hl, "\n");
+        snprintf(path, sizeof path, "%s/out_%d.vahc", P->prefix, snap);
+        write_table(path, header, cols, nc, rows, nown, comm);
+
+        nc = 0;
+        strcpy(cols[nc].name, "haloID"); cols[nc ++].type = 'q';
+        const char * cn[6] = {"11", "22", "33", "12", "13", "23"};
+        for(ns = 0; ns < NSTR; ns ++) for(j = 0; j < 6; j ++) { sprintf(cols[nc].name, "tens%s_%s", cn[j], SCALE_STR[ns]); cols[nc ++].type = 'f'; }
+        hl = snprintf(header, sizeof header, "# Value added halo catalog. All quantities computed on %d^3 grid\n# haloID", G);
+        for(j = 1; j < nc; j ++) hl += snprintf(header + hl, sizeof header - hl, " %s", cols[j].name);
+        snprintf(header + hl, sizeof header - hl, "\n");
+        snprintf(path, sizeof path, "%s/out_%d.tens", P->prefix, snap);
+        write_table(path, header, cols, nc, rowt, nown, comm);
+
+        if(with_pot) {
+            nc = 0;
+            strcpy(cols[nc].name, "haloID"); cols[nc ++].type = 'q';
+            for(j = 0; j < NSPH; j ++) {
+                sprintf(cols[nc].name, "Np_%s", SPH_STR[j]); cols[nc ++].type = 'q';
+                sprintf(cols[nc].name, "phi_%s", SPH_STR[j]); cols[nc ++].type = 'f';
+            }
+            for(ns = 0; ns < NSTR; ns ++) { sprintf(cols[nc].name, "phi_%s", SCALE_STR[ns]); cols[nc ++].type = 'f'; }
+            hl = snprintf(header, sizeof header,
+                "# Mean fastpm particle potential around halos, (km/s)^2, self term 0 (km/s)^2 removed; Np_*/phi_* within rs, "
+                "R200b, 0.5/1/1.5 Rvir (spheres), phi_<scale> Gaussian-weighted on %d^3 grid (vahc_fast.py)\n# haloID ", G);
+            for(j = 0; j < NSPH; j ++) hl += snprintf(header + hl, sizeof header - hl, "Np_%s phi_%s ", SPH_STR[j], SPH_STR[j]);
+            for(ns = 0; ns < NSTR; ns ++) hl += snprintf(header + hl, sizeof header - hl, "%sphi_%s", ns ? " " : "", SCALE_STR[ns]);
+            hl += snprintf(header + hl, sizeof header - hl, "\n# self_term_kms2 = 0 ; R200b from M200b with rho_m = Om * %.9g (Msun/h)/(Mpc/h)^3 ; nan = undefined\n", RHO_CRIT);
+            snprintf(path, sizeof path, "%s/out_%d.vpot", P->prefix, snap);
+            write_table(path, header, cols, nc, rowp, nown, comm);
+        }
+        free(rows); free(rowt); free(rowp); free(lam); free(fp); free(cols);
+    }
+    free(vals); free(b1); free(allowed); free(H); free(offs);
+    LAP(6);
+    fastpm_info("halo_otf snap %d (z = %.4f): %ld halos; time fof+ids %.2f links %.2f centre %.2f SO %.2f spheres %.2f "
+                "fields %.2f write %.2f total %.2f s\n", snap, zout, (long) ntot, tim[0], tim[1], tim[2], tim[3], tim[4],
+                tim[5], tim[6], MPI_Wtime() - t0);
+#undef LAP
+}

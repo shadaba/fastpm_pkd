@@ -27,6 +27,7 @@
 #include <omp.h>
 #endif
 #include "lua-config.h"
+#include "halo_otf.h"
 #include "param.h"
 #include "prepare.h"
 #include "pkcwrite.h"
@@ -227,6 +228,12 @@ int main(int argc, char ** argv) {
     }
     if(CONF(prr->lua, pgdc)) {
         config->ExtraAttributes |= COLUMN_PGDC;
+    }
+    if(CONF(prr->lua, halo_otf) && CONF(prr->lua, halo_otf_links)) {
+        config->ExtraAttributes |= COLUMN_HPREV;
+    }
+    if(CONF(prr->lua, halo_otf) && !CONF(prr->lua, compute_potential)) {
+        fastpm_info("halo_otf without compute_potential: halo centres are FOF centres of mass and no .vpot is written\n");
     }
 
     run_fastpm(config, prr, comm);
@@ -1476,20 +1483,34 @@ write_pkc_snapshot(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, doub
     fastpm_growth_info_init(&gi, aout, fastpm->cosmology);
     double L = par.boxsize;
     double mpart = 2.77536627e11 * par.omega_m * L * L * L / (double) par.n_total;
+
+    /* potential: pkdgrav3 code unit (box 1, H0 = sqrt(8 pi / 3)) -> (km/s)^2 is (100 L)^2 / (8 pi / 3) / a;
+     * pkdgrav3 adds the softened self term -(105/64) m / eps (code units, m = Omega_m / N^3), which readers remove */
+    double soft_kpch = CONF(prr->lua, pkc_softening_kpch) >= 0 ? CONF(prr->lua, pkc_softening_kpch) : 1000.0 * L / fastpm->config->nc / 60.0;
+    const float * pot = NULL;
+    if(CONF(prr->lua, pkc_pot_step) > 0 && 1.0 / aout - 1.0 <= CONF(prr->lua, pkc_pot_maxz) + 1e-9) {
+        if(!cdm->potential) fastpm_raise(-1, "pkc_pot_step > 0 needs compute_potential = true\n");
+        pot = cdm->potential;
+        par.pot_step_kms2 = CONF(prr->lua, pkc_pot_step);
+        par.pot_scale = 299792.458 * 299792.458;   /* snapshot potential is Phi / c^2 */
+        par.pot_to_kms2 = (100.0 * L) * (100.0 * L) / (8 * M_PI / 3) / aout;
+        par.pot_offset_kms2 = -(105.0 / 64.0) * (par.omega_m / (double) par.n_total) / (soft_kpch / 1000.0 / L) * par.pot_to_kms2;
+    }
     double zinit = 1.0 / CONF(prr->lua, time_step)[0] - 1.0;
     char info[3700];
     snprintf(info, sizeof info,
-        "{\"code\":\"FastPM %s\",\"pos_step_kpch_requested\":%.10g,\"vel_step_kms\":%.10g,\"pot_step_kms2\":0,\"name\":\"%s\","
+        "{\"code\":\"FastPM %s\",\"pos_step_kpch_requested\":%.10g,\"vel_step_kms\":%.10g,\"pot_step_kms2\":%.10g,\"name\":\"%s\","
         "\"sim\":{\"name\":\"%s\",\"set\":\"\",\"comment\":\"FastPM PM run, pkdgrav3 frame and IDs\",\"code\":\"FastPM %s\",\"code_git\":\"%s\",\"mpi_processes\":%d},"
-        "\"box\":{\"L_mpch\":%.10g,\"L_mpc\":%.10g,\"n_particles\":%lu,\"n_grid\":%lu,\"particle_mass_msunh\":%.10g,\"particle_mass_msun\":%.10g,\"softening_kpch\":0,\"softening_source\":\"particle mesh (no softening)\"},"
+        "\"box\":{\"L_mpch\":%.10g,\"L_mpc\":%.10g,\"n_particles\":%lu,\"n_grid\":%lu,\"particle_mass_msunh\":%.10g,\"particle_mass_msun\":%.10g,\"softening_kpch\":%.10g,\"softening_source\":\"%s\"},"
         "\"ic\":{\"z_initial\":%.10g,\"lpt_order\":2,\"seed\":%d,\"linear_density_redshift\":%.10g,\"input_file\":\"%s\"},"
         "\"cosmology\":{\"h\":%.10g,\"H0\":%.10g,\"Omega_m\":%.10g,\"Omega_lambda\":%.10g,\"Omega_b\":%.10g,\"Omega_rad\":0,\"Omega_DE\":0,\"Omega_K\":0,\"w0\":-1,\"wa\":0,"
         "\"sigma8\":%.10g,\"n_s\":%.10g,\"redshift\":%.10g,\"scale_factor\":%.10g,\"E_z\":%.10g,\"growth_D\":%.10g,\"growth_f\":%.10g},"
         "\"numerics\":{\"code\":\"fastpm\",\"pm_nc_factor\":%.6g,\"n_time_steps\":%d,\"force_mode\":%d,\"kernel_type\":%d,\"np_alloc_factor\":%.6g},"
         "\"steps\":{\"step\":%lu,\"output_index\":%d,\"n_outputs\":%d}}",
-        LIBFASTPM_VERSION, par.pos_step_kpch, par.vel_step_kms, prefix,
+        LIBFASTPM_VERSION, par.pos_step_kpch, par.vel_step_kms, par.pot_step_kms2, prefix,
         CONF(prr->lua, pkc_sim_name), LIBFASTPM_VERSION, LIBFASTPM_VERSION, NTask,
         L, L / par.h, (unsigned long) par.n_total, (unsigned long) (fastpm->config->nc * CONF(prr->lua, pm_nc_factor)[0]), mpart, mpart / par.h,
+        pot ? soft_kpch : 0.0, pot ? "particle mesh; potential stored with the pkdgrav3 self term of this softening added" : "particle mesh (no softening)",
         zinit, CONF(prr->lua, pkdgrav3_seed), CONF(prr->lua, linear_density_redshift),
         CONF(prr->lua, read_powerspectrum) ? CONF(prr->lua, read_powerspectrum) : "",
         par.h, 100 * par.h, par.omega_m, par.omega_l, par.omega_b, par.sigma8, par.n_s,
@@ -1502,7 +1523,7 @@ write_pkc_snapshot(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, doub
     char err[512] = "";
     FastPMPkcStats st;
     if(0 != fastpm_pkc_write(&par, ThisTask, NTask, cdm->np, (const void *) cdm->x, sizeof(cdm->x[0][0]) == sizeof(float), (const float (*)[3]) cdm->v,
-                             (const uint64_t *) cdm->id, &st, err, sizeof err)) {
+                             (const uint64_t *) cdm->id, pot, &st, err, sizeof err)) {
         fastpm_raise(-1, "pkc output %s failed: %s\n", prefix, err);
     }
     uint64_t nb = st.nbytes, nw = st.nwritten;
@@ -1532,6 +1553,71 @@ write_pkc_snapshot(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, doub
         FILE * f = fopen(path, iout == 0 ? "w" : "a");
         if(f) { fprintf(f, "%05lu\n", (unsigned long) step); fclose(f); }
     }
+}
+
+static HaloOTFState halo_otf_state = {0};
+
+static void
+run_halo_otf(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, double aout)
+{
+    /* index of this output among the sorted output scale factors, as write_pkc_snapshot (Rockstar snapshot number) */
+    int nout = CONF(prr->lua, n_aout);
+    double * as = malloc(sizeof(double) * nout);
+    memcpy(as, CONF(prr->lua, aout), sizeof(double) * nout);
+    qsort(as, nout, sizeof(double), cmp_double);
+    int iout = 0, i;
+    for(i = 1; i < nout; i ++)
+        if(fabs(as[i] - aout) < fabs(as[iout] - aout)) iout = i;
+    free(as);
+
+    HaloOTFParams P;
+    memset(&P, 0, sizeof P);
+    P.ll = CONF(prr->lua, halo_otf_ll);
+    P.nmin = CONF(prr->lua, halo_otf_nmin);
+    P.kdtree_thresh = CONF(prr->lua, fof_kdtree_thresh);
+    P.prefix = CONF(prr->lua, halo_otf);
+    P.nc = fastpm->config->nc;
+    P.boxsize = fastpm->config->boxsize;
+    P.Om = fastpm->cosmology->Omega_m;
+    P.pp_grid = CONF(prr->lua, halo_otf_pp_grid) > 0 ? CONF(prr->lua, halo_otf_pp_grid) : (P.nc < 1024 ? P.nc : 1024);
+    P.pot_maxz = CONF(prr->lua, halo_otf_pot_maxz);
+    P.vahc = CONF(prr->lua, halo_otf_vahc);
+    if(P.vahc && HAS(prr->lua, halo_otf_vahc_redshifts)) {
+        int j, hit = 0;
+        for(j = 0; j < CONF(prr->lua, n_halo_otf_vahc_redshifts); j ++)
+            if(fabs(CONF(prr->lua, halo_otf_vahc_redshifts)[j] - (1.0 / aout - 1.0)) < 1e-3) hit = 1;
+        P.vahc = hit;
+    }
+    if(P.vahc) {
+        if(!HAS(prr->lua, halo_otf_rgtab) || !HAS(prr->lua, halo_otf_k2edges) || !HAS(prr->lua, halo_otf_ktab)
+        || !HAS(prr->lua, halo_otf_isize))
+            fastpm_raise(-1, "halo_otf_vahc needs halo_otf_rgtab, _k2edges, _ktab, _isize (pkdcompare/tools/otf_tables.py)\n");
+        P.n_rg = CONF(prr->lua, n_halo_otf_rgtab);
+        P.rgtab = CONF(prr->lua, halo_otf_rgtab);
+        P.nbin = CONF(prr->lua, n_halo_otf_k2edges) - 1;
+        if(CONF(prr->lua, n_halo_otf_ktab) != P.nbin || CONF(prr->lua, n_halo_otf_isize) != P.nbin)
+            fastpm_raise(-1, "halo_otf tables: k2edges must have one entry more than ktab and isize\n");
+        P.k2edges = CONF(prr->lua, halo_otf_k2edges);
+        P.ktab = CONF(prr->lua, halo_otf_ktab);
+        P.isize = CONF(prr->lua, halo_otf_isize);
+        if(P.n_rg > 64) fastpm_raise(-1, "halo_otf_rgtab longer than 64\n");
+    }
+    P.rg_norm = CONF(prr->lua, halo_otf_rg_norm);
+    P.m_norm = CONF(prr->lua, halo_otf_m_norm);
+    P.om_def = CONF(prr->lua, halo_otf_om_def);
+    P.mmin = CONF(prr->lua, halo_otf_mmin);
+    P.kmax_b1 = CONF(prr->lua, halo_otf_kmax_b1);
+    P.tiny = CONF(prr->lua, halo_otf_tiny);
+
+    int ThisTask;
+    MPI_Comm_rank(fastpm->comm, &ThisTask);
+    if(ThisTask == 0) {
+        char * cmd = fastpm_strdup_printf("mkdir -p %s", P.prefix);
+        if(system(cmd) != 0) fastpm_raise(-1, "cannot create %s\n", P.prefix);
+        free(cmd);
+    }
+    MPI_Barrier(fastpm->comm);
+    halo_otf_run(&P, &halo_otf_state, fastpm, cdm, iout, aout);
 }
 
 static int
@@ -1684,6 +1770,11 @@ take_a_snapshot(FastPMSolver * fastpm, RunData * prr)
         fastpm_info("runpb snapshot %s written z = %6.4f a = %6.4f\n",
                 filebase, z_out, aout);
 
+    }
+
+    if(CONF(prr->lua, halo_otf)) {
+        /* last: it reorders the snapshot store (the next force step decomposes again) */
+        run_halo_otf(fastpm, cdm, prr, aout);
     }
 
     if(CONF(prr->lua, particle_fraction) < 1) {

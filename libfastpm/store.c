@@ -208,6 +208,7 @@ fastpm_store_init_details(FastPMStore * p,
     DEFINE_COLUMN(mass, COLUMN_MASS, "f4", 1);
     DEFINE_COLUMN(rand, COLUMN_RAND, "f4", 1);
     DEFINE_COLUMN(rmom, COLUMN_RMOM, "f4", 1);
+    DEFINE_COLUMN(hprev, COLUMN_HPREV, "u4", 1);
 
     #if defined(FASTPM_POS_PRECISION) && FASTPM_POS_PRECISION == 32
     COLUMN_INFO(x).to_double = to_double_f4;
@@ -222,6 +223,7 @@ fastpm_store_init_details(FastPMStore * p,
     COLUMN_INFO(acc).to_double = to_double_f4;
     COLUMN_INFO(mass).to_double = to_double_f4;
     COLUMN_INFO(rmom).to_double = to_double_f4;
+    COLUMN_INFO(potential).to_double = to_double_f4;
 
     COLUMN_INFO(rho).from_double = from_double_f4;
     COLUMN_INFO(acc).from_double = from_double_f4;

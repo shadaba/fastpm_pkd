@@ -68,6 +68,7 @@ typedef enum FastPMColumnTags {
     COLUMN_MASS = 1L << 20,
     COLUMN_RAND = 1L << 21,
     COLUMN_RMOM = 1L << 22,  /* Radial momentum m * rhat dot (a dx/dt), used in lightcone map*/
+    COLUMN_HPREV = 1L << 23, /* halo of the particle at the previous output + 1 (0: none); on-the-fly merger links */
 
 } FastPMColumnTags;
 
@@ -142,6 +143,7 @@ struct FastPMStore {
             /* other fields */
             float (* rand);   /* a random number between 0 and 1 */
             float (* rmom);   /* radial momentum, m rhat dot (a dx/dt) */
+            uint32_t * hprev; /* halo index at the previous output + 1; 0 = in no halo (halo_otf) */
         };
     };
 };

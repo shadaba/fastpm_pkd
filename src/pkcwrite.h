@@ -35,6 +35,13 @@ typedef struct {
     uint32_t block_size;      /* particles per block; pkdgrav3 default 65536 */
     int zstd_level;           /* pkdgrav3 default 3 */
     const char * info;        /* JSON text stored in the header (at most 3711 characters) */
+    /* potential (format v3 optional block): stored if pot_step_kms2 > 0 and pot != NULL. pot * pot_scale in (km/s)^2;
+     * stored as (pot * pot_scale + pot_offset_kms2) / pot_to_kms2 in the header's unit (pkdgrav3 code unit, so that readers'
+     * self-term formula -(105/64) m/eps * pot_to_kms2 gives pot_offset_kms2 back) */
+    double pot_step_kms2;
+    double pot_scale;
+    double pot_to_kms2;
+    double pot_offset_kms2;
 } FastPMPkcParams;
 
 typedef struct {
@@ -49,7 +56,7 @@ typedef struct {
  * Returns 0 on success, nonzero on error (message in errbuf). */
 int fastpm_pkc_write(const FastPMPkcParams * par, int rank, int nranks,
                      size_t np, const void * x, int x_is_float, const float (*v)[3], const uint64_t * id,
-                     FastPMPkcStats * stats, char * errbuf, size_t errlen);
+                     const float * pot, FastPMPkcStats * stats, char * errbuf, size_t errlen);
 
 #ifdef __cplusplus
 }

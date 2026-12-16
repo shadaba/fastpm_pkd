@@ -25,7 +25,7 @@ std::string file_name(const char* prefix, double percent, int rank) {
 } // namespace
 
 extern "C" int fastpm_pkc_write(const FastPMPkcParams* par, int rank, int nranks, size_t np, const void* xv, int x_is_float,
-                                const float (*v)[3], const uint64_t* id, FastPMPkcStats* stats, char* errbuf,
+                                const float (*v)[3], const uint64_t* id, const float* pot, FastPMPkcStats* stats, char* errbuf,
                                 size_t errlen) {
     using clock = std::chrono::steady_clock;
     auto t0 = clock::now();
@@ -38,6 +38,11 @@ extern "C" int fastpm_pkc_write(const FastPMPkcParams* par, int rank, int nranks
         snapcomp::choose_grid(par->boxsize * 1000.0, par->pos_step_kpch, par->n_total, h.ncell, h.sub);
         h.vel_step = par->vel_step_kms;
         h.vel_to_kms = 1.0; // FastPM velocities are already peculiar km/s
+        const bool with_pot = pot != nullptr && par->pot_step_kms2 > 0;
+        if (with_pot) {
+            h.pot_step = par->pot_step_kms2;
+            h.pot_to_kms2 = par->pot_to_kms2;
+        }
         h.box_size = par->boxsize;
         h.redshift = 1.0 / par->a - 1.0;
         h.time = par->a; // FastPM has no pkdgrav3 code time; the scale factor is stored instead
@@ -97,6 +102,7 @@ extern "C" int fastpm_pkc_write(const FastPMPkcParams* par, int rank, int nranks
                 std::vector<double> bp;
                 std::vector<float> bv;
                 std::vector<uint64_t> bi;
+                std::vector<float> bq;
                 bp.reserve(3 * B);
                 bv.reserve(3 * B);
                 bi.reserve(B);
@@ -105,14 +111,14 @@ extern "C" int fastpm_pkc_write(const FastPMPkcParams* par, int rank, int nranks
                     auto flush = [&] {
                         if (bi.empty()) return;
                         auto e0 = clock::now();
-                        const auto& blk = enc.encode(bi.size(), bp.data(), bv.data(), bi.data());
+                        const auto& blk = enc.encode(bi.size(), bp.data(), bv.data(), bi.data(), with_pot ? bq.data() : nullptr);
                         auto e1 = clock::now();
                         writers[k]->append(blk.data(), blk.size(), uint32_t(bi.size()), uint32_t(t));
                         t_enc += std::chrono::duration<double>(e1 - e0).count();
                         t_wr += std::chrono::duration<double>(clock::now() - e1).count();
                         nbytes += blk.size();
                         nwritten += bi.size();
-                        bp.clear(), bv.clear(), bi.clear();
+                        bp.clear(), bv.clear(), bi.clear(), bq.clear();
                     };
                     for (size_t i = i0; i < i1; ++i) {
                         // FastPM ID iz + N (iy + N ix) -> pkdgrav3 ID ix + N (iy + N iz)
@@ -127,6 +133,7 @@ extern "C" int fastpm_pkc_write(const FastPMPkcParams* par, int rank, int nranks
                             bv.push_back(v[i][d]);
                         }
                         bi.push_back(pid);
+                        if (with_pot) bq.push_back(float((double(pot[i]) * par->pot_scale + par->pot_offset_kms2) / par->pot_to_kms2));
                         if (bi.size() == B) flush();
                     }
                     flush();

@@ -9,7 +9,7 @@ LDFLAGS += $(foreach dir, $(DIR_PATH), -L$(dir)/lib)
 CPPFLAGS += -I../api/ -I../lua/ -I../depends/install/include
 LUA ?= ../lua/lua
 
-FASTPM_SOURCES = fastpm.c param-mpi.c param.c prepare.c lua-main.c lua-runtime.c runpb.c readgrafic.c lua-config.c stacktrace.c
+FASTPM_SOURCES = fastpm.c halo_otf.c param-mpi.c param.c prepare.c lua-main.c lua-runtime.c runpb.c readgrafic.c lua-config.c stacktrace.c
 FASTPM_LUA_SOURCES = fastpm-lua.c param.c lua-main.c lua-runtime.c lua-config.c
 
 FASTPM_FOF_SOURCES = fastpm-fof.c param-mpi.c param.c lua-main.c lua-runtime.c lua-config.c stacktrace.c

@@ -240,6 +240,27 @@ schema.declare{name='store_trim_slack', type='number', default=-1, help='If >= 0
 schema.declare{name='lean_store',       type='boolean', default=false, help='Do not store the per-particle mask and random number (5 bytes); not with write_fof, write_rfof, lc_write_usmesh or particle_fraction < 1. With a build using -DFASTPM_POS_PRECISION=32 positions are float: 44 bytes per particle slot.'}
 schema.declare{name='write_pkc',        type='string', help='Prefix of compressed snapshots in pkdgrav3 snapcomp (.pkc) format, e.g. "out/snap": files <prefix>.<step>.s<pct>.<rank>.pkc, pkdgrav3 frame and IDs; <dir>/snapnames.txt lists the steps. Needs no sort_snapshot.'}
 schema.declare{name='pkc_steps',        type='array:number', required=false, help='Step number for each output (same order as the sorted output scale factors); default: output index. Use the pkdgrav3 step numbers to reuse the pkdgrav3 file names.'}
+schema.declare{name='halo_otf',          type='string', help='Directory for on-the-fly halo catalogues at every output: out_<snap>.fofso (FOF + spherical overdensity around the potential minimum, main progenitor), out_<snap>.links (particle-ID merger links), and sahyadri value-added out_<snap>.vahc/.tens/.vpot (vahc_fast.py definitions); <snap> is the output index among the sorted output scale factors. Needs compute_potential for potential centres and .vpot.'}
+schema.declare{name='halo_otf_ll',       type='number', default=0.2, help='FOF linking length in mean particle separations.'}
+schema.declare{name='halo_otf_nmin',     type='int', default=20, help='Minimum FOF group size.'}
+schema.declare{name='halo_otf_links',    type='boolean', default=true, help='Track particles between outputs (4 bytes per particle) and write merger links.'}
+schema.declare{name='halo_otf_vahc',     type='boolean', default=true, help='Write .vahc/.tens/.vpot (needs the tables of pkdcompare/tools/otf_tables.py).'}
+schema.declare{name='halo_otf_vahc_redshifts', type='array:number', required=false, help='Value-added tables only at the outputs at these redshifts (within 1e-3); default: every output.'}
+schema.declare{name='halo_otf_pot_maxz', type='number', default=0.5, help='.vpot only at z <= this (pkdgrav3 dCompPotMaxRedshift).'}
+schema.declare{name='halo_otf_pp_grid',  type='int', default=0, help='Value-added grid (sahyadri PP_GRID).'}
+schema.declare{name='halo_otf_rgtab',    type='array:number', required=false, help='AddValue.RGtab (Mpc/h).'}
+schema.declare{name='halo_otf_rg_norm',  type='number', default=0.894}
+schema.declare{name='halo_otf_m_norm',   type='number', default=6.4173e13}
+schema.declare{name='halo_otf_om_def',   type='number', default=0.276}
+schema.declare{name='halo_otf_mmin',     type='number', default=0, help='AddValue.mmin (Msun/h): value-added quantities for M200b > mmin.'}
+schema.declare{name='halo_otf_k2edges',  type='array:number', required=false, help='PowerSpectrum.k2_compare.'}
+schema.declare{name='halo_otf_ktab',     type='array:number', required=false, help='PowerSpectrum.ktab.'}
+schema.declare{name='halo_otf_isize',    type='array:number', required=false, help='PowerSpectrum.I_SIZE.'}
+schema.declare{name='halo_otf_kmax_b1',  type='number', default=0.1, help='kmax of the b1 filter, h/Mpc (AddValue kmax).'}
+schema.declare{name='halo_otf_tiny',     type='number', default=1e-15}
+schema.declare{name='pkc_pot_step',     type='number', default=0, help='Store the potential in .pkc with this quantum, (km/s)^2 (pkdgrav3 dCompPotStep; production 100); 0: no potential. Needs compute_potential. The stored value is the PM potential plus pkdgrav3 softened self term -(105/64) m/eps for eps = pkc_softening_kpch, which readers (vahc_fast self_term) remove again.'}
+schema.declare{name='pkc_pot_maxz',     type='number', default=1e30, help='Potential only in outputs at z <= this (pkdgrav3 dCompPotMaxRedshift; production 0.5).'}
+schema.declare{name='pkc_softening_kpch', type='number', default=-1, help='Softening written to the .pkc info for the self term, kpc/h; negative: 1/60 of the mean particle spacing (Sahyadri production).'}
 schema.declare{name='pkc_subsamples',   type='array:number', default={1, 3, 5, 9, 10, 12, 15, 20, 25}, help='Subsample percents (sum 100), as pkdgrav3 lstCompSubsamples.'}
 schema.declare{name='pkc_pos_step',     type='number', default=1.95, help='Position quantum, kpc/h (pkdgrav3 dCompPosStep).'}
 schema.declare{name='pkc_vel_step',     type='number', default=2.44, help='Velocity quantum, km/s (pkdgrav3 dCompVelStep).'}
