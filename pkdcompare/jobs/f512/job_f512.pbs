@@ -7,17 +7,28 @@
 # pkdgrav3 reference ref/L50N512_s63048). Measures memory (per-particle + mesh model, np_alloc needed),
 # time, and .pkc I/O with 101 outputs. Runs on node-local disk; only what the analysis needs is copied.
 #   lean    = build with -DFASTPM_POS_PRECISION=32 + lean_store + force_realspace_gradient
-#   default = stock layout and force
+#   default = stock layout and force (both builds include the 4-mesh 2LPT)
 set -u
 W=/storage/shadab/fastpm_dev/f512
 T=/storage/shadab/fastpm_dev/tools
-BIN=/storage/shadab/fastpm_dev/bin
+BIN=/storage/shadab/fastpm_dev/bin/v2
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
 PY=/storage/shadab/pkdgrav3_io/venv/bin/python
 source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
 mkdir -p $W
 LOC=/var/tmp/shadab_fpm_${PBS_JOBID%%.*}
 mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
 echo "node $(hostname) local dir $LOC  $(df -h /var/tmp | tail -1)" | tee -a $W/job.log
+
+# ---- build both variants from the current source (2LPT with 4 meshes, no dx1/dx2 columns)
+for v in default lean; do
+  rsync -a --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+        --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/build_$v/
+  [ $v = lean ] && sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/build_$v/Makefile.local
+  ( cd $LOC/build_$v && make -j48 > build.log 2>&1 ) || { echo "build $v failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
+  mkdir -p $BIN/$v && cp $LOC/build_$v/src/fastpm $LOC/build_$v/src/fastpm-fof $LOC/build_$v/build.log $BIN/$v/
+done
+rm -rf $LOC/build_*
 
 O6="--outputs 7,18,27,46,64,100"
 COMMON="--nc 512 --box 50 --seed 63048 --pk pk_z49.txt --no-sort"

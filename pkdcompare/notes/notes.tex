@@ -382,6 +382,16 @@ full-size work arrays. Two changes bring FastPM to the same footing (branch \cod
         \code{delta_k} and a second \code{canvas} field and does three c2r per force; this one does one
         field and one c2r. The force event (power spectrum output) is emitted before the potential step;
         the CIC deconvolution it needs is applied and undone around it.
+  \item \textbf{Initial conditions without extra memory} (commit \code{739c809}, both builds). The 2LPT
+        stage allocated temporary \code{dx1}, \code{dx2} columns (24\,B per slot) and six $N^3$ meshes
+        (\code{delta_k}, \code{source}, \code{workspace} and the three second derivatives
+        $\phi_{,00},\phi_{,11},\phi_{,22}$). At $2048^3$ that is $\approx227$\,GB ($\alpha=1.1$) plus
+        $6\times34$\,GB on top of the particles, about 850\,GB in total: the IC, not the force, would set
+        the peak. Now the displacements are read into the acceleration and velocity columns (free before
+        the first force; the evolve step reads both before writing $v$), and the source is formed as
+        $AB+(A+B)C$ with only two derivative meshes held, with the final r2c in place: four $N^3$ meshes
+        (137\,GB at $2048^3$). At $64^3$ the $z=0$ positions agree with the old path to
+        $6\times10^{-7}\Mpch$ rms.
 \end{enumerate}
 Checks at $64^3$ (4 ranks $\times$ 2 threads, \code{1_4_DIFF0}): rerunning the default build gives
 rms position differences of $2\times10^{-7}\Mpch$ (summation order); single-field force vs default
@@ -407,7 +417,8 @@ lean, 2 fields & 1.1 & 416 & 550 & 648 & 966\\
 \bottomrule
 \end{tabular}
 \end{center}
-Ghosts (a layer of about 5 cells on the faces of each rank's pencil), MPI buffers and the libraries come on
+The IC stage now peaks at particles $+$ four $2048^3$ meshes $=416+137\approx553$\,GB ($\alpha=1.1$), below
+the force peak for $B\ge1.5$. Ghosts (a layer of about 5 cells on the faces of each rank's pencil), MPI buffers and the libraries come on
 top: at $2048^3$ with $B=2$ and 16--48 ranks that is of order 10--30\,GB. So $B=1.5$ fits comfortably
 and $B=2$ fits only with $\alpha\lesssim1.15$; the $512^3$ run will measure $\alpha$ and the overheads.
 
