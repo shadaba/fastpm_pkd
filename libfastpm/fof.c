@@ -27,6 +27,12 @@ struct FastPMFOFFinderPrivate {
 /* creating a kdtree struct
  * for store with np particles starting from start.
  * */
+static double
+_kd_cast_float(void * p)
+{
+    return *(float *) p;
+}
+
 struct KDTreeNodeBuffer {
     void * mem;
     void * base;
@@ -140,7 +146,8 @@ _create_kdtree (KDTree * tree, int thresh,
     tree->input.strides[0] = sizeof(stores[0]->x[0]);
     tree->input.strides[1] = sizeof(stores[0]->x[0][0]);
     tree->input.elsize = sizeof(stores[0]->x[0][0]);
-    tree->input.cast = NULL;
+    /* kdcount reads elements as double unless given a cast: float positions (FASTPM_POS_PRECISION=32) need one */
+    tree->input.cast = sizeof(stores[0]->x[0][0]) == sizeof(float) ? _kd_cast_float : NULL;
 
     tree->ind = _kdtree_buffered_malloc(pbuffer, tree->input.dims[0] * sizeof(tree->ind[0]));
     ptrdiff_t j;
