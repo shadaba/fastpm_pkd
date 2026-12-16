@@ -1794,15 +1794,20 @@ report_lpt(FastPMSolver * fastpm, FastPMLPTEvent * event, RunData * prr)
     MPI_Comm comm = fastpm->comm;
 
     fastpm_store_summary(event->p, COLUMN_DX1, comm, "s", dx1_std);
-    fastpm_store_summary(event->p, COLUMN_DX2, comm, "s", dx2_std);
 
     fastpm_info("dx1  : %g %g %g %g\n",
             dx1_std[0], dx1_std[1], dx1_std[2],
             (dx1_std[0] + dx1_std[1] + dx1_std[2]) / 3.0);
 
-    fastpm_info("dx2  : %g %g %g %g\n",
-            dx2_std[0], dx2_std[1], dx2_std[2],
-            (dx2_std[0] + dx2_std[1] + dx2_std[2]) / 3.0);
+    if((void *) event->p->dx2 == (void *) event->p->v) {
+        /* dx2 was read into the velocity column (fastpm_solver_setup_lpt) and is gone */
+        fastpm_info("dx2  : (shares the velocity column; not available after the LPT)\n");
+    } else {
+        fastpm_store_summary(event->p, COLUMN_DX2, comm, "s", dx2_std);
+        fastpm_info("dx2  : %g %g %g %g\n",
+                dx2_std[0], dx2_std[1], dx2_std[2],
+                (dx2_std[0] + dx2_std[1] + dx2_std[2]) / 3.0);
+    }
 
     return 0;
 }

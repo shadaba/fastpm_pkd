@@ -176,6 +176,16 @@ fastpm_solver_setup_lpt(FastPMSolver * fastpm,
     int temp_dx1 = 0;
     int temp_dx2 = 0;
     int temp_dv1 = 0;
+    int alias_dx = 0;
+    if(p->dx1 == NULL && p->dx2 == NULL && p->acc != NULL && p->v != NULL
+    && growth_rate_func_k_ic == NULL && delta_k_ic != NULL) {
+        /* Save 24 bytes per particle: the displacements are read into the acceleration
+         * and velocity columns, which are free before the first force; pm_2lpt_evolve
+         * then sets v from them (it handles v == dx2). */
+        p->dx1 = p->acc;
+        p->dx2 = p->v;
+        alias_dx = 1;
+    }
     if(p->dx1 == NULL) {
         p->dx1 = fastpm_memory_alloc(p->mem, "DX1", sizeof(p->dx1[0]) * p->np_upper, FASTPM_MEMORY_STACK);
         temp_dx1 = 1;
@@ -218,6 +228,10 @@ fastpm_solver_setup_lpt(FastPMSolver * fastpm,
     fastpm_emit_event(fastpm->event_handlers, FASTPM_EVENT_LPT,
                 FASTPM_EVENT_STAGE_AFTER, (FastPMEvent*) event, fastpm);
 
+    if(alias_dx) {
+        p->dx1 = NULL;
+        p->dx2 = NULL;
+    }
     if(temp_dv1) {
         fastpm_memory_free(p->mem, p->dv1);
         p->dv1 = NULL;

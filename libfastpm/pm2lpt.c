@@ -48,12 +48,10 @@ pm_2lpt_solve(PM * pm, FastPMFloat * delta_k, FastPMFuncK * growth_rate_func_k, 
     memset(source, 0, sizeof(source[0]) * pm->allocsize);
     memset(workspace, 0, sizeof(workspace[0]) * pm->allocsize);
 
-    FastPMFloat * field[3];
-
-    for(d = 0; d < 3; d++ ) {
-        field[d] = pm_alloc(pm);
-        memset(field[d], 0, sizeof(field[d][0]) * pm->allocsize);
-    }
+    /* one more work field; with source, workspace and the caller's delta_k the 2LPT
+     * needs 4 meshes (it used 6: three second derivatives held at once). */
+    FastPMFloat * field2 = pm_alloc(pm);
+    memset(field2, 0, sizeof(field2[0]) * pm->allocsize);
     FastPMFieldDescr DX1[] = { {COLUMN_DX1, 0}, {COLUMN_DX1, 1}, {COLUMN_DX1, 2}};
     FastPMFieldDescr DX2[] = { {COLUMN_DX2, 0}, {COLUMN_DX2, 1}, {COLUMN_DX2, 2}};
     FastPMFieldDescr DV1[] = { {COLUMN_DV1, 0}, {COLUMN_DV1, 1}, {COLUMN_DV1, 2}};  // this will do nothing throughout the function if !p->v1
@@ -86,21 +84,30 @@ pm_2lpt_solve(PM * pm, FastPMFloat * delta_k, FastPMFuncK * growth_rate_func_k, 
         }
     }
 
-    /* 2LPT */
-    for(d = 0; d< 3; d++) {
-        fastpm_apply_laplace_transfer(pm, delta_k, field[d], potorder);
-        fastpm_apply_diff_transfer(pm, field[d], field[d], d, difforder);
-        fastpm_apply_diff_transfer(pm, field[d], field[d], d, difforder);
-        
-        pm_c2r(pm, field[d]);
-    }
-
-    for(d = 0; d < 3; d++) {
-        int d1 = D1[d];
-        int d2 = D2[d];
+    /* 2LPT source: phi_00 phi_11 + phi_11 phi_22 + phi_22 phi_00 - phi_01^2 - phi_12^2 - phi_20^2,
+     * computed as A B + (A + B) C with A, B, C = phi_00, phi_11, phi_22 */
+    {
+        FastPMFloat * A = workspace;
+        FastPMFloat * B = field2;
+        for(d = 0; d < 2; d ++) {
+            FastPMFloat * f = (d == 0) ? A : B;
+            fastpm_apply_laplace_transfer(pm, delta_k, f, potorder);
+            fastpm_apply_diff_transfer(pm, f, f, d, difforder);
+            fastpm_apply_diff_transfer(pm, f, f, d, difforder);
+            pm_c2r(pm, f);
+        }
 #pragma omp parallel for
         for(i = 0; i < pm->IRegion.total; i ++) {
-            source[i] += field[d1][i] * field[d2][i];
+            source[i] = A[i] * B[i];
+            A[i] += B[i];
+        }
+        fastpm_apply_laplace_transfer(pm, delta_k, B, potorder);
+        fastpm_apply_diff_transfer(pm, B, B, 2, difforder);
+        fastpm_apply_diff_transfer(pm, B, B, 2, difforder);
+        pm_c2r(pm, B);
+#pragma omp parallel for
+        for(i = 0; i < pm->IRegion.total; i ++) {
+            source[i] += A[i] * B[i];
         }
     }
 
@@ -110,15 +117,14 @@ pm_2lpt_solve(PM * pm, FastPMFloat * delta_k, FastPMFuncK * growth_rate_func_k, 
         fastpm_apply_laplace_transfer(pm, delta_k, workspace, potorder);
         fastpm_apply_diff_transfer(pm, workspace, workspace, d1, difforder);
         fastpm_apply_diff_transfer(pm, workspace, workspace, d2, difforder);
-
         pm_c2r(pm, workspace);
 #pragma omp parallel for
         for(i = 0; i < pm->IRegion.total; i ++) {
             source[i] -= workspace[i] * workspace[i];
         }
-    } 
-    pm_r2c(pm, source, workspace);
-    pm_assign(pm, workspace, source);
+    }
+
+    pm_r2c_inplace(pm, source);
 
     for(d = 0; d < 3; d++) {
         /* 
@@ -153,9 +159,7 @@ pm_2lpt_solve(PM * pm, FastPMFloat * delta_k, FastPMFuncK * growth_rate_func_k, 
         }
     }
 
-    for(d = 0; d < 3; d ++) {
-        pm_free(pm, field[2-d]);
-    }
+    pm_free(pm, field2);
     pm_free(pm, workspace);
     pm_free(pm, source);
 
@@ -189,20 +193,27 @@ pm_2lpt_evolve(double aout, FastPMStore * p, FastPMCosmology * c, int zaonly)
         Dv2 = 0;
     }
 
+    /* dx2 may share storage with v (and dx1 with acc), see fastpm_solver_setup_lpt:
+     * read the displacements before writing v. */
+    const int v_is_dx2 = (p->v != NULL && (void *) p->v == (void *) p->dx2);
     int i;
 #pragma omp parallel for
     for(i=0; i<np; i++) {
         int d;
         for(d = 0; d < 3; d ++) {
-            p->x[i][d] += D1 * p->dx1[i][d] + D2 * p->dx2[i][d];
+            double dx1 = p->dx1[i][d];
+            double dx2 = p->dx2[i][d];
+            p->x[i][d] += D1 * dx1 + D2 * dx2;
 
             if(p->v) {
-                p->v[i][d] += p->dx2[i][d]*Dv2;
+                double v = v_is_dx2 ? 0 : p->v[i][d];
+                v += dx2 * Dv2;
                 if (p->dv1) {
-                    p->v[i][d] += dv1_prefac * p->dv1[i][d];
+                    v += dv1_prefac * p->dv1[i][d];
                 } else {
-                    p->v[i][d] += Dv1 * p->dx1[i][d];
+                    v += Dv1 * dx1;
                 }
+                p->v[i][d] = v;
             }
         }
     }
