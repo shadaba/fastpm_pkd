@@ -112,6 +112,44 @@ fastpm_apply_decic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to)
     }
 }
 
+void 
+fastpm_apply_cic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to) 
+{
+
+#pragma omp parallel 
+    {
+        PMKIter kiter;
+        pm_kiter_init(pm, &kiter);
+        int d;
+        int i;
+        double *kernel[3];
+        for(d = 0; d < 3; d ++) {
+            kernel[d] = malloc(sizeof(double) * pm->Nmesh[d]);
+            for(i = 0; i < pm->Nmesh[d]; i ++) {
+                double w = kiter.k[d][i] * pm->BoxSize[d] / pm->Nmesh[d];
+                double cic = sinc_unnormed(0.5 * w);
+                /* Watchout: this does divide by sinc, not sinc 2, */
+                kernel[d][i] = pow(cic, 2);
+            }
+        }
+        for(;
+            !pm_kiter_stop(&kiter);
+            pm_kiter_next(&kiter)) {
+            int dir;
+            double smth = 1.0;
+            for(dir = 0; dir < 3; dir++) 
+                smth *= kernel[dir][kiter.iabs[dir]];
+
+            /* - i k[d] */
+            to[kiter.ind + 0] = from[kiter.ind + 0] * smth;
+            to[kiter.ind + 1] = from[kiter.ind + 1] * smth;
+        }
+        for(d = 0; d < 3; d ++) {
+            free(kernel[d]);
+        }
+    }
+}
+
 void
 fastpm_apply_diff_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to, int dir, int order)
 {

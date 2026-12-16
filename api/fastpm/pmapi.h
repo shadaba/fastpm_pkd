@@ -102,6 +102,10 @@ pm_r2c(PM * pm, FastPMFloat * from, FastPMFloat * to);
 void 
 pm_c2r(PM * pm, FastPMFloat * inplace);
 
+/* r2c in place (same normalization as pm_r2c) */
+void
+pm_r2c_inplace(PM * pm, FastPMFloat * inplace);
+
 PM *
 fastpm_create_pm(int Ngrid, int NprocY, int transposed, double BoxSize, MPI_Comm comm);
 

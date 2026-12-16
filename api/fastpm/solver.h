@@ -70,6 +70,7 @@ typedef struct {
 
     int NprocY;  /* Use 0 for auto */
     int UseFFTW; /* Use 0 for PFFT 1 for FFTW */
+    int force_realspace_gradient; /* 1: one mesh field per force (potential in place, 4-point gradient in real space) */
     int pgdc;
     double pgdc_alpha0;
     double pgdc_A;

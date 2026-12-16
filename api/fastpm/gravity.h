@@ -18,6 +18,18 @@ fastpm_solver_compute_force(FastPMSolver * fastpm,
     FastPMFloat * delta_k,
     double Time);
 
+/* One mesh field: delta_k in place, real-space 4-point gradient. See gravity.c. */
+void
+fastpm_solver_compute_force_realspace(FastPMSolver * fastpm,
+    PM * pm,
+    FastPMPainter * painter,
+    FastPMSofteningType dealias,
+    FastPMKernelType kernel,
+    FastPMFloat * delta_k,
+    double Time,
+    void (*on_delta_k)(void * data, FastPMFloat * delta_k),
+    void * data);
+
 void
 gravity_apply_kernel_transfer(FastPMKernelType kernel, PM * pm, FastPMFloat * delta_k, FastPMFloat * canvas, FastPMFieldDescr field);
 

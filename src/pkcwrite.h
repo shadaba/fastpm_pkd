@@ -45,9 +45,10 @@ typedef struct {
 } FastPMPkcStats;
 
 /* Write the np local particles (FastPM frame and IDs; x in Mpc/h, v peculiar km/s) of this rank.
+ * x is double[np][3], or float[np][3] if x_is_float (FASTPM_POS_PRECISION=32 builds).
  * Returns 0 on success, nonzero on error (message in errbuf). */
 int fastpm_pkc_write(const FastPMPkcParams * par, int rank, int nranks,
-                     size_t np, const double (*x)[3], const float (*v)[3], const uint64_t * id,
+                     size_t np, const void * x, int x_is_float, const float (*v)[3], const uint64_t * id,
                      FastPMPkcStats * stats, char * errbuf, size_t errlen);
 
 #ifdef __cplusplus

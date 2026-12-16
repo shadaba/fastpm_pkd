@@ -202,6 +202,7 @@ int main(int argc, char ** argv) {
         .NprocY = prr->cli->NprocY,
         .UseFFTW = prr->cli->UseFFTW,
         .ExtraAttributes = 0,
+        .force_realspace_gradient = CONF(prr->lua, force_realspace_gradient),
         .pgdc = CONF(prr->lua, pgdc),
         .pgdc_alpha0 = CONF(prr->lua, pgdc_alpha0),
         .pgdc_A = CONF(prr->lua, pgdc_A),
@@ -1499,7 +1500,7 @@ write_pkc_snapshot(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, doub
 
     char err[512] = "";
     FastPMPkcStats st;
-    if(0 != fastpm_pkc_write(&par, ThisTask, NTask, cdm->np, (const double (*)[3]) cdm->x, (const float (*)[3]) cdm->v,
+    if(0 != fastpm_pkc_write(&par, ThisTask, NTask, cdm->np, (const void *) cdm->x, sizeof(cdm->x[0][0]) == sizeof(float), (const float (*)[3]) cdm->v,
                              (const uint64_t *) cdm->id, &st, err, sizeof err)) {
         fastpm_raise(-1, "pkc output %s failed: %s\n", prefix, err);
     }

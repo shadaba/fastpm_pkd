@@ -277,6 +277,13 @@ void pm_init(PM * pm, PMInit * init, MPI_Comm comm) {
                 | FFTW_ESTIMATE 
                 | FFTW_DESTROY_INPUT
                 );
+        pm->r2c_inplace = plan_dft_r2c_fftw(
+                3, pm->Nmesh, (void*) canvas, (void*) canvas,
+                pm->Comm2D,
+                (pm->init.transposed?FFTW_MPI_TRANSPOSED_OUT:0)
+                | FFTW_ESTIMATE
+                | FFTW_DESTROY_INPUT
+                );
     } else {
         pm->r2c = plan_dft_r2c(
                 3, pm->Nmesh, (void*) workspace, (void*) canvas, 
@@ -297,6 +304,16 @@ void pm_init(PM * pm, PMInit * init, MPI_Comm comm) {
                 | PFFT_PADDED_C2R 
                 | PFFT_ESTIMATE 
                 //| PFFT_MEASURE
+                | PFFT_TUNE
+                | PFFT_DESTROY_INPUT
+                );
+        pm->r2c_inplace = plan_dft_r2c(
+                3, pm->Nmesh, (void*) canvas, (void*) canvas,
+                pm->Comm2D,
+                PFFT_FORWARD,
+                (pm->init.transposed?PFFT_TRANSPOSED_OUT:0)
+                | PFFT_PADDED_R2C
+                | PFFT_ESTIMATE
                 | PFFT_TUNE
                 | PFFT_DESTROY_INPUT
                 );
@@ -325,9 +342,11 @@ pm_destroy(PM * pm)
     if(pm->init.use_fftw) {
         destroy_plan_fftw(pm->r2c);
         destroy_plan_fftw(pm->c2r);
+        destroy_plan_fftw(pm->r2c_inplace);
     } else {
         destroy_plan(pm->r2c);
         destroy_plan(pm->c2r);
+        destroy_plan(pm->r2c_inplace);
     }
     for(d = 0; d < 3; d++) {
         free(pm->MeshtoK[d]);
@@ -385,6 +404,19 @@ void pm_r2c(PM * pm, FastPMFloat * from, FastPMFloat * to) {
     }
 
     VALGRIND_MAKE_MEM_DEFINED(to, sizeof(to[0]) * pm->allocsize);
+}
+
+void pm_r2c_inplace(PM * pm, FastPMFloat * inplace) {
+    if(pm->init.use_fftw) {
+        execute_dft_r2c_fftw(pm->r2c_inplace, inplace, (void*)inplace);
+    } else {
+        execute_dft_r2c(pm->r2c_inplace, inplace, (void*)inplace);
+    }
+    ptrdiff_t i;
+#pragma omp parallel for
+    for(i = 0; i < pm->allocsize; i ++) {
+        inplace[i] *= 1 / pm->Norm;
+    }
 }
 
 void pm_c2r(PM * pm, FastPMFloat * inplace) {

@@ -9,6 +9,10 @@ fastpm_apply_lowpass_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to, dou
 void
 fastpm_apply_decic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to);
 
+/* inverse of fastpm_apply_decic_transfer */
+void
+fastpm_apply_cic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to);
+
 void
 fastpm_apply_diff_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to, int dir, int order);
 

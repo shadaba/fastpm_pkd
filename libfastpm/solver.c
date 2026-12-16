@@ -400,6 +400,24 @@ fastpm_find_pm(FastPMSolver * fastpm, double a)
     return &vpm->pm;
 }
 
+struct force_event_data {
+    FastPMSolver * fastpm;
+    FastPMForceEvent * event;
+    PM * pm;
+};
+
+/* single-field force: emit the force event while delta_k is still the density */
+static void
+_force_event_on_delta_k(void * data, FastPMFloat * delta_k)
+{
+    struct force_event_data * d = data;
+    CLOCK(event);
+    fastpm_apply_decic_transfer(d->pm, delta_k, delta_k);
+    fastpm_emit_event(d->fastpm->event_handlers, FASTPM_EVENT_FORCE, FASTPM_EVENT_STAGE_AFTER, (FastPMEvent*) d->event, d->fastpm);
+    fastpm_apply_cic_transfer(d->pm, delta_k, delta_k);
+    LEAVE(event);
+}
+
 static void
 fastpm_do_force(FastPMSolver * fastpm, FastPMTransition * trans)
 {
@@ -450,6 +468,19 @@ fastpm_do_force(FastPMSolver * fastpm, FastPMTransition * trans)
     LEAVE(decompose);
 
     fastpm_emit_event(fastpm->event_handlers, FASTPM_EVENT_FORCE, FASTPM_EVENT_STAGE_BEFORE, (FastPMEvent*) event, fastpm);
+
+    if(fastpm->config->force_realspace_gradient) {
+        if(p->pgdc) {
+            fastpm_raise(-1, "force_realspace_gradient cannot be used with pgdc\n");
+        }
+        struct force_event_data fed = {fastpm, event, pm};
+        ENTER(force);
+        fastpm_solver_compute_force_realspace(fastpm, pm, painter, fastpm->config->SOFTENING_TYPE, fastpm->config->KERNEL_TYPE,
+                delta_k, trans->a.f, _force_event_on_delta_k, &fed);
+        LEAVE(force);
+        pm_free(pm, delta_k);
+        return;
+    }
 
     ENTER(force);
     fastpm_solver_compute_force(fastpm, pm, painter, fastpm->config->SOFTENING_TYPE, fastpm->config->KERNEL_TYPE, delta_k, trans->a.f);

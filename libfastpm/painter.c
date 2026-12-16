@@ -354,6 +354,108 @@ fastpm_paint(FastPMPainter * painter, FastPMFloat * canvas,
     pm_ghosts_free(pgd);
 }
 
+/*
+ * Readout of the 4-point finite difference gradient of a real-space mesh field.
+ *
+ * value = sum_i w(i) g(i0 + i), with the mesh gradient
+ *   g(j) = [8 (f(j+1) - f(j-1)) - (f(j+2) - f(j-2))] / (12 h)
+ * along dir, and w the painter's interpolation weights. This equals the
+ * Fourier-space gradient i k_finite with k_finite = (8 sin w - sin 2w) / (6 h)
+ * (pmapi.c, gradorder 1) up to rounding, but needs only the potential mesh.
+ * Cells outside the local region are skipped: ghosts with support + 4 supply
+ * the rest and are reduced back to their owners.
+ */
+int
+fastpm_painter_grad4_support(FastPMPainter * painter)
+{
+    return painter->support + 4;
+}
+
+static double
+_grad4_readout(FastPMPainter * painter, FastPMFloat * canvas, double pos[3], int dir)
+{
+    PM * pm = painter->pm;
+    int ipos[3];
+    double k[3][64];
+    int s = painter->support;
+    int d;
+
+    if(painter->kernel == NULL) {
+        /* CIC: linear weights, support 2 */
+        for(d = 0; d < 3; d ++) {
+            double gpos = pos[d] * pm->InvCellSize[d];
+            double fl = floor(gpos);
+            double dx = gpos - fl;
+            ipos[d] = (int) fl - pm->IRegion.start[d];
+            k[d][0] = 1 - dx;
+            k[d][1] = dx;
+        }
+    } else {
+        _fill_k(painter, pos, ipos, k, -1);
+    }
+
+    /* fold the difference stencil into the weights along dir */
+    double c[5] = {1. / 12, -8. / 12, 0, 8. / 12, -1. / 12}; /* offsets -2 .. 2 */
+    double kd[64 + 4];
+    int sd = s + 4;
+    int i, m;
+    for(i = 0; i < sd; i ++) kd[i] = 0;
+    for(i = 0; i < s; i ++) {
+        for(m = -2; m <= 2; m ++) {
+            kd[i + m + 2] += k[dir][i] * c[m + 2];
+        }
+    }
+    for(i = 0; i < sd; i ++) kd[i] *= pm->InvCellSize[dir];
+
+    int size[3] = {s, s, s};
+    int start[3] = {ipos[0], ipos[1], ipos[2]};
+    size[dir] = sd;
+    start[dir] -= 2;
+
+    double value = 0;
+    int r[3];
+    for(r[0] = 0; r[0] < size[0]; r[0] ++) {
+        double w0 = (dir == 0) ? kd[r[0]] : k[0][r[0]];
+        int t0 = start[0] + r[0];
+        while(t0 >= pm->Nmesh[0]) t0 -= pm->Nmesh[0];
+        while(t0 < 0) t0 += pm->Nmesh[0];
+        if(t0 >= pm->IRegion.size[0]) continue;
+        for(r[1] = 0; r[1] < size[1]; r[1] ++) {
+            double w1 = (dir == 1) ? kd[r[1]] : k[1][r[1]];
+            int t1 = start[1] + r[1];
+            while(t1 >= pm->Nmesh[1]) t1 -= pm->Nmesh[1];
+            while(t1 < 0) t1 += pm->Nmesh[1];
+            if(t1 >= pm->IRegion.size[1]) continue;
+            ptrdiff_t ind01 = pm->IRegion.strides[0] * t0 + pm->IRegion.strides[1] * t1;
+            for(r[2] = 0; r[2] < size[2]; r[2] ++) {
+                double w2 = (dir == 2) ? kd[r[2]] : k[2][r[2]];
+                int t2 = start[2] + r[2];
+                while(t2 >= pm->Nmesh[2]) t2 -= pm->Nmesh[2];
+                while(t2 < 0) t2 += pm->Nmesh[2];
+                if(t2 >= pm->IRegion.size[2]) continue;
+                value += w0 * w1 * w2 * canvas[ind01 + pm->IRegion.strides[2] * t2];
+            }
+        }
+    }
+    return value;
+}
+
+void
+fastpm_readout_local_grad4(FastPMPainter * painter, FastPMFloat * canvas,
+    FastPMStore * p, size_t size, FastPMFieldDescr field, int dir)
+{
+    ptrdiff_t i;
+    int ci = fastpm_store_find_column_id(p, field.attribute);
+
+#pragma omp parallel for
+    for (i = 0; i < size; i ++) {
+        double pos[3];
+        fastpm_store_get_position(p, i, pos);
+        double weight = _grad4_readout(painter, canvas, pos, dir);
+        p->_column_info[ci].from_double(p, i, ci, field.memb, weight);
+    }
+}
+
 void
 fastpm_readout_local(FastPMPainter * painter, FastPMFloat * canvas,
     FastPMStore * p, size_t size,

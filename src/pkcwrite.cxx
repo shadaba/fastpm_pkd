@@ -24,7 +24,7 @@ std::string file_name(const char* prefix, double percent, int rank) {
 }
 } // namespace
 
-extern "C" int fastpm_pkc_write(const FastPMPkcParams* par, int rank, int nranks, size_t np, const double (*x)[3],
+extern "C" int fastpm_pkc_write(const FastPMPkcParams* par, int rank, int nranks, size_t np, const void* xv, int x_is_float,
                                 const float (*v)[3], const uint64_t* id, FastPMPkcStats* stats, char* errbuf,
                                 size_t errlen) {
     using clock = std::chrono::steady_clock;
@@ -121,7 +121,8 @@ extern "C" int fastpm_pkc_write(const FastPMPkcParams* par, int rank, int nranks
                         const uint64_t pid = ix + N * (iy + N * iz);
                         if (table(pid) != k) continue;
                         for (int d = 0; d < 3; ++d) {
-                            double u = x[i][d] / L + shift - 0.5; // pkdgrav3 box units
+                            double xd = x_is_float ? (double) ((const float (*)[3]) xv)[i][d] : ((const double (*)[3]) xv)[i][d];
+                            double u = xd / L + shift - 0.5; // pkdgrav3 box units
                             bp.push_back(u - std::floor(u + 0.5)); // periodic wrap into [-0.5, 0.5)
                             bv.push_back(v[i][d]);
                         }

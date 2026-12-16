@@ -47,6 +47,7 @@ struct PM {
     int ThisTask;
 
     void * r2c;   /* Forward r2c plan */
+    void * r2c_inplace;   /* Forward r2c plan, in place (padded real layout) */
     void * c2r;   /* Bacward c2r plan */
 
     int Nproc[2];

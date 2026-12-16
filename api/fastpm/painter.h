@@ -27,6 +27,13 @@ fastpm_paint_local(FastPMPainter * painter, FastPMFloat * canvas,
         FastPMStore * p, size_t size, FastPMFieldDescr field);
 
 void
+fastpm_readout_local_grad4(FastPMPainter * painter, FastPMFloat * canvas,
+    FastPMStore * p, size_t size, FastPMFieldDescr field, int dir);
+
+/* Ghost support needed by fastpm_readout_local_grad4 (painting support + 4). */
+int fastpm_painter_grad4_support(FastPMPainter * painter);
+
+void
 fastpm_readout_local(FastPMPainter * painter, FastPMFloat * canvas,
         FastPMStore * p, size_t size, FastPMFieldDescr field);
 

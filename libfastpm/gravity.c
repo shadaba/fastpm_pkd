@@ -348,7 +348,11 @@ _fastpm_solver_compute_delta_k(FastPMSolver * fastpm, PM * pm, FastPMPainter * p
     CLOCK(r2c);
 
     pm_check_values(pm, canvas, "After painting");
-    pm_r2c(pm, canvas, delta_k);
+    if(canvas == delta_k) {
+        pm_r2c_inplace(pm, delta_k);
+    } else {
+        pm_r2c(pm, canvas, delta_k);
+    }
     pm_check_values(pm, delta_k, "After r2c");
 
     LEAVE(r2c);
@@ -526,4 +530,93 @@ fastpm_solver_compute_force(FastPMSolver * fastpm,
     _fastpm_solver_destroy_ghosts(fastpm, pgd);
 
     pm_free(pm, canvas);
+}
+
+/*
+ * Force with one mesh field (force_realspace_gradient).
+ *
+ * delta_k is painted and transformed in place; on_delta_k (if given) sees the
+ * softened density in Fourier space and must leave it unchanged. Then the
+ * potential is formed in place, transformed to real space once, and the
+ * accelerations are read out with the 4-point difference gradient
+ * (fastpm_readout_local_grad4). This replaces the extra canvas field and the
+ * three c2r of the default path. Only kernels with gradorder 1 and no
+ * deconvolution (1_4, 1_4_DIFF0) are supported; on return delta_k holds the
+ * real-space potential.
+ */
+void
+fastpm_solver_compute_force_realspace(FastPMSolver * fastpm,
+    PM * pm,
+    FastPMPainter * painter,
+    FastPMSofteningType dealias,
+    FastPMKernelType kernel,
+    FastPMFloat * delta_k,
+    double Time,
+    void (*on_delta_k)(void * data, FastPMFloat * delta_k),
+    void * data)
+{
+    int potorder, gradorder, difforder, deconvolveorder;
+    fastpm_kernel_type_get_orders(kernel, &potorder, &gradorder, &difforder, &deconvolveorder);
+    if(gradorder != 1 || deconvolveorder != 0) {
+        fastpm_raise(-1, "force_realspace_gradient needs a kernel with the 4-point gradient and no deconvolution (1_4 or 1_4_DIFF0)\n");
+    }
+    if(fastpm->cosmology->ncdm_linearresponse) {
+        fastpm_raise(-1, "force_realspace_gradient does not support ncdm linear response\n");
+    }
+
+    PMGhostData * pgd[FASTPM_SOLVER_NSPECIES];
+
+    _fastpm_solver_create_ghosts(fastpm, pm, fastpm_painter_grad4_support(painter), pgd);
+
+    _fastpm_solver_compute_delta_k(fastpm, pm, painter, pgd, delta_k, delta_k);
+
+    CLOCK(dealias);
+    apply_softening_transfer(dealias, pm, delta_k, delta_k);
+    LEAVE(dealias);
+
+    if(on_delta_k) on_delta_k(data, delta_k);
+
+    CLOCK(transfer);
+    CLOCK(c2r);
+    CLOCK(readout);
+    CLOCK(reduce);
+
+    ENTER(transfer);
+    apply_pot_transfer(pm, delta_k, delta_k, potorder);
+    LEAVE(transfer);
+
+    ENTER(c2r);
+    pm_c2r(pm, delta_k);
+    LEAVE(c2r);
+
+    ENTER(readout);
+    int si, d;
+    for(si = 0; si < FASTPM_SOLVER_NSPECIES; si ++) {
+        FastPMStore * p = fastpm_solver_get_species(fastpm, si);
+        if(!p) continue;
+        for(d = 0; d < 3; d ++) {
+            FastPMFieldDescr acc = {COLUMN_ACC, d};
+            fastpm_readout_local_grad4(painter, delta_k, p, p->np, acc, d);
+            fastpm_readout_local_grad4(painter, delta_k, pgd[si]->p, pgd[si]->p->np, acc, d);
+        }
+        if(p->potential != NULL) {
+            FastPMFieldDescr pot = {COLUMN_POTENTIAL, 0};
+            fastpm_readout_local(painter, delta_k, p, p->np, pot);
+            fastpm_readout_local(painter, delta_k, pgd[si]->p, pgd[si]->p->np, pot);
+        }
+    }
+    LEAVE(readout);
+
+    ENTER(reduce);
+    for(si = 0; si < FASTPM_SOLVER_NSPECIES; si ++) {
+        FastPMStore * p = fastpm_solver_get_species(fastpm, si);
+        if(!p) continue;
+        pm_ghosts_reduce(pgd[si], COLUMN_ACC, FastPMReduceAddFloat, NULL);
+        if(p->potential != NULL) {
+            pm_ghosts_reduce(pgd[si], COLUMN_POTENTIAL, FastPMReduceAddFloat, NULL);
+        }
+    }
+    LEAVE(reduce);
+
+    _fastpm_solver_destroy_ghosts(fastpm, pgd);
 }
