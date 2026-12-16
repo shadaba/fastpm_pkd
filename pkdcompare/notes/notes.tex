@@ -1,0 +1,282 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,columns=fullflexible}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\Mpch}{\,h^{-1}\mathrm{Mpc}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{FastPM versus pkdgrav3 for the Sahyadri L200N2048 runs\\[4pt]
+\large Working notes: matched initial conditions, accuracy, cost and memory}
+\author{FastPM development log (branch \code{pkdgrav3-ic} of \code{shadaba/fastpm_pkd})}
+\date{Started 2026-12-16; this version \today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+%======================================================================
+\section{Goal and constraints}
+%======================================================================
+The aim is to decide whether a FastPM particle-mesh run can replace or complement the
+Sahyadri pkdgrav3 production runs ($L=200\Mpch$, $N=2048^3$, 101 outputs). FastPM runs start
+from \emph{the same initial conditions} as pkdgrav3, and are compared on the matter power
+spectrum, the cross-correlation coefficient with pkdgrav3, the halo mass function, and halo
+auto and cross power spectra per mass bin.
+
+Targets and rules agreed with the user:
+\begin{itemize}
+  \item Speed: FastPM must be at least $10\times$ cheaper than pkdgrav3 in core-hours,
+        preferably $100\times$ (Section~\ref{sec:target}).
+  \item Memory: predict whether $2048^3$ fits one pawna node (192 cores, 768\,GB). The
+        $2048^3$ run itself is never run in these tests.
+  \item No simulation above $512^3$ without explicit approval; at most $64^3$ on the laptop.
+  \item pkdgrav3 runs always use the production build on pawna; pkdgrav3 is not modified.
+        FastPM adapts to pkdgrav3.
+  \item pawna's \code{/storage} is NFS and slow: runs write to node-local disk
+        (\code{/var/tmp}) and copy to \code{/storage} afterwards, outside the timed part.
+\end{itemize}
+
+%======================================================================
+\section{The production configuration}\label{sec:prod}
+%======================================================================
+Source: \code{Sahyadri_L200N2048/default2048/r<R>/p.par} on pawna (copy of r3 in
+\code{pkdcompare/config/L200N2048/p.par.r3}).
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Box, particles & $L=200\Mpch$, $N=2048^3$, mean spacing $0.0977\Mpch$\\
+Initial conditions & 2LPT at $z=49$, \code{iSeed} per realisation\\
+Cosmology & $\Omega_m=0.3137721$, $\Omega_\Lambda=0.6862279$, $h=0.6736$, $n_s=0.9649$, flat, no radiation\\
+Normalisation & $\sigma_8=0.83048239$ (rescaled by pkdgrav3's own $D(49)/D(0)$)\\
+Transfer & \code{transfer_pkdgrav3.dat} $=\sqrt{P(k)/k^{n_s}}$ of CLASS $P(k,z{=}49)$\\
+Softening & $1/60$ of mean spacing\\
+Gravity & \code{dEta}=0.3, \code{bEpsAccStep}, Ewald, \code{bNewKDK}\\
+Steps, outputs & 2126 steps; 101 outputs (\code{outputs_a.txt}), \code{.pkc} format\\
+Seeds & r3 63048, r4 114160, r5 200936, r8 605493, r9 284645, r10 32302, r12 772917\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Cost of pkdgrav3 and the speed target}\label{sec:target}
+r3 ran on one node (192 cores) with $\approx746$\,GB peak PSS, in two jobs of about 40\,h each:
+$\approx 80\,\mathrm{h}\times192 \approx 15\,000$ core-hours.
+Hence
+\begin{itemize}
+  \item $10\times$: $\le 1\,500$ core-h, i.e.\ $\lesssim 8$\,h wall on one node;
+  \item $100\times$: $\le 150$ core-h, i.e.\ $\lesssim 0.8$\,h wall on one node.
+\end{itemize}
+At $100\times$, writing 101 snapshots of $2048^3$ particles may dominate; I/O is therefore
+measured separately.
+
+%======================================================================
+\section{Software and builds}
+%======================================================================
+\subsection{FastPM}
+Fork \code{shadaba/fastpm_pkd}, branch \code{pkdgrav3-ic}. Build options in
+\code{Makefile.local} (not committed, machine specific):
+\begin{lstlisting}
+# macOS (Homebrew gcc-16 + GSL); build with  OMPI_CC=gcc-16 make -j8
+CC = mpicc
+OPENMP = -fopenmp
+CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -I/opt/homebrew/opt/gsl/include
+OPTIMIZE = -O2 -g
+GSL_LIBS = -L/opt/homebrew/opt/gsl/lib -lgsl -lgslcblas
+PFFT_CFLAGS = -O2 -Wno-incompatible-pointer-types -std=gnu17
+CFLAGS = -std=gnu17 -Wno-incompatible-pointer-types
+
+# pawna (module openmpi-5.0.1; see env_pawna.sh)
+CC = mpicc
+OPENMP = -fopenmp
+CPPFLAGS = -DFASTPM_FFT_PRECISION=32
+OPTIMIZE = -O3 -march=native -g
+GSL_LIBS = -lgsl -lgslcblas
+\end{lstlisting}
+Pitfalls met: Apple clang lacks OpenMP (use gcc via \code{OMPI_CC}); GCC~16 rejects
+pfft's incompatible pointer types (\code{-std=gnu17 -Wno-incompatible-pointer-types});
+\code{CPPFLAGS} in \code{Makefile.local} overrides rather than appends; \code{make} on NFS
+takes $\sim15$ min. On pawna, \code{qsub} and \code{module} need a login shell
+(\code{bash -lc}), and PBS needs \code{mpiprocs} in \code{select} for MPI slots.
+
+\subsection{pkdgrav3}
+Production binary \code{/storage/shadab/pkdgrav3_io/build/pkdgrav3} (commit
+\code{a99f6142}, Release), environment
+\code{pkdgrav3_io/pkdgrav3/bench/phase0/env_pawna.sh}, launched as
+\code{mpirun --bind-to none -np 1 -x PYTHONPATH pkdgrav3 -sz <threads> p.par}.
+
+%======================================================================
+\section{Matching the initial conditions}\label{sec:ic}
+%======================================================================
+\subsection{How pkdgrav3 makes its white noise}
+From \code{ic/whitenoise.cxx}, \code{ic/RngStream.c}, \code{ic/ic.cxx}:
+\begin{enumerate}
+  \item The generator is L'Ecuyer's MRG32k3a (\code{RngStream}). The package seed is set to
+        \code{iSeed} six times; one stream \code{"IC"} is created.
+  \item Fourier space is half-complex along $x$. For each pencil $(k_y,k_z)$ with indices
+        $(j,k)$ the stream is reset to its start and advanced by
+        $2^{40} j + 2^{20} k$ substreams.
+  \item Along the pencil, complex values are drawn as Marsaglia polar pairs computed in
+        \emph{single precision}: $w = \sqrt{-\ln w / w}$ in \code{float}.
+  \item The Nyquist and conjugate-symmetry planes follow \code{pencilNoise}; the $k=0$ mode is zero.
+\end{enumerate}
+Two facts were not obvious and were found by comparing against the binary:
+\begin{itemize}
+  \item \textbf{Plain precision.} \code{whitenoise.cxx} calls \code{RngStream_IncreasedPrecis}
+        only when \code{USE_SINGLE} is undefined, but \code{mdl2/mdl_config.h.in} always defines
+        it. Production noise is therefore plain precision.
+  \item \textbf{Sign.} pkdgrav3 builds $\Phi_1 = n_k\,A(k)/(-k^2)$ with
+        $\nabla^2\Phi_1 = -\delta$, so $\delta_k = -n_k A(k)$.
+\end{itemize}
+
+\subsection{Implementation in FastPM}
+\begin{itemize}
+  \item \code{libfastpm/pkd_rngstream.c,h}: copy of pkdgrav3's \code{RngStream}.
+  \item \code{libfastpm/pkdgrav3_noise.c}: \code{fastpm_ic_fill_pkdgrav3(pm, delta_k, seed, fixed, phase)}.
+        It loops over the local $(j,k)$ pencils of FastPM's own decomposition, regenerates each
+        pencil exactly as pkdgrav3 does, and writes $\delta_k=-n$ for $i\le N/2$; for $i>N/2$ it
+        uses the conjugate of pencil $((N-j)\bmod N,(N-k)\bmod N)$. Each OpenMP thread owns a stream.
+        Increased precision is available behind \code{-DPKDGRAV3_INCREASED_PRECISION}.
+  \item \code{src/lua-runtime-fastpm.lua}: new options \code{pkdgrav3_seed} (int, 0 = off),
+        \code{pkdgrav3_fixed}, \code{pkdgrav3_phase}. Setting the seed makes
+        \code{read_powerspectrum} required and \code{random_seed} optional.
+  \item \code{src/fastpm.c}: \code{prepare_deltak} calls the new fill before the default noise.
+\end{itemize}
+A matched FastPM run uses
+\begin{lstlisting}
+pkdgrav3_seed = 63048                 -- iSeed of the pkdgrav3 run
+read_powerspectrum = "pk_z49.txt"     -- k, P(k) columns of class_pk_z49.dat
+linear_density_redshift = 49
+T_cmb = 0                             -- pkdgrav3 has no radiation
+kernel_type = "1_4_DIFF0"             -- exact ik in the 2LPT ICs, as pkdgrav3
+Omega_m = 0.3137721
+h = 0.6736
+\end{lstlisting}
+\code{kernel_type="1_4_DIFF0"} changes only the derivative used for the IC displacement
+(exact $ik$ instead of finite differences); the force kernel is the default \code{1_4}.
+
+\subsection{Frames and units}
+\begin{itemize}
+  \item Positions: $x_\mathrm{pkd} = x_\mathrm{FastPM} + \tfrac12 L/N$ (pkdgrav3 lattice at
+        $(i+\tfrac12)/N$).
+  \item IDs: pkdgrav3 $i_x + N(i_y + N i_z)$; FastPM $i_z + N(i_y + N i_x)$.
+  \item Velocities: FastPM (peculiar, $\mathrm{km\,s^{-1}}$-like internal) over pkdgrav3 tipsy
+        units $= 2L/\sqrt{8\pi/3}$; measured 8.6358 at $L=12.5$.
+\end{itemize}
+\code{pkdcompare/tools/pkc_to_bigfile.py} converts a pkdgrav3 \code{.pkc} snapshot to a FastPM
+bigfile in FastPM's frame so that the same tools run on both.
+
+\subsection{Validation}
+Test at $128^3$, $L=12.5\Mpch$ (production spacing is irrelevant here), pkdgrav3 writing its
+ICs with \code{bWriteIC} (\code{pkdcompare/jobs/ictest}), compared with
+\code{tools/compare_ic.py}:
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Stage & disp.\ correlation & slope & rms residual\\
+\midrule
+First port & $-0.26$ to $-0.14$ & -- & -- \\
++ plain precision, $\delta=-n$ & 0.9998 & 0.999 & 1.9\% (high-$k$ deficit)\\
++ \code{kernel_type = 1_4_DIFF0} & 0.999996 & 0.9998 & 0.34\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+Final state: the power of the displacement difference is $\sim10^{-7}$ of the signal up to the
+axis Nyquist frequency; only corner modes beyond it differ (3.5--8\%). Velocities agree to the
+unit factor with 0.34\% residual. pkdgrav3 ICs are bit-identical for 1, 4 and 16 threads; the
+FastPM noise is bit-identical for 1, 2 and 8 MPI ranks and any thread count.
+
+%======================================================================
+\section{Accuracy sweep at production spacing}\label{sec:sweep}
+%======================================================================
+\subsection{Reference}
+pkdgrav3, production r3 parameter file with only the size changed: $256^3$ in
+$L=25\Mpch$ (same spacing, same softening in units of the spacing, same \code{iSeed}=63048,
+same 101 outputs and step count). Job \code{pkdcompare/jobs/ref/L25N256_s63048}; 32 cores.
+\todo{wall time and memory of the reference}
+
+\subsection{FastPM runs}
+Grid of time steps $S\in\{10,20,40,80\}$ (linear in $a$ from $z=49$) and force mesh factor
+$B\in\{1,2,3\}$; \code{np_alloc_factor}=2.0; 4 MPI ranks $\times$ 8 OpenMP threads on node4;
+outputs at indices 7, 18, 27, 46, 64, 100 of \code{outputs_a.txt}
+($z\approx 6.07, 3.11, 2.06, 1.0, 0.5, 0$).
+
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+Run & steps & $B$ & wall [s] & peak PSS [GB]\\
+\midrule
+lin\_s10\_B1 & 10 & 1 & 50.2 & 4.40\\
+lin\_s20\_B1 & 20 & 1 & 62.9 & 4.44\\
+lin\_s40\_B1 & 40 & 1 & 92.1 & 4.43\\
+lin\_s80\_B1 & 80 & 1 & 140.2 & 4.41\\
+lin\_s10\_B2 & 10 & 2 & 73.5 & 4.40\\
+lin\_s20\_B2 & 20 & 2 & 110.9 & 4.39\\
+lin\_s40\_B2 & 40 & 2 & 182.4 & 4.40\\
+lin\_s80\_B2 & 80 & 2 & 323.5 & 4.38\\
+lin\_s10\_B3 & 10 & 3 & 139.5 & 6.11\\
+lin\_s20\_B3 & 20 & 3 & 229.6 & 6.23\\
+lin\_s40\_B3 & 40 & 3 & 419.1 & 6.25\\
+lin\_s80\_B3 & 80 & 3 & 789.0 & 6.44\\
+\bottomrule
+\end{tabular}
+\end{center}
+Wall time includes 6 snapshot writes to local disk. Memory is sampled every second (PSS over all
+ranks, \code{tools/memmon.sh}).
+
+\paragraph{Where the memory peak is.} For $B\le2$ the job peak (4.4\,GB) occurs during the
+snapshot sort, not in the force calculation: FastPM's own per-rank peak in the PM steps is
+$\approx 0.79$--$0.90$\,GB ($\approx 3.6$\,GB for 4 ranks). The global sort by ID
+(\code{sort_snapshot = true}, the default) both dominates snapshot time (3.3\,s of a
+$\sim$4.7\,s step+output budget) and sets the memory peak. \code{sort_snapshot = false} removes both.
+
+\subsection{Analysis}
+\code{jobs/sweep256/job_ana.pbs}: the pkdgrav3 \code{.pkc} snapshot is converted to bigfile; the
+same \code{fastpm-fof} (linking length 0.2) is run on both codes; \code{tools/compare_snap.py}
+computes CIC $P(k)$ (window deconvolved) on $256^3$, the ratio $P_\mathrm{FastPM}/P_\mathrm{pkd}$,
+$r(k) = P_{fp}/\sqrt{P_{ff}P_{pp}}$, and halo counts in log bins of particle number.
+\todo{results}
+
+%======================================================================
+\section{Memory model and the $2048^3$ prediction}\label{sec:mem}
+%======================================================================
+\todo{per-particle bytes, mesh bytes per $B$, np\_alloc headroom, FOF; prediction}
+
+%======================================================================
+\section{Scaling tests}\label{sec:scaling}
+%======================================================================
+\todo{after the best setting is chosen}
+
+%======================================================================
+\section{Output formats and run-manager integration}\label{sec:format}
+%======================================================================
+\todo{.pkc alignment; halo catalogue format of sahyadri run-manager; plan}
+
+%======================================================================
+\section{Operational notes}
+%======================================================================
+\begin{itemize}
+  \item Load imbalance: with 32 MPI ranks at $256^3/25\Mpch$ one rank needed $3.2\times$ the
+        mean particle count, so \code{np_alloc_factor}=3 overflowed. Hybrid MPI+OpenMP
+        (4 ranks $\times$ 8 threads, \code{np_alloc_factor}=2) works. \code{fastpm-fof} runs on
+        1 rank $\times$ 16 threads for the same reason.
+  \item Job scripts are written locally and copied with \code{scp}; heredocs inside
+        \code{bash -lc} break escaping.
+  \item Killed jobs leave \code{/var/tmp/shadab_fpm_<jobid>} on the node: clean them.
+\end{itemize}
+
+%======================================================================
+\section{Log}
+%======================================================================
+\begin{description}
+  \item[2026-12-16] Plan reviewed; FastPM built on macOS and pawna; production L200N2048
+    configuration located; pkdgrav3 white noise ported and validated at $128^3$; branch
+    \code{pkdgrav3-ic} pushed; pkdgrav3 reference $256^3/25\Mpch$ and FastPM sweep
+    ($S\times B$ = 12 runs) run on pawna.
+\end{description}
+
+\end{document}

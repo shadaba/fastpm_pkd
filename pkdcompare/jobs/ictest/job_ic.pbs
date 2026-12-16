@@ -1,0 +1,15 @@
+#!/bin/bash -l
+#PBS -N ic_cmp
+#PBS -l select=1:ncpus=16:mpiprocs=16:mem=32gb
+#PBS -l walltime=00:30:00
+#PBS -j oe
+cd /storage/shadab/fastpm_dev/ictest
+source /storage/shadab/pkdgrav3_io/pkdgrav3/bench/phase0/env_pawna.sh
+mpirun --bind-to none -np 1 -x PYTHONPATH /storage/shadab/pkdgrav3_io/build/pkdgrav3 -sz 16 p_ic.par > pkd.log 2>&1
+echo "pkdgrav3 exit $?"
+ls -la pkd_ic*
+mkdir -p fpm
+export OMP_NUM_THREADS=1
+mpirun --bind-to none -np 16 /storage/shadab/fastpm_dev/fastpm_pkd/src/fastpm fpm_ic.lua > fpm.log 2>&1
+echo "fastpm exit $?"
+ls fpm

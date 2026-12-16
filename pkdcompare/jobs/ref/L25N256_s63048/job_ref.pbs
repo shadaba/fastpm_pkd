@@ -1,0 +1,12 @@
+#!/bin/bash -l
+#PBS -N ref256
+#PBS -l select=1:ncpus=32:mpiprocs=1:mem=32gb
+#PBS -l walltime=24:00:00
+#PBS -j oe
+# pkdgrav3 reference for the FastPM accuracy tests (production build and settings, 256^3 / 25 Mpc/h, 101 outputs)
+cd /storage/shadab/fastpm_dev/ref/L25N256_s63048
+source /storage/shadab/pkdgrav3_io/pkdgrav3/bench/phase0/env_pawna.sh
+echo "node $(hostname)  start $(date)"
+/usr/bin/time -v mpirun --bind-to none -np 1 -x PYTHONPATH /storage/shadab/pkdgrav3_io/build/pkdgrav3 -sz 32 p.par > run.log 2> time.log
+echo "exit $?  end $(date)"
+ls compressed | wc -l

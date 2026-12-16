@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Write a FastPM parameter file that matches a Sahyadri pkdgrav3 run.
+
+Same ICs as pkdgrav3 (pkdgrav3_seed = iSeed, CLASS P(k) at z = 49, flat matter + Lambda,
+no radiation), outputs at the Sahyadri output scale factors (all 101, or a subset).
+
+Time stepping (FastPM steps are independent of the output times):
+  --steps N --scheme lin     N steps linear in a from a_start to 1
+  --scheme loglin            --nlog steps uniform in log a from a_start to --a-switch, then linear to 1
+                             (total N)
+Example:
+  make_fastpm_lua.py --nc 256 --box 25 --seed 63048 --steps 40 --B 2 --outdir out \
+      --outputs 18,27,46,64,100 > run.lua
+"""
+import argparse
+import numpy as np
+
+PROD = '/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048'
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--nc', type=int, required=True)
+    ap.add_argument('--box', type=float, required=True, help='Mpc/h')
+    ap.add_argument('--seed', type=int, required=True, help='pkdgrav3 iSeed')
+    ap.add_argument('--zstart', type=float, default=49.0)
+    ap.add_argument('--steps', type=int, default=40)
+    ap.add_argument('--scheme', choices=['lin', 'loglin'], default='lin')
+    ap.add_argument('--nlog', type=int, default=0)
+    ap.add_argument('--a-switch', type=float, default=0.1)
+    ap.add_argument('--B', type=float, default=2.0, help='pm_nc_factor')
+    ap.add_argument('--np-alloc', type=float, default=1.5)
+    ap.add_argument('--kernel', default='1_4_DIFF0')
+    ap.add_argument('--force-mode', default='fastpm')
+    ap.add_argument('--outputs', default='all', help="'all' or comma separated indices into outputs_a.txt")
+    ap.add_argument('--outputs-file', default=PROD + '/outputs_a.txt')
+    ap.add_argument('--pk', default='pk_z49.txt', help='two-column k P(k) at zstart (from class_pk_z49.dat)')
+    ap.add_argument('--outdir', default='out')
+    ap.add_argument('--fof', action='store_true', help='also write FastPM FOF catalogues')
+    ap.add_argument('--no-snapshot', action='store_true')
+    ap.add_argument('--no-sort', action='store_true',
+                    help='sort_snapshot = false: skip the global sort by ID before each snapshot')
+    ap.add_argument('--painter', default=None, help='painter_type (default cic)')
+    a = ap.parse_args()
+
+    aout = np.loadtxt(a.outputs_file)
+    if a.outputs != 'all':
+        aout = aout[[int(i) for i in a.outputs.split(',')]]
+    zout = 1 / aout - 1
+    a0 = 1 / (1 + a.zstart)
+    if a.scheme == 'lin':
+        ts = np.linspace(a0, 1, a.steps + 1)
+    else:
+        nlog = a.nlog
+        t1 = np.exp(np.linspace(np.log(a0), np.log(a.a_switch), nlog + 1))
+        t2 = np.linspace(a.a_switch, 1, a.steps - nlog + 1)[1:]
+        ts = np.concatenate([t1, t2])
+    ts[-1] = 1.0
+
+    L = []
+    L.append('-- FastPM run matched to Sahyadri pkdgrav3 (written by make_fastpm_lua.py)')
+    L.append('nc = %d' % a.nc)
+    L.append('boxsize = %.10g' % a.box)
+    L.append('time_step = {%s}' % ', '.join('%.10g' % t for t in ts))
+    L.append('output_redshifts = {%s}' % ', '.join('%.10g' % max(z, 0.0) for z in zout))
+    L.append('Omega_m = 0.3137721')
+    L.append('h = 0.6736')
+    L.append('T_cmb = 0')
+    L.append('read_powerspectrum = "%s"' % a.pk)
+    L.append('linear_density_redshift = %.10g' % a.zstart)
+    L.append('pkdgrav3_seed = %d' % a.seed)
+    L.append('force_mode = "%s"' % a.force_mode)
+    L.append('kernel_type = "%s"' % a.kernel)
+    L.append('pm_nc_factor = %.10g' % a.B)
+    L.append('np_alloc_factor = %.10g' % a.np_alloc)
+    if a.no_sort:
+        L.append('sort_snapshot = false')
+    if a.painter:
+        L.append('painter_type = "%s"' % a.painter)
+    if not a.no_snapshot:
+        L.append('write_snapshot = "%s/fastpm"' % a.outdir)
+    L.append('write_powerspectrum = "%s/powerspec"' % a.outdir)
+    if a.fof:
+        L.append('write_fof = "%s/fof"' % a.outdir)
+    print('\n'.join(L))
+
+
+if __name__ == '__main__':
+    main()

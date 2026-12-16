@@ -1,0 +1,38 @@
+#!/bin/bash -l
+#PBS -N fpm_sweep256
+#PBS -l select=1:ncpus=32:mpiprocs=4:mem=64gb
+#PBS -l walltime=12:00:00
+#PBS -j oe
+# FastPM accuracy sweep at 256^3 / 25 Mpc/h (matched to pkdgrav3 reference L25N256_s63048).
+# Each run writes to the node's local disk; the copy to /storage is outside the timed part.
+set -u
+W=/storage/shadab/fastpm_dev/sweep256
+T=/storage/shadab/fastpm_dev/tools
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+FPM=/storage/shadab/fastpm_dev/fastpm_pkd/src/fastpm
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+export OMP_NUM_THREADS=8
+LOC=/var/tmp/shadab_fpm_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp $W/pk_z49.txt $LOC/
+cd $LOC
+echo "node $(hostname) local dir $LOC  $(df -h /var/tmp | tail -1)"
+printf "# name steps B wall_s peak_pss_GB\n" >> $W/summary.txt
+for B in 1 2 3; do
+for S in 10 20 40 80; do
+  name=lin_s${S}_B${B}
+  $PY $T/make_fastpm_lua.py --nc 256 --box 25 --seed 63048 --steps $S --B $B --np-alloc 2.0 --outdir $name \
+      --outputs 7,18,27,46,64,100 --pk pk_z49.txt > $name.lua
+  mkdir -p $name
+  t0=$(date +%s.%N)
+  mpirun --map-by slot:PE=8 --bind-to core -np 4 $FPM $name.lua > $name.log 2>&1 &
+  pid=$!
+  bash $T/memmon.sh $pid $name.mem.tsv 1 &
+  wait $pid; rc=$?
+  t1=$(date +%s.%N)
+  peak=$(awk '!/^#/{if($3>m)m=$3} END{printf "%.2f", m/1048576}' $name.mem.tsv)
+  wall=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}')
+  echo "$name $S $B $wall $peak rc=$rc" | tee -a $W/summary.txt
+  cp -r $name $name.lua $name.log $name.mem.tsv $W/ && rm -rf $name
+done
+done
+cd / && rm -rf $LOC

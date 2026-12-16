@@ -1,0 +1,11 @@
+#!/bin/bash -l
+#PBS -N fpm_anatest
+#PBS -l select=1:ncpus=16:mpiprocs=16:mem=48gb
+#PBS -l walltime=00:30:00
+#PBS -j oe
+W=/storage/shadab/fastpm_dev/sweep256
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+export OMP_NUM_THREADS=16
+a=$W/lin_s10_B1/fastpm_1.0000; b=$W/lin_s20_B1/fastpm_1.0000
+for s in $a $b; do /usr/bin/time -f "fof %e s %M KB" mpirun --bind-to none -np 1 /storage/shadab/fastpm_dev/fastpm_pkd/src/fastpm-fof $s 0.2 > $s.fof.log 2>&1; tail -1 $s.fof.log; done
+/usr/bin/time -f "compare %e s %M KB" /storage/shadab/pkdgrav3_io/venv/bin/python /storage/shadab/fastpm_dev/tools/compare_snap.py $a $b $W/anatest.npz 256

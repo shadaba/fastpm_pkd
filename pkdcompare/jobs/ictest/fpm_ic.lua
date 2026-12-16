@@ -1,0 +1,17 @@
+-- FastPM IC with the pkdgrav3 noise: same N, L, seed, P(k) at z = 49
+nc = 128
+boxsize = 12.5
+time_step = {1/50}
+output_redshifts = {49.0}
+Omega_m = 0.3137721
+h = 0.6736
+T_cmb = 0
+read_powerspectrum = "pk_z49.txt"
+linear_density_redshift = 49
+pkdgrav3_seed = 63048
+force_mode = "fastpm"
+pm_nc_factor = 2
+np_alloc_factor = 2.0
+write_snapshot = "fpm/fastpm"
+write_lineark = "fpm/LK"
+kernel_type = "1_4_DIFF0"

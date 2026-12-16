@@ -1,0 +1,13 @@
+#!/bin/bash -l
+#PBS -N ic_sz
+#PBS -l select=1:ncpus=16:mpiprocs=16:mem=32gb
+#PBS -l walltime=00:30:00
+#PBS -j oe
+cd /storage/shadab/fastpm_dev/ictest
+source /storage/shadab/pkdgrav3_io/pkdgrav3/bench/phase0/env_pawna.sh
+for t in 1 4 16; do
+  sed "s/^achOutName .*/achOutName = \"pkd_sz$t\"/" p_ic.par > p_sz$t.par
+  mpirun --bind-to none -np 1 -x PYTHONPATH /storage/shadab/pkdgrav3_io/build/pkdgrav3 -sz $t p_sz$t.par > pkd_sz$t.log 2>&1
+  md5sum pkd_sz$t.00000
+done
+md5sum pkd_ic.00000

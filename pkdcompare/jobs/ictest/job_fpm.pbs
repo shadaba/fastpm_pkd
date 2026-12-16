@@ -1,0 +1,11 @@
+#!/bin/bash -l
+#PBS -N ic_fpm
+#PBS -l select=1:ncpus=16:mpiprocs=16:mem=32gb
+#PBS -l walltime=00:30:00
+#PBS -j oe
+cd /storage/shadab/fastpm_dev/ictest
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+rm -rf fpm; mkdir -p fpm
+export OMP_NUM_THREADS=1
+mpirun --bind-to none -np 16 /storage/shadab/fastpm_dev/fastpm_pkd/src/fastpm fpm_ic.lua > fpm.log 2>&1
+echo "fastpm exit $?"

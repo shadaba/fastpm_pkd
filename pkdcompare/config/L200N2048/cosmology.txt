@@ -1,0 +1,13 @@
+# default2048, written by setup_production.py 2026-11-16T14:31:16 from /user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/pkdgrav3_pipeline/production/cosmologies/default.cosmo
+OMEGA_M=0.3137721
+OMEGA_B=0.0493017
+OMEGA_K=0.0
+HUBBLE=0.6736
+NS=0.9649
+AS=2.098903e-09
+Z_START=49.0
+OMEGA_L=0.6862279
+W0=-1.0
+WA=0.0
+SIGMA8_ZSTART=0.02110214   # of the CLASS P(k) at Z_START
+SIGMA8_LINEAR_Z0=0.83048239   # the same, scaled to z = 0 with the no-radiation growth factor (= pkdgrav3 dSigma8)
