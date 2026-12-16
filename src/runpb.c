@@ -250,7 +250,7 @@ read_runpb_ic(FastPMSolver * fastpm, FastPMStore * p, const char * filename)
     double dx2disp[3] = {0};
     int ip;
     for(ip = 0; ip < offset; ip ++) {
-        double * x = p->x[ip];
+        FastPMPosType * x = p->x[ip];
         float * v = p->v[ip];
         float * dx1 = p->dx1[ip];
         float * dx2 = p->dx2[ip];

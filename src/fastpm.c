@@ -210,6 +210,16 @@ int main(int argc, char ** argv) {
         .pgdc_ks = CONF(prr->lua, pgdc_ks),
     };
 
+    /* mask and rand are needed by in-run FOF, the lightcone and particle subsampling; lean_store drops them */
+    if(CONF(prr->lua, lean_store)) {
+        if(CONF(prr->lua, write_fof) || CONF(prr->lua, write_rfof) || CONF(prr->lua, lc_write_usmesh)
+        || CONF(prr->lua, particle_fraction) < 1) {
+            fastpm_raise(-1, "lean_store = true cannot be used with write_fof, write_rfof, lc_write_usmesh or particle_fraction < 1\n");
+        }
+    } else {
+        config->ExtraAttributes |= COLUMN_MASK | COLUMN_RAND;
+    }
+    fastpm_info("particle position type: %s; lean_store = %d\n", FASTPM_POS_DTYPE, CONF(prr->lua, lean_store));
     if(CONF(prr->lua, compute_potential)) {
         config->ExtraAttributes |= COLUMN_POTENTIAL;
     }
@@ -1234,7 +1244,8 @@ _halos_ready (
     uint32_t * halos_established = malloc(halos->np * sizeof(halos_established[0]));
     fastpm_info("halos_ready sees %td halos\n", halos->np);
     for(i = 0; i < halos->np; i ++) {
-        double r = fastpm_lc_distance(lc, halos->x[i]);
+        double xh[3] = {halos->x[i][0], halos->x[i][1], halos->x[i][2]};
+        double r = fastpm_lc_distance(lc, xh);
 
         /* this shall not happen */
         if (halos->length[i] < nmin) abort();
@@ -1250,7 +1261,8 @@ _halos_ready (
 
     for(i = 0; i < p->np; i ++) {
         ptrdiff_t hid = ihalo[i];
-        double r_p = fastpm_lc_distance(lc, p->x[i]);
+        double xp[3] = {p->x[i][0], p->x[i][1], p->x[i][2]};
+        double r_p = fastpm_lc_distance(lc, xp);
         if (r_p > rmin + halosize) {
             /* not near the tail of the lightcone, do not keep for tail */
             keep_for_tail[i] = 0;

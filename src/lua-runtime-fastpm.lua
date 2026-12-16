@@ -235,6 +235,7 @@ schema.declare{name='write_snapshot',      type='string'}
 schema.declare{name='write_nonlineark',      type='string'}
 schema.declare{name='write_runpb_snapshot', type='string'}
 schema.declare{name='particle_fraction',    type='number', default=1.0, help='Fraction of particles to save in the snapshot (sub-sampling)'}
+schema.declare{name='lean_store',       type='boolean', default=false, help='Do not store the per-particle mask and random number (5 bytes); not with write_fof, write_rfof, lc_write_usmesh or particle_fraction < 1. With a build using -DFASTPM_POS_PRECISION=32 positions are float: 44 bytes per particle slot.'}
 schema.declare{name='write_pkc',        type='string', help='Prefix of compressed snapshots in pkdgrav3 snapcomp (.pkc) format, e.g. "out/snap": files <prefix>.<step>.s<pct>.<rank>.pkc, pkdgrav3 frame and IDs; <dir>/snapnames.txt lists the steps. Needs no sort_snapshot.'}
 schema.declare{name='pkc_steps',        type='array:number', required=false, help='Step number for each output (same order as the sorted output scale factors); default: output index. Use the pkdgrav3 step numbers to reuse the pkdgrav3 file names.'}
 schema.declare{name='pkc_subsamples',   type='array:number', default={1, 3, 5, 9, 10, 12, 15, 20, 25}, help='Subsample percents (sum 100), as pkdgrav3 lstCompSubsamples.'}

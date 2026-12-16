@@ -6,6 +6,18 @@
 
 FASTPM_BEGIN_DECLS
 
+/* Particle position type. Default double. -DFASTPM_POS_PRECISION=32 stores positions as float (12 instead of
+ * 24 bytes per particle; in a 200 Mpc/h box the spacing of floats near L is 12 pc/h, far below the PM cell).
+ * Arithmetic on positions is still done in double where it matters (drift, painting). */
+#if defined(FASTPM_POS_PRECISION) && FASTPM_POS_PRECISION == 32
+typedef float FastPMPosType;
+#define FASTPM_POS_DTYPE "f4"
+#else
+typedef double FastPMPosType;
+#define FASTPM_POS_DTYPE "f8"
+#endif
+
+
 typedef uint8_t FastPMParticleMaskType;
 
 /*
@@ -102,7 +114,7 @@ struct FastPMStore {
         char * columns[32];
         struct {
             FastPMParticleMaskType * mask;
-            double (* x)[3];
+            FastPMPosType (* x)[3]; /* double; float with -DFASTPM_POS_PRECISION=32 (lean memory) */
             float (* q)[3];
             float (* v)[3];  
             float (* dx1)[3];

@@ -185,7 +185,7 @@ fastpm_store_init_details(FastPMStore * p,
 
     #define COLUMN_INFO(column) (p->_column_info[FASTPM_STORE_COLUMN_INDEX(column)])
 
-    DEFINE_COLUMN(x, COLUMN_POS, "f8", 3);
+    DEFINE_COLUMN(x, COLUMN_POS, FASTPM_POS_DTYPE, 3);
     DEFINE_COLUMN(q, COLUMN_Q, "f4", 3);
     DEFINE_COLUMN(v, COLUMN_VEL, "f4", 3);
     DEFINE_COLUMN(acc, COLUMN_ACC, "f4", 3);
@@ -209,7 +209,11 @@ fastpm_store_init_details(FastPMStore * p,
     DEFINE_COLUMN(rand, COLUMN_RAND, "f4", 1);
     DEFINE_COLUMN(rmom, COLUMN_RMOM, "f4", 1);
 
+    #if defined(FASTPM_POS_PRECISION) && FASTPM_POS_PRECISION == 32
+    COLUMN_INFO(x).to_double = to_double_f4;
+#else
     COLUMN_INFO(x).to_double = to_double_f8;
+#endif
     COLUMN_INFO(v).to_double = to_double_f4;
     COLUMN_INFO(rho).to_double = to_double_f4;
     COLUMN_INFO(dx1).to_double = to_double_f4;
@@ -694,6 +698,7 @@ fastpm_store_get_iq_from_id(FastPMStore * p, uint64_t id, ptrdiff_t pabs[3])
 static void
 _fastpm_store_fill_rand(FastPMStore * p, MPI_Comm comm)
 {
+    if(!p->rand) return; /* lean store: no rand column */
     gsl_rng * random_generator = gsl_rng_alloc(gsl_rng_ranlxd1);
     int ThisTask;
     MPI_Comm_rank(comm, &ThisTask);
@@ -781,7 +786,11 @@ fastpm_store_fill(FastPMStore * p, PM * pm, double * shift, ptrdiff_t * Nc)
             if(p->rand) p->rand[ptr] = 0.;
             if(p->rmom) p->rmom[ptr] = 0.;
 
-            fastpm_store_get_q_from_id(p, id, &p->x[ptr][0]);
+            {
+                double q0[3];
+                fastpm_store_get_q_from_id(p, id, q0);
+                for(d = 0; d < 3; d ++) p->x[ptr][d] = q0[d];
+            }
 
             if(p->q) {
                 /* set q if it is allocated. */
