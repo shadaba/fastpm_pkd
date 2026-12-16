@@ -425,8 +425,26 @@ and $B=2$ fits only with $\alpha\lesssim1.15$; the $512^3$ run will measure $\al
 \begin{table}[h]
 \centering
 \caption{Lean layout at $256^3/25\Mpch$, 40 steps, 4 ranks $\times$ 8 threads (job \code{fpm_lean}).}\label{tab:lean}
-\todo{results pending}
+\begin{tabular}{llrrrrrl}
+\toprule
+run & build & $\alpha$ & wall [s] & peak PSS [GB] & c2r [s] & ghosts [s] & note\\
+\midrule
+\code{def_s40_B2}  & default & 2.0 & 310 & 3.45 & 149 & 16 & default force\\
+\code{rs_s40_B2}   & default & 2.0 & 417 & 2.94 & 26 & 273 & single field\\
+\code{lean_s40_B2} & lean & 2.0 & 472 & 2.42 & -- & -- & + float pos., lean store\\
+\code{lean_s40_B2_a1.5} & lean & 1.5 & 440 & 2.02 & & & \\
+\code{lean_s40_B2_a1.2} & lean & 1.2 & -- & -- & & & overflow (4 ranks, $25\Mpch$)\\
+\bottomrule
+\end{tabular}
 \end{table}
+
+Memory falls as planned: one field saves 0.51\,GB (one $512^3$ mesh, 0.54\,GB), the lean store 0.52\,GB
+(17\,B$\times16.8\times10^6\times2$ slots $=0.57$\,GB), and $\alpha=1.5$ another 0.40\,GB. The single-field force
+cuts the c2r time from 149 to 26\,s, but ghost creation rose from 16 to 273\,s: the ghost search looked
+up the rank of every cell in the support$^3$ window (216 lookups per particle for support 6, including the
+undecomposed $z$ axis). Commit \code{39d3f99} looks up the distinct process coordinates along $x$ and $y$
+instead (same ghosts; $20\times$ faster at $64^3$); the $512^3$ job includes it. Accuracy of these runs against
+pkdgrav3 follows from the analysis stage of the job.
 
 \subsection{MPI ranks versus OpenMP threads}\label{sec:layout}
 Job \code{fpm_layout}: $256^3/25\Mpch$, 40 steps, $B=2$, no snapshots, 32 cores (node4 shared with other
