@@ -627,7 +627,10 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         fastpm_store_set_name(cores, "OTFcores");
         /* only particles of groups with >= 2 nmin members can form a split host (a core of >= nmin and a main core
          * at least as large), so the second FOF links those alone: same cores, a fraction of the cost */
-        FastPMParticleMaskType * act = malloc(sizeof(FastPMParticleMaskType) * (p->np + 1));
+        /* sized to the store's capacity: when particles and ghosts fit in it, the kd-tree builder appends the
+         * ghosts' mask after the local particles' in this array (libfastpm/fof.c _create_kdtree) */
+        size_t nact = p->np_upper > p->np ? p->np_upper : p->np;
+        FastPMParticleMaskType * act = calloc(nact + 1, sizeof(FastPMParticleMaskType));
         for(i = 0; i < p->np; i ++) act[i] = head[i] >= 0 && halos->length[head[i]] >= 2 * P->nmin;
         ptrdiff_t * head2 = fastpm_fof_execute(&fof, P->split_ll * L / P->nc, cores, act);
         free(act);
