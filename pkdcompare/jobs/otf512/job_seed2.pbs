@@ -1,0 +1,42 @@
+#!/bin/bash -l
+#PBS -N fpm512s2
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=96gb
+#PBS -l walltime=06:00:00
+#PBS -j oe
+# FastPM, second seed (114160 = production r4; pkdgrav3 reference ref/L50N512_s114160): 512^3 / 50 Mpc/h, lean
+# build bin/v7 (current links: ngap 3 + fragment progenitors), 40 steps, B = 2, 32 ranks, 101 outputs, on-the-fly
+# halos with links and vahc/tens/vpot (coarse 4, b1 kmax 0.3 as the pipeline), no particle output. Test set for
+# the NFW correction fitted on seed 63048 and for concentration-dependent clustering.
+set -u
+W=/storage/shadab/fastpm_dev/seed2
+T=/storage/shadab/fastpm_dev/tools
+BIN=/storage/shadab/fastpm_dev/bin/v7
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+source $SRC/env_pawna.sh
+mkdir -p $W
+LOC=/var/tmp/shadab_s2_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
+echo "node $(hostname) local dir $LOC  start $(date)" | tee -a $W/job.log
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { echo "tables failed"; exit 1; }
+name=fpm_s114160
+LEAN="--extra lean_store=true --extra force_realspace_gradient=true --extra store_trim_slack=0"
+$PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed 114160 --pk pk_z49.txt --no-sort --no-snapshot --steps 40 --B 2 \
+    --np-alloc 3.0 --outputs all $LEAN --extra halo_otf=\"$name/halos\" --outdir $name > $name.lua
+cat tables.lua >> $name.lua
+echo 'halo_otf_kmax_b1 = 0.3   -- production 0.1 is below the first k bin at L = 50 (pipeline uses PP_KMAX = 0.3)' >> $name.lua
+mkdir -p $name
+export OMP_NUM_THREADS=1
+t0=$(date +%s.%N)
+mpirun --map-by slot:PE=1 --bind-to core -np 32 $BIN/lean/fastpm $name.lua > $name.log 2>&1 &
+pid=$!
+bash $T/memmon.sh $pid $name.mem.tsv 2 &
+wait $pid; rc=$?
+t1=$(date +%s.%N)
+peak=$(awk '!/^#/{if($3>m)m=$3} END{printf "%.2f", m/1048576}' $name.mem.tsv)
+echo "$name rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}') peak_pss_GB=$peak" | tee -a $W/summary.txt
+cp $name.lua $name.log $name.mem.tsv $W/
+mkdir -p $W/$name && cp -r $name/halos $W/$name/
+cd / && rm -rf $LOC
+echo "done $(date)" | tee -a $W/job.log

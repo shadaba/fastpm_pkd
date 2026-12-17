@@ -1,0 +1,20 @@
+#!/bin/bash
+#PBS -N abtidal
+#PBS -l select=1:ncpus=8:mem=64gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+# NFW correction with tidal anisotropy + concentration-split clustering (ab_tidal.py).
+# Seed 63048: OTF links512/lk_s40_B2 (fofso + links) with the in-run vahc of otf512b (identical FOF catalogue),
+# pkdgrav3 Rockstar/ctrees/vahc pkd512. With TEST=1 also the seed-114160 pair as the test set.
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+TR=$F/links512/lk_s40_B2/halos,$F/otf512b/otf_s40_B2_r32/halos,$H/pkd512/r1
+TE=$F/seed2/fpm_s114160/halos,$F/seed2/fpm_s114160/halos,$H/pkd512s2/r1
+OUT=${OUT:-$F/links512/ab_tidal}
+ARGS="--train $TR"
+[ "${TEST:-0}" = 1 ] && ARGS="$ARGS --test $TE"
+$PYP $F/tools/ab_tidal.py --pp $PP --aout /user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt \
+    --box 50 --snaps 100,70,52,40 --ab-snaps 100,52 $ARGS --out $OUT > $OUT.log 2>&1
+echo rc=$? >> $OUT.log

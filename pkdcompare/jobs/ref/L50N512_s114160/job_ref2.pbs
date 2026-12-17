@@ -1,0 +1,24 @@
+#!/bin/bash -l
+#PBS -N ref512s2
+#PBS -l select=1:ncpus=48:mpiprocs=1:mem=64gb
+#PBS -l walltime=48:00:00
+#PBS -j oe
+# Second pkdgrav3 reference (seed 114160 = production r4), production build, 512^3 / 50 Mpc/h, 101 outputs, as
+# L50N512_s63048 (8.4 h on 48 cores). Node-local disk, outputs copied to /storage; then, in the same job (dependent
+# jobs get system holds on pawna), the production halo chain (Rockstar -> consistent-trees -> vahc -> FITS) via
+# jobs/pipe/job_pipe.pbs with RUNTAG = pkd512s2.
+set -u
+R=/storage/shadab/fastpm_dev/ref/L50N512_s114160
+LOC=/var/tmp/shadab_ref_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp $R/p.par $LOC/ && cd $LOC
+source /storage/shadab/pkdgrav3_io/pkdgrav3/bench/phase0/env_pawna.sh
+echo "node $(hostname)  start $(date)  local $LOC $(df -h /var/tmp | tail -1)" | tee $R/job.log
+bash /storage/shadab/fastpm_dev/tools/memmon.sh $$ $R/mem.tsv 10 &
+/usr/bin/time -v mpirun --bind-to none -np 1 -x PYTHONPATH /storage/shadab/pkdgrav3_io/build/pkdgrav3 -sz 48 p.par > run.log 2> time.log
+rc=$?
+echo "exit $rc  end $(date)" | tee -a $R/job.log
+cp run.log time.log $R/ ; cp -r compressed $R/ && echo "copied $(du -sh compressed | cut -f1)" | tee -a $R/job.log
+cd / && rm -rf $LOC
+[ $rc = 0 ] || exit $rc
+RUNTAG=pkd512s2 PKC_SRC=$R/compressed PKD_PAR_IN=$R/p.par bash /storage/shadab/fastpm_dev/pipe/job_pipe.pbs
+echo "pipe rc=$?  $(date)" | tee -a $R/job.log

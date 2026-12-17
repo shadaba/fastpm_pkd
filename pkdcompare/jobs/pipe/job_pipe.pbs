@@ -9,7 +9,7 @@
 set -u
 W=/storage/shadab/fastpm_dev/pipe
 P=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/pkdgrav3_pipeline
-PKD_PAR_IN=/storage/shadab/fastpm_dev/ref/L50N512_s63048/p.par     # cosmology and settings of the matched runs
+PKD_PAR_IN=${PKD_PAR_IN:-/storage/shadab/fastpm_dev/ref/L50N512_s63048/p.par}     # cosmology and settings of the matched runs
 STEM=fastpm_cmp/$RUNTAG
 CONFR=$W/conf/$RUNTAG.conf
 mkdir -p $W/conf
