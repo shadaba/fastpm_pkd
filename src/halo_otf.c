@@ -4,10 +4,12 @@
  * Steps at each output (all ranks; particles are the interpolated snapshot store, positions Mpc/h in the
  * FastPM frame, velocities km/s, potential Phi / c^2 from the last force step):
  *   1. FOF (libfastpm/fof.c). Each primary halo gets a global index g (ranks own contiguous ranges).
- *   2. Merger links: every particle carries in column hprev the index (+1) of its halo at the previous output;
- *      (previous halo, new halo) pairs are counted and reduced at the owner of the previous halo (descendant =
- *      the new halo receiving most of its particles) and at the owner of the new halo (main progenitor = the
- *      previous halo whose descendant it is and that gives it most particles). hprev is then updated.
+ *   2. Merger links: every particle carries in column hprev the key of the last halo it was in (output slot and
+ *      index, kept for up to OTF_NGAP outputs); (old halo, new halo) pairs are counted and reduced at the owner of
+ *      the old halo (descendant = the new halo receiving most of its particles; an old halo from before the
+ *      previous output only if it has no descendant yet, which bridges gaps) and at the owner of the new halo
+ *      (main progenitor = the old halo whose descendant it is and that gives it most particles). hprev is then
+ *      updated.
  *   3. Centre: shrinking sphere over all particles from the FOF centre of mass (the PM potential is smooth on the
  *      mesh scale, so its minimum is a poor centre for small groups); the lowest potential is kept as phi_min.
  *   4. Particles are decomposed onto the pencils of the value-added grid; each halo is sent to the ranks its
@@ -596,18 +598,33 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     }
     LAP(0);
 
-    /* ---------------- 2. merger links */
+    /* ---------------- 2. merger links
+     * Pairs (key of the particle's last halo, new halo) are counted and reduced at the owner of the old halo. An
+     * old halo of the previous output, or an older one (up to OTF_NGAP outputs back) that has no descendant yet
+     * (its particles were in no halo in between: below nmin, or briefly bridged), takes as descendant the new
+     * halo receiving most of its particles. The new halo's main progenitor is the old halo giving it most
+     * particles among those choosing it. */
+    if(ntot >= (1LL << 30) - 1) {
+        fastpm_raise(-1, "halo_otf: %ld halos do not fit the 30-bit index of hprev\n", (long) ntot);
+    }
     typedef struct { int64_t prev, desc, n, main; } LinkRow;
     LinkRow * links = NULL;
     size_t nlinks = 0;
+#define KEY_SLOT(k) ((int) ((k) >> 30))
+#define KEY_IDX(k) ((int64_t) ((k) & 0x3fffffffu) - 1)
+    int ngap = P->ngap < 1 ? 1 : P->ngap > OTF_NGAP ? OTF_NGAP : P->ngap;
+#define KEY_OK(k) ((k) != 0 && S->valid[KEY_SLOT(k)] && snap - S->snapof[KEY_SLOT(k)] >= 1 \
+                   && snap - S->snapof[KEY_SLOT(k)] <= ngap)
+    int64_t * newmstart = NULL;
+    OTFMerged * newmlist = NULL;
     if(p->hprev && S->have_prev) {
         size_t npair = 0;
-        for(i = 0; i < p->np; i ++) if(head[i] >= 0 && p->hprev[i] > 0) npair ++;
+        for(i = 0; i < p->np; i ++) if(head[i] >= 0 && KEY_OK(p->hprev[i])) npair ++;
         uint64_t * key = malloc(sizeof(uint64_t) * (npair + 1));
         npair = 0;
         for(i = 0; i < p->np; i ++)
-            if(head[i] >= 0 && p->hprev[i] > 0)
-                key[npair ++] = ((uint64_t) (p->hprev[i] - 1) << 32) | (uint64_t) hg[head[i]];
+            if(head[i] >= 0 && KEY_OK(p->hprev[i]))
+                key[npair ++] = ((uint64_t) p->hprev[i] << 32) | (uint64_t) hg[head[i]];
         qsort(key, npair, sizeof(uint64_t), cmp_u64);
         Pair * pr = malloc(sizeof(Pair) * (npair + 1));
         size_t nu = 0, a = 0;
@@ -619,7 +636,10 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         }
         free(key);
         int * dest = malloc(sizeof(int) * (nu + 1));
-        for(a = 0; a < nu; a ++) dest[a] = owner_of((int64_t) (pr[a].key >> 32), S->prev_offs, NTask);
+        for(a = 0; a < nu; a ++) {
+            uint32_t k0 = (uint32_t) (pr[a].key >> 32);
+            dest[a] = owner_of(KEY_IDX(k0), S->offs[KEY_SLOT(k0)], NTask);
+        }
         size_t nr;
         Pair * r = exchange(pr, dest, nu, sizeof(Pair), &nr, comm);
         free(pr); free(dest);
@@ -632,9 +652,10 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         }
         nr = m;
         links = malloc(sizeof(LinkRow) * (nr + 1));
-        typedef struct { int64_t g, prev, n, isdesc; } ProgRec;
+        typedef struct { int64_t g, prev, n, isdesc; double x[3], v[3], m, r, a; } ProgRec;
         ProgRec * pg = malloc(sizeof(ProgRec) * (nr + 1));
         dest = malloc(sizeof(int) * (nr + 1));
+        size_t npg = 0;
         a = 0;
         while(a < nr) {
             size_t b = a, best = a;
@@ -642,41 +663,179 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 if(r[b].n > r[best].n) best = b;
                 b ++;
             }
+            uint32_t k0 = (uint32_t) (r[a].key >> 32);
+            int sl = KEY_SLOT(k0);
+            int64_t prev = KEY_IDX(k0), loc = prev - S->offs[sl][ThisTask];
+            int age = snap - S->snapof[sl];
+            int64_t prevID = ((int64_t) S->snapof[sl] << 32) | prev;
+            int eligible = loc >= 0 && loc < S->nown[sl] && !(age > 1 && S->hasdesc[sl][loc]);
+            if(eligible) S->hasdesc[sl][loc] = 1;
             size_t c;
             for(c = a; c < b; c ++) {
-                int64_t prev = (int64_t) (r[c].key >> 32), g = (int64_t) (r[c].key & 0xffffffffu);
-                links[nlinks].prev = ((int64_t) S->prev_snap << 32) | prev;
+                int64_t g = (int64_t) (r[c].key & 0xffffffffu);
+                /* rows of an old halo that already has a descendant (its leftover particles) are not written */
+                if(age > 1 && !eligible) continue;
+                links[nlinks].prev = prevID;
                 links[nlinks].desc = ((int64_t) snap << 32) | g;
                 links[nlinks].n = r[c].n;
-                links[nlinks].main = c == best;
+                links[nlinks].main = eligible && c == best;
                 nlinks ++;
-                pg[c].g = g; pg[c].prev = prev; pg[c].n = r[c].n; pg[c].isdesc = c == best;
-                dest[c] = owner_of(g, offs, NTask);
+                pg[npg].g = g; pg[npg].prev = prevID; pg[npg].n = r[c].n; pg[npg].isdesc = eligible && c == best;
+                if(loc >= 0 && loc < S->nown[sl] && S->lite[sl]) {
+                    const OTFLite * o = &S->lite[sl][loc];
+                    memcpy(pg[npg].x, o->x, sizeof o->x); memcpy(pg[npg].v, o->v, sizeof o->v);
+                    pg[npg].m = o->m; pg[npg].r = o->r;
+                } else {
+                    memset(pg[npg].x, 0, sizeof pg[npg].x); memset(pg[npg].v, 0, sizeof pg[npg].v);
+                    pg[npg].m = 0; pg[npg].r = 0;
+                }
+                pg[npg].a = S->aof[sl];
+                dest[npg ++] = owner_of(g, offs, NTask);
             }
             a = b;
         }
         free(r);
-        ProgRec * q = exchange(pg, dest, nr, sizeof(ProgRec), &m, comm);
+        ProgRec * q = exchange(pg, dest, npg, sizeof(ProgRec), &m, comm);
         free(pg); free(dest);
+        int64_t * fdon = malloc(sizeof(int64_t) * (nown + 1)), * fdn = calloc(nown + 1, sizeof(int64_t));
+        for(k = 0; k < nown; k ++) fdon[k] = -1;
         for(a = 0; a < m; a ++) {
-            if(!q[a].isdesc) continue;
             OTFHalo * h = &H[q[a].g - myoff];
+            if(!q[a].isdesc) {   /* largest donor whose descendant is another halo */
+                if(q[a].n > fdn[q[a].g - myoff]) { fdn[q[a].g - myoff] = q[a].n; fdon[q[a].g - myoff] = q[a].prev; }
+                continue;
+            }
             h->nprog ++;
-            if(q[a].n > h->prog_n || (q[a].n == h->prog_n && q[a].prev < (h->prog & 0xffffffffLL))) {
+            if(q[a].n > h->prog_n || (q[a].n == h->prog_n && q[a].prev < h->prog)) {
                 h->prog_n = q[a].n;
-                h->prog = ((int64_t) S->prev_snap << 32) | q[a].prev;
+                h->prog = q[a].prev;
             }
         }
+        /* merged progenitors (choose this halo, not its main progenitor), kept for the fragment step at the next
+         * output */
+        newmstart = calloc(nown + 2, sizeof(int64_t));
+        for(a = 0; a < m; a ++)
+            if(q[a].isdesc && q[a].prev != H[q[a].g - myoff].prog) newmstart[q[a].g - myoff + 1] ++;
+        for(k = 0; k < nown; k ++) newmstart[k + 1] += newmstart[k];
+        newmlist = malloc(sizeof(OTFMerged) * (newmstart[nown] + 1));
+        {
+            int64_t * fill = malloc(sizeof(int64_t) * (nown + 1));
+            memcpy(fill, newmstart, sizeof(int64_t) * nown);
+            for(a = 0; a < m; a ++) {
+                if(!q[a].isdesc || q[a].prev == H[q[a].g - myoff].prog) continue;
+                OTFMerged * e = &newmlist[fill[q[a].g - myoff] ++];
+                e->prev = q[a].prev; memcpy(e->x, q[a].x, sizeof e->x); memcpy(e->v, q[a].v, sizeof e->v);
+                e->m = q[a].m; e->r = q[a].r; e->a = q[a].a;
+            }
+            free(fill);
+        }
         free(q);
+        /* fragments: a halo with no main progenitor whose largest donor G descends into another halo (a pair
+         * bridged by FOF at an earlier output separates again). Its progenitor is taken among the halos that merged
+         * into G: the one whose drifted position is closest to this halo's FOF centre, within 1.5 of the larger
+         * radius and with FOF mass ratio in [1/4, 4]. Recorded with flags bit 8 and a link row is_main_desc = 2. */
+        if(P->link_fragments) {
+            typedef struct { int64_t slot, don; int32_t src; double x[3], m, r, a; int64_t best; } FReq;
+            size_t nf = 0;
+            for(k = 0; k < nown; k ++) if(H[k].prog < 0 && fdon[k] >= 0) nf ++;
+            FReq * fq = malloc(sizeof(FReq) * (nf + 1));
+            dest = malloc(sizeof(int) * (nf + 1));
+            nf = 0;
+            for(k = 0; k < nown; k ++) {
+                if(!(H[k].prog < 0 && fdon[k] >= 0)) continue;
+                int dsnap = (int) (fdon[k] >> 32), sl = dsnap & 3;
+                if(!S->valid[sl] || S->snapof[sl] != dsnap || !S->mstart[sl]) continue;
+                FReq * f = &fq[nf];
+                f->slot = k; f->don = fdon[k]; f->src = ThisTask; f->best = -1;
+                memcpy(f->x, H[k].xcm, sizeof f->x);
+                f->m = H[k].length * mp;
+                f->r = cbrt(3 * f->m / (4 * M_PI * 200 * P->Om * RHO_CRIT));
+                f->a = aout;
+                dest[nf ++] = owner_of(fdon[k] & 0xffffffffLL, S->offs[sl], NTask);
+            }
+            size_t nfr;
+            FReq * fr = exchange(fq, dest, nf, sizeof(FReq), &nfr, comm);
+            free(fq); free(dest);
+            dest = malloc(sizeof(int) * (nfr + 1));
+            for(a = 0; a < nfr; a ++) {
+                FReq * f = &fr[a];
+                dest[a] = f->src;
+                int sl = (int) ((f->don >> 32) & 3);
+                int64_t loc = (f->don & 0xffffffffLL) - S->offs[sl][ThisTask];
+                if(loc < 0 || loc >= S->nown[sl]) continue;
+                double bestd = DBL_MAX;
+                int64_t e;
+                for(e = S->mstart[sl][loc]; e < S->mstart[sl][loc + 1]; e ++) {
+                    const OTFMerged * c = &S->mlist[sl][e];
+                    if(c->m <= 0 || c->m > 4 * f->m || 4 * c->m < f->m) continue;
+                    /* comoving drift: dx = v int da / (a^2 H(a)), H = 100 E(a) km/s/(Mpc/h), 8 midpoint steps */
+                    double D = 0, da = (f->a - c->a) / 8;
+                    int t;
+                    for(t = 0; t < 8; t ++) {
+                        double aa = c->a + (t + 0.5) * da;
+                        D += da / (aa * aa * 100 * sqrt(P->Om / (aa * aa * aa) + 1 - P->Om));
+                    }
+                    double d2 = 0;
+                    int d;
+                    for(d = 0; d < 3; d ++) {
+                        double dd = periodic(c->x[d] + c->v[d] * D - f->x[d], L);
+                        d2 += dd * dd;
+                    }
+                    double rr = 1.5 * fmax(c->r, f->r);
+                    if(d2 > rr * rr) continue;
+                    if(d2 / (rr * rr) < bestd) { bestd = d2 / (rr * rr); f->best = c->prev; }
+                }
+            }
+            FReq * fb = exchange(fr, dest, nfr, sizeof(FReq), &nf, comm);
+            free(fr); free(dest);
+            size_t nfrag = 0;
+            for(a = 0; a < nf; a ++) {
+                if(fb[a].best < 0) continue;
+                OTFHalo * h = &H[fb[a].slot];
+                h->prog = fb[a].best; h->prog_n = 0; h->flags |= 1 << 8;
+                nfrag ++;
+                links = realloc(links, sizeof(LinkRow) * (nlinks + 1));
+                links[nlinks].prev = fb[a].best;
+                links[nlinks].desc = ((int64_t) snap << 32) | h->g;
+                links[nlinks].n = 0;
+                links[nlinks].main = 2;
+                nlinks ++;
+            }
+            free(fb);
+            int64_t nfr_all = nfrag;
+            MPI_Allreduce(MPI_IN_PLACE, &nfr_all, 1, MPI_INT64_T, MPI_SUM, comm);
+            fastpm_info("halo_otf: %ld halos took a progenitor through the fragment step\n", (long) nfr_all);
+        }
+        free(fdon); free(fdn);
     }
     if(p->hprev) {
-        for(i = 0; i < p->np; i ++) p->hprev[i] = head[i] >= 0 ? (uint32_t) (hg[head[i]] + 1) : 0;
-        free(S->prev_offs);
-        S->prev_offs = malloc(sizeof(int64_t) * (NTask + 1));
-        memcpy(S->prev_offs, offs, sizeof(int64_t) * (NTask + 1));
+        int sl = snap & 3;
+        for(i = 0; i < p->np; i ++) {
+            uint32_t k0 = p->hprev[i];
+            if(head[i] >= 0) p->hprev[i] = ((uint32_t) sl << 30) | (uint32_t) (hg[head[i]] + 1);
+            else if(k0 != 0 && (!S->valid[KEY_SLOT(k0)] || snap - S->snapof[KEY_SLOT(k0)] >= ngap
+                                || snap - S->snapof[KEY_SLOT(k0)] < 1))
+                p->hprev[i] = 0;   /* would be older than ngap outputs at the next one */
+        }
+        free(S->offs[sl]); free(S->hasdesc[sl]);
+        S->offs[sl] = malloc(sizeof(int64_t) * (NTask + 1));
+        memcpy(S->offs[sl], offs, sizeof(int64_t) * (NTask + 1));
+        S->hasdesc[sl] = calloc(nown + 1, 1);
+        free(S->mstart[sl]); free(S->mlist[sl]); free(S->lite[sl]);
+        if(!newmstart) { newmstart = calloc(nown + 2, sizeof(int64_t)); newmlist = malloc(sizeof(OTFMerged)); }
+        S->mstart[sl] = newmstart; S->mlist[sl] = newmlist;
+        newmstart = NULL; newmlist = NULL;
+        S->lite[sl] = NULL;      /* filled after the SO step */
+        S->aof[sl] = aout;
+        S->nown[sl] = nown;
+        S->valid[sl] = 1;
+        S->snapof[sl] = snap;
         S->prev_snap = snap;
         S->have_prev = 1;
     }
+#undef KEY_SLOT
+#undef KEY_IDX
+#undef KEY_OK
     LAP(1);
 
     /* ---------------- 3. lowest particle potential in each group (phi_min column) */
@@ -768,7 +927,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 for(j = 0; j < nr; j ++) {
                     if(nq == cap) { cap *= 2; s = realloc(s, sizeof(QS) * cap); dest = realloc(dest, sizeof(int) * cap); }
                     s[nq].slot = k; memcpy(s[nq].c, H[k].cen, sizeof(double) * 3); s[nq].R = R[k];
-                    s[nq].g1 = (uint32_t) (H[k].g + 1);
+                    s[nq].g1 = ((uint32_t) (snap & 3) << 30) | (uint32_t) (H[k].g + 1);   /* hprev key of this output */
                     s[nq].src = ThisTask; dest[nq ++] = ranks[j];
                 }
             }
@@ -1765,6 +1924,18 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             write_table(path, header, cols, nc, rowp, nown, comm);
         }
         free(rows); free(rowt); free(rowp); free(lam); free(fp); free(cols);
+    }
+    if(p->hprev) {
+        int sl = snap & 3;
+        free(S->lite[sl]);
+        S->lite[sl] = malloc(sizeof(OTFLite) * (nown + 1));
+        for(k = 0; k < nown; k ++) {
+            OTFLite * o = &S->lite[sl][k];
+            memcpy(o->x, H[k].cen, sizeof o->x);
+            memcpy(o->v, H[k].vel, sizeof o->v);
+            o->m = H[k].length * mp;
+            o->r = H[k].r200b > 0 ? H[k].r200b : cbrt(3 * o->m / (4 * M_PI * 200 * P->Om * RHO_CRIT));
+        }
     }
     free(vals); free(b1); free(allowed); free(H); free(offs);
     LAP(6);

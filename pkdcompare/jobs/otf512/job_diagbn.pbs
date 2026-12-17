@@ -1,0 +1,21 @@
+#!/bin/bash -l
+#PBS -N diagbn
+#PBS -l select=1:ncpus=2:mem=48gb
+#PBS -l walltime=03:00:00
+#PBS -j oe
+# NFW concentrations (OTF, Rockstar on FastPM, Rockstar on pkdgrav3) and OTF main branches against
+# consistent-trees on the same FastPM particles, 512^3 / 50 Mpc/h (diag_branches_nfw.py).
+set -u
+W=/storage/shadab/fastpm_dev/cmpotf
+T=/storage/shadab/fastpm_dev/tools
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+cd $W
+$PYP $T/diag_branches_nfw.py --pp $PP --otf /storage/shadab/fastpm_dev/otf512b/otf_s40_B2_r32/halos \
+    --fpm $H/fpm512/r1 --pkd $H/pkd512/r1 --box 50 --snaps 100 \
+    --aout /user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt --out $W/diag512b > $W/diag_b.log 2>&1
+echo "rc=$? $(date)" >> $W/diag_b.log
+$PYP $T/c_correction.py --pp $PP --fpm $H/fpm512/r1 --pkd $H/pkd512/r1 --box 50 --snaps 100,70,52 \
+    --aout /user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt --out $W/ccorr512 > $W/ccorr.log 2>&1
+echo "rc=$? $(date)" >> $W/ccorr.log

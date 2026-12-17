@@ -31,13 +31,28 @@ typedef struct {
     int nbin; double * k2edges; double * ktab; double * isize; /* PowerSpectrum bins (k2_compare in grid units) */
     double kmax_b1;
     double tiny;
+    int ngap;                 /* links reach back over up to this many outputs (1..OTF_NGAP) */
+    int link_fragments;       /* progenitors for halos that separate from a FOF-bridged group */
     double coarse_c;          /* > 0: a scale R uses a grid of >= coarse_c L / R cells (tricubic readout); 0: all on pp_grid */
 } HaloOTFParams;
 
+/* Links reach back over up to OTF_NGAP outputs: a particle keeps the key of the last halo it was in,
+ * hprev = ((snap & 3) << 30) | (halo index + 1), for up to OTF_NGAP outputs. Per output slot (snap & 3) the
+ * state keeps the owner ranges of that output's halos and which of them already have a descendant. */
+#define OTF_NGAP 3
+typedef struct { double x[3], v[3], m, r; } OTFLite;                /* centre, velocity, FOF mass, R200b (Mpc/h) */
+typedef struct { int64_t prev; double x[3], v[3], m, r, a; } OTFMerged;  /* a progenitor that merged into a halo */
 typedef struct {
     int have_prev;
     int prev_snap;
-    int64_t * prev_offs;    /* NTask + 1: global halo index range owned by each rank at the previous output */
+    int valid[4], snapof[4];
+    int64_t * offs[4];       /* NTask + 1: global halo index range owned by each rank at that output */
+    uint8_t * hasdesc[4];    /* owned halos of that output that already have a descendant */
+    int64_t nown[4];
+    double aof[4];           /* scale factor of that output */
+    OTFLite * lite[4];       /* owned halos of that output */
+    int64_t * mstart[4];     /* nown + 1: merged progenitors of owned halo k are mlist[mstart[k] .. mstart[k + 1]) */
+    OTFMerged * mlist[4];
 } HaloOTFState;
 
 void
