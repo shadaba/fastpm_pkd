@@ -725,16 +725,87 @@ output with the OTF centres and masses, and exact sphere sums with a $k$-d tree)
 $L\le50\Mpch$ (first bin centre 0.133 at $L=50$), where \code{vahc_fast} raises. The comparison at $L=50$
 uses $k_\mathrm{max}=0.3$ in both (\code{PP_KMAX}; OTF writes \code{nan} if no bin qualifies).
 
-\subsection{Comparison at $512^3/50\Mpch$ (running)}
+\subsection{Value-added fields on coarser grids}\label{sec:coarse}
+At 512$^3$ the value-added fields took 72\,s per output (\code{otf512}, old code), about 7 times the
+simulation over 101 outputs. Three changes (commit \code{ba03159}):
 \begin{itemize}
-  \item \code{otf512} (job 2539600): FastPM l\_s40\_B2\_r32 with \code{halo_otf} at all 101 outputs and
-        \code{.pkc} with the potential; measures what OTF adds to time and memory.
-  \item Production chain (\code{jobs/pipe/job_pipe.pbs}, production install read only, all stages in one job)
-        on the pkdgrav3 reference (\code{pkd512}) and on the FastPM \code{.pkc} (\code{fpm512}).
-  \item Then: mass functions, value-added columns of matched halos, main-branch histories from the links
-        against consistent-trees (formation time, $M_\mathrm{peak}$, mergers), FastPM-OTF vs FastPM-Rockstar
-        vs pkdgrav3-Rockstar. The decision on particle output follows from this.
+  \item Sine tables for the gradient factors instead of per-mode \code{sin()}.
+  \item The $W\ast\delta$ grid of \code{.vpot} is the trace of the tidal tensor plus the 8 corner modes
+        ($k_i\in\{0,G/2\}$, where $s_i=0$ makes the trace miss $B K$), so its FFT is not needed.
+  \item Gaussian kernels with $R$ large compared with the cell go on grids $G/2, G/4,\dots$ (option
+        \code{halo_otf_coarse} $=c$, default 4): halve while the new grid has $\ge c\,L/R$ cells, at least
+        $\max(32,2N_\mathrm{ranks})$, and the kernel tail beyond the new Nyquist frequency is below
+        $10^{-7}K(0)$ (the periodic Gaussian of \code{kernel1d} has a high-$k$ floor when $R$ is not small
+        compared with $L$; without this rule the 5\,Mpc/h Hessian at $L=25$ was off by 25\%). Modes are moved
+        to the coarse layout by MPI, the coarse kernel uses the fine indices, and values at the halo's
+        fine grid point are read with 6-point Lagrange interpolation ($\le6\times10^{-5}$ of the rms in a numpy
+        test at $c=4$).
 \end{itemize}
+At 512$^3$, $L=50$: 21 of 33 scales stay on 512$^3$, 4 go to 256$^3$, 5 to 128$^3$, 3 to 64$^3$.
+Single $z=0$ output (job \code{otfdiag}, 32 ranks): fields 80\,s with $c=0$ and 44\,s with $c=4$
+(c2r 64\,s $\to$ 33\,s, kernel loop 13\,s $\to$ 8\,s); every value-added column is the same in both runs
+to the printed digits of the validation.
+
+\subsection{FOF with float positions (bug, fixed)}
+kdcount reads tree input as \code{double} unless a cast function is given; with
+\code{FASTPM_POS_PRECISION=32} FastPM's FOF passed float positions without one, so it fragmented halos (at
+$64^3$ the largest group had 537 instead of 19\,369 particles). Fixed in \code{libfastpm/fof.c}
+(\code{16c2bae}). Affected: the \code{otf512} halo tables (particles and \code{.pkc} are fine) and the first
+$512^3$ analysis, which ran the lean \code{fastpm-fof} on both codes' particles (old catalogues renamed
+\code{*.badfof_lean}, nothing deleted). The $256^3$ sweeps used the double build and are not affected.
+
+\paragraph{Corrected $512^3$ halo counts} (FastPM/pkdgrav3 FOF groups per particle-number bin, double-precision
+FOF on both; job \code{fpm_ana512}). $z=0$: 40 steps $B=2$: 0.73 (20--50), 0.82 (50--200), 0.93
+(200--1000), 1.00 ($>1000$); $B=1.5$: 0.56, 0.68, 0.82, 0.96; 80 steps $B=2$: 0.72, 0.82, 0.92, 1.00.
+$P(k)$ ratio at $k=1\,h/$Mpc: 0.92 (40 steps), 0.98 (80 steps); $r(k=1)=0.999$. The halo deficit below
+$\sim$200 particles is set by the force resolution ($B$), not by the number of steps.
+
+\subsection{All 101 outputs at $512^3/50\Mpch$ (job \code{otf512b})}
+Lean build with the FOF fix, $c=4$, 32 ranks, 101 outputs, \code{.pkc} written to node-local disk:
+wall 7114\,s, peak PSS 16.9\,GB (without halos: 1047\,s, 12.2\,GB). \code{halo_otf} total 6196\,s:
+fields 4016\,s (37--44\,s per output), FOF + IDs 1817\,s (3\,s at $z=12$, 33\,s at $z=0$), SO 292\,s,
+links 27\,s, write 30\,s. Per output at $z=0$: 83\,s, against about 10\,s of simulation per output.
+
+\paragraph{Validation at $z=0$} (production \code{vahc_fast} on the run's own \code{.pkc}, OTF centres and
+masses; job \code{otfdiag}, which adds per-column percentiles of $|\Delta|/\mathrm{rms}$):
+\begin{itemize}
+  \item \code{.vahc}, \code{.tens}: median $10^{-5}$--$10^{-3}$, 99.9th percentile $\le1.3\times10^{-2}$ of the
+        column rms. The largest differences are a handful of halos (e.g.\ two of $\approx150$ FOF particles,
+        $M_{200b}$ about half of $N_\mathrm{fof}m_p$) that differ at every scale, including the fixed
+        2--5\,Mpc/h ones: their centre lies on a cell boundary and OTF (float, exact positions) and production
+        (double, \code{.pkc} positions quantised to 1.9\,kpc/h) pick different nearest grid points.
+  \item \code{.vpot}: sphere particle counts identical for 64--72\% of halos and $\phi$ within $10^{-4}$
+        (median) of production; the remainder are particles within one \code{.pkc} quantum of the sphere edge.
+        Gaussian $\phi$ at $2R_{200b}$/$4R_{200b}$: median $10^{-5}$, but a few small halos off by factors of
+        2--10 (to be checked: interpolation over \code{RGtab} below the smallest tabulated scale).
+  \item The max-over-halos metric used so far ($|\Delta|$ / max of the column) is dominated by these few halos;
+        in \code{otf512b} it gave 0.2 for \code{lam3\_R6R200b}, in \code{otfdiag} $<5\times10^{-3}$ (the
+        \code{otf512b} \code{.pkc} were not kept, so its outliers cannot be traced; the runs differ only in the
+        number of outputs).
+  \item SO masses: median halo equals the exact count; $\ge20$ particles: median $1.5\times10^{-3}$,
+        99\% within 16\%. Links: one main descendant per progenitor; 33\,418 of 34\,032 groups with
+        $\ge100$ particles have a main progenitor.
+\end{itemize}
+
+\paragraph{Cost at scale.} Scaled with $N\log N$ from 512$^3$ (32 cores): \code{halo_otf} at all 101 outputs
+is about 3\,500--4\,000 core-h at $2048^3$ (fields $\approx2\,500$, FOF $\approx1\,100$) against $\approx300$
+for the simulation, so value-added fields at every output break the $10\times$ target. Options: fields only at
+chosen outputs (\code{halo_otf_vahc_redshifts}), fewer fine-grid scales, a faster FOF.
+
+\subsection{Comparison with the production chain at $512^3$}
+Production chain (\code{jobs/pipe/job_pipe.pbs}, production install read only) on the pkdgrav3 reference
+(\code{pkd512}: Rockstar 5391\,s, consistent-trees 1902\,s, vahc 9519\,s, FITS 499\,s on 32 cores) and on the
+FastPM \code{.pkc} (\code{fpm512}: Rockstar 5984\,s, consistent-trees 2111\,s). Comparison with
+\code{compare_otf.py}: pending.
+
+\subsection{Estimate: $5120^3$, $L=500\Mpch$}
+Same spacing as production; $N_p=1.34\times10^{11}$ (15.6 times $2048^3$). Lean layout, 44\,B per particle,
+5\% ghosts, 12\% overhead: $B=1.5$: particles 6.2\,TB + mesh (7680$^3$) 1.8\,TB $\to\approx9.0$\,TB;
+$B=2$: + mesh (10240$^3$) 4.3\,TB $\to\approx11.8$\,TB, i.e.\ 13--16 (resp.\ 16--20) nodes of 768\,GB, not
+pawna. Simulation $\approx300\times15.6\times1.12\approx5\,300$ core-h, 5\,000--10\,000 with inter-node FFTs
+(2--3.5\,h on 3072 cores); pkdgrav3 scaled the same way $\approx260\,000$ core-h. 101 \code{.pkc}:
+$\approx100$\,TB. \code{halo_otf} as now at every output: $\approx60\,000$ core-h (fields 40\,000, FOF + SO
+20\,000), so it has to be restricted or made cheaper.
 
 %======================================================================
 \section{Scaling tests}\label{sec:scaling}
@@ -835,6 +906,9 @@ draining as the pkdgrav3 production runs.
   \item[2026-12-16, late night] On-the-fly halos (\code{halo_otf}: FOF, SO, ID links, value-added tables)
     and the potential in \code{.pkc} implemented and validated at $64^3$ against production \code{vahc_fast}
     (Section~\ref{sec:halos}); $512^3$ OTF run and production chains submitted.
+  \item[2026-12-17] FOF float-position bug found and fixed; value-added fields on coarse grids (2.4 times
+    faster at $512^3$); $512^3$ analysis redone; \code{otf512b} (all 101 outputs) and \code{otfdiag}
+    validated against production; $5120^3$ estimate.
 \end{description}
 
 \end{document}
