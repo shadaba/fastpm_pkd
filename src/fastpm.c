@@ -1612,6 +1612,7 @@ run_halo_otf(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, double aou
     P.link_fragments = CONF(prr->lua, halo_otf_link_fragments);
     P.split_ll = CONF(prr->lua, halo_otf_split_ll);
     P.split_rfac = CONF(prr->lua, halo_otf_split_rfac);
+    P.split_hyst = CONF(prr->lua, halo_otf_split_hyst);
     P.tiny = CONF(prr->lua, halo_otf_tiny);
 
     int ThisTask;

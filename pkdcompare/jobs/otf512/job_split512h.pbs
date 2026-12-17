@@ -1,0 +1,87 @@
+#!/bin/bash -l
+#PBS -N split512h
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=96gb
+#PBS -l walltime=08:00:00
+#PBS -j oe
+# Split with hysteresis (halo_otf_split_hyst) and the second FOF on groups of >= 2 nmin only; lean build bin/v9;
+# seed 63048, 512^3 / 50 Mpc/h, 40 steps, B = 2:
+#  sp10h    : split_ll 0.1, rfac 1.0, hyst 0.5, all 101 outputs, vahc on -> clustering, branches, cost vs split512/sp10
+# then: missing-host classes against pkdgrav3 Rockstar (miss_class.py), host counts and branches (compare_otf.py,
+# diag_branches_nfw.py), NFW correction + concentration-split clustering (ab_tidal.py).
+set -u
+W=/storage/shadab/fastpm_dev/split512h
+T=/storage/shadab/fastpm_dev/tools
+BIN=/storage/shadab/fastpm_dev/bin/v9
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+AOUT=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt
+source $SRC/env_pawna.sh
+mkdir -p $W
+LOC=/var/tmp/shadab_split_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
+echo "node $(hostname) local dir $LOC start $(date)" | tee -a $W/job.log
+v=lean
+rsync -a --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+      --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/build_$v/
+sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/build_$v/Makefile.local
+( cd $LOC/build_$v && make -j32 > build.log 2>&1 ) || { echo "build failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
+mkdir -p $BIN/$v && cp $LOC/build_$v/src/fastpm $LOC/build_$v/build.log $BIN/$v/
+rm -rf $LOC/build_*
+echo "built $(date)" | tee -a $W/job.log
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { echo "tables failed"; exit 1; }
+
+export OMP_NUM_THREADS=1
+LEAN="--extra lean_store=true --extra force_realspace_gradient=true --extra store_trim_slack=0"
+run() {   # name outputs split_ll rfac vahc hyst
+    name=$1
+    $PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed 63048 --pk pk_z49.txt --no-sort --no-snapshot --steps 40 --B 2 \
+        --np-alloc 3.0 --outputs $2 $LEAN --extra halo_otf=\"$name/halos\" --outdir $name > $name.lua
+    echo "halo_otf_split_ll = $3" >> $name.lua
+    echo "halo_otf_split_rfac = $4" >> $name.lua
+    echo "halo_otf_split_hyst = $6" >> $name.lua
+    if [ $5 = 1 ]; then
+        cat tables.lua >> $name.lua
+        echo 'halo_otf_kmax_b1 = 0.3   -- production 0.1 is below the first k bin at L = 50 (pipeline uses PP_KMAX = 0.3)' >> $name.lua
+    else
+        echo 'halo_otf_vahc = false' >> $name.lua
+    fi
+    mkdir -p $name
+    t0=$(date +%s.%N)
+    mpirun --map-by slot:PE=1 --bind-to core -np 32 $BIN/$v/fastpm $name.lua > $name.log 2>&1
+    rc=$?
+    t1=$(date +%s.%N)
+    echo "$name rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}')" | tee -a $W/summary.txt
+    grep "split off" $name.log | tail -1 | sed 's/^/  /' | tee -a $W/summary.txt
+    grep "halo_otf snap" $name.log | tail -1 | sed 's/^/  /' | tee -a $W/summary.txt
+    cp $name.lua $name.log $W/
+    mkdir -p $W/$name && cp -r $name/halos $W/$name/
+}
+run sp10h all 0.1 1.0 1 0.5
+cd / && rm -rf $LOC
+
+cd $W
+F=/storage/shadab/fastpm_dev
+{
+for s in 100 52; do
+  echo "== sp10 (no hysteresis), snap $s"
+  $PYP $T/miss_class.py --pp $PP --pkd $H/pkd512/r1 --otf $F/split512/sp10/halos --snap $s
+  echo "== sp10h, snap $s"
+  $PYP $T/miss_class.py --pp $PP --pkd $H/pkd512/r1 --otf $W/sp10h/halos --snap $s
+done
+} > miss_class.txt 2>&1
+cat miss_class.txt | tee -a summary.txt
+{ echo "== sp10 (no hysteresis)"; $PYP $T/split_links.py $F/split512/sp10/halos 100,90,52
+  echo "== sp10h"; $PYP $T/split_links.py $W/sp10h/halos 100,90,52; } > split_links.txt 2>&1
+cat split_links.txt | tee -a summary.txt
+$PYP $T/compare_otf.py --pp $PP --otf $W/sp10h/halos --rs pkd512=$H/pkd512/r1 --rs fpm512=$H/fpm512/r1 \
+    --aout $AOUT --box 50 --snaps 100,52 --out $W/cmp_sp10h > cmp_sp10h.log 2>&1
+$PYP $T/diag_branches_nfw.py --pp $PP --otf $W/sp10h/halos --fpm $H/fpm512/r1 --pkd $H/pkd512/r1 --box 50 \
+    --snaps 100 --aout $AOUT --out $W/diag_sp10h > diag_sp10h.log 2>&1
+sed -n '/main branches/,$p' diag_sp10h.log | tee -a summary.txt
+$PYP $T/ab_tidal.py --pp $PP --aout $AOUT --box 50 --snaps 100,70,52,40 --ab-snaps 100,52 \
+    --train $W/sp10h/halos,$W/sp10h/halos,$H/pkd512/r1 --out $W/ab_sp10h > ab_sp10h.log 2>&1
+sed -n '/clustering by conc/,$p' ab_sp10h.log | tee -a summary.txt
+echo "done $(date)" | tee -a $W/job.log

@@ -74,7 +74,7 @@ static int cmp_u64(const void * a, const void * b) {
     uint64_t x = *(const uint64_t *) a, y = *(const uint64_t *) b;
     return x < y ? -1 : x > y;
 }
-typedef struct { uint64_t minid; int64_t parent, n; double x[3], v[3]; } CoreRec;
+typedef struct { uint64_t minid; int64_t parent, n, prev; double x[3], v[3]; } CoreRec;
 static int cmp_core(const void * a_, const void * b_) {
     const CoreRec * x = a_, * y = b_;
     if(x->parent != y->parent) return x->parent < y->parent ? -1 : 1;
@@ -542,6 +542,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     fastpm_fof_init(&fof, ll, p, fastpm->basepm);
     ptrdiff_t * head = fastpm_fof_execute(&fof, ll, halos, NULL);
     ptrdiff_t nh = halos->np, i, k;
+    ptrdiff_t nh_fof = nh;   /* local slots >= nh_fof are split hosts */
 
     int64_t nown = 0;
     for(i = 0; i < nh; i ++) if(halos->mask[i]) nown ++;
@@ -614,15 +615,58 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
      * (thr_200b / thr_vir)^(1/3) R200b(N), with N the group's particles not in other cores (main) or the core's
      * particles (a split host). The core's particles move to the new host (its FOF members for centring, links and
      * Nfof); all other particles, including bridges and rejected cores (subhalos), stay with the group. Split hosts
-     * carry flags bit 9. */
+     * carry flags bit 9, and their particles bit 29 of hprev. Hysteresis (split_hyst > 0): a core more than half of
+     * whose particles were in a split host at the previous output needs only to lie beyond split_hyst times that
+     * radius, so a host near the boundary is not split at one output and absorbed at the next (which would cut its
+     * merger branch). */
     if(P->split_ll > 0) {
         double a3s = aout * aout * aout, Omas = P->Om / a3s / (P->Om / a3s + 1 - P->Om), xs = Omas - 1;
         double rfac = P->split_rfac * cbrt(200.0 / ((18 * M_PI * M_PI + 82 * xs - 39 * xs * xs) / Omas));
         double rho200 = 200 * P->Om * RHO_CRIT;
         FastPMStore cores[1];
         fastpm_store_set_name(cores, "OTFcores");
-        ptrdiff_t * head2 = fastpm_fof_execute(&fof, P->split_ll * L / P->nc, cores, NULL);
+        /* only particles of groups with >= 2 nmin members can form a split host (a core of >= nmin and a main core
+         * at least as large), so the second FOF links those alone: same cores, a fraction of the cost */
+        FastPMParticleMaskType * act = malloc(sizeof(FastPMParticleMaskType) * (p->np + 1));
+        for(i = 0; i < p->np; i ++) act[i] = head[i] >= 0 && halos->length[head[i]] >= 2 * P->nmin;
+        ptrdiff_t * head2 = fastpm_fof_execute(&fof, P->split_ll * L / P->nc, cores, act);
+        free(act);
         ptrdiff_t nc2 = cores->np;
+        /* hysteresis: particles of each core that were in a split host at the previous output (hprev bit 29),
+         * summed over the core's copies through the rank minid % NTask */
+        int64_t * nps = calloc(nc2 + 1, sizeof(int64_t));
+        if(P->split_hyst > 0 && p->hprev && S->have_prev) {
+            for(i = 0; i < p->np; i ++) {
+                uint32_t k0 = p->hprev[i];
+                if(head2[i] >= 0 && k0 != 0 && ((k0 >> 29) & 1) && S->valid[k0 >> 30]
+                   && S->snapof[k0 >> 30] == S->prev_snap) nps[head2[i]] ++;
+            }
+            IdRec * s = malloc(sizeof(IdRec) * (nc2 + 1));
+            int * dest = malloc(sizeof(int) * (nc2 + 1));
+            for(i = 0; i < nc2; i ++) {
+                s[i].minid = cores->minid[i]; s[i].g = nps[i]; s[i].src = ThisTask; s[i].idx = (int32_t) i;
+                dest[i] = (int) (cores->minid[i] % (uint64_t) NTask);
+            }
+            size_t nr;
+            IdRec * r = exchange(s, dest, nc2, sizeof(IdRec), &nr, comm);
+            free(s); free(dest);
+            qsort(r, nr, sizeof(IdRec), cmp_idrec);
+            size_t a = 0;
+            while(a < nr) {
+                size_t b = a, c;
+                int64_t t = 0;
+                while(b < nr && r[b].minid == r[a].minid) t += r[b ++].g;
+                for(c = a; c < b; c ++) r[c].g = t;
+                a = b;
+            }
+            dest = malloc(sizeof(int) * (nr + 1));
+            for(a = 0; a < nr; a ++) dest[a] = r[a].src;
+            size_t nb;
+            IdRec * back = exchange(r, dest, nr, sizeof(IdRec), &nb, comm);
+            free(r); free(dest);
+            for(a = 0; a < nb; a ++) nps[back[a].idx] = back[a].g;
+            free(back);
+        }
         /* parent (b = 0.2 group, global index) of each local core copy, from one of its local particles */
         int64_t * par = malloc(sizeof(int64_t) * (nc2 + 1));
         for(i = 0; i < nc2; i ++) par[i] = -1;
@@ -637,6 +681,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             if(!cores->mask[i] || par[i] < 0) continue;
             CoreRec * c = &cs[ncr];
             c->minid = cores->minid[i]; c->parent = par[i]; c->n = cores->length[i];
+            c->prev = 2 * nps[i] > c->n;
             int d;
             for(d = 0; d < 3; d ++) { c->x[d] = wrap(cores->x[i][d], L); c->v[d] = cores->v[i][d]; }
             dest[ncr ++] = owner_of(par[i], offs, NTask);
@@ -666,11 +711,12 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 for(c = a + 1; c < b; c ++) {
                     if(rc[c].n < P->nmin) continue;
                     int ok = 1, j;
+                    double f = rc[c].prev ? P->split_hyst : 1.0;
                     for(j = 0; j < nk && ok; j ++) {
                         double d2 = 0;
                         int d;
                         for(d = 0; d < 3; d ++) { double dd = periodic(rc[c].x[d] - kc[j][d], L); d2 += dd * dd; }
-                        if(d2 < kc[j][3] * kc[j][3]) ok = 0;
+                        if(d2 < f * f * kc[j][3] * kc[j][3]) ok = 0;
                     }
                     if(!ok) continue;
                     acc[c] = 1;
@@ -759,10 +805,11 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         for(i = 0; i < p->np; i ++)
             if(head2[i] >= 0 && cg[head2[i]] >= 0) head[i] = nh + head2[i];
 #undef REMAP
-        free(cg); free(par);
+        free(cg); free(par); free(nps);
         fastpm_memory_free(p->mem, head2);
         fastpm_store_destroy(cores);
         free(hg); hg = hg2;
+        nh_fof = nh;
         nh += nc2;
         free(H); H = H2;
         free(offs); offs = offs2;
@@ -780,14 +827,14 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
      * (its particles were in no halo in between: below nmin, or briefly bridged), takes as descendant the new
      * halo receiving most of its particles. The new halo's main progenitor is the old halo giving it most
      * particles among those choosing it. */
-    if(ntot >= (1LL << 30) - 1) {
-        fastpm_raise(-1, "halo_otf: %ld halos do not fit the 30-bit index of hprev\n", (long) ntot);
+    if(ntot >= (1LL << 29) - 1) {
+        fastpm_raise(-1, "halo_otf: %ld halos do not fit the 29-bit index of hprev\n", (long) ntot);
     }
     typedef struct { int64_t prev, desc, n, main; } LinkRow;
     LinkRow * links = NULL;
     size_t nlinks = 0;
 #define KEY_SLOT(k) ((int) ((k) >> 30))
-#define KEY_IDX(k) ((int64_t) ((k) & 0x3fffffffu) - 1)
+#define KEY_IDX(k) ((int64_t) ((k) & 0x1fffffffu) - 1)
     int ngap = P->ngap < 1 ? 1 : P->ngap > OTF_NGAP ? OTF_NGAP : P->ngap;
 #define KEY_OK(k) ((k) != 0 && S->valid[KEY_SLOT(k)] && snap - S->snapof[KEY_SLOT(k)] >= 1 \
                    && snap - S->snapof[KEY_SLOT(k)] <= ngap)
@@ -988,7 +1035,8 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         int sl = snap & 3;
         for(i = 0; i < p->np; i ++) {
             uint32_t k0 = p->hprev[i];
-            if(head[i] >= 0) p->hprev[i] = ((uint32_t) sl << 30) | (uint32_t) (hg[head[i]] + 1);
+            if(head[i] >= 0) p->hprev[i] = ((uint32_t) sl << 30) | ((uint32_t) (head[i] >= nh_fof) << 29)
+                                           | (uint32_t) (hg[head[i]] + 1);
             else if(k0 != 0 && (!S->valid[KEY_SLOT(k0)] || snap - S->snapof[KEY_SLOT(k0)] >= ngap
                                 || snap - S->snapof[KEY_SLOT(k0)] < 1))
                 p->hprev[i] = 0;   /* would be older than ngap outputs at the next one */
@@ -1103,7 +1151,8 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 for(j = 0; j < nr; j ++) {
                     if(nq == cap) { cap *= 2; s = realloc(s, sizeof(QS) * cap); dest = realloc(dest, sizeof(int) * cap); }
                     s[nq].slot = k; memcpy(s[nq].c, H[k].cen, sizeof(double) * 3); s[nq].R = R[k];
-                    s[nq].g1 = ((uint32_t) (snap & 3) << 30) | (uint32_t) (H[k].g + 1);   /* hprev key of this output */
+                    s[nq].g1 = ((uint32_t) (snap & 3) << 30) | ((uint32_t) ((H[k].flags >> 9) & 1) << 29)
+                             | (uint32_t) (H[k].g + 1);   /* hprev key of this output */
                     s[nq].src = ThisTask; dest[nq ++] = ranks[j];
                 }
             }

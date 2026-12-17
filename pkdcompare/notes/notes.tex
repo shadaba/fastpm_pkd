@@ -1041,6 +1041,81 @@ in-run SO is computed only about the group's main centre. Recovering them needs 
 hosts: SO on secondary centres outside the main halo's $R_\mathrm{vir}$, or a smaller linking length. A
 concentration correction cannot fix this.
 
+\subsection{Splitting FOF groups into hosts}\label{sec:split}
+\code{halo_otf_split_ll} $>0$ splits each $b=0.2$ FOF group into SO hosts (commit \code{b54e24d}; flags bit 9).
+\begin{itemize}
+  \item A second FOF with linking length \code{split_ll} (0.1 mean separations) finds the dense cores of each
+        group. Cores are nested in groups, so only particles of groups with at least $2N_\mathrm{min}$
+        members are linked (the smallest group that can hold a split host).
+  \item At the group's owner the cores are taken by decreasing size. The largest is the main core. Another
+        core of at least $N_\mathrm{min}=20$ particles becomes a host if its centre of mass lies beyond
+        \code{split_rfac}$\times R_\mathrm{vir}$ of every core kept before it. $R_\mathrm{vir}$ is
+        $(200/\Delta_\mathrm{vir}\Omega_m(a))^{1/3}R_{200b}(N)$, where $N$ is the core's particles for a split
+        host and, for the main core, the group's particles not in other cores. A core inside that radius is a
+        subhalo and stays with the group.
+  \item The core's particles move to the new host. It then gets links, centring, SO masses and value-added
+        fields like any halo.
+  \item Hysteresis (\code{split_hyst}, default 0.5): a core more than half of whose particles were in a split
+        host at the previous output needs to lie only beyond \code{split_hyst} times that radius. The previous
+        state travels in bit 29 of \code{hprev}, which leaves 29 bits ($5\times10^8$) for halo indices.
+\end{itemize}
+Checks at $64^3$ (20 outputs, \code{OMP_NUM_THREADS=1}):
+\begin{itemize}
+  \item $\sum N_\mathrm{fof}$ is identical to the run without the split, and unsplit groups are unchanged.
+  \item 1 and 4 ranks give the same numbers of halos, split hosts and progenitors.
+  \item Restricting the second FOF to large groups changes only the last digit of 4 FOF velocities in 20
+        outputs.
+\end{itemize}
+
+\paragraph{Seed 63048, $512^3/50\Mpch$, 101 outputs.} Job \code{split512}, \code{bin/v8}, no hysteresis;
+\code{split_ll}~0.1, \code{split_rfac}~1, 40 steps, $B=2$, value-added fields on. At $z=0$ 12\,191 of
+143\,733 groups have a split host; about 12\,000 at every output.
+
+\emph{Host mass function}, $n_\mathrm{pkdgrav3}/n_\mathrm{OTF}$ in $M_{200b}$ (\code{compare_otf.py}):
+\begin{center}{\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccc}
+\toprule
+$\log M_{200b}$ & 10.12 & 10.38 & 10.62 & 10.88 & 11.38 & 12.12\\
+\midrule
+no split (\code{lk_s40_B2}) & 1.71 & 1.52 & 1.40 & 1.32 & 1.22 & 1.16\\
+split, $b=0.1$ & 1.33 & 1.00 & 0.88 & 0.96 & 0.95 & 0.90\\
+\bottomrule
+\end{tabular}}\end{center}
+
+\emph{Missing-host classes} (pkdgrav3 hosts, \code{miss_class.py}; fraction \emph{near} / matched):
+\begin{center}{\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+ & $10^{10.5}$--$10^{11}$ & $10^{11}$--$10^{11.5}$ & $10^{11.5}$--$10^{12}$ & $10^{12}$--$10^{13}$\\
+\midrule
+$z=0$, no split & 0.177 / 0.683 & 0.140 / 0.787 & 0.104 / 0.846 & 0.102 / 0.857\\
+$z=0$, split $b=0.1$ & 0.149 / 0.723 & 0.091 / 0.858 & 0.038 / 0.933 & 0.026 / 0.968\\
+$z=0$, split $b=0.15$ (no vahc) & 0.160 / 0.710 & 0.114 / 0.827 & 0.065 / 0.898 & 0.056 / 0.924\\
+$z=0$, split $b=0.1$, \code{rfac} 0.7 & 0.146 / 0.726 & 0.089 / 0.858 & 0.037 / 0.935 & 0.026 / 0.968\\
+$z=0.79$, no split & 0.130 / 0.778 & 0.096 / 0.851 & 0.087 / 0.866 & 0.051 / 0.896\\
+$z=0.79$, split $b=0.1$ & 0.075 / 0.848 & 0.034 / 0.938 & 0.012 / 0.964 & 0.000 / 0.982\\
+\bottomrule
+\end{tabular}}\end{center}
+$b=0.1$ is better than 0.15, and \code{rfac} 0.7 gains nothing over 1. Above $10^{11}$ most near hosts are
+recovered. At $10^{10.5}$--$10^{11}$, $z=0$, 15\% remain: their cores are below 20 particles at $b=0.1$, or
+merged with the main core.
+
+\emph{Cost}: summed over 101 outputs, FOF+IDs 1817\,s $\to$ 3721\,s (second FOF on all particles in this
+run), SO 292 $\to$ 686\,s, fields 4016 $\to$ 6297\,s; wall 7114 $\to$ 11669\,s on 32 cores. The
+large-group mask (above) is meant to remove most of the extra FOF time; to be measured.
+
+\emph{Merger branches} (\code{diag_branches_nfw.py}, $z=0$ hosts $>10^{10}$): the fraction whose OTF branch
+ends while the consistent-trees branch lives is 11.7\% at output 90 and 21\% at 40 (without the split 3.1\%
+and 10.8\%). Masses along branches and $a_{1/2}$ are unchanged. The cause (\code{split_links.py}): 23\% of
+split hosts at $z=0$ (49\% at $z=0.8$) have no progenitor. For 78\% of these the largest donor is the big
+group, i.e.\ the core was not split at the previous output. Hysteresis is aimed at this; job
+\code{split512h} measures it.
+
+\emph{Concentration split of $b_1$} ($z=0$, $10^{10.5}$--$10^{11}$, top minus bottom quartile): raw OTF $c_K$
+goes from $-0.03$ to $+0.45\pm0.05$ (pkdgrav3 $+0.71$). The recovered hosts carry the signal. The correction
+trained on this run is worse ($-0.70$ for the Gaussian base model), because in-run $a_{1/2}$, its strongest
+predictor, is meaningless on the cut branches. It must be refitted once the branches are fixed.
+
 \subsection{Estimate: $5120^3$, $L=500\Mpch$}
 Same spacing as production; $N_p=1.34\times10^{11}$ (15.6 times $2048^3$). Lean layout, 44\,B per particle,
 5\% ghosts, 12\% overhead: $B=1.5$: particles 6.2\,TB + mesh (7680$^3$) 1.8\,TB $\to\approx9.0$\,TB;
@@ -1161,6 +1236,11 @@ draining as the pkdgrav3 production runs.
     with in-run vahc). Tidal anisotropy and concentration-dependent clustering (Section~\ref{sec:alpha}):
     environment-aware correction reproduces the assembly bias of matched halos; FOF bridging removes 18\% of
     small hosts near larger ones, which carry half of the signal.
+  \item[2026-12-18] FOF-to-host split implemented (Section~\ref{sec:split}): near hosts above $10^{11}$
+    recovered, host mass function within 5--12\% of pkdgrav3 from $10^{10.4}$, assembly-bias signal in raw
+    $c$ restored at low mass; merger branches of split hosts cut. Hysteresis and a cheaper second FOF
+    added, \code{split512h} submitted. Seed-2 FastPM failed twice on load imbalance with 32 ranks (one rank
+    at 3.9 times the mean at $a=0.49$); rerun with 8 ranks $\times$ 4 threads.
 \end{description}
 
 \end{document}
