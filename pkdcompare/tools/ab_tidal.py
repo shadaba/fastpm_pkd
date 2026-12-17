@@ -163,21 +163,25 @@ def load_set(spec, tag):
         dd, j = tree.query(np.stack([d['x'], d['y'], d['z']], 1).astype(float) % L)
         r = k['mvir'].values[j] / d['Mo'].values
         d['matched'] = (dd < 0.5 * d['Rvir'].values / 1000) & (r > 0.5) & (r < 2)
+        hit = np.zeros(len(k), bool)
+        hit[j[d['matched'].values]] = True
+        k['hit'] = hit
         for c, kc in (('y_cN', 'y_cN'), ('y_cK', 'y_cK'), ('alpha_pkd', 'alpha4'), ('b1_pkd', 'b1')):
             d[c] = k[kc].values[j]
         d['y_V'] = L10(k['vmax'].values[j])
         d['y_M'] = L10(k['mvir'].values[j])
         O.append(d)
-        K.append(k[(k['mvir'] > 1e10) & np.isfinite(k['b1'])][['snap', 'mvir', 'y_cN', 'y_cK', 'alpha4', 'b1']])
+        K.append(k[(k['mvir'] > 1e10) & np.isfinite(k['b1'])][['snap', 'mvir', 'y_cN', 'y_cK', 'alpha4', 'b1', 'hit']])
         say('%s snap %d: %d OTF halos (Mvir > 1e10, vahc ok), %d matched; %d pkdgrav3 hosts > 1e10; pkd vahc rows found %.3f'
             % (tag, s, len(d), d['matched'].sum(), len(K[-1]), np.isfinite(kv['b1'].values).mean()))
     O = pd.concat(O, ignore_index=True)
     for c in ('logM', 'vrat', 'cK', 'rvm', 'm5', 'm2', 'ah', 'mp', 'alpha2', 'alpha4', 'alpha8', 'delta2', 'delta4',
-              'delta8', 'alpha_pkd'):
+              'delta8', 'alpha_pkd', 'b1'):
         O[c + '_la'] = O[c] * O['la']
     return O, pd.concat(K, ignore_index=True)
 
 
+ENV = ['alpha2', 'alpha4', 'alpha8', 'delta2', 'delta4', 'delta8', 'b1']
 BASE = ['logM', 'logM2', 'cK', 'vrat', 'rvm', 'm5', 'm2', 'ah', 'mp']
 SETS = [
     ('M', ['logM', 'logM2']),
@@ -185,6 +189,7 @@ SETS = [
     ('base+alpha4', BASE + ['alpha4']),
     ('base+alpha4+delta4', BASE + ['alpha4', 'delta4']),
     ('base+alpha,delta (2,4,8 R200b)', BASE + ['alpha2', 'alpha4', 'alpha8', 'delta2', 'delta4', 'delta8']),
+    ('base+env (alpha,delta 2,4,8 + b1)', BASE + ENV),
     ('M+alpha4+delta4', ['logM', 'logM2', 'alpha4', 'delta4']),
     ('base+alpha4(pkd) [bound]', BASE + ['alpha_pkd']),
 ]
@@ -230,6 +235,19 @@ for s in SNAPS:
                           Mtr['y_cN'][m] - np.polyval(np.polyfit(Mtr['logM'][m], Mtr['y_cN'][m], 3), Mtr['logM'][m]))[0, 1]
               for c in ('alpha4', 'alpha_pkd')]))
 
+say('\n=== correlation with per-halo b1 at fixed mass (residuals of cubics in log M), matched halos: b1 of pkdgrav3 / of FastPM')
+for s in SNAPS:
+    m = (Mtr['snap'] == s).values
+    lm = Mtr['logM'].values[m]
+
+    def rr(v):
+        v = np.asarray(v, float)[m]
+        return v - np.polyval(np.polyfit(lm, v, 3), lm)
+    bp, bo = rr(Mtr['b1_pkd']), rr(Mtr['b1'])
+    say('  snap %3d: corr(b1 pkd, b1 OTF) %.3f; ' % (s, np.corrcoef(bp, bo)[0, 1]) + '  '.join(
+        '%s %+.3f/%+.3f' % (c, np.corrcoef(rr(Mtr[c]), bp)[0, 1], np.corrcoef(rr(Mtr[c]), bo)[0, 1])
+        for c in ('y_cN', 'y_cK', 'cK', 'vrat', 'rvm', 'm5', 'm2', 'ah', 'mp', 'alpha4', 'delta4', 'delta8', 'alpha_pkd')))
+
 say('\n=== correction, pooled over snaps %s with log a terms; rms (dex): all, 1e10-1e11, 1e11-1e12, >1e12' % a.snaps)
 say('    train: cross-validated (n=%d)%s' % (len(Mtr), '; test: fit on train, applied to test (n=%d)' % len(Mte) if a.test else ''))
 FIT = {}
@@ -241,6 +259,7 @@ for tn, yc in TGT:
         res = cv_res(X, y)
         w = np.linalg.lstsq(X, y, rcond=None)[0]
         FIT[(tn, nm)] = (cols, w, y - X @ w)
+        FIT[(tn, nm.split(' ')[0])] = FIT[(tn, nm)]
         row = 'train %s' % binrms(res, Mtr['Mo'].values)
         if a.test:
             rt = Mte[yc].values - design(Mte, cols) @ w
@@ -269,6 +288,28 @@ def corrected(d, nm, seed=5):
     return 10**out['M'], out['c']
 
 
+from scipy.spatial import cKDTree as _T
+KNN_F = ['logM', 'la', 'alpha4', 'delta4', 'delta8', 'b1']
+
+
+def corrected_knn(d, nm, k=32, seed=9):
+    """mean of the model nm + the residual (M and c together) of a random one of the k training pairs nearest in
+    (log M, log a, alpha4, delta4, delta8, b1), standardised; a row's own training pair is excluded"""
+    r = np.random.default_rng(seed)
+    mu = Mtr[KNN_F].mean().values
+    sd = Mtr[KNN_F].std().values
+    tr = _T((Mtr[KNN_F].values - mu) / sd)
+    dist, j = tr.query((d[KNN_F].values - mu) / sd, k=k + 1)
+    pick = r.integers(0, k, len(d))
+    self_ = dist[:, 0] == 0
+    jj = np.where(self_, j[np.arange(len(d)), pick + 1], j[np.arange(len(d)), pick])
+    out = []
+    for tn in ('Mvir', 'c_NFW'):
+        cols, w, res = FIT[(tn, nm)]
+        out.append(design(d, cols) @ w + res[jj])
+    return 10**out[0], out[1]
+
+
 def quartile_bias(M, c, b, s_mask, nboot=200):
     rows = []
     for lo, hi in ABBINS:
@@ -283,21 +324,25 @@ def quartile_bias(M, c, b, s_mask, nboot=200):
         for _ in range(nboot):
             x = rng.choice(lo_, lo_.size).mean()
             y = rng.choice(hi_, hi_.size).mean()
-            bs.append(y / x)
-        rows.append((m.sum(), bb.mean(), lo_.mean(), hi_.mean(), hi_.mean() / lo_.mean(), np.std(bs)))
+            bs.append(y - x)
+        rows.append((m.sum(), bb.mean(), lo_.mean(), hi_.mean(), hi_.mean() - lo_.mean(), np.std(bs)))
     return rows
 
 
 def ab_report(O, K, tag):
-    say('\n=== clustering by concentration (%s): per Mvir bin, n, mean b1, b1 of lowest / highest c quartile, ratio '
-        'high/low +- bootstrap' % tag)
+    say('\n=== clustering by concentration (%s): per Mvir bin, n, mean b1, b1 of lowest / highest quartile of '
+        'the split variable, difference high - low +- bootstrap' % tag)
     say('    bins: %s' % ', '.join('[%.1f,%.1f)' % (np.log10(lo), np.log10(hi)) for lo, hi in ABBINS))
     M0, Ma = corrected(O, 'base (M+profile+history)')
     M1, Mb = corrected(O, 'base+alpha4+delta4')
     M2, Mc = corrected(O, 'base+alpha,delta (2,4,8 R200b)')
+    M3, Md = corrected(O, 'base+env (alpha,delta 2,4,8 + b1)')
+    M4, Me = corrected_knn(O, 'base')
+    M5, Mf = corrected_knn(O, 'base+env (alpha,delta 2,4,8 + b1)')
     for s in ABS:
         say('  snap %d (z = %.3f)' % (s, 1 / aout[s] - 1))
         ks, os_ = (K['snap'] == s).values, (O['snap'] == s).values
+        mt = os_ & O['matched'].values
         cases = [
             ('pkdgrav3 hosts: c_NFW', K['mvir'].values, K['y_cN'].values, K['b1'].values, ks),
             ('pkdgrav3 hosts: c_K', K['mvir'].values, K['y_cK'].values, K['b1'].values, ks),
@@ -306,11 +351,22 @@ def ab_report(O, K, tag):
             ('OTF corrected: base', M0, Ma, O['b1'].values, os_),
             ('OTF corrected: +alpha,delta R4', M1, Mb, O['b1'].values, os_),
             ('OTF corrected: +alpha,delta R2,4,8', M2, Mc, O['b1'].values, os_),
+            ('OTF corrected: +env (with b1)', M3, Md, O['b1'].values, os_),
+            ('OTF corrected: base, kNN residual', M4, Me, O['b1'].values, os_),
+            ('OTF corrected: +env, kNN residual', M5, Mf, O['b1'].values, os_),
+            ('pkd hosts with OTF match: c_NFW', K['mvir'].values, K['y_cN'].values, K['b1'].values, ks & K['hit'].values),
+            ('pkd hosts without OTF match: c_NFW', K['mvir'].values, K['y_cN'].values, K['b1'].values, ks & ~K['hit'].values),
+            ('matched pairs, pkd M, b1: true c', 10**O['y_M'].values, O['y_cN'].values, O['b1_pkd'].values, mt),
+            ('matched pairs: corrected base', 10**O['y_M'].values, Ma, O['b1_pkd'].values, mt),
+            ('matched pairs: corrected +env', 10**O['y_M'].values, Md, O['b1_pkd'].values, mt),
+            ('matched pairs: base, kNN residual', 10**O['y_M'].values, Me, O['b1_pkd'].values, mt),
+            ('matched pairs: +env, kNN residual', 10**O['y_M'].values, Mf, O['b1_pkd'].values, mt),
+            ('matched pairs: raw OTF c_K', 10**O['y_M'].values, O['cK'].values, O['b1_pkd'].values, mt),
             ('OTF: alpha', O['Mo'].values, O['alpha4'].values, O['b1'].values, os_),
         ]
         for nm, M, c, b, msk in cases:
             rows = quartile_bias(M, c, b, msk & np.isfinite(c) & np.isfinite(b))
-            say('    %-36s %s' % (nm, ' | '.join('-' if r is None else '%5d %.2f %.2f/%.2f %.2f+-%.2f' % r for r in rows)))
+            say('    %-36s %s' % (nm, ' | '.join('-' if r is None else '%5d %.2f %.2f/%.2f %+.2f+-%.2f' % r for r in rows)))
 
 
 ab_report(Otr, Ktr, 'train set, model fitted on it')

@@ -1,0 +1,12 @@
+snap 100: pkdgrav3 hosts with Mvir > 10^10.5: 11588
+per class: fraction, mean b1, c split (b1 of top - bottom quartile of c_NFW within the class)
+  [10.5,11.0) n=7403: matched 0.683 b1 0.41 split +0.34 | inside 0.003 b1 1.45 split +0.93 | near 0.177 b1 1.50 split +0.43 | mismatch 0.101 b1 0.65 split +0.84 | absent 0.035 b1 0.73 split +0.82
+  [11.0,11.5) n=2681: matched 0.787 b1 0.45 split +0.40 | inside 0.007 | near 0.140 b1 1.42 split +0.91 | mismatch 0.037 b1 0.95 split +0.85 | absent 0.030 b1 0.76 split +0.47
+  [11.5,12.0) n=988: matched 0.846 b1 0.66 split +0.11 | inside 0.006 | near 0.104 b1 1.65 split +1.52 | mismatch 0.018 | absent 0.025 b1 0.89 split +2.30
+  [12.0,13.0) n=462: matched 0.857 b1 0.74 split +0.00 | inside 0.000 | near 0.102 b1 2.26 split +0.54 | mismatch 0.030 | absent 0.011
+snap 52: pkdgrav3 hosts with Mvir > 10^10.5: 12755
+per class: fraction, mean b1, c split (b1 of top - bottom quartile of c_NFW within the class)
+  [10.5,11.0) n=8344: matched 0.778 b1 0.62 split +0.30 | inside 0.004 b1 2.22 split -0.15 | near 0.130 b1 1.70 split +0.30 | mismatch 0.063 b1 0.76 split +0.49 | absent 0.025 b1 0.94 split -0.06
+  [11.0,11.5) n=2939: matched 0.851 b1 0.74 split +0.39 | inside 0.005 | near 0.096 b1 2.05 split +0.68 | mismatch 0.021 b1 0.86 split +0.73 | absent 0.027 b1 0.99 split -0.23
+  [11.5,12.0) n=1002: matched 0.866 b1 1.05 split +0.08 | inside 0.002 | near 0.087 b1 1.96 split -0.09 | mismatch 0.032 b1 0.49 split +0.02 | absent 0.013
+  [12.0,13.0) n=433: matched 0.896 b1 1.14 split -0.41 | inside 0.000 | near 0.051 b1 2.85 split +0.46 | mismatch 0.048 b1 0.63 split -1.41 | absent 0.005

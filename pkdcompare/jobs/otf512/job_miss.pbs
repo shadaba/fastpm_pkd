@@ -1,0 +1,12 @@
+#!/bin/bash
+#PBS -N missclass
+#PBS -l select=1:ncpus=2:mem=16gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# Classify pkdgrav3 hosts without an OTF counterpart (miss_class.py), seed 63048, outputs 100 and 52
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+F=/storage/shadab/fastpm_dev
+for s in 100 52; do
+  $PYP $F/tools/miss_class.py --pp $PP --pkd $F/pipe/halos/fastpm_cmp/pkd512/r1 --otf $F/links512/lk_s40_B2/halos --snap $s
+done > $F/links512/miss_class.txt 2>&1
