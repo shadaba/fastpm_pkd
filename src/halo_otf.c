@@ -74,6 +74,13 @@ static int cmp_u64(const void * a, const void * b) {
     uint64_t x = *(const uint64_t *) a, y = *(const uint64_t *) b;
     return x < y ? -1 : x > y;
 }
+typedef struct { uint64_t minid; int64_t parent, n; double x[3], v[3]; } CoreRec;
+static int cmp_core(const void * a_, const void * b_) {
+    const CoreRec * x = a_, * y = b_;
+    if(x->parent != y->parent) return x->parent < y->parent ? -1 : 1;
+    if(x->n != y->n) return x->n > y->n ? -1 : 1;
+    return x->minid < y->minid ? -1 : x->minid > y->minid;
+}
 static int cmp_pair(const void * a, const void * b) {
     uint64_t u = ((const Pair *) a)->key, v = ((const Pair *) b)->key;
     return u < v ? -1 : u > v;
@@ -595,6 +602,175 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         free(r); free(dest);
         for(a = 0; a < nb; a ++) hg[back[a].idx] = back[a].g;
         free(back);
+    }
+
+    /* ---------------- 1b. split FOF groups into hosts (halo_otf_split_ll > 0)
+     * FOF at b = 0.2 bridges small halos lying 1-3 Rvir from a larger one into its group; the SO step, centred on
+     * the group's main density peak, then misses them, although a 6D / SO finder keeps them as separate hosts (not
+     * subhalos). A second FOF with the shorter linking length split_ll (same finder, nested groups) finds the dense
+     * cores of each b = 0.2 group. At the owner of the group, cores are taken in decreasing size: the largest is
+     * the main core; another core of >= nmin particles becomes a host of its own when its centre of mass lies
+     * outside split_rfac x Rvir of every core kept before it (main and earlier split hosts). Rvir is estimated as
+     * (thr_200b / thr_vir)^(1/3) R200b(N), with N the group's particles not in other cores (main) or the core's
+     * particles (a split host). The core's particles move to the new host (its FOF members for centring, links and
+     * Nfof); all other particles, including bridges and rejected cores (subhalos), stay with the group. Split hosts
+     * carry flags bit 9. */
+    if(P->split_ll > 0) {
+        double a3s = aout * aout * aout, Omas = P->Om / a3s / (P->Om / a3s + 1 - P->Om), xs = Omas - 1;
+        double rfac = P->split_rfac * cbrt(200.0 / ((18 * M_PI * M_PI + 82 * xs - 39 * xs * xs) / Omas));
+        double rho200 = 200 * P->Om * RHO_CRIT;
+        FastPMStore cores[1];
+        fastpm_store_set_name(cores, "OTFcores");
+        ptrdiff_t * head2 = fastpm_fof_execute(&fof, P->split_ll * L / P->nc, cores, NULL);
+        ptrdiff_t nc2 = cores->np;
+        /* parent (b = 0.2 group, global index) of each local core copy, from one of its local particles */
+        int64_t * par = malloc(sizeof(int64_t) * (nc2 + 1));
+        for(i = 0; i < nc2; i ++) par[i] = -1;
+        for(i = 0; i < p->np; i ++)
+            if(head2[i] >= 0 && par[head2[i]] < 0 && head[i] >= 0) par[head2[i]] = hg[head[i]];
+        size_t ncr = 0;
+        for(i = 0; i < nc2; i ++) if(cores->mask[i] && par[i] >= 0) ncr ++;
+        CoreRec * cs = malloc(sizeof(CoreRec) * (ncr + 1));
+        int * dest = malloc(sizeof(int) * (ncr + 1));
+        ncr = 0;
+        for(i = 0; i < nc2; i ++) {
+            if(!cores->mask[i] || par[i] < 0) continue;
+            CoreRec * c = &cs[ncr];
+            c->minid = cores->minid[i]; c->parent = par[i]; c->n = cores->length[i];
+            int d;
+            for(d = 0; d < 3; d ++) { c->x[d] = wrap(cores->x[i][d], L); c->v[d] = cores->v[i][d]; }
+            dest[ncr ++] = owner_of(par[i], offs, NTask);
+        }
+        size_t nrc;
+        CoreRec * rc = exchange(cs, dest, ncr, sizeof(CoreRec), &nrc, comm);
+        free(cs); free(dest);
+        /* sort by parent, then size (descending), then minid */
+        qsort(rc, nrc, sizeof(CoreRec), cmp_core);
+        uint8_t * acc = calloc(nrc + 1, 1);
+        int64_t nsec = 0;
+        {
+            size_t a = 0;
+            double (*kc)[4] = malloc(sizeof(double) * 4 * (nrc + 1));   /* kept centres and radii of one group */
+            while(a < nrc) {
+                size_t b = a;
+                int64_t nother = 0;
+                while(b < nrc && rc[b].parent == rc[a].parent) { if(b > a && rc[b].n >= P->nmin) nother += rc[b].n; b ++; }
+                OTFHalo * hp = &H[rc[a].parent - myoff];
+                int64_t nmain = hp->length - nother;
+                if(nmain < rc[a].n) nmain = rc[a].n;
+                int nk = 0;
+                memcpy(kc[0], rc[a].x, sizeof(double) * 3);
+                kc[0][3] = rfac * cbrt(3 * nmain * mp / (4 * M_PI * rho200));
+                nk = 1;
+                size_t c;
+                for(c = a + 1; c < b; c ++) {
+                    if(rc[c].n < P->nmin) continue;
+                    int ok = 1, j;
+                    for(j = 0; j < nk && ok; j ++) {
+                        double d2 = 0;
+                        int d;
+                        for(d = 0; d < 3; d ++) { double dd = periodic(rc[c].x[d] - kc[j][d], L); d2 += dd * dd; }
+                        if(d2 < kc[j][3] * kc[j][3]) ok = 0;
+                    }
+                    if(!ok) continue;
+                    acc[c] = 1;
+                    nsec ++;
+                    memcpy(kc[nk], rc[c].x, sizeof(double) * 3);
+                    kc[nk][3] = rfac * cbrt(3 * rc[c].n * mp / (4 * M_PI * rho200));
+                    nk ++;
+                }
+                a = b;
+            }
+            free(kc);
+        }
+        /* new numbering: each rank's groups, then its split hosts */
+        int64_t nown2 = nown + nsec, myoff2 = 0, ntot2 = 0;
+        MPI_Exscan(&nown2, &myoff2, 1, MPI_INT64_T, MPI_SUM, comm);
+        if(ThisTask == 0) myoff2 = 0;
+        MPI_Allreduce(&nown2, &ntot2, 1, MPI_INT64_T, MPI_SUM, comm);
+        int64_t * offs2 = malloc(sizeof(int64_t) * (NTask + 1));
+        MPI_Allgather(&myoff2, 1, MPI_INT64_T, offs2, 1, MPI_INT64_T, comm);
+        offs2[NTask] = ntot2;
+#define REMAP(g) ((g) < 0 ? (int64_t) -1 : (g) - offs[owner_of((g), offs, NTask)] + offs2[owner_of((g), offs, NTask)])
+        OTFHalo * H2 = calloc(nown2 + 1, sizeof(OTFHalo));
+        memcpy(H2, H, sizeof(OTFHalo) * nown);
+        for(k = 0; k < nown; k ++) H2[k].g = myoff2 + k;
+        /* the split hosts' new indices, sent to every copy of their core (through the rank minid % NTask) */
+        size_t nacc = 0;
+        {
+            size_t a;
+            int64_t j = nown;
+            for(a = 0; a < nrc; a ++) {
+                if(!acc[a]) continue;
+                OTFHalo * h = &H2[j];
+                h->g = myoff2 + j;
+                h->length = rc[a].n;
+                memcpy(h->xcm, rc[a].x, sizeof h->xcm); memcpy(h->cen, rc[a].x, sizeof h->cen);
+                memcpy(h->vfof, rc[a].v, sizeof h->vfof);
+                h->phimin = DBL_MAX; h->prog = -1; h->flags = 1 << 9;
+                H2[rc[a].parent - myoff].length -= rc[a].n;
+                j ++;
+                nacc ++;
+            }
+        }
+        IdRec * s = malloc(sizeof(IdRec) * (nacc + nc2 + 1));
+        dest = malloc(sizeof(int) * (nacc + nc2 + 1));
+        size_t ns = 0;
+        {
+            size_t a;
+            int64_t j = nown;
+            for(a = 0; a < nrc; a ++) {
+                if(!acc[a]) continue;
+                s[ns].minid = rc[a].minid; s[ns].g = myoff2 + j ++; s[ns].src = -1; s[ns].idx = -1;
+                dest[ns] = (int) (rc[a].minid % (uint64_t) NTask); ns ++;
+            }
+        }
+        for(i = 0; i < nc2; i ++) {
+            s[ns].minid = cores->minid[i]; s[ns].g = -1; s[ns].src = ThisTask; s[ns].idx = (int32_t) i;
+            dest[ns] = (int) (cores->minid[i] % (uint64_t) NTask); ns ++;
+        }
+        free(rc); free(acc);
+        size_t nr;
+        IdRec * r = exchange(s, dest, ns, sizeof(IdRec), &nr, comm);
+        free(s); free(dest);
+        qsort(r, nr, sizeof(IdRec), cmp_idrec);
+        size_t a = 0, nback = 0;
+        while(a < nr) {
+            size_t b = a;
+            int64_t g = -1;
+            while(b < nr && r[b].minid == r[a].minid) { if(r[b].src < 0) g = r[b].g; b ++; }
+            size_t c;
+            for(c = a; c < b; c ++) { r[c].g = g; if(r[c].src >= 0) r[nback ++] = r[c]; }
+            a = b;
+        }
+        dest = malloc(sizeof(int) * (nback + 1));
+        for(a = 0; a < nback; a ++) dest[a] = r[a].src;
+        size_t nb;
+        IdRec * back = exchange(r, dest, nback, sizeof(IdRec), &nb, comm);
+        free(r); free(dest);
+        int64_t * cg = malloc(sizeof(int64_t) * (nc2 + 1));
+        for(i = 0; i < nc2; i ++) cg[i] = -1;
+        for(a = 0; a < nb; a ++) cg[back[a].idx] = back[a].g;
+        free(back);
+        /* local slots: the FOF copies (remapped), then one slot per core copy that became a host */
+        int64_t * hg2 = malloc(sizeof(int64_t) * (nh + nc2 + 1));
+        for(i = 0; i < nh; i ++) hg2[i] = REMAP(hg[i]);
+        for(i = 0; i < nc2; i ++) hg2[nh + i] = cg[i];
+        for(i = 0; i < p->np; i ++)
+            if(head2[i] >= 0 && cg[head2[i]] >= 0) head[i] = nh + head2[i];
+#undef REMAP
+        free(cg); free(par);
+        fastpm_memory_free(p->mem, head2);
+        fastpm_store_destroy(cores);
+        free(hg); hg = hg2;
+        nh += nc2;
+        free(H); H = H2;
+        free(offs); offs = offs2;
+        nown = nown2; myoff = myoff2; ntot = ntot2;
+        int64_t nsec_all = nsec;
+        MPI_Allreduce(MPI_IN_PLACE, &nsec_all, 1, MPI_INT64_T, MPI_SUM, comm);
+        fastpm_info("halo_otf: %ld FOF groups split off %ld hosts (cores at b = %g, %ld in all)\n",
+                    (long) (ntot - nsec_all), (long) nsec_all, P->split_ll, (long) ntot);
     }
     LAP(0);
 

@@ -33,6 +33,8 @@ typedef struct {
     double tiny;
     int ngap;                 /* links reach back over up to this many outputs (1..OTF_NGAP) */
     int link_fragments;       /* progenitors for halos that separate from a FOF-bridged group */
+    double split_ll;          /* > 0: split FOF groups into hosts using cores at this linking length */
+    double split_rfac;        /* a core is a separate host beyond split_rfac x Rvir of the cores kept before it */
     double coarse_c;          /* > 0: a scale R uses a grid of >= coarse_c L / R cells (tricubic readout); 0: all on pp_grid */
 } HaloOTFParams;
 

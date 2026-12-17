@@ -23,6 +23,7 @@ ap.add_argument('--pp', required=True)
 ap.add_argument('--pkd', required=True)
 ap.add_argument('--otf', required=True)
 ap.add_argument('--snap', type=int, default=100)
+ap.add_argument('--otf-snap', type=int, default=None, help='OTF output number if not --snap (single-output runs number it 0)')
 ap.add_argument('--box', type=float, default=50.0)
 a = ap.parse_args()
 sys.path.insert(0, a.pp)
@@ -40,7 +41,7 @@ k = k[(k['pid'] == -1) & (k['rs'] > 0) & (k['mvir'] > 10**10.5)].reset_index(dro
 kv = pd.DataFrame(hti.read_records(os.path.join(a.pkd, 'out_%d.vahc' % a.snap))).set_index('haloID').reindex(k['ID'].values)
 b1 = kv['b1'].values
 c = np.log10(k['rvir'] / k['rs']).values
-o = hti.read_records(os.path.join(a.otf, 'out_%d.fofso' % a.snap))
+o = hti.read_records(os.path.join(a.otf, 'out_%d.fofso' % (a.snap if a.otf_snap is None else a.otf_snap)))
 o = o[o['Mvir'] > 0]
 op = np.stack([o['x'], o['y'], o['z']], 1).astype(float) % L
 kp = np.stack([k['x'], k['y'], k['z']], 1) % L
@@ -65,7 +66,7 @@ for i in range(len(k)):
         cls[i] = 'near'
     elif np.any(d < rk[i]):
         cls[i] = 'mismatch'
-print('snap %d: pkdgrav3 hosts with Mvir > 10^10.5: %d' % (a.snap, len(k)))
+print('snap %d: pkdgrav3 hosts with Mvir > 10^10.5: %d; OTF halos %d (split hosts %d)' % (a.snap, len(k), o.size, ((o['flags'] >> 9) & 1).sum()))
 print('per class: fraction, mean b1, c split (b1 of top - bottom quartile of c_NFW within the class)')
 for lo, hi in ((10.5, 11), (11, 11.5), (11.5, 12), (12, 13)):
     m = (np.log10(mk) >= lo) & (np.log10(mk) < hi) & np.isfinite(b1)
