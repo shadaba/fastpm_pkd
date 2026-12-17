@@ -14,6 +14,7 @@ Usage: validate_otf.py <post-process dir> <pkcreader dir> <halo dir> <pkc prefix
 (SAHYADRI_LIBDIR must hold cic_update.so / vpot_sums.so built for this machine)
 """
 import sys
+import os
 import numpy as np
 from scipy.spatial import cKDTree
 
@@ -133,6 +134,14 @@ for kind in want:
         nanmis = int((np.isfinite(a_) != np.isfinite(b_)).sum())
         err = np.nanmax(np.abs(a_[both] - b_[both])) / (scale + 1e-30) if both.any() else 0
         worst.append((err, c, nanmis))
+        if os.environ.get('VALIDATE_DETAIL') and both.any():
+            d = np.abs(a_ - b_) / (np.nanstd(b_[both]) + 1e-30)
+            d[~both] = 0
+            j = np.argsort(d)[-3:][::-1]
+            print('  %s %s: |diff|/rms median %.1e 99%% %.1e 99.9%% %.1e; worst halos (Nfof, M200b, R200b, OTF, prod): %s' % (
+                kind, c, np.median(d[both]), np.percentile(d[both], 99), np.percentile(d[both], 99.9),
+                '; '.join('%d %.3g %.3g %.4g %.4g' % (fof['Nfof'][k] if 'Nfof' in fof.dtype.names else -1,
+                          fof['M200b'][k], fof['R200b'][k], a_[k], b_[k]) for k in j)))
     worst.sort(reverse=True)
     print('%s: %d columns; max |OTF - production| / max|production| per column, worst 5: %s' % (
         kind, len(worst), ', '.join('%s %.1e%s' % (c, e, (' (nan mismatch %d)' % m) if m else '') for e, c, m in worst[:5])))

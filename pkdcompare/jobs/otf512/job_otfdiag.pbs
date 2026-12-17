@@ -1,0 +1,55 @@
+#!/bin/bash -l
+#PBS -N otfdiag
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=64gb
+#PBS -l walltime=03:00:00
+#PBS -j oe
+# Diagnosis of the otf512b z = 0 validation (worst halo differs by up to 20% of max|production| in
+# lam3_R6R200b, and phi_R2R200b/R4R200b): 512^3 / 50 Mpc/h, the otf512b setting (bin/v6 lean, FOF fix) with one
+# output (index 100), run with halo_otf_coarse = 0 and 4, each validated against production vahc_fast on its own
+# .pkc with VALIDATE_DETAIL=1 (per-column percentiles of |diff|/rms and the worst halos).
+set -u
+W=/storage/shadab/fastpm_dev/otfdiag
+T=/storage/shadab/fastpm_dev/tools
+BIN=/storage/shadab/fastpm_dev/bin/v6
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python   # production venv (pandas) for validate_otf
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+PKR=/user/shadab/sahyadri_prod/pkdgrav3_io/pkdgrav3/tools/pkcreader      # production reader, read only
+source $SRC/env_pawna.sh
+mkdir -p $W
+LOC=/var/tmp/shadab_otfdiag_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
+echo "node $(hostname) local dir $LOC" | tee -a $W/job.log
+
+v=lean
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { echo "tables failed"; exit 1; }
+
+export OMP_NUM_THREADS=1
+for c in 0 4; do
+    name=diag_c$c
+    LEAN="--extra lean_store=true --extra force_realspace_gradient=true --extra store_trim_slack=0"
+    OTF="--extra compute_potential=true --extra pkc_pot_step=100 --extra pkc_pot_maxz=0.5 --extra halo_otf=\"$name/halos\""
+    $PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed 63048 --pk pk_z49.txt --no-sort --steps 40 --B 2 --np-alloc 3.0 \
+        --outputs 100 $LEAN $OTF --pkc --outdir $name > $name.lua
+    cat tables.lua >> $name.lua
+    echo 'halo_otf_kmax_b1 = 0.3' >> $name.lua
+    echo "halo_otf_coarse = $c" >> $name.lua
+    mkdir -p $name
+    t0=$(date +%s.%N)
+    mpirun --map-by slot:PE=1 --bind-to core -np 32 $BIN/$v/fastpm $name.lua > $name.log 2>&1
+    rc=$?
+    t1=$(date +%s.%N)
+    echo "$name rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}')" | tee -a $W/summary.txt
+    grep -E "halo_otf: fields:|grid \(|halo_otf snap" $name.log | cut -c1-260 | tee -a $W/summary.txt
+    snap=$(ls $name/halos/*.fofso | sed 's/.*out_\([0-9]*\).fofso/\1/' | sort -n | tail -1)
+    pkc=$(ls $name/snap.*.pkc | sort | tail -1 | sed 's/\.s[0-9]*\..*//; s/\.pkc$//')
+    echo "validate snap $snap pkc $pkc" | tee -a $W/summary.txt
+    VALIDATE_DETAIL=1 SAHYADRI_LIBDIR=$PP $PYP $T/validate_otf.py $PP $PKR $name/halos $pkc $snap 512 0.3 > $name.validate.txt 2>&1
+    grep -E "^(vahc|tens|vpot):|M200b|Vmax|lam3_R6R200b|lam3_R8R200b|phi_R2R200b|phi_R4R200b" $name.validate.txt | tee -a $W/summary.txt
+    cp $name.lua $name.log $name.validate.txt $W/
+    mkdir -p $W/$name && cp -r $name/halos $W/$name/
+    rm -rf $name
+done
+cd / && rm -rf $LOC
+echo "done $(date)" | tee -a $W/job.log
