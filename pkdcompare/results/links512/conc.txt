@@ -1,0 +1,4 @@
+snap 100: median over matched hosts of c_K(OTF)/c_K(pkd), Vmax ratio, Mvir ratio; median c_K(pkd) per bin
+  s40_B2     [1e+10,1e+11) n=12885 c 0.153 Vmax 0.650 M 0.720 (c_pkd 17.2) | [1e+11,1e+12) n=2945 c 0.293 Vmax 0.780 M 0.899 (c_pkd 12.7) | [1e+12,1e+13) n=396 c 0.474 Vmax 0.859 M 0.937 (c_pkd 9.8) | [1e+13,1e+16) n=50 c 0.540 Vmax 0.889 M 0.925 (c_pkd 7.8)
+  s80_B2     [1e+10,1e+11) n=13719 c 0.153 Vmax 0.650 M 0.718 (c_pkd 17.3) | [1e+11,1e+12) n=2996 c 0.300 Vmax 0.783 M 0.904 (c_pkd 12.8) | [1e+12,1e+13) n=397 c 0.562 Vmax 0.894 M 0.970 (c_pkd 9.8) | [1e+13,1e+16) n=49 c 0.716 Vmax 0.940 M 0.980 (c_pkd 7.8)
+  s40_B3     [1e+10,1e+11) n=17389 c 0.198 Vmax 0.702 M 0.851 (c_pkd 16.9) | [1e+11,1e+12) n=3002 c 0.363 Vmax 0.808 M 0.935 (c_pkd 12.7) | [1e+12,1e+13) n=398 c 0.478 Vmax 0.861 M 0.929 (c_pkd 9.8) | [1e+13,1e+16) n=49 c 0.534 Vmax 0.886 M 0.917 (c_pkd 7.8)

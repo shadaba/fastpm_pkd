@@ -831,20 +831,147 @@ $n$(hosts)/$n$(FOF), $M_{200b}$ & 1.52--1.71 & 1.15--1.29 & 1.09--1.20 & $\appro
         concentrated ($V_\mathrm{max}$ 12--50\% low, $M_\mathrm{vir}$ 7--40\% low), small halos are missing
         (Section~\ref{sec:f512b}), the potential inside $R_\mathrm{vir}$ is 4\% shallower. Environment
         columns at fixed scales agree (tidal eigenvalues correlation $\ge0.999$, $b_1$ 0.3\%).
-  \item Merger histories (main branches from $z=0$; half-mass scale $a_{1/2}$, where the branch first
-        reaches $M_\mathrm{peak}/2$): OTF branches form later than consistent-trees on the same particles:
-        $a_{1/2}$ 0.481 vs 0.391 ($10^{10}$--$10^{11}$), 0.483 vs 0.447, 0.533 vs 0.520, 0.591 vs 0.566
-        ($>10^{13}$); per-halo correlation 0.59, 0.69, 0.78, 0.93. Cause still open: OTF follows the largest
-        donor between consecutive outputs and the FOF mass of the progenitor (FOF bridges and splits; no gap
-        filling), consistent-trees smooths over several outputs and follows Rockstar hosts. Main branches of
-        $M_\mathrm{vir}>10^{12}$ halos span 99 of 101 outputs (median). consistent-trees on FastPM vs
-        pkdgrav3: 0.391 vs 0.382, 0.447 vs 0.428, 0.520 vs 0.501, 0.566 vs 0.557.
+  \item Merger histories (main branches from $z=0$; half-mass scale $a_{1/2}$ as consistent-trees:
+        the first output where the branch reaches $M_\mathrm{peak}/2$). OTF and consistent-trees on the same
+        particles agree: $a_{1/2}$ 0.422 vs 0.411 ($10^{10}$--$10^{11}$), 0.459 vs 0.463, 0.520 vs 0.526,
+        0.568 vs 0.581 ($>10^{13}$). Per-halo correlation with the Rockstar \code{halfmassscale} column 0.56,
+        0.68, 0.86, 0.995. (An earlier version of these notes used the last output below $M_\mathrm{peak}/2$
+        for OTF and reported a spurious late-formation bias.) Main branches of $M_\mathrm{vir}>10^{12}$ halos
+        span 99 of 101 outputs (median). consistent-trees on FastPM vs pkdgrav3: 0.391 vs 0.382, 0.447 vs
+        0.428, 0.520 vs 0.501, 0.566 vs 0.557.
 \end{itemize}
 \begin{figure}[h]\centering
 \includegraphics[width=0.8\textwidth]{fig/cmp_otf512_hmf.png}
 \caption{Mass functions at $512^3/50\Mpch$: OTF FOF groups (FastPM), Rockstar hosts on FastPM and on
 pkdgrav3 particles (\code{compare_otf.py}).}\label{fig:cmpotf}
 \end{figure}
+
+\subsection{Merger links: gaps and fragments}\label{sec:links}
+No subhalos are wanted, so the links stay FOF-to-FOF. Two additions to \code{halo_otf} (commit 2892236):
+\begin{itemize}
+  \item Gap bridging (\code{halo_otf_ngap}, default 3). The per-particle key is
+        $((s\,\&\,3)\ll30)\,|\,(g+1)$, with $s$ the output and $g$ the group. A particle outside any group
+        keeps its key for up to \code{ngap} outputs. A halo that loses its FOF identity for one or two
+        outputs (a bridge into a neighbour, or below 20 particles) is picked up again. An old halo has at
+        most one main descendant: gap links are made only for halos without a descendant.
+  \item Fragment step (\code{halo_otf_link_fragments}, default on). A new halo with no progenitor whose
+        largest donor $G$ had merged progenitors (at most one output earlier) takes the closest of them
+        with mass ratio in $[1/4,4]$. Closeness is measured after drifting the old position by its velocity
+        over $\int\mathrm{d}a/(a^3H)$, within $1.5\max(R)$. It is flagged (\code{flags} bit 8,
+        \code{prog_nshared}$=0$).
+\end{itemize}
+At $64^3$ (20 outputs): about 200 gap links per run; no existing link changes; $N_\mathrm{fof}\ge50$ halos
+without a progenitor fall from 2.2\% to 1.7\%. Those left are new FOF groups that formed inside a
+neighbour's group; only subhalo tracking would follow them.
+
+$512^3/50\Mpch$, all 101 outputs (job \code{links512}, run \code{lk_s40_B2}: 40 steps, $B=2$, \code{vahc}
+off; wall 2714\,s on 32 ranks). The fragment step finds about 1000 progenitors per output (104\,644 in total).
+Main branches of the 16\,891 matched $z=0$ hosts ($M_\mathrm{vir}>10^{10}$), against consistent-trees on the
+same particles (\code{diag_branches_nfw.py}):
+\begin{center}
+{\small\setlength{\tabcolsep}{4pt}\begin{tabular}{lcccccc}
+\toprule
+output (a) & 90 (0.91) & 70 (0.72) & 40 (0.45) & 20 (0.26) & 10 (0.17) & 5 (0.12)\\
+\midrule
+OTF branch ended, ctrees alive: before & 0.038 & -- & 0.096 & -- & 0.20 & --\\
+\phantom{OTF branch ended, ctrees alive:} after & 0.031 & 0.058 & 0.085 & 0.108 & 0.171 & 0.256\\
+progenitor $>0.5R_\mathrm{vir}$ from ctrees' & 0.043 & 0.069 & 0.126 & 0.238 & 0.312 & 0.343\\
+median $M_\mathrm{OTF}/M_\mathrm{ctrees}$ & 1.001 & 1.001 & 1.000 & 0.982 & 0.971 & 1.000\\
+\bottomrule
+\end{tabular}}
+\end{center}
+The half-mass scales do not change (0.422, 0.459, 0.520, 0.568 per mass bin; they are set by the large
+progenitors). The remaining differences come from FOF joining what Rockstar separates in 6D (the
+``far'' row), mostly at high $z$ and low mass.
+
+\subsection{NFW parameters and their correction}\label{sec:nfw}
+Matched hosts at $z=0$, Rockstar on FastPM (\code{fpm512}) against Rockstar on pkdgrav3, medians
+(\code{diag_branches_nfw.py}):
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+$M_\mathrm{vir}$ [$h^{-1}M_\odot$] & $10^{10}$--$10^{11}$ & $10^{11}$--$10^{12}$ & $10^{12}$--$10^{13}$ & $>10^{13}$\\
+\midrule
+$c_\mathrm{NFW}$ pkdgrav3 / FastPM & 19.8 / 1.6 & 13.3 / 2.9 & 9.8 / 3.9 & 7.4 / 3.4\\
+$c_\mathrm{K}=R_\mathrm{vir}/r_{s,\mathrm{Klypin}}$ ratio & 0.18 & 0.31 & 0.47 & 0.55\\
+$V_\mathrm{max}$ ratio & 0.67 & 0.78 & 0.86 & 0.90\\
+OTF $c_\mathrm{K}$ / Rockstar $c_\mathrm{K}$, same particles & 0.88 & 0.98 & 0.99 & 0.99\\
+\bottomrule
+\end{tabular}
+\end{center}
+The halo finder is not the cause: on the same particles OTF and Rockstar agree. FastPM halos have scale radii
+at or below the force resolution: the PM cell is $0.049\Mpch$ at $B=2$, and $r_s$ of a $10^{11}$ halo in
+pkdgrav3 is $\approx0.01\Mpch$. Two runs at $z=0$ (job \code{links512}, \code{conc_otf.py}; OTF $c_\mathrm{K}$
+over pkdgrav3 $c_\mathrm{K}$):
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+run & $10^{10}$--$10^{11}$ & $10^{11}$--$10^{12}$ & $10^{12}$--$10^{13}$ & $>10^{13}$\\
+\midrule
+40 steps, $B=2$ & 0.153 & 0.293 & 0.474 & 0.540\\
+80 steps, $B=2$ & 0.153 & 0.300 & 0.562 & 0.716\\
+40 steps, $B=3$ & 0.198 & 0.363 & 0.478 & 0.534\\
+\bottomrule
+\end{tabular}
+\end{center}
+More steps help only massive halos and a finer mesh only small ones. Both stay a factor of 2--6 low, and
+$B=3$ does not fit one node at $2048^3$. A PM code will not reach pkdgrav3's inner profiles at this mass
+resolution, so the concentrations are corrected statistically.
+
+\paragraph{Correction from in-run quantities} (\code{tools/ccorr_otf.py}, job \code{ccorr}). Every OTF halo
+with $M_\mathrm{vir}>10^{10}$ is matched to a pkdgrav3 host. Targets: $\log_{10}$ of $c_\mathrm{NFW}$, $c_\mathrm{K}$,
+$V_\mathrm{max}$ and $M_\mathrm{vir}$ of the pkdgrav3 host. Predictors come only from the OTF catalogue, so
+no Rockstar run is needed in production: $\log M_\mathrm{vir}$ and its square,
+$\log(V_\mathrm{max}/V_\mathrm{vir})$, $\log c_\mathrm{K}$, $\log(R_{V\max}/R_\mathrm{vir})$,
+$\log(M_{500c}/M_{200c})$ and $\log(M_{200c}/M_\mathrm{vir})$, plus two from the in-run main branch: $a_{1/2}/a$
+and $\log(M_\mathrm{peak}/M)$. The fit is linear least squares with two-fold cross-validation. The model pooled
+over outputs 100, 70, 52, 40 adds $\log a$ and its products with every predictor. Cross-validated rms in dex
+(pooled; all, then $10^{10}$--$10^{11}$, $10^{11}$--$10^{12}$, $>10^{12}$):
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+target & scatter of target & mass only & + profile & + profile + history\\
+\midrule
+$\log c_\mathrm{NFW}$ & 0.254 & 0.206 & 0.192 & 0.176 (0.184, 0.136, 0.130)\\
+$\log c_\mathrm{K}$ & 0.203 & 0.154 & 0.141 & 0.130 (0.133, 0.116, 0.117)\\
+$\log V_\mathrm{max}$ & 0.152 (raw OTF off by 0.111) & 0.033 & 0.031 & 0.026\\
+$\log M_\mathrm{vir}$ & 0.492 (raw OTF off by 0.091) & 0.051 & 0.050 & 0.046\\
+\bottomrule
+\end{tabular}
+\end{center}
+For comparison, Rockstar + consistent-trees predictors on the FastPM particles (\code{c_correction.py})
+reach 0.159 for $c_\mathrm{NFW}$ at $z=0$. Even pkdgrav3's own half-mass scale only reaches 0.150. The
+intrinsic scatter of $c$ at fixed mass and history is what is left, so it cannot be predicted from the halo;
+the corrected catalogue draws it.
+
+The corrected catalogue is prediction plus a Gaussian residual with the rms of its mass bin. It reproduces
+the pkdgrav3 distribution (median / standard deviation of $\log_{10}c_\mathrm{NFW}$; pkdgrav3 | raw OTF |
+corrected):
+\begin{center}
+{\footnotesize\setlength{\tabcolsep}{3pt}\begin{tabular}{lccc}
+\toprule
+output & $10^{10}$--$10^{11}$ & $10^{11}$--$10^{12}$ & $>10^{12}$\\
+\midrule
+100 ($z=0$) & 1.26/0.21 $|$ 0.40/0.09 $|$ 1.24/0.21 & 1.11/0.18 $|$ 0.59/0.12 $|$ 1.11/0.17 & 0.98/0.19 $|$ 0.66/0.13 $|$ 0.92/0.17\\
+70 ($z=0.38$) & 1.13/0.22 $|$ 0.40/0.10 $|$ 1.10/0.22 & 0.99/0.18 $|$ 0.55/0.13 $|$ 0.99/0.17 & 0.84/0.18 $|$ 0.54/0.13 $|$ 0.81/0.18\\
+52 ($z=0.79$) & 1.00/0.22 $|$ 0.38/0.09 $|$ 0.98/0.22 & 0.87/0.18 $|$ 0.46/0.11 $|$ 0.85/0.18 & 0.73/0.18 $|$ 0.40/0.10 $|$ 0.70/0.17\\
+40 ($z=1.24$) & 0.89/0.22 $|$ 0.36/0.09 $|$ 0.87/0.22 & 0.77/0.18 $|$ 0.42/0.12 $|$ 0.75/0.17 & 0.65/0.17 $|$ 0.37/0.10 $|$ 0.61/0.15\\
+\bottomrule
+\end{tabular}}
+\end{center}
+Medians agree to 0.00--0.04\,dex. The largest offset (3--9\% low) is in the $>10^{12}$ bin, which has few
+halos and is fitted together with the small ones. The coefficients are in
+\code{results/links512/ccorr_otf_coef.txt}. Caveats:
+\begin{itemize}
+  \item The fit is calibrated for one setting (40 steps, $B=2$, production spacing, Rockstar definitions on
+        pkdgrav3) and one realisation. It has to be refitted if the step count, $B$ or spacing changes.
+        Before production it should be checked on a second seed.
+  \item It corrects per-halo properties, not the missing small halos (Section~\ref{sec:f512b}), and not
+        profiles inside $r_s$.
+  \item Correlations with environment and assembly that do not pass through the predictors (for example the
+        assembly bias of $c$ at fixed $M$) are only as good as the predictors' own. This should be checked
+        with halo clustering split by corrected $c$, against pkdgrav3.
+\end{itemize}
 
 \subsection{Estimate: $5120^3$, $L=500\Mpch$}
 Same spacing as production; $N_p=1.34\times10^{11}$ (15.6 times $2048^3$). Lean layout, 44\,B per particle,
@@ -958,6 +1085,10 @@ draining as the pkdgrav3 production runs.
     faster at $512^3$); $512^3$ analysis redone; \code{otf512b} (all 101 outputs) and \code{otfdiag}
     validated against production; $5120^3$ estimate; OTF halos compared with the production chain on
     FastPM and pkdgrav3 particles.
+  \item[2026-12-17, later] Merger links: gap bridging and fragment progenitors
+    (Section~\ref{sec:links}); the earlier $a_{1/2}$ bias was a definition error. NFW parameters compared;
+    more steps and a finer mesh tested; statistical correction from in-run quantities
+    (Section~\ref{sec:nfw}).
 \end{description}
 
 \end{document}

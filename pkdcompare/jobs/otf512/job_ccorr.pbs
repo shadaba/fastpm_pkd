@@ -1,0 +1,15 @@
+#!/bin/bash
+#PBS -N ccorr_otf
+#PBS -l select=1:ncpus=8:mem=48gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# NFW-parameter correction fitted on in-run (halo_otf) quantities, links512 lk_s40_B2 vs pkd512 Rockstar
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+W=/storage/shadab/fastpm_dev/links512
+cd $W
+$PYP /storage/shadab/fastpm_dev/tools/ccorr_otf.py --pp $PP --pkd $H/pkd512/r1 --otf $W/lk_s40_B2/halos \
+  --aout /user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt --box 50 \
+  --snaps 100,70,52,40 --out $W/ccorr_otf > $W/ccorr_otf.log 2>&1
+echo rc=$? >> $W/ccorr_otf.log

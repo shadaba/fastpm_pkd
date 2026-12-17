@@ -1,0 +1,47 @@
+lk_s40_B2 rc=0 wall_s=2714.1
+  fragment-step lines: 100
+cz_s80_B2 rc=0 wall_s=968.2
+  fragment-step lines: 0
+cz_s40_B3 rc=0 wall_s=1226.1
+  fragment-step lines: 0
+snap 100: median over matched hosts of c_K(OTF)/c_K(pkd), Vmax ratio, Mvir ratio; median c_K(pkd) per bin
+  s40_B2     [1e+10,1e+11) n=12885 c 0.153 Vmax 0.650 M 0.720 (c_pkd 17.2) | [1e+11,1e+12) n=2945 c 0.293 Vmax 0.780 M 0.899 (c_pkd 12.7) | [1e+12,1e+13) n=396 c 0.474 Vmax 0.859 M 0.937 (c_pkd 9.8) | [1e+13,1e+16) n=50 c 0.540 Vmax 0.889 M 0.925 (c_pkd 7.8)
+  s80_B2     [1e+10,1e+11) n=13719 c 0.153 Vmax 0.650 M 0.718 (c_pkd 17.3) | [1e+11,1e+12) n=2996 c 0.300 Vmax 0.783 M 0.904 (c_pkd 12.8) | [1e+12,1e+13) n=397 c 0.562 Vmax 0.894 M 0.970 (c_pkd 9.8) | [1e+13,1e+16) n=49 c 0.716 Vmax 0.940 M 0.980 (c_pkd 7.8)
+  s40_B3     [1e+10,1e+11) n=17389 c 0.198 Vmax 0.702 M 0.851 (c_pkd 16.9) | [1e+11,1e+12) n=3002 c 0.363 Vmax 0.808 M 0.935 (c_pkd 12.7) | [1e+12,1e+13) n=398 c 0.478 Vmax 0.861 M 0.929 (c_pkd 9.8) | [1e+13,1e+16) n=49 c 0.534 Vmax 0.886 M 0.917 (c_pkd 7.8)
+=== main branches from snap 100: OTF (prog_haloID) vs consistent-trees on the same particles (mmp)
+  16891 matched z = 0 hosts with Mvir > 1e10
+  per output: n both alive, frac OTF progenitor > 0.5 Rvir from ctrees one, median M_OTF/M_ctrees, frac OTF branch ended while ctrees alive
+    snap 100 a = 1.000: n  16891  far 0.003  M ratio 1.002  OTF ended 0.000
+    snap  90 a = 0.909: n  16349  far 0.043  M ratio 1.001  OTF ended 0.031
+    snap  80 a = 0.817: n  16036  far 0.056  M ratio 1.002  OTF ended 0.048
+    snap  70 a = 0.723: n  15823  far 0.069  M ratio 1.001  OTF ended 0.058
+    snap  60 a = 0.630: n  15599  far 0.079  M ratio 1.001  OTF ended 0.068
+    snap  50 a = 0.539: n  15388  far 0.097  M ratio 1.002  OTF ended 0.077
+    snap  40 a = 0.447: n  15124  far 0.126  M ratio 1.000  OTF ended 0.085
+    snap  30 a = 0.354: n  14704  far 0.166  M ratio 0.999  OTF ended 0.093
+    snap  20 a = 0.262: n  13610  far 0.238  M ratio 0.982  OTF ended 0.108
+    snap  10 a = 0.169: n   8828  far 0.312  M ratio 0.971  OTF ended 0.171
+    snap   5 a = 0.123: n   3157  far 0.343  M ratio 1.000  OTF ended 0.256
+    snap   2 a = 0.095: n    464  far 0.343  M ratio 1.000  OTF ended 0.334
+  a_half: OTF first / last, ctrees-branch first / last, Rockstar halfmassscale column; corr(OTF last, column)
+    Mvir [1e+10,1e+11) n=13802: OTF 0.422 / 0.489  ctrees 0.411 / 0.479  column 0.391  corr(OTF first, column) 0.563 corr(OTF last, column) 0.496
+    Mvir [1e+11,1e+12) n= 2668: OTF 0.459 / 0.485  ctrees 0.463 / 0.487  column 0.447  corr(OTF first, column) 0.680 corr(OTF last, column) 0.645
+    Mvir [1e+12,1e+13) n=  375: OTF 0.520 / 0.533  ctrees 0.526 / 0.545  column 0.520  corr(OTF first, column) 0.860 corr(OTF last, column) 0.780
+    Mvir [1e+13,1e+16) n=   46: OTF 0.568 / 0.591  ctrees 0.581 / 0.612  column 0.566  corr(OTF first, column) 0.995 corr(OTF last, column) 0.927
+  median M_OTF / M_ctrees along the branch (both alive), per Mvir(z=0) bin, at a = 0.26 0.40 0.54 0.68 0.82 0.91 1.00
+    [1e+10,1e+11): 0.969(10826) 0.994(12069) 0.999(12465) 0.999(12761) 1.000(13046) 1.000(13325) 1.000(13802)
+    [1e+11,1e+12): 1.008(2377) 1.010(2465) 1.008(2505) 1.006(2538) 1.005(2572) 1.003(2605) 1.003(2668)
+    [1e+12,1e+13): 1.043(361) 1.021(367) 1.015(372) 1.011(372) 1.007(372) 1.005(373) 1.004(375)
+    [1e+13,1e+16): 1.140(46) 1.047(46) 1.020(46) 1.017(46) 1.013(46) 1.007(46) 1.004(46)
+=== main branches from snap 100
+  vs pkd512: 23440 matched hosts
+    Mvir [1e+10, 1e+11): n=10358  a_half OTF 0.414+-0.146  Rockstar 0.382+-0.111  corr 0.672 | Mpeak/Mvir OTF 1.047 Rockstar 1.000
+    Mvir [1e+11, 1e+12): n= 2550  a_half OTF 0.459+-0.143  Rockstar 0.428+-0.120  corr 0.747 | Mpeak/Mvir OTF 1.005 Rockstar 0.999
+    Mvir [1e+12, 1e+13): n=  376  a_half OTF 0.520+-0.124  Rockstar 0.501+-0.117  corr 0.887 | Mpeak/Mvir OTF 1.001 Rockstar 0.999
+    Mvir [1e+13, 1e+16): n=   47  a_half OTF 0.568+-0.118  Rockstar 0.557+-0.118  corr 0.993 | Mpeak/Mvir OTF 1.000 Rockstar 1.000
+  vs fpm512: 71068 matched hosts
+    Mvir [1e+10, 1e+11): n=13741  a_half OTF 0.422+-0.169  Rockstar 0.391+-0.137  corr 0.551 | Mpeak/Mvir OTF 1.063 Rockstar 1.053
+    Mvir [1e+11, 1e+12): n= 2662  a_half OTF 0.459+-0.152  Rockstar 0.447+-0.125  corr 0.678 | Mpeak/Mvir OTF 1.006 Rockstar 1.004
+    Mvir [1e+12, 1e+13): n=  375  a_half OTF 0.520+-0.124  Rockstar 0.520+-0.120  corr 0.860 | Mpeak/Mvir OTF 1.001 Rockstar 1.000
+    Mvir [1e+13, 1e+16): n=   46  a_half OTF 0.568+-0.115  Rockstar 0.566+-0.117  corr 0.995 | Mpeak/Mvir OTF 1.000 Rockstar 1.000
+  OTF main-branch length (outputs) for Mvir > 1e12: median 99 of 101
