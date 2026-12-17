@@ -1,0 +1,20 @@
+#!/bin/bash -l
+#PBS -N cmpotf
+#PBS -l select=1:ncpus=4:mem=48gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# FastPM on-the-fly halos (otf512b) against the production chain (Rockstar -> consistent-trees -> vahc) run on
+# the pkdgrav3 reference (pkd512) and on the FastPM .pkc (fpm512), 512^3 / 50 Mpc/h (compare_otf.py).
+set -u
+W=/storage/shadab/fastpm_dev/cmpotf
+T=/storage/shadab/fastpm_dev/tools
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+mkdir -p $W && cd $W
+export OMP_NUM_THREADS=4
+$PYP $T/compare_otf.py --pp $PP --otf /storage/shadab/fastpm_dev/otf512b/otf_s40_B2_r32/halos \
+    --rs pkd512=$H/pkd512/r1 --rs fpm512=$H/fpm512/r1 \
+    --aout /user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt --box 50 \
+    --snaps 100,85,70,52 --out $W/cmp_otf512 > $W/cmp.log 2>&1
+echo "rc=$? $(date)" >> $W/cmp.log
