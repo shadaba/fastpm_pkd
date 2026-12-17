@@ -146,42 +146,37 @@ o0 = cats[s0]
 idx = {s: {int(h): i for i, h in enumerate(c['haloID'])} for s, c in cats.items()}
 nh = o0.size
 hist = np.full((nh, s0 + 1), np.nan)
-cur = np.arange(nh)
-alive = np.ones(nh, bool)
-for s in range(s0, min(cats) - 1, -1):
-    c = cats[s]
-    hist[alive, s] = c['Mvir'][cur[alive]]
-    if s == min(cats):
-        break
-    nxt = np.full(nh, -1)
-    pid = c['prog_haloID'][cur]
-    for i in np.where(alive)[0]:
-        p = int(pid[i])
-        k = idx[s - 1].get(p, -1) if p >= 0 else -1
-        nxt[i] = k
-    alive &= nxt >= 0
-    cur = np.where(alive, nxt, 0)
+for i0 in range(nh):            # links may skip outputs (halo_otf_ngap): follow prog_haloID to its own output
+    s, i = s0, i0
+    while True:
+        hist[i0, s] = cats[s]['Mvir'][i]
+        p = int(cats[s]['prog_haloID'][i])
+        if p < 0 or (p >> 32) not in idx:
+            break
+        s, i = p >> 32, idx[p >> 32].get(p, -1)
+        if i < 0:
+            break
 M0 = o0['Mvir']
 mpeak_otf = np.nanmax(hist, axis=1)
 
 
 def half_scale(h, m0):
-    """first scale (interpolated in a) at which the main branch reaches m0 / 2, walking back from the end"""
+    """scale (interpolated in a) at which the main branch first reaches m0 / 2 (consistent-trees Halfmass_Scale)"""
     out = np.full(h.shape[0], np.nan)
     for i in range(h.shape[0]):
         y = h[i]
         k = np.where(np.isfinite(y))[0]
         if k.size < 2 or not m0[i] > 0:
             continue
-        below = k[y[k] < 0.5 * m0[i]]
-        if not below.size:
+        up = k[y[k] >= 0.5 * m0[i]]
+        b = up.min()
+        if b == k.min():
+            out[i] = aout[b]
             continue
-        b = below.max()
-        if b + 1 > k.max():
-            continue
-        y0, y1 = y[b], y[b + 1]
+        p = k[k < b].max()
+        y0, y1 = y[p], y[b]
         f = (0.5 * m0[i] - y0) / (y1 - y0) if y1 != y0 else 0
-        out[i] = aout[b] + f * (aout[b + 1] - aout[b])
+        out[i] = aout[p] + f * (aout[b] - aout[p])
     return out
 
 

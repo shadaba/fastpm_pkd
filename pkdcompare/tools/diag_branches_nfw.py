@@ -144,15 +144,20 @@ X_r = np.full((nb, s0 + 1, 3), np.nan)
 R_r = np.full((nb, s0 + 1), np.nan)
 cur_o = sel.copy()
 alive_o = np.ones(nb, bool)
+dead_at = np.full(nb, -1)          # output at which the OTF branch ended
+snap_o = np.full(nb, s0)            # output of the current OTF halo of each branch (links may skip outputs)
+OC = {s0: o0}
 rid = f0['ID'].values[jo[sel]]
 alive_r = np.ones(nb, bool)
-c_o = o0
 c_r = trees(a.fpm, s0)
 for s in range(s0, -1, -1):
     # record
-    if alive_o.any():
-        H_o[alive_o, s] = c_o['Mvir'][cur_o[alive_o]]
-        X_o[alive_o, s] = pos(c_o)[cur_o[alive_o]]
+    if s not in OC:
+        OC[s] = otf(s)
+    at = alive_o & (snap_o == s)
+    if at.any() and OC[s] is not None:
+        H_o[at, s] = OC[s]['Mvir'][cur_o[at]]
+        X_o[at, s] = pos(OC[s])[cur_o[at]]
     if alive_r.any():
         ix = pd.Index(c_r['ID'].values)
         rr = ix.get_indexer(rid)
@@ -164,16 +169,27 @@ for s in range(s0, -1, -1):
     if s == 0:
         break
     # step back
-    p_o = otf(s - 1)
-    if p_o is None:
-        alive_o[:] = False
-    else:
-        pidx = pd.Index(p_o['haloID'].astype(np.int64))
-        prog = c_o['prog_haloID'][cur_o].astype(np.int64)
-        nx = pidx.get_indexer(prog)
-        alive_o &= (prog >= 0) & (nx >= 0)
-        cur_o = np.where(alive_o, nx, 0)
-        c_o = p_o
+    if OC[s] is None:
+        dead_at[alive_o & (snap_o == s)] = s
+        alive_o &= snap_o != s
+    elif at.any():
+        prog = OC[s]['prog_haloID'][cur_o[at]].astype(np.int64)
+        ps = np.where(prog >= 0, prog >> 32, -1)
+        nx = np.full(prog.size, -1)
+        for t in np.unique(ps[ps >= 0]):
+            if t not in OC:
+                OC[t] = otf(t)
+            if OC[t] is None:
+                continue
+            m = ps == t
+            nx[m] = pd.Index(OC[t]['haloID'].astype(np.int64)).get_indexer(prog[m])
+        ia = np.where(at)[0]
+        ok = (prog >= 0) & (nx >= 0)
+        alive_o[ia[~ok]] = False
+        dead_at[ia[~ok]] = s
+        cur_o[ia[ok]] = nx[ok]
+        snap_o[ia[ok]] = ps[ok]
+    OC.pop(s + 3, None)
     p_r = trees(a.fpm, s - 1)
     mm = p_r[p_r['mmp'] == 1]
     dmap = pd.Series(mm['ID'].values, index=mm['descID'].values)
@@ -188,7 +204,7 @@ say('  per output: n both alive, frac OTF progenitor > 0.5 Rvir from ctrees one,
     'frac OTF branch ended while ctrees alive')
 for s in list(range(s0, 0, -10)) + [5, 2]:
     both = np.isfinite(H_o[:, s]) & np.isfinite(H_r[:, s])
-    onlyr = ~np.isfinite(H_o[:, s]) & np.isfinite(H_r[:, s])
+    onlyr = (dead_at > s) & np.isfinite(H_r[:, s])
     if both.sum() < 5:
         continue
     d = X_o[both, s] - X_r[both, s]
