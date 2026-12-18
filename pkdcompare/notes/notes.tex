@@ -1108,8 +1108,22 @@ large-group mask (above) is meant to remove most of the extra FOF time; to be me
 ends while the consistent-trees branch lives is 11.7\% at output 90 and 21\% at 40 (without the split 3.1\%
 and 10.8\%). Masses along branches and $a_{1/2}$ are unchanged. The cause (\code{split_links.py}): 23\% of
 split hosts at $z=0$ (49\% at $z=0.8$) have no progenitor. For 78\% of these the largest donor is the big
-group, i.e.\ the core was not split at the previous output. Hysteresis is aimed at this; job
-\code{split512h} measures it.
+group, i.e.\ the core was not split at the previous output.
+
+\emph{Hysteresis does not help} (job \code{split512h}, \code{split_hyst} 0.5). It keeps more split hosts
+(15\,144 at $z=0$), and the missing-host classes are unchanged. But the fraction of split hosts with a
+progenitor stays 0.77 at $z=0$ (0.58 at $z=0.8$), and branches still end early (11.6\% at output 90). Of the split hosts
+without a progenitor, 46\% now had a split host as their largest donor. The cause is the membership: a
+split host held only its $b=0.1$ core, about 20--40 particles that change between outputs. Most of an old
+host's particles then fall in the parent's outskirts, and the old host takes the parent as descendant.
+(The wall time of this job is not comparable: node4 was shared, and the unchanged field step was 35\%
+slower.)
+
+\emph{Outskirts} (commit \code{de94fe2}): group particles outside the cores now join the split host whose
+sphere ($\code{split_rfac}\times R_\mathrm{vir}$) holds them, the nearest in units of the radius, unless the main
+core is nearer. The split host then holds its bound outskirts. At $64^3$, $\sum N_\mathrm{fof}$ is conserved and
+1 and 4 ranks agree; the progenitor fraction of split hosts rises at 5 of 6 outputs. Job \code{split512o} measures it at $512^3$, with the time of
+the split step logged separately.
 
 \emph{Concentration split of $b_1$} ($z=0$, $10^{10.5}$--$10^{11}$, top minus bottom quartile): raw OTF $c_K$
 goes from $-0.03$ to $+0.45\pm0.05$ (pkdgrav3 $+0.71$). The recovered hosts carry the signal. The correction
@@ -1240,7 +1254,9 @@ draining as the pkdgrav3 production runs.
     recovered, host mass function within 5--12\% of pkdgrav3 from $10^{10.4}$, assembly-bias signal in raw
     $c$ restored at low mass; merger branches of split hosts cut. Hysteresis and a cheaper second FOF
     added, \code{split512h} submitted. Seed-2 FastPM failed twice on load imbalance with 32 ranks (one rank
-    at 3.9 times the mean at $a=0.49$); rerun with 8 ranks $\times$ 4 threads.
+    at 3.9 times the mean at $a=0.49$). 8 ranks $\times$ 4 threads was too slow (output 42 after 4.7\,h);
+    rerun with 32 ranks and \code{np_alloc_factor} 8. Hysteresis tested (no gain); split hosts now take
+    their outskirts.
 \end{description}
 
 \end{document}
