@@ -1,0 +1,55 @@
+
+=== NFW, snap 100 z = 0.000
+  Mvir [1e+10,1e+11) all hosts: c_NFW pkd 19.77 [11.07,32.65] (n=26759) fpm 1.61 [1.04,2.58] (n=17558); c_Klypin pkd 17.77 [11.86,26.31] fpm 2.89 [2.46,3.67]
+    matched fpm/pkd (n=11013): Mvir 0.75 [0.65,0.85]  c_NFW 0.10 [0.06,0.16]  c_Klypin 0.18 [0.13,0.25]  Vmax/Vvir 0.74 [0.68,0.81]  Vmax 0.67 [0.61,0.73]
+    matched OTF/fpm (n=16438): c_OTF(Klypin) / c_Klypin 0.87 [0.73,1.00]  / c_NFW 1.56 [1.06,2.12]
+  Mvir [1e+11,1e+12) all hosts: c_NFW pkd 13.31 [8.70,19.38] (n=3669) fpm 2.89 [1.83,3.97] (n=3142); c_Klypin pkd 13.06 [9.31,17.49] fpm 3.89 [2.72,4.98]
+    matched fpm/pkd (n=2723): Mvir 0.90 [0.84,0.95]  c_NFW 0.23 [0.16,0.33]  c_Klypin 0.31 [0.23,0.42]  Vmax/Vvir 0.81 [0.76,0.87]  Vmax 0.78 [0.73,0.84]
+    matched OTF/fpm (n=3109): c_OTF(Klypin) / c_Klypin 0.97 [0.87,1.04]  / c_NFW 1.28 [1.07,1.69]
+  Mvir [1e+12,1e+13) all hosts: c_NFW pkd 9.75 [6.67,12.65] (n=462) fpm 3.90 [2.70,4.83] (n=443); c_Klypin pkd 9.84 [6.79,12.48] fpm 4.54 [3.11,5.51]
+    matched fpm/pkd (n=421): Mvir 0.94 [0.89,0.97]  c_NFW 0.41 [0.32,0.53]  c_Klypin 0.47 [0.37,0.62]  Vmax/Vvir 0.88 [0.84,0.93]  Vmax 0.86 [0.82,0.91]
+    matched OTF/fpm (n=441): c_OTF(Klypin) / c_Klypin 0.99 [0.93,1.03]  / c_NFW 1.14 [1.01,1.29]
+  Mvir [1e+13,1e+16) all hosts: c_NFW pkd 7.39 [4.40,10.01] (n=54) fpm 3.36 [2.46,4.36] (n=52); c_Klypin pkd 7.66 [4.89,10.15] fpm 3.99 [2.74,5.12]
+    matched fpm/pkd (n=51): Mvir 0.93 [0.89,0.96]  c_NFW 0.48 [0.42,0.62]  c_Klypin 0.55 [0.46,0.66]  Vmax/Vvir 0.92 [0.88,0.96]  Vmax 0.90 [0.86,0.94]
+    matched OTF/fpm (n=50): c_OTF(Klypin) / c_Klypin 0.99 [0.92,1.07]  / c_NFW 1.14 [1.00,1.32]
+  c(M) on matched pairs: log10 Mvir_pkd, n, median c_NFW pkd, fpm, ratio; c_Klypin pkd, fpm, ratio
+    10.12   4697   20.70   2.33 0.102    19.13   2.99 0.160
+    10.38   4003   19.77   1.56 0.082    17.53   2.86 0.169
+    10.62   3095   18.56   1.79 0.096    16.36   2.90 0.184
+    10.88   2100   16.18   2.02 0.124    15.07   3.09 0.211
+    11.12   1402   14.19   2.37 0.169    13.74   3.45 0.254
+    11.38    846   13.08   2.92 0.220    12.77   3.93 0.303
+    11.62    570   11.95   3.41 0.278    11.93   4.33 0.359
+    11.88    341   11.14   3.73 0.329    11.18   4.54 0.411
+    12.12    207   10.33   3.82 0.381    10.20   4.54 0.445
+    12.38    115    9.29   3.92 0.418     9.43   4.50 0.474
+    12.62     80    9.47   4.14 0.434     9.36   4.81 0.492
+    12.88     46    8.44   3.58 0.444     8.53   4.21 0.503
+    13.12     22    7.67   3.72 0.485     8.32   4.37 0.516
+    13.38     15    7.93   3.69 0.428     8.20   4.33 0.530
+
+=== main branches from snap 100: OTF (prog_haloID) vs consistent-trees on the same particles (mmp)
+  20038 matched z = 0 hosts with Mvir > 1e10
+  per output: n both alive, frac OTF progenitor > 0.5 Rvir from ctrees one, median M_OTF/M_ctrees, frac OTF branch ended while ctrees alive
+    snap 100 a = 1.000: n  20038  far 0.005  M ratio 1.005  OTF ended 0.000
+    snap  90 a = 0.909: n  18111  far 0.048  M ratio 1.003  OTF ended 0.094
+    snap  80 a = 0.817: n  17256  far 0.056  M ratio 1.002  OTF ended 0.134
+    snap  70 a = 0.723: n  16835  far 0.067  M ratio 1.001  OTF ended 0.152
+    snap  60 a = 0.630: n  16511  far 0.076  M ratio 1.001  OTF ended 0.165
+    snap  50 a = 0.539: n  16217  far 0.094  M ratio 1.002  OTF ended 0.176
+    snap  40 a = 0.447: n  15887  far 0.122  M ratio 1.000  OTF ended 0.186
+    snap  30 a = 0.354: n  15393  far 0.162  M ratio 0.999  OTF ended 0.196
+    snap  20 a = 0.262: n  14255  far 0.236  M ratio 0.984  OTF ended 0.210
+    snap  10 a = 0.169: n   9423  far 0.311  M ratio 0.971  OTF ended 0.255
+    snap   5 a = 0.123: n   3497  far 0.345  M ratio 1.000  OTF ended 0.313
+    snap   2 a = 0.095: n    514  far 0.337  M ratio 1.000  OTF ended 0.397
+  a_half: OTF first / last, ctrees-branch first / last, Rockstar halfmassscale column; corr(OTF last, column)
+    Mvir [1e+10,1e+11) n=16438: OTF 0.443 / 0.516  ctrees 0.412 / 0.484  column 0.391  corr(OTF first, column) 0.448 corr(OTF last, column) 0.432
+    Mvir [1e+11,1e+12) n= 3109: OTF 0.467 / 0.487  ctrees 0.459 / 0.487  column 0.436  corr(OTF first, column) 0.654 corr(OTF last, column) 0.618
+    Mvir [1e+12,1e+13) n=  441: OTF 0.522 / 0.536  ctrees 0.522 / 0.544  column 0.510  corr(OTF first, column) 0.742 corr(OTF last, column) 0.690
+    Mvir [1e+13,1e+16) n=   50: OTF 0.593 / 0.612  ctrees 0.598 / 0.614  column 0.575  corr(OTF first, column) 0.867 corr(OTF last, column) 0.806
+  median M_OTF / M_ctrees along the branch (both alive), per Mvir(z=0) bin, at a = 0.26 0.40 0.54 0.68 0.82 0.91 1.00
+    [1e+10,1e+11): 0.971(11149) 0.993(12438) 0.999(12919) 0.999(13310) 1.000(13842) 1.001(14630) 1.005(16438)
+    [1e+11,1e+12): 1.006(2649) 1.009(2762) 1.008(2825) 1.006(2876) 1.005(2935) 1.004(2996) 1.005(3109)
+    [1e+12,1e+13): 1.037(409) 1.019(421) 1.015(424) 1.010(427) 1.007(430) 1.005(436) 1.005(441)
+    [1e+13,1e+16): 1.139(48) 1.042(49) 1.018(49) 1.017(49) 1.011(49) 1.007(49) 1.006(50)

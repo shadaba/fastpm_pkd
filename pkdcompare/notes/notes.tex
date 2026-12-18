@@ -1122,8 +1122,31 @@ slower.)
 \emph{Outskirts} (commit \code{de94fe2}): group particles outside the cores now join the split host whose
 sphere ($\code{split_rfac}\times R_\mathrm{vir}$) holds them, the nearest in units of the radius, unless the main
 core is nearer. The split host then holds its bound outskirts. At $64^3$, $\sum N_\mathrm{fof}$ is conserved and
-1 and 4 ranks agree; the progenitor fraction of split hosts rises at 5 of 6 outputs. Job \code{split512o} measures it at $512^3$, with the time of
-the split step logged separately.
+1 and 4 ranks agree; the progenitor fraction of split hosts rises at 5 of 6 outputs.
+
+At $512^3$ (job \code{split512o}, outskirts with hysteresis 0.5, results in \code{results/split512o}) the gain
+is small and the mass function is worse:
+\begin{center}\small
+\begin{tabular}{lccc}
+\hline
+ & \code{sp10} & \code{sp10h} (hyst.) & \code{sp10o} (hyst.+outskirts)\\
+\hline
+split hosts, $z=0$ & 12\,191 & 15\,144 & 17\,470\\
+with a progenitor, $z=0$ / $0.8$ & 0.775 / 0.545 & 0.770 / 0.578 & 0.771 / 0.637\\
+OTF branch ended, output 90 / 40 & 11.7\% / 21.4\% & 11.6\% / 22.1\% & 9.4\% / 18.6\%\\
+$n_\mathrm{pkd}/n_\mathrm{OTF}$ at $\log M_{200b}=10.4/10.6/11.1$ & 1.00 / 0.88 / 0.97 & 0.91 / 0.74 / 0.89 & 0.82 / 0.65 / 0.86\\
+near fraction, $10^{10.5}$--$10^{11}$, $z=0$ & 0.149 & -- & 0.147\\
+split step, sum over 101 outputs & -- & -- & 3467\,s\\
+\hline
+\end{tabular}\end{center}
+Without the split, 3.1\% / 10.8\% of branches end early. The progenitor fraction rises only at $z=0.8$. The missing-host
+classes do not change. Each step adds split hosts that pkdgrav3 does not have: at $10^{10.6}$ OTF now has 55\% more halos
+than Rockstar. Hysteresis lets a core within half the radius of a kept core survive if it was a split host before,
+and with outskirts more particles carry the split-host bit, so more cores qualify. Those extra hosts also inflate
+the raw $c_K$ split ($+1.28$ against $+0.71$ in pkdgrav3), so it is not a fair test of concentration. Of split
+hosts without a progenitor, 57\% now had a split host as largest donor: the old host still exists but sends most
+of its particles elsewhere. The split step costs 3467\,s (about 34\,s per output, 95\,s at $z=0$; 32 ranks), a
+third of the whole \code{sp10} halo step. Job \code{split512x} (outskirts, no hysteresis) separates the two effects.
 
 \emph{Concentration split of $b_1$} ($z=0$, $10^{10.5}$--$10^{11}$, top minus bottom quartile): raw OTF $c_K$
 goes from $-0.03$ to $+0.45\pm0.05$ (pkdgrav3 $+0.71$). The recovered hosts carry the signal. The correction
@@ -1256,7 +1279,9 @@ draining as the pkdgrav3 production runs.
     added, \code{split512h} submitted. Seed-2 FastPM failed twice on load imbalance with 32 ranks (one rank
     at 3.9 times the mean at $a=0.49$). 8 ranks $\times$ 4 threads was too slow (output 42 after 4.7\,h);
     rerun with 32 ranks and \code{np_alloc_factor} 8. Hysteresis tested (no gain); split hosts now take
-    their outskirts.
+    their outskirts. At $512^3$ outskirts with hysteresis end fewer branches early (9.4\% against 11.7\% at output 90)
+    but add split hosts (OTF 35--55\% above Rockstar at $10^{10.4}$--$10^{10.6}$) and cost 3467\,s; \code{split512x}
+    (no hysteresis) submitted.
 \end{description}
 
 \end{document}
