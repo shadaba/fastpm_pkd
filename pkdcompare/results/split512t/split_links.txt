@@ -1,0 +1,38 @@
+== sp10l (link rescue, no core tracking)
+snap 100: 12191 split hosts; with a progenitor: split hosts 0.809, other halos 0.891
+   Nfof [20,40) n=5631 with progenitor 0.704, progenitor a split host 0.976
+   Nfof [40,100) n=3659 with progenitor 0.876, progenitor a split host 0.972
+   Nfof [100,1000) n=2397 with progenitor 0.923, progenitor a split host 0.939
+   Nfof [1000,99999999) n=504 with progenitor 0.966, progenitor a split host 0.944
+   split hosts without progenitor 2325: largest donor a split host 0.266, median donor Nfof 2364
+snap 90: 12277 split hosts; with a progenitor: split hosts 0.778, other halos 0.878
+   Nfof [20,40) n=5522 with progenitor 0.660, progenitor a split host 0.964
+   Nfof [40,100) n=3747 with progenitor 0.835, progenitor a split host 0.955
+   Nfof [100,1000) n=2506 with progenitor 0.911, progenitor a split host 0.916
+   Nfof [1000,99999999) n=502 with progenitor 0.976, progenitor a split host 0.886
+   split hosts without progenitor 2730: largest donor a split host 0.253, median donor Nfof 2000
+snap 52: 12121 split hosts; with a progenitor: split hosts 0.644, other halos 0.866
+   Nfof [20,40) n=4802 with progenitor 0.486, progenitor a split host 0.946
+   Nfof [40,100) n=4004 with progenitor 0.681, progenitor a split host 0.906
+   Nfof [100,1000) n=2836 with progenitor 0.809, progenitor a split host 0.881
+   Nfof [1000,99999999) n=479 with progenitor 0.944, progenitor a split host 0.852
+   split hosts without progenitor 4315: largest donor a split host 0.246, median donor Nfof 1645
+== sp10t
+snap 100: 12191 split hosts; with a progenitor: split hosts 0.816, other halos 0.891
+   Nfof [20,40) n=5631 with progenitor 0.711, progenitor a split host 0.976
+   Nfof [40,100) n=3659 with progenitor 0.883, progenitor a split host 0.972
+   Nfof [100,1000) n=2397 with progenitor 0.927, progenitor a split host 0.940
+   Nfof [1000,99999999) n=504 with progenitor 0.972, progenitor a split host 0.944
+   split hosts without progenitor 2244: largest donor a split host 0.265, median donor Nfof 2314
+snap 90: 12277 split hosts; with a progenitor: split hosts 0.784, other halos 0.878
+   Nfof [20,40) n=5522 with progenitor 0.666, progenitor a split host 0.964
+   Nfof [40,100) n=3747 with progenitor 0.841, progenitor a split host 0.955
+   Nfof [100,1000) n=2506 with progenitor 0.917, progenitor a split host 0.917
+   Nfof [1000,99999999) n=502 with progenitor 0.980, progenitor a split host 0.886
+   split hosts without progenitor 2655: largest donor a split host 0.244, median donor Nfof 1891
+snap 52: 12121 split hosts; with a progenitor: split hosts 0.657, other halos 0.866
+   Nfof [20,40) n=4802 with progenitor 0.497, progenitor a split host 0.946
+   Nfof [40,100) n=4004 with progenitor 0.695, progenitor a split host 0.906
+   Nfof [100,1000) n=2836 with progenitor 0.823, progenitor a split host 0.881
+   Nfof [1000,99999999) n=479 with progenitor 0.950, progenitor a split host 0.849
+   split hosts without progenitor 4162: largest donor a split host 0.239, median donor Nfof 1578
