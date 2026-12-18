@@ -1072,13 +1072,41 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             }
             free(fill);
         }
+        /* mark at their owners the old halos whose descendant took another main progenitor (hasdesc = 2): such a
+         * halo can itself be the progenitor of a halo that separates again (rescue in the fragment step) */
+        {
+            size_t nmk = 0;
+            for(a = 0; a < m; a ++) if(q[a].isdesc && q[a].prev != H[q[a].g - myoff].prog) nmk ++;
+            int64_t * mk = malloc(sizeof(int64_t) * (nmk + 1));
+            int * mdest = malloc(sizeof(int) * (nmk + 1));
+            nmk = 0;
+            for(a = 0; a < m; a ++) {
+                if(!q[a].isdesc || q[a].prev == H[q[a].g - myoff].prog) continue;
+                int sl = (int) ((q[a].prev >> 32) & 3);
+                mk[nmk] = q[a].prev;
+                mdest[nmk ++] = owner_of(q[a].prev & 0xffffffffLL, S->offs[sl], NTask);
+            }
+            size_t nmr;
+            int64_t * mr = exchange(mk, mdest, nmk, sizeof(int64_t), &nmr, comm);
+            free(mk); free(mdest);
+            for(a = 0; a < nmr; a ++) {
+                int sl = (int) ((mr[a] >> 32) & 3);
+                int64_t loc = (mr[a] & 0xffffffffLL) - S->offs[sl][ThisTask];
+                if(S->valid[sl] && S->snapof[sl] == (int) (mr[a] >> 32) && loc >= 0 && loc < S->nown[sl])
+                    S->hasdesc[sl][loc] = 2;
+            }
+            free(mr);
+        }
         free(q);
         /* fragments: a halo with no main progenitor whose largest donor G descends into another halo (a pair
          * bridged by FOF at an earlier output separates again). Its progenitor is taken among the halos that merged
          * into G: the one whose drifted position is closest to this halo's FOF centre, within 1.5 of the larger
-         * radius and with FOF mass ratio in [1/4, 4]. Recorded with flags bit 8 and a link row is_main_desc = 2. */
+         * radius and with FOF mass ratio in [1/4, 4]. Recorded with flags bit 8 and a link row is_main_desc = 2.
+         * G itself is a candidate too if it merged into its descendant (hasdesc 2: not that halo's main
+         * progenitor), with the same cuts: a split host whose particles went mostly to its parent, for instance.
+         * Then flags bit 10 and is_main_desc = 3. */
         if(P->link_fragments) {
-            typedef struct { int64_t slot, don; int32_t src; double x[3], m, r, a; int64_t best; } FReq;
+            typedef struct { int64_t slot, don; int32_t src, self; double x[3], m, r, a; int64_t best; } FReq;
             size_t nf = 0;
             for(k = 0; k < nown; k ++) if(H[k].prog < 0 && fdon[k] >= 0) nf ++;
             FReq * fq = malloc(sizeof(FReq) * (nf + 1));
@@ -1089,7 +1117,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 int dsnap = (int) (fdon[k] >> 32), sl = dsnap & 3;
                 if(!S->valid[sl] || S->snapof[sl] != dsnap || !S->mstart[sl]) continue;
                 FReq * f = &fq[nf];
-                f->slot = k; f->don = fdon[k]; f->src = ThisTask; f->best = -1;
+                f->slot = k; f->don = fdon[k]; f->src = ThisTask; f->self = 0; f->best = -1;
                 memcpy(f->x, H[k].xcm, sizeof f->x);
                 f->m = H[k].length * mp;
                 f->r = cbrt(3 * f->m / (4 * M_PI * 200 * P->Om * RHO_CRIT));
@@ -1107,9 +1135,17 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 int64_t loc = (f->don & 0xffffffffLL) - S->offs[sl][ThisTask];
                 if(loc < 0 || loc >= S->nown[sl]) continue;
                 double bestd = DBL_MAX;
-                int64_t e;
-                for(e = S->mstart[sl][loc]; e < S->mstart[sl][loc + 1]; e ++) {
-                    const OTFMerged * c = &S->mlist[sl][e];
+                int64_t e, e0 = S->mstart[sl][loc], e1 = S->mstart[sl][loc + 1];
+                /* e = e0 - 1: the donor itself, if it merged into another halo (hasdesc 2) */
+                OTFMerged gself;
+                if(S->hasdesc[sl][loc] == 2 && S->lite[sl]) {
+                    const OTFLite * o = &S->lite[sl][loc];
+                    gself.prev = f->don; memcpy(gself.x, o->x, sizeof o->x); memcpy(gself.v, o->v, sizeof o->v);
+                    gself.m = o->m; gself.r = o->r; gself.a = S->aof[sl];
+                    e0 --;
+                }
+                for(e = e0; e < e1; e ++) {
+                    const OTFMerged * c = e < S->mstart[sl][loc] ? &gself : &S->mlist[sl][e];
                     if(c->m <= 0 || c->m > 4 * f->m || 4 * c->m < f->m) continue;
                     /* comoving drift: dx = v int da / (a^2 H(a)), H = 100 E(a) km/s/(Mpc/h), 8 midpoint steps */
                     double D = 0, da = (f->a - c->a) / 8;
@@ -1126,28 +1162,29 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                     }
                     double rr = 1.5 * fmax(c->r, f->r);
                     if(d2 > rr * rr) continue;
-                    if(d2 / (rr * rr) < bestd) { bestd = d2 / (rr * rr); f->best = c->prev; }
+                    if(d2 / (rr * rr) < bestd) { bestd = d2 / (rr * rr); f->best = c->prev; f->self = c == &gself; }
                 }
             }
             FReq * fb = exchange(fr, dest, nfr, sizeof(FReq), &nf, comm);
             free(fr); free(dest);
-            size_t nfrag = 0;
+            size_t nfrag = 0, nself = 0;
             for(a = 0; a < nf; a ++) {
                 if(fb[a].best < 0) continue;
                 OTFHalo * h = &H[fb[a].slot];
-                h->prog = fb[a].best; h->prog_n = 0; h->flags |= 1 << 8;
-                nfrag ++;
+                h->prog = fb[a].best; h->prog_n = 0; h->flags |= fb[a].self ? 1 << 10 : 1 << 8;
+                nfrag ++; nself += fb[a].self;
                 links = realloc(links, sizeof(LinkRow) * (nlinks + 1));
                 links[nlinks].prev = fb[a].best;
                 links[nlinks].desc = ((int64_t) snap << 32) | h->g;
                 links[nlinks].n = 0;
-                links[nlinks].main = 2;
+                links[nlinks].main = fb[a].self ? 3 : 2;
                 nlinks ++;
             }
             free(fb);
-            int64_t nfr_all = nfrag;
-            MPI_Allreduce(MPI_IN_PLACE, &nfr_all, 1, MPI_INT64_T, MPI_SUM, comm);
-            fastpm_info("halo_otf: %ld halos took a progenitor through the fragment step\n", (long) nfr_all);
+            int64_t nfr_all[2] = {nfrag, nself};
+            MPI_Allreduce(MPI_IN_PLACE, nfr_all, 2, MPI_INT64_T, MPI_SUM, comm);
+            fastpm_info("halo_otf: %ld halos took a progenitor through the fragment step (%ld their largest donor, "
+                        "which had merged)\n", (long) nfr_all[0], (long) nfr_all[1]);
         }
         free(fdon); free(fdn);
     }
