@@ -184,6 +184,9 @@ def load_set(spec, tag):
         say('%s snap %d: %d OTF halos (Mvir > 1e10, vahc ok), %d matched; %d pkdgrav3 hosts > 1e10; pkd vahc rows found %.3f'
             % (tag, s, len(d), d['matched'].sum(), len(K[-1]), np.isfinite(kv['b1'].values).mean()))
     O = pd.concat(O, ignore_index=True)
+    for c in SPX:   # split-host interactions: a separate linear model for split hosts
+        O['sp_' + c] = O['sp'] * O[c]
+        O['sp_' + c + '_la'] = O['sp_' + c] * O['la']
     for c in ('logM', 'vrat', 'cK', 'rvm', 'm5', 'm2', 'ah', 'mp', 'alpha2', 'alpha4', 'alpha8', 'delta2', 'delta4',
               'delta8', 'alpha_pkd', 'b1', 'sp', 'dpar'):
         O[c + '_la'] = O[c] * O['la']
@@ -192,6 +195,7 @@ def load_set(spec, tag):
 
 ENV = ['alpha2', 'alpha4', 'alpha8', 'delta2', 'delta4', 'delta8', 'b1']
 BASE = ['logM', 'logM2', 'cK', 'vrat', 'rvm', 'm5', 'm2', 'ah', 'mp']
+SPX = ['logM', 'cK', 'vrat', 'rvm', 'm5', 'm2', 'ah', 'mp', 'dpar', 'alpha4', 'delta4', 'b1']
 SETS = [
     ('M', ['logM', 'logM2']),
     ('base (M+profile+history)', BASE),
@@ -200,6 +204,7 @@ SETS = [
     ('base+alpha,delta (2,4,8 R200b)', BASE + ['alpha2', 'alpha4', 'alpha8', 'delta2', 'delta4', 'delta8']),
     ('base+env (alpha,delta 2,4,8 + b1)', BASE + ENV),
     ('base+env+split (split flag, d to parent)', BASE + ENV + ['sp', 'dpar']),
+    ('base+env+split x (own model for split hosts)', BASE + ENV + ['sp', 'dpar'] + ['sp_' + c for c in SPX]),
     ('M+alpha4+delta4', ['logM', 'logM2', 'alpha4', 'delta4']),
     ('base+alpha4(pkd) [bound]', BASE + ['alpha_pkd']),
 ]
@@ -352,6 +357,8 @@ def ab_report(O, K, tag):
     M5, Mf = corrected_knn(O, 'base+env (alpha,delta 2,4,8 + b1)')
     M6, Mg = corrected(O, 'base+env+split (split flag, d to parent)')
     M7, Mh = corrected_knn(O, 'base+env+split (split flag, d to parent)', feats=KNN_S)
+    M8, Mi = corrected(O, 'base+env+split x (own model for split hosts)')
+    M9, Mj = corrected_knn(O, 'base+env+split x (own model for split hosts)', feats=KNN_S)
     for s in ABS:
         say('  snap %d (z = %.3f)' % (s, 1 / aout[s] - 1))
         ks, os_ = (K['snap'] == s).values, (O['snap'] == s).values
@@ -369,6 +376,9 @@ def ab_report(O, K, tag):
             ('OTF corrected: +env, kNN residual', M5, Mf, O['b1'].values, os_),
             ('OTF corrected: +env+split', M6, Mg, O['b1'].values, os_),
             ('OTF corrected: +env+split, kNN resid.', M7, Mh, O['b1'].values, os_),
+            ('OTF corrected: split x', M8, Mi, O['b1'].values, os_),
+            ('OTF corrected: split x, kNN resid.', M9, Mj, O['b1'].values, os_),
+            ('OTF split hosts: corrected split x', M8, Mi, O['b1'].values, os_ & (O['sp'].values > 0)),
             ('OTF split hosts: corrected +env+split', M6, Mg, O['b1'].values, os_ & (O['sp'].values > 0)),
             ('OTF other halos: corrected +env+split', M6, Mg, O['b1'].values, os_ & (O['sp'].values == 0)),
             ('OTF split hosts: raw c_K', O['Mo'].values, O['cK'].values, O['b1'].values, os_ & (O['sp'].values > 0)),
@@ -380,6 +390,9 @@ def ab_report(O, K, tag):
             ('matched pairs: base, kNN residual', 10**O['y_M'].values, Me, O['b1_pkd'].values, mt),
             ('matched pairs: +env, kNN residual', 10**O['y_M'].values, Mf, O['b1_pkd'].values, mt),
             ('matched pairs: +env+split, kNN resid.', 10**O['y_M'].values, Mh, O['b1_pkd'].values, mt),
+            ('matched pairs: split x, kNN resid.', 10**O['y_M'].values, Mj, O['b1_pkd'].values, mt),
+            ('matched split hosts: true c', 10**O['y_M'].values, O['y_cN'].values, O['b1_pkd'].values, mt & (O['sp'].values > 0)),
+            ('matched split hosts: raw c_K', 10**O['y_M'].values, O['cK'].values, O['b1_pkd'].values, mt & (O['sp'].values > 0)),
             ('matched pairs: raw OTF c_K', 10**O['y_M'].values, O['cK'].values, O['b1_pkd'].values, mt),
             ('OTF: alpha', O['Mo'].values, O['alpha4'].values, O['b1'].values, os_),
         ]
