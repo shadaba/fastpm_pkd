@@ -143,6 +143,15 @@ def load_set(spec, tag):
             'm5': L10(o['M500c'] / np.maximum(o['M200c'], 1)), 'm2': L10(o['M200c'] / np.maximum(mo, 1)),
             'ah': np.where(np.isfinite(ah), ah / sc, 1.0), 'mp': L10(np.maximum(np.nan_to_num(mpeak) / np.maximum(mo, 1), 1)),
             'b1': v['b1'].values, 'x_V': L10(o['Vmax']), 'x_M': L10(mo)})
+        # split host (flags bit 9) and the distance to the nearest more massive OTF halo in units of its Rvir
+        # (log10, capped at 10 Rvir): a split host sits at its parent's edge, an isolated halo far from any
+        d['sp'] = ((o['flags'].astype(np.int64) >> 9) & 1).astype(float)
+        pos = np.stack([o['x'], o['y'], o['z']], 1).astype(float) % L
+        nb = min(33, len(mo))
+        dn, jn = cKDTree(pos, boxsize=L).query(pos, k=nb)
+        rn = o['Rvir'].astype(float)[jn] / 1000
+        q = np.where(mo[jn] > mo[:, None], dn / np.maximum(rn, 1e-6), np.inf)
+        d['dpar'] = np.log10(np.clip(q.min(1), 0.05, 10.0))
         for n in (2, 4, 8):
             al, dl = tidal(v, n)
             d['alpha%d' % n] = L10(al)
@@ -176,7 +185,7 @@ def load_set(spec, tag):
             % (tag, s, len(d), d['matched'].sum(), len(K[-1]), np.isfinite(kv['b1'].values).mean()))
     O = pd.concat(O, ignore_index=True)
     for c in ('logM', 'vrat', 'cK', 'rvm', 'm5', 'm2', 'ah', 'mp', 'alpha2', 'alpha4', 'alpha8', 'delta2', 'delta4',
-              'delta8', 'alpha_pkd', 'b1'):
+              'delta8', 'alpha_pkd', 'b1', 'sp', 'dpar'):
         O[c + '_la'] = O[c] * O['la']
     return O, pd.concat(K, ignore_index=True)
 
@@ -190,6 +199,7 @@ SETS = [
     ('base+alpha4+delta4', BASE + ['alpha4', 'delta4']),
     ('base+alpha,delta (2,4,8 R200b)', BASE + ['alpha2', 'alpha4', 'alpha8', 'delta2', 'delta4', 'delta8']),
     ('base+env (alpha,delta 2,4,8 + b1)', BASE + ENV),
+    ('base+env+split (split flag, d to parent)', BASE + ENV + ['sp', 'dpar']),
     ('M+alpha4+delta4', ['logM', 'logM2', 'alpha4', 'delta4']),
     ('base+alpha4(pkd) [bound]', BASE + ['alpha_pkd']),
 ]
@@ -290,16 +300,17 @@ def corrected(d, nm, seed=5):
 
 from scipy.spatial import cKDTree as _T
 KNN_F = ['logM', 'la', 'alpha4', 'delta4', 'delta8', 'b1']
+KNN_S = KNN_F + ['sp', 'dpar']
 
 
-def corrected_knn(d, nm, k=32, seed=9):
+def corrected_knn(d, nm, k=32, seed=9, feats=KNN_F):
     """mean of the model nm + the residual (M and c together) of a random one of the k training pairs nearest in
     (log M, log a, alpha4, delta4, delta8, b1), standardised; a row's own training pair is excluded"""
     r = np.random.default_rng(seed)
-    mu = Mtr[KNN_F].mean().values
-    sd = Mtr[KNN_F].std().values
-    tr = _T((Mtr[KNN_F].values - mu) / sd)
-    dist, j = tr.query((d[KNN_F].values - mu) / sd, k=k + 1)
+    mu = Mtr[feats].mean().values
+    sd = np.maximum(Mtr[feats].std().values, 1e-6)
+    tr = _T((Mtr[feats].values - mu) / sd)
+    dist, j = tr.query((d[feats].values - mu) / sd, k=k + 1)
     pick = r.integers(0, k, len(d))
     self_ = dist[:, 0] == 0
     jj = np.where(self_, j[np.arange(len(d)), pick + 1], j[np.arange(len(d)), pick])
@@ -339,6 +350,8 @@ def ab_report(O, K, tag):
     M3, Md = corrected(O, 'base+env (alpha,delta 2,4,8 + b1)')
     M4, Me = corrected_knn(O, 'base')
     M5, Mf = corrected_knn(O, 'base+env (alpha,delta 2,4,8 + b1)')
+    M6, Mg = corrected(O, 'base+env+split (split flag, d to parent)')
+    M7, Mh = corrected_knn(O, 'base+env+split (split flag, d to parent)', feats=KNN_S)
     for s in ABS:
         say('  snap %d (z = %.3f)' % (s, 1 / aout[s] - 1))
         ks, os_ = (K['snap'] == s).values, (O['snap'] == s).values
@@ -354,6 +367,11 @@ def ab_report(O, K, tag):
             ('OTF corrected: +env (with b1)', M3, Md, O['b1'].values, os_),
             ('OTF corrected: base, kNN residual', M4, Me, O['b1'].values, os_),
             ('OTF corrected: +env, kNN residual', M5, Mf, O['b1'].values, os_),
+            ('OTF corrected: +env+split', M6, Mg, O['b1'].values, os_),
+            ('OTF corrected: +env+split, kNN resid.', M7, Mh, O['b1'].values, os_),
+            ('OTF split hosts: corrected +env+split', M6, Mg, O['b1'].values, os_ & (O['sp'].values > 0)),
+            ('OTF other halos: corrected +env+split', M6, Mg, O['b1'].values, os_ & (O['sp'].values == 0)),
+            ('OTF split hosts: raw c_K', O['Mo'].values, O['cK'].values, O['b1'].values, os_ & (O['sp'].values > 0)),
             ('pkd hosts with OTF match: c_NFW', K['mvir'].values, K['y_cN'].values, K['b1'].values, ks & K['hit'].values),
             ('pkd hosts without OTF match: c_NFW', K['mvir'].values, K['y_cN'].values, K['b1'].values, ks & ~K['hit'].values),
             ('matched pairs, pkd M, b1: true c', 10**O['y_M'].values, O['y_cN'].values, O['b1_pkd'].values, mt),
@@ -361,6 +379,7 @@ def ab_report(O, K, tag):
             ('matched pairs: corrected +env', 10**O['y_M'].values, Md, O['b1_pkd'].values, mt),
             ('matched pairs: base, kNN residual', 10**O['y_M'].values, Me, O['b1_pkd'].values, mt),
             ('matched pairs: +env, kNN residual', 10**O['y_M'].values, Mf, O['b1_pkd'].values, mt),
+            ('matched pairs: +env+split, kNN resid.', 10**O['y_M'].values, Mh, O['b1_pkd'].values, mt),
             ('matched pairs: raw OTF c_K', 10**O['y_M'].values, O['cK'].values, O['b1_pkd'].values, mt),
             ('OTF: alpha', O['Mo'].values, O['alpha4'].values, O['b1'].values, os_),
         ]

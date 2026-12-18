@@ -543,6 +543,10 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     ptrdiff_t * head = fastpm_fof_execute(&fof, ll, halos, NULL);
     ptrdiff_t nh = halos->np, i, k;
     ptrdiff_t nh_fof = nh;   /* local slots >= nh_fof are split hosts */
+    /* tracked cores (split with track_cores): owned count, owner ranges, and the local particles in them */
+    int64_t nvown = 0, * voffsN = NULL, * vgid = NULL;
+    size_t nvp = 0;
+    ptrdiff_t * vpi = NULL;
 
     int64_t nown = 0;
     for(i = 0; i < nh; i ++) if(halos->mask[i]) nown ++;
@@ -696,6 +700,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         /* sort by parent, then size (descending), then minid */
         qsort(rc, nrc, sizeof(CoreRec), cmp_core);
         uint8_t * acc = calloc(nrc + 1, 1);
+        uint8_t * vrt = calloc(nrc + 1, 1);   /* rejected cores of >= nmin particles: tracked (not written) */
         double * rad = calloc(nrc + 1, sizeof(double));   /* radius of the main core and of each split host */
         int64_t nsec = 0;
         {
@@ -724,7 +729,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                         for(d = 0; d < 3; d ++) { double dd = periodic(rc[c].x[d] - kc[j][d], L); d2 += dd * dd; }
                         if(d2 < f * f * kc[j][3] * kc[j][3]) ok = 0;
                     }
-                    if(!ok) continue;
+                    if(!ok) { vrt[c] = P->track_cores != 0; continue; }
                     acc[c] = 1;
                     nsec ++;
                     memcpy(kc[nk], rc[c].x, sizeof(double) * 3);
@@ -737,6 +742,18 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             free(kc);
         }
         /* new numbering: each rank's groups, then its split hosts */
+        {   /* tracked cores: numbered per rank in rc order */
+            size_t a;
+            for(a = 0; a < nrc; a ++) nvown += vrt[a];
+            int64_t vmy = 0, vtot = 0;
+            MPI_Exscan(&nvown, &vmy, 1, MPI_INT64_T, MPI_SUM, comm);
+            if(ThisTask == 0) vmy = 0;
+            MPI_Allreduce(&nvown, &vtot, 1, MPI_INT64_T, MPI_SUM, comm);
+            if(vtot >= (1LL << 28) - 1) fastpm_raise(-1, "halo_otf: %ld tracked cores exceed 28 bits\n", (long) vtot);
+            voffsN = malloc(sizeof(int64_t) * (NTask + 1));
+            MPI_Allgather(&vmy, 1, MPI_INT64_T, voffsN, 1, MPI_INT64_T, comm);
+            voffsN[NTask] = vtot;
+        }
         int64_t nown2 = nown + nsec, myoff2 = 0, ntot2 = 0;
         MPI_Exscan(&nown2, &myoff2, 1, MPI_INT64_T, MPI_SUM, comm);
         if(ThisTask == 0) myoff2 = 0;
@@ -789,8 +806,8 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             }
         }
         free(rad);
-        IdRec * s = malloc(sizeof(IdRec) * (nacc + nc2 + 1));
-        dest = malloc(sizeof(int) * (nacc + nc2 + 1));
+        IdRec * s = malloc(sizeof(IdRec) * (nacc + nvown + nc2 + 1));
+        dest = malloc(sizeof(int) * (nacc + nvown + nc2 + 1));
         size_t ns = 0;
         {
             size_t a;
@@ -800,12 +817,19 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 s[ns].minid = rc[a].minid; s[ns].g = myoff2 + j ++; s[ns].src = -1; s[ns].idx = -1;
                 dest[ns] = (int) (rc[a].minid % (uint64_t) NTask); ns ++;
             }
+            /* tracked cores: global index with bit 62 set */
+            int64_t v = voffsN[ThisTask];
+            for(a = 0; a < nrc; a ++) {
+                if(!vrt[a]) continue;
+                s[ns].minid = rc[a].minid; s[ns].g = (v ++) | (1LL << 62); s[ns].src = -1; s[ns].idx = -1;
+                dest[ns] = (int) (rc[a].minid % (uint64_t) NTask); ns ++;
+            }
         }
         for(i = 0; i < nc2; i ++) {
             s[ns].minid = cores->minid[i]; s[ns].g = -1; s[ns].src = ThisTask; s[ns].idx = (int32_t) i;
             dest[ns] = (int) (cores->minid[i] % (uint64_t) NTask); ns ++;
         }
-        free(rc); free(acc);
+        free(rc); free(acc); free(vrt);
         size_t nr;
         IdRec * r = exchange(s, dest, ns, sizeof(IdRec), &nr, comm);
         free(s); free(dest);
@@ -826,8 +850,22 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         free(r); free(dest);
         int64_t * cg = malloc(sizeof(int64_t) * (nc2 + 1));
         for(i = 0; i < nc2; i ++) cg[i] = -1;
-        for(a = 0; a < nb; a ++) cg[back[a].idx] = back[a].g;
+        int64_t * cvg = malloc(sizeof(int64_t) * (nc2 + 1));
+        for(i = 0; i < nc2; i ++) cvg[i] = -1;
+        for(a = 0; a < nb; a ++) {
+            int64_t g = back[a].g;
+            if(g >= 0 && ((g >> 62) & 1)) cvg[back[a].idx] = g & ((1LL << 62) - 1);
+            else cg[back[a].idx] = g;
+        }
         free(back);
+        /* local particles in tracked cores (their hprev is set to the core after the centre step) */
+        for(i = 0; i < p->np; i ++) if(head2[i] >= 0 && cvg[head2[i]] >= 0) nvp ++;
+        vpi = malloc(sizeof(ptrdiff_t) * (nvp + 1));
+        vgid = malloc(sizeof(int64_t) * (nvp + 1));
+        nvp = 0;
+        for(i = 0; i < p->np; i ++)
+            if(head2[i] >= 0 && cvg[head2[i]] >= 0) { vpi[nvp] = i; vgid[nvp ++] = cvg[head2[i]]; }
+        free(cvg);
         /* outskirts: every local copy of a group that split asks its owner for the kept cores; a member particle
          * not in a core goes to the split host whose sphere (radius as above) contains it, the nearest in units of
          * the radius, unless the main core is nearer in the same units. A host then holds its bound outskirts, not
@@ -947,27 +985,38 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
      * (its particles were in no halo in between: below nmin, or briefly bridged), takes as descendant the new
      * halo receiving most of its particles. The new halo's main progenitor is the old halo giving it most
      * particles among those choosing it. */
-    if(ntot >= (1LL << 29) - 1) {
-        fastpm_raise(-1, "halo_otf: %ld halos do not fit the 29-bit index of hprev\n", (long) ntot);
+    if(ntot >= (1LL << 28) - 1) {
+        fastpm_raise(-1, "halo_otf: %ld halos do not fit the 28-bit index of hprev\n", (long) ntot);
     }
     typedef struct { int64_t prev, desc, n, main; } LinkRow;
     LinkRow * links = NULL;
     size_t nlinks = 0;
 #define KEY_SLOT(k) ((int) ((k) >> 30))
-#define KEY_IDX(k) ((int64_t) ((k) & 0x1fffffffu) - 1)
+#define KEY_IDX(k) ((int64_t) ((k) & 0x0fffffffu) - 1)
+#define KEY_VIRT(k) ((int) (((k) >> 28) & 1))
+#define VFLAG (1u << 31)   /* new-halo field of a pair: a tracked core of this output */
+    int64_t * vancN = NULL;   /* tracked cores of this output (owned): last real halo they descend from */
+    if(nvown > 0 || voffsN) { vancN = malloc(sizeof(int64_t) * (nvown + 1)); for(k = 0; k < nvown; k ++) vancN[k] = -1; }
     int ngap = P->ngap < 1 ? 1 : P->ngap > OTF_NGAP ? OTF_NGAP : P->ngap;
-#define KEY_OK(k) ((k) != 0 && S->valid[KEY_SLOT(k)] && snap - S->snapof[KEY_SLOT(k)] >= 1 \
+#define KEY_OK(k) ((k) != 0 && S->valid[KEY_SLOT(k)] && (!KEY_VIRT(k) || S->voffs[KEY_SLOT(k)]) \
+                   && snap - S->snapof[KEY_SLOT(k)] >= 1 \
                    && snap - S->snapof[KEY_SLOT(k)] <= ngap)
     int64_t * newmstart = NULL;
     OTFMerged * newmlist = NULL;
     if(p->hprev && S->have_prev) {
         size_t npair = 0;
         for(i = 0; i < p->np; i ++) if(head[i] >= 0 && KEY_OK(p->hprev[i])) npair ++;
+        size_t t;
+        for(t = 0; t < nvp; t ++) if(KEY_OK(p->hprev[vpi[t]])) npair ++;
         uint64_t * key = malloc(sizeof(uint64_t) * (npair + 1));
         npair = 0;
         for(i = 0; i < p->np; i ++)
             if(head[i] >= 0 && KEY_OK(p->hprev[i]))
                 key[npair ++] = ((uint64_t) p->hprev[i] << 32) | (uint64_t) hg[head[i]];
+        /* particles in tracked cores also count towards the core */
+        for(t = 0; t < nvp; t ++)
+            if(KEY_OK(p->hprev[vpi[t]]))
+                key[npair ++] = ((uint64_t) p->hprev[vpi[t]] << 32) | (uint64_t) (VFLAG | (uint32_t) vgid[t]);
         qsort(key, npair, sizeof(uint64_t), cmp_u64);
         Pair * pr = malloc(sizeof(Pair) * (npair + 1));
         size_t nu = 0, a = 0;
@@ -981,7 +1030,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         int * dest = malloc(sizeof(int) * (nu + 1));
         for(a = 0; a < nu; a ++) {
             uint32_t k0 = (uint32_t) (pr[a].key >> 32);
-            dest[a] = owner_of(KEY_IDX(k0), S->offs[KEY_SLOT(k0)], NTask);
+            dest[a] = owner_of(KEY_IDX(k0), KEY_VIRT(k0) ? S->voffs[KEY_SLOT(k0)] : S->offs[KEY_SLOT(k0)], NTask);
         }
         size_t nr;
         Pair * r = exchange(pr, dest, nu, sizeof(Pair), &nr, comm);
@@ -999,22 +1048,54 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         ProgRec * pg = malloc(sizeof(ProgRec) * (nr + 1));
         dest = malloc(sizeof(int) * (nr + 1));
         size_t npg = 0;
+        /* tracked cores: VR = a re-emerging host's candidate progenitor (the core's ancestor), sent to the new
+         * halo receiving most of an old core; VA = ancestor offered to a new core by its largest donor; VP = a
+         * real old halo's largest new core, held until it is known whether the old halo merged */
+        typedef struct { int64_t g, anc, n; } VRec;
+        typedef struct { int64_t sl, loc, prevID, w, n; } VPend;
+        size_t nvr = 0, nva = 0, nvpd = 0;
+        VRec * vr = malloc(sizeof(VRec) * (nr + 1)), * va = malloc(sizeof(VRec) * (nr + 1));
+        int * vrd = malloc(sizeof(int) * (nr + 1)), * vad = malloc(sizeof(int) * (nr + 1));
+        VPend * vpd = malloc(sizeof(VPend) * (nr + 1));
         a = 0;
         while(a < nr) {
-            size_t b = a, best = a;
+            size_t b = a, best = a, bestv = a, c;
+            int64_t nbest = -1, nbestv = -1;
             while(b < nr && (r[b].key >> 32) == (r[a].key >> 32)) {
-                if(r[b].n > r[best].n) best = b;
+                int isv = (r[b].key & VFLAG) != 0;
+                if(!isv && r[b].n > nbest) { nbest = r[b].n; best = b; }
+                if(isv && r[b].n > nbestv) { nbestv = r[b].n; bestv = b; }
                 b ++;
             }
             uint32_t k0 = (uint32_t) (r[a].key >> 32);
             int sl = KEY_SLOT(k0);
-            int64_t prev = KEY_IDX(k0), loc = prev - S->offs[sl][ThisTask];
+            int64_t prev = KEY_IDX(k0);
             int age = snap - S->snapof[sl];
             int64_t prevID = ((int64_t) S->snapof[sl] << 32) | prev;
-            int eligible = loc >= 0 && loc < S->nown[sl] && !(age > 1 && S->hasdesc[sl][loc]);
+            if(KEY_VIRT(k0)) {
+                /* an old tracked core: its ancestor goes to the new halo and to the new core receiving most of it */
+                int64_t loc = prev - S->voffs[sl][ThisTask];
+                int64_t anc = (loc >= 0 && loc < S->vnown[sl] && S->vanc[sl]) ? S->vanc[sl][loc] : -1;
+                if(nbest >= 0 && anc >= 0) {
+                    int64_t g = (int64_t) (r[best].key & 0xffffffffu);
+                    vr[nvr].g = g; vr[nvr].anc = anc; vr[nvr].n = nbest; vrd[nvr ++] = owner_of(g, offs, NTask);
+                }
+                if(nbestv >= 0 && voffsN) {
+                    int64_t w = (int64_t) (r[bestv].key & 0x7fffffffu);
+                    va[nva].g = w; va[nva].anc = anc; va[nva].n = nbestv; vad[nva ++] = owner_of(w, voffsN, NTask);
+                }
+                a = b;
+                continue;
+            }
+            int64_t loc = prev - S->offs[sl][ThisTask];
+            int eligible = nbest >= 0 && loc >= 0 && loc < S->nown[sl] && !(age > 1 && S->hasdesc[sl][loc]);
             if(eligible) S->hasdesc[sl][loc] = 1;
-            size_t c;
+            if(nbestv >= 0 && voffsN && loc >= 0 && loc < S->nown[sl]) {
+                VPend * e = &vpd[nvpd ++];
+                e->sl = sl; e->loc = loc; e->prevID = prevID; e->w = (int64_t) (r[bestv].key & 0x7fffffffu); e->n = nbestv;
+            }
             for(c = a; c < b; c ++) {
+                if(r[c].key & VFLAG) continue;
                 int64_t g = (int64_t) (r[c].key & 0xffffffffu);
                 /* rows of an old halo that already has a descendant (its leftover particles) are not written */
                 if(age > 1 && !eligible) continue;
@@ -1053,6 +1134,34 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 h->prog_n = q[a].n;
                 h->prog = q[a].prev;
             }
+        }
+        /* re-emerging hosts: a halo with no main progenitor that receives most of an old tracked core takes the
+         * core's ancestor (the largest such core; >= nmin / 2 shared particles). flags bit 11, is_main_desc 4. */
+        size_t nvre = 0;
+        {
+            size_t nrr;
+            VRec * rr = exchange(vr, vrd, nvr, sizeof(VRec), &nrr, comm);
+            free(vr); free(vrd);
+            int64_t * vbn = calloc(nown + 1, sizeof(int64_t)), * vba = malloc(sizeof(int64_t) * (nown + 1));
+            for(k = 0; k < nown; k ++) vba[k] = -1;
+            for(a = 0; a < nrr; a ++) {
+                int64_t l = rr[a].g - myoff;
+                if(H[l].prog >= 0 || 2 * rr[a].n < P->nmin) continue;
+                if(rr[a].n > vbn[l] || (rr[a].n == vbn[l] && rr[a].anc < vba[l])) { vbn[l] = rr[a].n; vba[l] = rr[a].anc; }
+            }
+            free(rr);
+            for(k = 0; k < nown; k ++) {
+                if(vba[k] < 0) continue;
+                H[k].prog = vba[k]; H[k].prog_n = vbn[k]; H[k].flags |= 1 << 11;
+                links = realloc(links, sizeof(LinkRow) * (nlinks + 1));
+                links[nlinks].prev = vba[k];
+                links[nlinks].desc = ((int64_t) snap << 32) | H[k].g;
+                links[nlinks].n = vbn[k];
+                links[nlinks].main = 4;
+                nlinks ++;
+                nvre ++;
+            }
+            free(vbn); free(vba);
         }
         /* merged progenitors (choose this halo, not its main progenitor), kept for the fragment step at the next
          * output */
@@ -1098,6 +1207,27 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             free(mr);
         }
         free(q);
+        /* ancestors of the new tracked cores: from the old halo giving each most particles; a real old halo passes
+         * itself if it did not continue as a real halo's main progenitor (merged: hasdesc 2, or no real descendant) */
+        for(a = 0; a < nvpd; a ++) {
+            VPend * e = &vpd[a];
+            va[nva].g = e->w; va[nva].n = e->n;
+            va[nva].anc = S->hasdesc[e->sl][e->loc] == 1 ? -1 : e->prevID;
+            vad[nva ++] = owner_of(e->w, voffsN, NTask);
+        }
+        free(vpd);
+        {
+            size_t nar;
+            VRec * ar = exchange(va, vad, nva, sizeof(VRec), &nar, comm);
+            int64_t * vn = calloc(nvown + 1, sizeof(int64_t));
+            for(a = 0; a < nar; a ++) {
+                int64_t l = ar[a].g - voffsN[ThisTask];
+                if(l < 0 || l >= nvown) continue;
+                if(ar[a].n > vn[l] || (ar[a].n == vn[l] && ar[a].anc > vancN[l])) { vn[l] = ar[a].n; vancN[l] = ar[a].anc; }
+            }
+            free(ar); free(vn);
+        }
+        free(va); free(vad);
         /* fragments: a halo with no main progenitor whose largest donor G descends into another halo (a pair
          * bridged by FOF at an earlier output separates again). Its progenitor is taken among the halos that merged
          * into G: the one whose drifted position is closest to this halo's FOF centre, within 1.5 of the larger
@@ -1186,6 +1316,14 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             fastpm_info("halo_otf: %ld halos took a progenitor through the fragment step (%ld their largest donor, "
                         "which had merged)\n", (long) nfr_all[0], (long) nfr_all[1]);
         }
+        {
+            int64_t t2[2] = {(int64_t) nvre, 0};
+            for(k = 0; k < nvown; k ++) t2[1] += vancN[k] >= 0;
+            MPI_Allreduce(MPI_IN_PLACE, t2, 2, MPI_INT64_T, MPI_SUM, comm);
+            int64_t vt = voffsN ? voffsN[NTask] : 0;
+            fastpm_info("halo_otf: %ld halos took the ancestor of a tracked core as progenitor; %ld tracked cores "
+                        "(%ld with an ancestor)\n", (long) t2[0], (long) vt, (long) t2[1]);
+        }
         free(fdon); free(fdn);
     }
     if(p->hprev) {
@@ -1209,6 +1347,9 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         S->lite[sl] = NULL;      /* filled after the SO step */
         S->aof[sl] = aout;
         S->nown[sl] = nown;
+        free(S->voffs[sl]); free(S->vanc[sl]);
+        S->voffs[sl] = voffsN; S->vanc[sl] = vancN; S->vnown[sl] = voffsN ? nvown : 0;
+        voffsN = NULL; vancN = NULL;
         S->valid[sl] = 1;
         S->snapof[sl] = snap;
         S->prev_snap = snap;
@@ -1217,6 +1358,9 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
 #undef KEY_SLOT
 #undef KEY_IDX
 #undef KEY_OK
+#undef KEY_VIRT
+#undef VFLAG
+    free(voffsN); free(vancN);   /* not kept (no hprev) */
     LAP(1);
 
     /* ---------------- 3. lowest particle potential in each group (phi_min column) */
@@ -1256,6 +1400,14 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     fastpm_fof_destroy(&fof);
     fastpm_store_destroy(halos);
     free(hg);
+    /* particles of tracked cores now carry the core's key (after the centre step, which selects a group's members
+     * by hprev): the next output links through the core */
+    if(p->hprev && nvp > 0) {
+        size_t t;
+        for(t = 0; t < nvp; t ++)
+            p->hprev[vpi[t]] = ((uint32_t) (snap & 3) << 30) | (1u << 28) | (uint32_t) (vgid[t] + 1);
+    }
+    free(vpi); free(vgid); vpi = NULL; vgid = NULL;
     LAP(2);
 
     /* ---------------- 4. SO properties */

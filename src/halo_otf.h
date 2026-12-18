@@ -36,11 +36,14 @@ typedef struct {
     double split_ll;          /* > 0: split FOF groups into hosts using cores at this linking length */
     double split_rfac;        /* a core is a separate host beyond split_rfac x Rvir of the cores kept before it */
     double split_hyst;        /* > 0: a core mostly in a split host at the previous output stays one beyond split_hyst x that radius */
+    int track_cores;          /* split: rejected cores (subhalos) are tracked internally, so a host that re-emerges finds its progenitor */
     double coarse_c;          /* > 0: a scale R uses a grid of >= coarse_c L / R cells (tricubic readout); 0: all on pp_grid */
 } HaloOTFParams;
 
 /* Links reach back over up to OTF_NGAP outputs: a particle keeps the key of the last halo it was in,
- * hprev = ((snap & 3) << 30) | (split host << 29) | (halo index + 1), for up to OTF_NGAP outputs. Per output slot (snap & 3) the
+ * hprev = ((snap & 3) << 30) | (split host << 29) | (tracked core << 28) | (index + 1), for up to OTF_NGAP outputs.
+ * A tracked core is a core of >= nmin particles that the split left inside its group (a subhalo); it is not
+ * written, but carries the last real halo it descends from (vanc), so that a host re-emerging from it links back. Per output slot (snap & 3) the
  * state keeps the owner ranges of that output's halos and which of them already have a descendant. */
 #define OTF_NGAP 3
 typedef struct { double x[3], v[3], m, r; } OTFLite;                /* centre, velocity, FOF mass, R200b (Mpc/h) */
@@ -56,6 +59,9 @@ typedef struct {
     OTFLite * lite[4];       /* owned halos of that output */
     int64_t * mstart[4];     /* nown + 1: merged progenitors of owned halo k are mlist[mstart[k] .. mstart[k + 1]) */
     OTFMerged * mlist[4];
+    int64_t * voffs[4];      /* NTask + 1: tracked-core index range owned by each rank at that output */
+    int64_t vnown[4];
+    int64_t * vanc[4];       /* owned tracked cores: ID of the last real halo they descend from, or -1 */
 } HaloOTFState;
 
 void
