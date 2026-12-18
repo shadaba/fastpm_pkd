@@ -1091,7 +1091,7 @@ concentration correction cannot fix this.
         subhalo and stays with the group.
   \item The core's particles move to the new host. It then gets links, centring, SO masses and value-added
         fields like any halo.
-  \item Hysteresis (\code{split_hyst}, default 0.5): a core more than half of whose particles were in a split
+  \item Hysteresis (\code{split_hyst}, default 0, off): a core more than half of whose particles were in a split
         host at the previous output needs to lie only beyond \code{split_hyst} times that radius. The previous
         state travels in bit 29 of \code{hprev}, which leaves 29 bits ($5\times10^8$) for halo indices.
 \end{itemize}
@@ -1161,18 +1161,18 @@ core is nearer. The split host then holds its bound outskirts. At $64^3$, $\sum 
 1 and 4 ranks agree; the progenitor fraction of split hosts rises at 5 of 6 outputs.
 
 At $512^3$ (job \code{split512o}, outskirts with hysteresis 0.5, results in \code{results/split512o}) the gain
-is small and the mass function is worse:
-\begin{center}\small
-\begin{tabular}{lccc}
+is small and the mass function is worse. Job \code{split512x} repeats it without hysteresis:
+\begin{center}\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
 \hline
- & \code{sp10} & \code{sp10h} (hyst.) & \code{sp10o} (hyst.+outskirts)\\
+ & \code{sp10} & \code{sp10h} (hyst.) & \code{sp10o} (hyst.+outsk.) & \code{sp10x} (outsk.)\\
 \hline
 split hosts, $z=0$ & 12\,191 & 15\,144 & 17\,470\\
-with a progenitor, $z=0$ / $0.8$ & 0.775 / 0.545 & 0.770 / 0.578 & 0.771 / 0.637\\
-OTF branch ended, output 90 / 40 & 11.7\% / 21.4\% & 11.6\% / 22.1\% & 9.4\% / 18.6\%\\
-$n_\mathrm{pkd}/n_\mathrm{OTF}$ at $\log M_{200b}=10.4/10.6/11.1$ & 1.00 / 0.88 / 0.97 & 0.91 / 0.74 / 0.89 & 0.82 / 0.65 / 0.86\\
-near fraction, $10^{10.5}$--$10^{11}$, $z=0$ & 0.149 & -- & 0.147\\
-split step, sum over 101 outputs & -- & -- & 3467\,s\\
+with a progenitor, $z=0$ / $0.8$ & 0.775 / 0.545 & 0.770 / 0.578 & 0.771 / 0.637 & 0.780 / 0.588\\
+branch ended, output 90 / 40 & 11.7\% / 21.4\% & 11.6\% / 22.1\% & 9.4\% / 18.6\% & 9.1\% / 17.9\%\\
+$n_\mathrm{pkd}/n_\mathrm{OTF}$ at $\log M_{200b}=10.4/10.6/11.1$ & 1.00 / 0.88 / 0.97 & 0.91 / 0.74 / 0.89 & 0.82 / 0.65 / 0.86 & 1.01 / 0.87 / 0.97\\
+near, $10^{10.5}$--$10^{11}$, $z=0$ & 0.149 & -- & 0.147 & 0.149\\
+split step, 101 outputs & -- & -- & 3467\,s & 1319\,s\\
 \hline
 \end{tabular}\end{center}
 Without the split, 3.1\% / 10.8\% of branches end early. The progenitor fraction rises only at $z=0.8$. The missing-host
@@ -1182,7 +1182,16 @@ and with outskirts more particles carry the split-host bit, so more cores qualif
 the raw $c_K$ split ($+1.28$ against $+0.71$ in pkdgrav3), so it is not a fair test of concentration. Of split
 hosts without a progenitor, 57\% now had a split host as largest donor: the old host still exists but sends most
 of its particles elsewhere. The split step costs 3467\,s (about 34\,s per output, 95\,s at $z=0$; 32 ranks), a
-third of the whole \code{sp10} halo step. Job \code{split512x} (outskirts, no hysteresis) separates the two effects.
+third of the whole \code{sp10} halo step. 
+
+Without hysteresis (\code{sp10x}, results in \code{results/split512x}) the extra hosts are gone: the same 12\,191
+split hosts as \code{sp10}, the same mass function and missing-host classes. The outskirts alone give the branch
+gain (9.1\% against 11.7\% ended at output 90; 17.9\% against 21.4\% at output 40), and the split step costs
+1319\,s (13\,s per output, 30\,s at $z=0$). The whole job took 8179\,s wall and 7594\,s in the halo step, against
+7114\,s wall for \code{otf512b} without the split; the node load differed between jobs, so the comparison is
+rough. Outskirts without hysteresis is now the default (\code{split_hyst} = 0). Branches of split hosts still end
+three times as often as without the split (3.1\% at output 90): 22\% of split hosts at $z=0$ have no progenitor,
+and for 31\% of these the largest donor was a split host. The next step is in the linking, not the membership.
 
 \emph{Concentration split of $b_1$} ($z=0$, $10^{10.5}$--$10^{11}$, top minus bottom quartile): raw OTF $c_K$
 goes from $-0.03$ to $+0.45\pm0.05$ (pkdgrav3 $+0.71$). The recovered hosts carry the signal. The correction
@@ -1318,7 +1327,9 @@ draining as the pkdgrav3 production runs.
     their outskirts. At $512^3$ outskirts with hysteresis end fewer branches early (9.4\% against 11.7\% at output 90)
     but add split hosts (OTF 35--55\% above Rockstar at $10^{10.4}$--$10^{10.6}$) and cost 3467\,s; \code{split512x}
     (no hysteresis) submitted. Seed-2 out-of-sample test: the $c$ correction fitted on seed 63048 gives the same rms on seed 114160
-    (0.171 against 0.174\,dex) and recovers the matched-halo assembly bias.
+    (0.171 against 0.174\,dex) and recovers the matched-halo assembly bias. \code{split512x}: outskirts without
+    hysteresis keep the mass function of \code{sp10}, end fewer branches early (9.1\% at output 90) and cost 1319\,s; now
+    the default.
 \end{description}
 
 \end{document}
