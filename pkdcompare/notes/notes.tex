@@ -965,7 +965,7 @@ halos and is fitted together with the small ones. The coefficients are in
 \begin{itemize}
   \item The fit is calibrated for one setting (40 steps, $B=2$, production spacing, Rockstar definitions on
         pkdgrav3) and one realisation. It has to be refitted if the step count, $B$ or spacing changes.
-        Before production it should be checked on a second seed.
+        Checked on a second seed (seed 114160): no loss out of sample.
   \item It corrects per-halo properties, not the missing small halos (Section~\ref{sec:f512b}), and not
         profiles inside $r_s$.
   \item Correlations with environment and assembly that do not pass through the predictors (for example the
@@ -1027,6 +1027,42 @@ Three conclusions:
         separate halos. These are strongly biased ($b_1\approx1.1$--1.5 against 0.4 for matched hosts) and
         carry the largest $c$ split.
 \end{enumerate}
+
+\paragraph{Out of sample: seed 114160} (job \code{abtidal} with \code{TEST=1}, results in \code{results/seed2}).
+Same setting for a second matched pair: pkdgrav3 with the full production chain, and FastPM without the split
+(\code{bin/v7}, 32 ranks, \code{np_alloc_factor} 8, 19\,924\,s, peak PSS 17\,GB). The correction is fitted on
+seed 63048 and applied unchanged to seed 114160. Rms of $\log c_\mathrm{NFW}$ (dex; all,
+$10^{10}$--$10^{11}$, $10^{11}$--$10^{12}$, $>10^{12}$):
+\begin{center}\small
+\begin{tabular}{lcc}
+\hline
+predictors & seed 63048 (cross-validated) & seed 114160 (out of sample)\\
+\hline
+$M$ only & 0.206 0.213 0.177 0.178 & 0.205 0.211 0.176 0.161\\
+base (M, profile, history) & 0.176 0.185 0.136 0.130 & 0.174 0.182 0.136 0.123\\
++ environment ($\alpha,\delta$ at 2, 4, 8 $R_{200b}$, $b_1$) & 0.174 0.182 0.134 0.130 & 0.171 0.179 0.134 0.124\\
+\hline
+\end{tabular}\end{center}
+The median offset is $+0.012$\,dex; for $V_\mathrm{max}$ and $M_\mathrm{vir}$ it is $\le0.001$\,dex with rms
+0.026 and 0.044\,dex. The tidal anisotropy of FastPM and pkdgrav3 agrees (correlation of $\log\alpha$
+0.983--0.992). Concentration split of $b_1$ at $10^{10.5}$--$10^{11}$ / $10^{11}$--$10^{11.5}$, $z=0$:
+\begin{center}\small
+\begin{tabular}{lcc}
+\hline
+ & seed 63048 & seed 114160\\
+\hline
+pkdgrav3 hosts, $c_\mathrm{NFW}$ & $+0.71$ / $+0.66$ & $+0.74$ / $+0.82$\\
+OTF raw $c_K$ & $-0.03$ / $-0.10$ & $-0.09$ / $+0.04$\\
+OTF corrected, + env & $+0.20$ / $+0.27$ & $+0.19$ / $+0.12$\\
+OTF corrected, base + kNN residual & $+0.30$ / $+0.26$ & $+0.19$ / $+0.29$\\
+matched pairs, true $c$ & $+0.34$ / $+0.41$ & $+0.21$ / $+0.30$\\
+matched pairs, + env, kNN residual & $+0.23$ / $+0.42$ & $+0.21$ / $+0.27$\\
+pkdgrav3 hosts without OTF match & $+0.99$ / $+1.05$ & $+1.19$ / $+1.46$\\
+\hline
+\end{tabular}\end{center}
+(Errors $\pm0.04$--0.09.) All three conclusions hold on the new seed: the correction does not overfit, and on
+matched halos it recovers the assembly bias. The gap to the full pkdgrav3 catalogue is in the hosts that FOF
+merges, which the split of Section~\ref{sec:split} addresses.
 \code{tools/miss_class.py} classifies them. Fractions of pkdgrav3 hosts at $10^{10.5}$--$10^{11}$, $z=0$:
 \begin{itemize}
   \item 68\% matched;
@@ -1281,7 +1317,8 @@ draining as the pkdgrav3 production runs.
     rerun with 32 ranks and \code{np_alloc_factor} 8. Hysteresis tested (no gain); split hosts now take
     their outskirts. At $512^3$ outskirts with hysteresis end fewer branches early (9.4\% against 11.7\% at output 90)
     but add split hosts (OTF 35--55\% above Rockstar at $10^{10.4}$--$10^{10.6}$) and cost 3467\,s; \code{split512x}
-    (no hysteresis) submitted.
+    (no hysteresis) submitted. Seed-2 out-of-sample test: the $c$ correction fitted on seed 63048 gives the same rms on seed 114160
+    (0.171 against 0.174\,dex) and recovers the matched-halo assembly bias.
 \end{description}
 
 \end{document}
