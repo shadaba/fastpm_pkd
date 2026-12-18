@@ -92,6 +92,9 @@ def half_scale(h, m0):
     return out
 
 
+PCOLS = ['logM', 'logM2', 'alpha2', 'alpha4', 'alpha8', 'delta2', 'delta4', 'delta8', 'dpar']
+
+
 def load_set(spec, tag):
     otf, vdir, pkd = spec.split(',')
     cats = {}
@@ -163,8 +166,18 @@ def load_set(spec, tag):
                         usecols=['ID', 'pid', 'x', 'y', 'z', 'mvir', 'rvir', 'rs', 'rs_klypin', 'vmax'], engine='c')
         k = k[(k['pid'] == -1) & (k['rs'] > 0) & (k['rs_klypin'] > 0)].reset_index(drop=True)
         kv = pd.DataFrame(hti.read_records(os.path.join(pkd, 'out_%d.vahc' % s))).set_index('haloID').reindex(k['ID'].values)
-        al, dl = tidal(kv, 4)
-        k['alpha4'], k['b1'] = L10(al), kv['b1'].values
+        for n in (2, 4, 8):
+            al, dl = tidal(kv, n)
+            k['alpha%d' % n] = L10(al)
+            k['delta%d' % n] = np.log10(np.maximum(1 + dl, 1e-3))
+        k['b1'] = kv['b1'].values
+        k['logM'] = L10(k['mvir']) - 11
+        k['logM2'] = k['logM']**2
+        kp = np.stack([k['x'], k['y'], k['z']], 1) % L
+        km, kr = k['mvir'].values, k['rvir'].values / 1000
+        dn, jn = cKDTree(kp, boxsize=L).query(kp, k=min(33, len(k)))
+        q = np.where(km[jn] > km[:, None], dn / np.maximum(kr[jn], 1e-6), np.inf)
+        k['dpar'] = np.log10(np.clip(q.min(1), 0.05, 10.0))
         k['y_cN'] = L10(k['rvir'] / k['rs'])
         k['y_cK'] = L10(k['rvir'] / k['rs_klypin'])
         k['snap'] = s
@@ -180,7 +193,7 @@ def load_set(spec, tag):
         d['y_V'] = L10(k['vmax'].values[j])
         d['y_M'] = L10(k['mvir'].values[j])
         O.append(d)
-        K.append(k[(k['mvir'] > 1e10) & np.isfinite(k['b1'])][['snap', 'mvir', 'y_cN', 'y_cK', 'alpha4', 'b1', 'hit']])
+        K.append(k[(k['mvir'] > 1e10) & np.isfinite(k['b1'])][['snap', 'mvir', 'y_cN', 'y_cK', 'b1', 'hit'] + PCOLS])
         say('%s snap %d: %d OTF halos (Mvir > 1e10, vahc ok), %d matched; %d pkdgrav3 hosts > 1e10; pkd vahc rows found %.3f'
             % (tag, s, len(d), d['matched'].sum(), len(K[-1]), np.isfinite(kv['b1'].values).mean()))
     O = pd.concat(O, ignore_index=True)
@@ -303,6 +316,43 @@ def corrected(d, nm, seed=5):
     return 10**out['M'], out['c']
 
 
+# Painting: c_NFW drawn from P(c | M, environment) fitted on the pkdgrav3 hosts themselves (all of them, not matched
+# pairs), per output, and applied with FastPM's own M and environment; FastPM's unresolved profile measures are not
+# used. ab_ceiling.py shows these predictors carry the whole c-dependent bias of the pkdgrav3 hosts.
+PSETS = [('paint M+env', ['logM', 'logM2', 'alpha2', 'alpha4', 'alpha8', 'delta2', 'delta4', 'delta8']),
+         ('paint M+env+b1', ['logM', 'logM2', 'alpha2', 'alpha4', 'alpha8', 'delta2', 'delta4', 'delta8', 'b1']),
+         ('paint M+env+b1+dpar', ['logM', 'logM2', 'alpha2', 'alpha4', 'alpha8', 'delta2', 'delta4', 'delta8', 'b1',
+                                  'dpar'])]
+PFIT = {}
+say('\n=== painting fits on the pkdgrav3 hosts of the train set (per output)')
+for s_ in ABS:
+    ks_ = Ktr[(Ktr['snap'] == s_)]
+    ks_ = ks_[np.all(np.isfinite(ks_[PSETS[-1][1] + ['y_cN']].values), axis=1)]
+    for nm, cols in PSETS:
+        X = np.column_stack([np.ones(len(ks_))] + [ks_[c].values for c in cols])
+        w = np.linalg.lstsq(X, ks_['y_cN'].values, rcond=None)[0]
+        r = ks_['y_cN'].values - X @ w
+        sg = [np.sqrt(np.mean(r[(ks_['mvir'].values >= lo) & (ks_['mvir'].values < hi)]**2)) for lo, hi in ABBINS]
+        PFIT[(s_, nm)] = (cols, w, sg)
+        say('  %s, snap %d: fitted on %d pkdgrav3 hosts, residual rms per AB bin %s' % (
+            nm, s_, len(ks_), ' '.join('%.3f' % v for v in sg)))
+
+
+def painted(d, s, nm, mcol, seed=21):
+    cols, w, sg = PFIT[(s, nm)]
+    r = np.random.default_rng(seed)
+    X = np.column_stack([np.ones(len(d))] + [d[c].values for c in cols])
+    M = d[mcol].values
+    sig = np.full(len(d), sg[0])
+    for (lo, hi), g in zip(ABBINS, sg):
+        sig[(M >= hi)] = g
+        sig[(M >= lo) & (M < hi)] = g
+    out = np.full(len(d), np.nan)
+    m = (d['snap'].values == s)
+    out[m] = X[m] @ w + r.normal(0, 1, m.sum()) * sig[m]
+    return out
+
+
 from scipy.spatial import cKDTree as _T
 KNN_F = ['logM', 'la', 'alpha4', 'delta4', 'delta8', 'b1']
 KNN_S = KNN_F + ['sp', 'dpar']
@@ -395,7 +445,10 @@ def ab_report(O, K, tag):
             ('matched split hosts: raw c_K', 10**O['y_M'].values, O['cK'].values, O['b1_pkd'].values, mt & (O['sp'].values > 0)),
             ('matched pairs: raw OTF c_K', 10**O['y_M'].values, O['cK'].values, O['b1_pkd'].values, mt),
             ('OTF: alpha', O['Mo'].values, O['alpha4'].values, O['b1'].values, os_),
-        ]
+        ] + [('OTF ' + nm, O['Mo'].values, painted(O, s, nm, 'Mo'), O['b1'].values, os_) for nm, _ in PSETS] + [
+            ('OTF paint M+env+b1, not split hosts', O['Mo'].values, painted(O, s, 'paint M+env+b1', 'Mo'),
+             O['b1'].values, os_ & (O['sp'].values == 0))] + [
+            ('pkd self-' + nm, K['mvir'].values, painted(K, s, nm, 'mvir'), K['b1'].values, ks) for nm, _ in PSETS]
         for nm, M, c, b, msk in cases:
             rows = quartile_bias(M, c, b, msk & np.isfinite(c) & np.isfinite(b))
             say('    %-36s %s' % (nm, ' | '.join('-' if r is None else '%5d %.2f %.2f/%.2f %+.2f+-%.2f' % r for r in rows)))

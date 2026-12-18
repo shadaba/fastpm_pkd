@@ -1,0 +1,14 @@
+#!/bin/bash -l
+#PBS -N abceil
+#PBS -l select=1:ncpus=4:mem=24gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# Ceiling of the concentration correction on pkdgrav3 alone (ab_ceiling.py), seeds 63048 and 114160.
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+A=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt
+mkdir -p $F/ceiling && cd $F/ceiling
+$PYP $F/tools/ab_ceiling.py --pp $PP --pkd $H/pkd512/r1 --aout $A --out ceil_s1 > ceil_s1.log 2>&1; echo rc=$? >> ceil_s1.log
+$PYP $F/tools/ab_ceiling.py --pp $PP --pkd $H/pkd512s2/r1 --aout $A --out ceil_s2 > ceil_s2.log 2>&1; echo rc=$? >> ceil_s2.log
