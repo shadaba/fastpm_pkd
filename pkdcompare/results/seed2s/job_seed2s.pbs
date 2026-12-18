@@ -1,0 +1,71 @@
+#!/bin/bash -l
+#PBS -N seed2s
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=96gb
+#PBS -l walltime=12:00:00
+#PBS -j oe
+# Out-of-sample test of the split + split-host NFW correction: FastPM seed 114160 (production r4; pkdgrav3 reference
+# pkd512s2) with the current default halo_otf (split_ll 0.1, rfac 1, outskirts, hyst 0, link rescue, tracked cores),
+# binary bin/v12 (built by split512t). 512^3 / 50 Mpc/h, 40 steps, B = 2, 32 ranks, np_alloc 8 (seed 114160 has one
+# rank at 3.9x the mean), 101 outputs, vahc on, no particle output.
+# Then: miss_class / split_links / compare_otf against pkd512s2, and ab_tidal with the model fitted on the seed-63048
+# split run (sp10t, else sp10l) and applied to this run (test set).
+set -u
+W=/storage/shadab/fastpm_dev/seed2s
+T=/storage/shadab/fastpm_dev/tools
+BIN=/storage/shadab/fastpm_dev/bin/v12
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+AOUT=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt
+source $SRC/env_pawna.sh
+mkdir -p $W
+LOC=/var/tmp/shadab_s2s_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp $F/sweep256/pk_z49.txt $LOC/ && cd $LOC
+echo "node $(hostname) local dir $LOC start $(date)" | tee -a $W/job.log
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { echo "tables failed"; exit 1; }
+name=sp10s2
+LEAN="--extra lean_store=true --extra force_realspace_gradient=true --extra store_trim_slack=0"
+$PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed 114160 --pk pk_z49.txt --no-sort --no-snapshot --steps 40 --B 2 \
+    --np-alloc 8.0 --outputs all $LEAN --extra halo_otf=\"$name/halos\" --outdir $name > $name.lua
+{ echo "halo_otf_split_ll = 0.1"; echo "halo_otf_split_rfac = 1.0"; echo "halo_otf_split_hyst = 0"
+  cat tables.lua
+  echo 'halo_otf_kmax_b1 = 0.3   -- production 0.1 is below the first k bin at L = 50 (pipeline uses PP_KMAX = 0.3)'; } >> $name.lua
+mkdir -p $name
+export OMP_NUM_THREADS=1
+t0=$(date +%s.%N)
+mpirun --map-by slot:PE=1 --bind-to core -np 32 $BIN/lean/fastpm $name.lua > $name.log 2>&1 &
+pid=$!
+bash $T/memmon.sh $pid $name.mem.tsv 2 &
+wait $pid; rc=$?
+t1=$(date +%s.%N)
+peak=$(awk '!/^#/{if($3>m)m=$3} END{printf "%.2f", m/1048576}' $name.mem.tsv)
+echo "$name rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}') peak_pss_GB=$peak" | tee -a $W/summary.txt
+grep "split off" $name.log | tail -1 | sed 's/^/  /' | tee -a $W/summary.txt
+cp $name.lua $name.log $name.mem.tsv $W/
+mkdir -p $W/$name && cp -r $name/halos $W/$name/
+cd / && rm -rf $LOC
+[ $rc = 0 ] || exit 1
+
+cd $W
+grep -a "split off" $W/$name.log | awk '{for(i=1;i<=NF;i++) if($i=="split") s+=$(i+1)} END{print "split step total", s, "s"}' | tee -a summary.txt
+grep -a "tracked core" $W/$name.log | tail -2 | tee -a summary.txt
+{ for s in 100 52; do
+  echo "== seed2 no split (fpm_s114160), snap $s"
+  $PYP $T/miss_class.py --pp $PP --pkd $H/pkd512s2/r1 --otf $F/seed2/fpm_s114160/halos --snap $s
+  echo "== seed2 split ($name), snap $s"
+  $PYP $T/miss_class.py --pp $PP --pkd $H/pkd512s2/r1 --otf $W/$name/halos --snap $s
+done; } > miss_class.txt 2>&1
+cat miss_class.txt | tee -a summary.txt
+$PYP $T/split_links.py $W/$name/halos 100,90,52 > split_links.txt 2>&1
+cat split_links.txt | tee -a summary.txt
+$PYP $T/compare_otf.py --pp $PP --otf $W/$name/halos --rs pkd512s2=$H/pkd512s2/r1 \
+    --aout $AOUT --box 50 --snaps 100,52 --out $W/cmp_$name > cmp_$name.log 2>&1
+TRD=$F/split512t/sp10t/halos; [ -d $TRD ] || TRD=$F/split512l/sp10l/halos
+echo "train set $TRD" | tee -a summary.txt
+$PYP $T/ab_tidal.py --pp $PP --aout $AOUT --box 50 --snaps 100,70,52,40 --ab-snaps 100,52 \
+    --train $TRD,$TRD,$H/pkd512/r1 --test $W/$name/halos,$W/$name/halos,$H/pkd512s2/r1 --out $W/ab_$name > ab_$name.log 2>&1
+sed -n '/clustering by conc/,$p' ab_$name.log | tee -a summary.txt
+echo "done $(date)" | tee -a $W/job.log

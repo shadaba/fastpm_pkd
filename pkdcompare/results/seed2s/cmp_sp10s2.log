@@ -1,0 +1,108 @@
+
+=== snap 100  z = 0.000 : OTF 159368 FOF groups
+  pkd512s2: 164003 halos, 137425 hosts
+  mass function M200b: log10 M, n(OTF), then ratio n(Rockstar)/n(OTF)
+    10.12    9879  pkd512s2 1.314
+    10.38    8032  pkd512s2 1.004
+    10.62    5882  pkd512s2 0.843
+    10.88    3256  pkd512s2 0.918
+    11.12    1931  pkd512s2 0.953
+    11.38    1226  pkd512s2 0.923
+    11.62     724  pkd512s2 0.934
+    11.88     425  pkd512s2 0.911
+    12.12     248  pkd512s2 0.944
+    12.38     140  pkd512s2 0.929
+    12.62      97  pkd512s2 0.897
+    12.88      54  pkd512s2 0.963
+    13.12      34  pkd512s2 0.824
+    13.38      18  pkd512s2 0.944
+    13.62      14  pkd512s2 1.000
+    13.88       2  pkd512s2 1.500
+    14.12       2  pkd512s2 0.500
+    14.88       1  pkd512s2 1.000
+  mass function Mvir: log10 M, n(OTF), then ratio n(Rockstar)/n(OTF)
+    10.12    7679  pkd512s2 1.614
+    10.38    5405  pkd512s2 1.419
+    10.62    4396  pkd512s2 1.066
+    10.88    2844  pkd512s2 0.989
+    11.12    1741  pkd512s2 0.987
+    11.38    1001  pkd512s2 1.089
+    11.62     606  pkd512s2 1.030
+    11.88     352  pkd512s2 1.045
+    12.12     213  pkd512s2 1.019
+    12.38     124  pkd512s2 0.984
+    12.62      79  pkd512s2 1.051
+    12.88      42  pkd512s2 1.024
+    13.12      29  pkd512s2 1.138
+    13.38      19  pkd512s2 0.789
+    13.62       7  pkd512s2 1.429
+    13.88       2  pkd512s2 1.500
+    14.12       1  pkd512s2 1.000
+    14.88       1  pkd512s2 1.000
+  matched to pkd512s2 hosts: 39700 of 155696 OTF groups with M200b > 0
+    M200b [1e+10, 1e+11): n=15223  Rockstar/OTF  M200b 1.172+-0.140  Mvir 1.393+-0.262  Vmax 1.540+-0.159  |dx|/R200b median 0.245
+    M200b [1e+11, 1e+12): n= 3486  Rockstar/OTF  M200b 1.031+-0.059  Mvir 1.112+-0.076  Vmax 1.292+-0.093  |dx|/R200b median 0.132
+    M200b [1e+12, 1e+13): n=  480  Rockstar/OTF  M200b 1.009+-0.041  Mvir 1.066+-0.046  Vmax 1.175+-0.065  |dx|/R200b median 0.068
+    M200b [1e+13, 1e+16): n=   65  Rockstar/OTF  M200b 1.011+-0.043  Mvir 1.069+-0.059  Vmax 1.125+-0.054  |dx|/R200b median 0.064
+    vahc lam1_R2Mpch    n= 4031  corr 0.9984  median(Rockstar-OTF) -0.0007  rms diff / rms 0.052
+    vahc lam3_R2Mpch    n= 4031  corr 0.9998  median(Rockstar-OTF) -0.0001  rms diff / rms 0.020
+    vahc lam1_R2R200b   n= 4031  corr 0.9727  median(Rockstar-OTF) +1.0471  rms diff / rms 0.173
+    vahc lam1_R8R200b   n= 4031  corr 0.9808  median(Rockstar-OTF) -0.0118  rms diff / rms 0.199
+    vahc lamH1_R3Mpch   n= 4031  corr 0.9998  median(Rockstar-OTF) +0.0000  rms diff / rms 0.023
+    vahc b1             n= 4031  corr 1.0000  median(Rockstar-OTF) -0.0005  rms diff / rms 0.003
+
+=== snap 52  z = 0.794 : OTF 183551 FOF groups
+  pkd512s2: 179968 halos, 147899 hosts
+  mass function M200b: log10 M, n(OTF), then ratio n(Rockstar)/n(OTF)
+    10.12   10652  pkd512s2 1.343
+    10.38    7907  pkd512s2 1.106
+    10.62    5447  pkd512s2 0.932
+    10.88    3157  pkd512s2 0.981
+    11.12    1970  pkd512s2 0.958
+    11.38    1139  pkd512s2 0.989
+    11.62     658  pkd512s2 0.930
+    11.88     396  pkd512s2 0.967
+    12.12     219  pkd512s2 0.950
+    12.38     114  pkd512s2 1.061
+    12.62      71  pkd512s2 0.972
+    12.88      38  pkd512s2 1.132
+    13.12      19  pkd512s2 1.105
+    13.38       7  pkd512s2 1.857
+    13.62       2  pkd512s2 1.000
+    14.38       1  pkd512s2 1.000
+  mass function Mvir: log10 M, n(OTF), then ratio n(Rockstar)/n(OTF)
+    10.12   10389  pkd512s2 1.391
+    10.38    7572  pkd512s2 1.158
+    10.62    5329  pkd512s2 0.968
+    10.88    3106  pkd512s2 1.001
+    11.12    1939  pkd512s2 0.983
+    11.38    1096  pkd512s2 1.020
+    11.62     635  pkd512s2 0.981
+    11.88     395  pkd512s2 0.975
+    12.12     210  pkd512s2 1.005
+    12.38     114  pkd512s2 1.053
+    12.62      69  pkd512s2 1.000
+    12.88      39  pkd512s2 1.103
+    13.12      17  pkd512s2 1.235
+    13.38       7  pkd512s2 1.714
+    13.62       2  pkd512s2 1.000
+    14.38       1  pkd512s2 1.000
+  matched to pkd512s2 hosts: 47736 of 180114 OTF groups with M200b > 0
+    M200b [1e+10, 1e+11): n=16764  Rockstar/OTF  M200b 1.239+-0.168  Mvir 1.274+-0.176  Vmax 1.308+-0.115  |dx|/R200b median 0.246
+    M200b [1e+11, 1e+12): n= 3442  Rockstar/OTF  M200b 1.093+-0.081  Mvir 1.114+-0.079  Vmax 1.162+-0.071  |dx|/R200b median 0.150
+    M200b [1e+12, 1e+13): n=  401  Rockstar/OTF  M200b 1.112+-0.082  Mvir 1.135+-0.085  Vmax 1.123+-0.062  |dx|/R200b median 0.125
+    M200b [1e+13, 1e+16): n=   26  Rockstar/OTF  M200b 1.128+-0.103  Mvir 1.150+-0.096  Vmax 1.111+-0.060  |dx|/R200b median 0.134
+    vahc lam1_R2Mpch    n= 3869  corr 0.9991  median(Rockstar-OTF) -0.0007  rms diff / rms 0.044
+    vahc lam3_R2Mpch    n= 3869  corr 0.9998  median(Rockstar-OTF) +0.0003  rms diff / rms 0.022
+    vahc lam1_R2R200b   n= 3869  corr 0.9563  median(Rockstar-OTF) +0.5963  rms diff / rms 0.157
+    vahc lam1_R8R200b   n= 3869  corr 0.9810  median(Rockstar-OTF) -0.0333  rms diff / rms 0.221
+    vahc lamH1_R3Mpch   n= 3869  corr 0.9998  median(Rockstar-OTF) -0.0000  rms diff / rms 0.026
+    vahc b1             n= 3869  corr 1.0000  median(Rockstar-OTF) -0.0011  rms diff / rms 0.004
+
+=== main branches from snap 100
+  vs pkd512s2: 23999 matched hosts
+    Mvir [1e+10, 1e+11): n=10819  a_half OTF 0.413+-0.146  Rockstar 0.382+-0.109  corr 0.674 | Mpeak/Mvir OTF 1.044 Rockstar 1.000
+    Mvir [1e+11, 1e+12): n= 2950  a_half OTF 0.451+-0.138  Rockstar 0.428+-0.115  corr 0.762 | Mpeak/Mvir OTF 1.007 Rockstar 1.000
+    Mvir [1e+12, 1e+13): n=  429  a_half OTF 0.498+-0.134  Rockstar 0.475+-0.121  corr 0.846 | Mpeak/Mvir OTF 1.001 Rockstar 1.000
+    Mvir [1e+13, 1e+16): n=   57  a_half OTF 0.593+-0.133  Rockstar 0.566+-0.122  corr 0.750 | Mpeak/Mvir OTF 1.000 Rockstar 1.000
+  OTF main-branch length (outputs) for Mvir > 1e12: median 99 of 101

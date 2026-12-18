@@ -1269,7 +1269,17 @@ $+0.66$, $+0.42$, $+0.35$; seed 2 (fit on seed 1) $+0.64$, $+0.77$, $+0.71$, $+0
 $+0.69$, $+0.35$. FastPM split run with the host rule, $z=0$: $+0.69$, $+0.58$, $+0.71$, $+0.48$ ($\pm0.06$--$0.21$);
 $z=0.8$: $+0.41$, $+0.19$, $-0.21$, $+0.50$ against $+0.43$, $+0.46$, $+0.19$, $-0.26$ (errors 0.1--0.3). Tracked
 cores (\code{split512t}): split-host progenitor fraction 0.809 $\to$ 0.816 at $z=0$, 0.644 $\to$ 0.657 at $z=0.8$,
-about 175 rescues per output, mass function unchanged; kept on (about 1\,s per output). Seed-2 split run (\code{seed2s})
+about 175 rescues per output, mass function unchanged; kept on (about 1\,s per output).
+
+\emph{Out of sample: seed 114160 with split} (\code{seed2s}, job \code{job\_seed2s.pbs}; current defaults, painting
+fitted on seed-63048 pkdgrav3). Run: 16\,685\,s wall on 32 cores (node shared), peak 16.9\,GB, split step 3224\,s
+in all; split-host progenitor fraction 0.811 ($z=0$), 0.657 ($z=0.8$). Mass function $M_\mathrm{vir}$, Rockstar/OTF
+from $10^{10.6}$: 1.07, 0.99, 0.99, 1.09, 1.03, 1.05. Full chain (split, Rockstar host rule, paint $M\times$env),
+$z=0$: $+0.76$, $+0.85$, $+0.90$, $+0.48$ against pkdgrav3 $+0.74$, $+0.82$, $+0.69$, $+0.35$ ($\pm0.05$--$0.21$);
+$\alpha$ split $+1.82$, $+1.92$, $+2.26$, $+2.67$ against $+1.85$, $+1.90$, $+2.13$, $+2.47$; mean $b_1$ 0.62 against
+0.56. $z=0.8$: $+0.56$, $+0.43$, $+0.17$, $-0.35$ against $+0.49$, $+0.46$, $+0.62$, $-0.23$ (the third bin is also
+low in pkdgrav3 self-paint, $+0.29$: a model limit). Without the host rule: $+1.59$ at $10^{10.5}$ (split hosts inside
+a bigger $R_\mathrm{vir}$). The chain holds out of sample. Seed-2 split run (\code{seed2s})
 gives the out-of-sample test of this chain.
 
 \subsection{Estimate: $5120^3$, $L=500\Mpch$}
@@ -1409,6 +1419,8 @@ draining as the pkdgrav3 production runs.
     mesh cell at all masses, but $M$ + tidal environment reproduce the whole $c$-dependent bias of pkdgrav3 hosts.
     Painting $c$ from pkdgrav3's $P(c\mid M,\mathrm{env})$ works out of sample; the remaining error is the host
     population near bigger haloes, fixed in the split run by Rockstar's host rule. Seed-2 split run submitted.
+  \item[2026-12-19] Tracked cores: small gain, kept. Painting with mass-dependent slopes. Seed-2 split run: the
+    chain split + host rule + painting reproduces the $c$-dependent bias out of sample.
 \end{description}
 
 \end{document}
