@@ -1,0 +1,28 @@
+== sp10 (no hysteresis), snap 100
+snap 100: pkdgrav3 hosts with Mvir > 10^10.5: 11588; OTF halos 140534 (split hosts 12191)
+per class: fraction, mean b1, c split (b1 of top - bottom quartile of c_NFW within the class)
+  [10.5,11.0) n=7403: matched 0.723 b1 0.44 split +0.37 | inside 0.006 b1 2.35 split +1.13 | near 0.149 b1 1.54 split +0.46 | mismatch 0.106 b1 0.62 split +0.73 | absent 0.015 b1 0.68 split +0.06
+  [11.0,11.5) n=2681: matched 0.858 b1 0.49 split +0.44 | inside 0.012 b1 1.86 split +0.28 | near 0.091 b1 1.59 split +1.14 | mismatch 0.035 b1 0.86 split +1.03 | absent 0.004
+  [11.5,12.0) n=988: matched 0.933 b1 0.70 split +0.14 | inside 0.007 | near 0.038 b1 2.46 split +1.35 | mismatch 0.019 | absent 0.002
+  [12.0,13.0) n=462: matched 0.968 b1 0.84 split +0.16 | inside 0.002 | near 0.026 | mismatch 0.004 | absent 0.000
+== sp10h, snap 100
+snap 100: pkdgrav3 hosts with Mvir > 10^10.5: 11588; OTF halos 143487 (split hosts 15144)
+per class: fraction, mean b1, c split (b1 of top - bottom quartile of c_NFW within the class)
+  [10.5,11.0) n=7403: matched 0.724 b1 0.45 split +0.38 | inside 0.007 b1 2.31 split +1.24 | near 0.147 b1 1.54 split +0.48 | mismatch 0.107 b1 0.62 split +0.75 | absent 0.015 b1 0.66 split +0.05
+  [11.0,11.5) n=2681: matched 0.859 b1 0.49 split +0.44 | inside 0.012 b1 1.86 split +0.28 | near 0.090 b1 1.60 split +1.11 | mismatch 0.035 b1 0.86 split +1.03 | absent 0.004
+  [11.5,12.0) n=988: matched 0.934 b1 0.70 split +0.14 | inside 0.007 | near 0.037 b1 2.48 split +1.33 | mismatch 0.020 b1 0.86 split +1.73 | absent 0.001
+  [12.0,13.0) n=462: matched 0.970 b1 0.84 split +0.16 | inside 0.002 | near 0.026 | mismatch 0.002 | absent 0.000
+== sp10 (no hysteresis), snap 52
+snap 52: pkdgrav3 hosts with Mvir > 10^10.5: 12755; OTF halos 176480 (split hosts 12119)
+per class: fraction, mean b1, c split (b1 of top - bottom quartile of c_NFW within the class)
+  [10.5,11.0) n=8344: matched 0.848 b1 0.66 split +0.24 | inside 0.009 b1 1.92 split +0.08 | near 0.075 b1 2.04 split +0.42 | mismatch 0.066 b1 0.72 split +0.50 | absent 0.003 b1 2.05 split +1.83
+  [11.0,11.5) n=2939: matched 0.938 b1 0.81 split +0.37 | inside 0.007 b1 1.92 split +0.81 | near 0.034 b1 2.62 split +1.43 | mismatch 0.020 b1 0.85 split +0.56 | absent 0.001
+  [11.5,12.0) n=1002: matched 0.964 b1 1.11 split +0.11 | inside 0.002 | near 0.012 | mismatch 0.022 b1 0.27 split +0.59 | absent 0.000
+  [12.0,13.0) n=433: matched 0.982 b1 1.21 split -0.28 | inside 0.000 | near 0.000 | mismatch 0.018 | absent 0.000
+== sp10h, snap 52
+snap 52: pkdgrav3 hosts with Mvir > 10^10.5: 12755; OTF halos 179803 (split hosts 15442)
+per class: fraction, mean b1, c split (b1 of top - bottom quartile of c_NFW within the class)
+  [10.5,11.0) n=8344: matched 0.853 b1 0.67 split +0.23 | inside 0.009 b1 1.83 split -0.21 | near 0.071 b1 2.08 split +0.52 | mismatch 0.064 b1 0.69 split +0.45 | absent 0.002 b1 1.87 split +2.58
+  [11.0,11.5) n=2939: matched 0.942 b1 0.81 split +0.35 | inside 0.007 b1 1.61 split +1.35 | near 0.031 b1 2.74 split +1.36 | mismatch 0.019 b1 0.81 split +0.33 | absent 0.001
+  [11.5,12.0) n=1002: matched 0.966 b1 1.10 split +0.13 | inside 0.002 | near 0.012 | mismatch 0.020 b1 0.35 split +0.10 | absent 0.000
+  [12.0,13.0) n=433: matched 0.982 b1 1.21 split -0.28 | inside 0.000 | near 0.000 | mismatch 0.018 | absent 0.000

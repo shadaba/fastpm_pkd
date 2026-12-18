@@ -617,9 +617,10 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
      * Nfof); all other particles, including bridges and rejected cores (subhalos), stay with the group. Split hosts
      * carry flags bit 9, and their particles bit 29 of hprev. Hysteresis (split_hyst > 0): a core more than half of
      * whose particles were in a split host at the previous output needs only to lie beyond split_hyst times that
-     * radius, so a host near the boundary is not split at one output and absorbed at the next (which would cut its
-     * merger branch). */
+     * radius, so a host near the boundary is not split at one output and absorbed at the next. Outskirts (below):
+     * group particles outside the cores go to the split host whose sphere holds them. */
     if(P->split_ll > 0) {
+        double tsplit = MPI_Wtime();
         double a3s = aout * aout * aout, Omas = P->Om / a3s / (P->Om / a3s + 1 - P->Om), xs = Omas - 1;
         double rfac = P->split_rfac * cbrt(200.0 / ((18 * M_PI * M_PI + 82 * xs - 39 * xs * xs) / Omas));
         double rho200 = 200 * P->Om * RHO_CRIT;
@@ -695,6 +696,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         /* sort by parent, then size (descending), then minid */
         qsort(rc, nrc, sizeof(CoreRec), cmp_core);
         uint8_t * acc = calloc(nrc + 1, 1);
+        double * rad = calloc(nrc + 1, sizeof(double));   /* radius of the main core and of each split host */
         int64_t nsec = 0;
         {
             size_t a = 0;
@@ -709,6 +711,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 int nk = 0;
                 memcpy(kc[0], rc[a].x, sizeof(double) * 3);
                 kc[0][3] = rfac * cbrt(3 * nmain * mp / (4 * M_PI * rho200));
+                rad[a] = kc[0][3];
                 nk = 1;
                 size_t c;
                 for(c = a + 1; c < b; c ++) {
@@ -726,6 +729,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                     nsec ++;
                     memcpy(kc[nk], rc[c].x, sizeof(double) * 3);
                     kc[nk][3] = rfac * cbrt(3 * rc[c].n * mp / (4 * M_PI * rho200));
+                    rad[c] = kc[nk][3];
                     nk ++;
                 }
                 a = b;
@@ -762,6 +766,29 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 nacc ++;
             }
         }
+        /* kept cores of the groups that split (main core first, newid -1), in parent order, for the outskirts */
+        typedef struct { int64_t parent, newid; double x[3], r; } KRec;
+        KRec * kl = malloc(sizeof(KRec) * (nrc + 1));
+        size_t nkl = 0;
+        {
+            size_t a = 0;
+            int64_t j = nown;
+            while(a < nrc) {
+                size_t b = a, c;
+                int any = 0;
+                while(b < nrc && rc[b].parent == rc[a].parent) any |= acc[b ++];
+                for(c = a; c < b; c ++) {
+                    if(c > a && !acc[c]) continue;
+                    if(!any) continue;
+                    KRec * e = &kl[nkl ++];
+                    e->parent = rc[c].parent; e->newid = c == a ? -1 : myoff2 + j;
+                    memcpy(e->x, rc[c].x, sizeof e->x); e->r = rad[c];
+                }
+                for(c = a; c < b; c ++) if(acc[c]) j ++;
+                a = b;
+            }
+        }
+        free(rad);
         IdRec * s = malloc(sizeof(IdRec) * (nacc + nc2 + 1));
         dest = malloc(sizeof(int) * (nacc + nc2 + 1));
         size_t ns = 0;
@@ -801,26 +828,116 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         for(i = 0; i < nc2; i ++) cg[i] = -1;
         for(a = 0; a < nb; a ++) cg[back[a].idx] = back[a].g;
         free(back);
-        /* local slots: the FOF copies (remapped), then one slot per core copy that became a host */
-        int64_t * hg2 = malloc(sizeof(int64_t) * (nh + nc2 + 1));
+        /* outskirts: every local copy of a group that split asks its owner for the kept cores; a member particle
+         * not in a core goes to the split host whose sphere (radius as above) contains it, the nearest in units of
+         * the radius, unless the main core is nearer in the same units. A host then holds its bound outskirts, not
+         * only its b = split_ll core, so its membership (and its merger links) does not follow the core's noise. */
+        typedef struct { int64_t g; int32_t src, idx; } KQ;
+        typedef struct { int64_t newid; double x[3], r; int32_t idx; } KA;
+        KA * ka = NULL;
+        size_t nka = 0;
+        {
+            size_t nq = 0;
+            for(i = 0; i < nh; i ++) if(hg[i] >= 0 && halos->length[i] >= 2 * P->nmin) nq ++;
+            KQ * q = malloc(sizeof(KQ) * (nq + 1));
+            dest = malloc(sizeof(int) * (nq + 1));
+            nq = 0;
+            for(i = 0; i < nh; i ++) {
+                if(!(hg[i] >= 0 && halos->length[i] >= 2 * P->nmin)) continue;
+                q[nq].g = hg[i]; q[nq].src = ThisTask; q[nq].idx = (int32_t) i;
+                dest[nq ++] = owner_of(hg[i], offs, NTask);
+            }
+            size_t nqr;
+            KQ * qr = exchange(q, dest, nq, sizeof(KQ), &nqr, comm);
+            free(q); free(dest);
+            size_t cap = 16, na = 0;
+            KA * ans = malloc(sizeof(KA) * cap);
+            int * dd = malloc(sizeof(int) * cap);
+            for(a = 0; a < nqr; a ++) {
+                size_t lo = 0, hi = nkl;   /* first entry with parent >= g */
+                while(lo < hi) { size_t mid = (lo + hi) / 2; if(kl[mid].parent < qr[a].g) lo = mid + 1; else hi = mid; }
+                for(; lo < nkl && kl[lo].parent == qr[a].g; lo ++) {
+                    if(na == cap) { cap *= 2; ans = realloc(ans, sizeof(KA) * cap); dd = realloc(dd, sizeof(int) * cap); }
+                    ans[na].newid = kl[lo].newid; memcpy(ans[na].x, kl[lo].x, sizeof ans[na].x);
+                    ans[na].r = kl[lo].r; ans[na].idx = qr[a].idx;
+                    dd[na ++] = qr[a].src;
+                }
+            }
+            free(qr);
+            ka = exchange(ans, dd, na, sizeof(KA), &nka, comm);
+            free(ans); free(dd);
+        }
+        free(kl);
+        /* per local copy, its range of kept cores in ka */
+        int64_t * kstart = calloc(nh + 2, sizeof(int64_t));
+        for(a = 0; a < nka; a ++) kstart[ka[a].idx + 1] ++;
+        for(i = 0; i < nh; i ++) kstart[i + 1] += kstart[i];
+        {
+            KA * tmp = malloc(sizeof(KA) * (nka + 1));
+            int64_t * fill = malloc(sizeof(int64_t) * (nh + 1));
+            memcpy(fill, kstart, sizeof(int64_t) * nh);
+            for(a = 0; a < nka; a ++) tmp[fill[ka[a].idx] ++] = ka[a];
+            free(fill); free(ka); ka = tmp;
+        }
+        /* local slots: the FOF copies (remapped), one slot per core copy that became a host, one per kept core of
+         * each local copy (outskirts) */
+        int64_t * hg2 = malloc(sizeof(int64_t) * (nh + nc2 + nka + 1));
         for(i = 0; i < nh; i ++) hg2[i] = REMAP(hg[i]);
         for(i = 0; i < nc2; i ++) hg2[nh + i] = cg[i];
-        for(i = 0; i < p->np; i ++)
-            if(head2[i] >= 0 && cg[head2[i]] >= 0) head[i] = nh + head2[i];
+        for(a = 0; a < nka; a ++) hg2[nh + nc2 + a] = ka[a].newid;
+        int64_t * kcnt = calloc(nka + 1, sizeof(int64_t));
+        for(i = 0; i < p->np; i ++) {
+            if(head2[i] >= 0 && cg[head2[i]] >= 0) { head[i] = nh + head2[i]; continue; }
+            ptrdiff_t h0 = head[i];
+            if(h0 < 0 || kstart[h0 + 1] == kstart[h0]) continue;
+            double best = DBL_MAX;
+            int64_t bt = -1, t;
+            for(t = kstart[h0]; t < kstart[h0 + 1]; t ++) {
+                double d2 = 0;
+                int d;
+                for(d = 0; d < 3; d ++) { double dx = periodic((double) p->x[i][d] - ka[t].x[d], L); d2 += dx * dx; }
+                double u = d2 / (ka[t].r * ka[t].r);
+                if(u < best) { best = u; bt = t; }
+            }
+            if(bt >= 0 && ka[bt].newid >= 0 && best < 1) { head[i] = nh + nc2 + bt; kcnt[bt] ++; }
+        }
+        /* move the outskirts' counts from the parents to the split hosts (same owner) */
+        {
+            typedef struct { int64_t newid, parent, n; } KN;
+            size_t nn = 0;
+            for(a = 0; a < nka; a ++) if(kcnt[a] > 0) nn ++;
+            KN * kn = malloc(sizeof(KN) * (nn + 1));
+            dest = malloc(sizeof(int) * (nn + 1));
+            nn = 0;
+            for(a = 0; a < nka; a ++) {
+                if(kcnt[a] == 0) continue;
+                kn[nn].newid = ka[a].newid; kn[nn].parent = hg2[ka[a].idx]; kn[nn].n = kcnt[a];
+                dest[nn ++] = owner_of(ka[a].newid, offs2, NTask);
+            }
+            size_t nkr;
+            KN * kr = exchange(kn, dest, nn, sizeof(KN), &nkr, comm);
+            free(kn); free(dest);
+            for(a = 0; a < nkr; a ++) {
+                H2[kr[a].newid - myoff2].length += kr[a].n;
+                H2[kr[a].parent - myoff2].length -= kr[a].n;
+            }
+            free(kr);
+        }
+        free(kcnt); free(kstart); free(ka);
 #undef REMAP
         free(cg); free(par); free(nps);
         fastpm_memory_free(p->mem, head2);
         fastpm_store_destroy(cores);
         free(hg); hg = hg2;
         nh_fof = nh;
-        nh += nc2;
+        nh += nc2 + nka;
         free(H); H = H2;
         free(offs); offs = offs2;
         nown = nown2; myoff = myoff2; ntot = ntot2;
         int64_t nsec_all = nsec;
         MPI_Allreduce(MPI_IN_PLACE, &nsec_all, 1, MPI_INT64_T, MPI_SUM, comm);
-        fastpm_info("halo_otf: %ld FOF groups split off %ld hosts (cores at b = %g, %ld in all)\n",
-                    (long) (ntot - nsec_all), (long) nsec_all, P->split_ll, (long) ntot);
+        fastpm_info("halo_otf: %ld FOF groups split off %ld hosts (cores at b = %g, %ld in all); split %.2f s\n",
+                    (long) (ntot - nsec_all), (long) nsec_all, P->split_ll, (long) ntot, MPI_Wtime() - tsplit);
     }
     LAP(0);
 

@@ -1,0 +1,136 @@
+sp10h rc=0 wall_s=16004.1
+  [ 0015873.3686 ]: halo_otf: 143733 FOF groups split off 15144 hosts (cores at b = 0.1, 158877 in all) [ halo_otf.c:822 ]
+  [ 0016000.7607 ]: halo_otf snap 100 (z = 0.0000): 158877 halos; time fof+ids 74.02 links 0.99 centre 0.00 SO 15.86 spheres 1.75 fields 107.94 write 0.84 total 201.41 s [ halo_otf.c:2170 ]
+== sp10 (no hysteresis), snap 100
+snap 100: pkdgrav3 hosts with Mvir > 10^10.5: 11588; OTF halos 140534 (split hosts 12191)
+per class: fraction, mean b1, c split (b1 of top - bottom quartile of c_NFW within the class)
+  [10.5,11.0) n=7403: matched 0.723 b1 0.44 split +0.37 | inside 0.006 b1 2.35 split +1.13 | near 0.149 b1 1.54 split +0.46 | mismatch 0.106 b1 0.62 split +0.73 | absent 0.015 b1 0.68 split +0.06
+  [11.0,11.5) n=2681: matched 0.858 b1 0.49 split +0.44 | inside 0.012 b1 1.86 split +0.28 | near 0.091 b1 1.59 split +1.14 | mismatch 0.035 b1 0.86 split +1.03 | absent 0.004
+  [11.5,12.0) n=988: matched 0.933 b1 0.70 split +0.14 | inside 0.007 | near 0.038 b1 2.46 split +1.35 | mismatch 0.019 | absent 0.002
+  [12.0,13.0) n=462: matched 0.968 b1 0.84 split +0.16 | inside 0.002 | near 0.026 | mismatch 0.004 | absent 0.000
+== sp10h, snap 100
+snap 100: pkdgrav3 hosts with Mvir > 10^10.5: 11588; OTF halos 143487 (split hosts 15144)
+per class: fraction, mean b1, c split (b1 of top - bottom quartile of c_NFW within the class)
+  [10.5,11.0) n=7403: matched 0.724 b1 0.45 split +0.38 | inside 0.007 b1 2.31 split +1.24 | near 0.147 b1 1.54 split +0.48 | mismatch 0.107 b1 0.62 split +0.75 | absent 0.015 b1 0.66 split +0.05
+  [11.0,11.5) n=2681: matched 0.859 b1 0.49 split +0.44 | inside 0.012 b1 1.86 split +0.28 | near 0.090 b1 1.60 split +1.11 | mismatch 0.035 b1 0.86 split +1.03 | absent 0.004
+  [11.5,12.0) n=988: matched 0.934 b1 0.70 split +0.14 | inside 0.007 | near 0.037 b1 2.48 split +1.33 | mismatch 0.020 b1 0.86 split +1.73 | absent 0.001
+  [12.0,13.0) n=462: matched 0.970 b1 0.84 split +0.16 | inside 0.002 | near 0.026 | mismatch 0.002 | absent 0.000
+== sp10 (no hysteresis), snap 52
+snap 52: pkdgrav3 hosts with Mvir > 10^10.5: 12755; OTF halos 176480 (split hosts 12119)
+per class: fraction, mean b1, c split (b1 of top - bottom quartile of c_NFW within the class)
+  [10.5,11.0) n=8344: matched 0.848 b1 0.66 split +0.24 | inside 0.009 b1 1.92 split +0.08 | near 0.075 b1 2.04 split +0.42 | mismatch 0.066 b1 0.72 split +0.50 | absent 0.003 b1 2.05 split +1.83
+  [11.0,11.5) n=2939: matched 0.938 b1 0.81 split +0.37 | inside 0.007 b1 1.92 split +0.81 | near 0.034 b1 2.62 split +1.43 | mismatch 0.020 b1 0.85 split +0.56 | absent 0.001
+  [11.5,12.0) n=1002: matched 0.964 b1 1.11 split +0.11 | inside 0.002 | near 0.012 | mismatch 0.022 b1 0.27 split +0.59 | absent 0.000
+  [12.0,13.0) n=433: matched 0.982 b1 1.21 split -0.28 | inside 0.000 | near 0.000 | mismatch 0.018 | absent 0.000
+== sp10h, snap 52
+snap 52: pkdgrav3 hosts with Mvir > 10^10.5: 12755; OTF halos 179803 (split hosts 15442)
+per class: fraction, mean b1, c split (b1 of top - bottom quartile of c_NFW within the class)
+  [10.5,11.0) n=8344: matched 0.853 b1 0.67 split +0.23 | inside 0.009 b1 1.83 split -0.21 | near 0.071 b1 2.08 split +0.52 | mismatch 0.064 b1 0.69 split +0.45 | absent 0.002 b1 1.87 split +2.58
+  [11.0,11.5) n=2939: matched 0.942 b1 0.81 split +0.35 | inside 0.007 b1 1.61 split +1.35 | near 0.031 b1 2.74 split +1.36 | mismatch 0.019 b1 0.81 split +0.33 | absent 0.001
+  [11.5,12.0) n=1002: matched 0.966 b1 1.10 split +0.13 | inside 0.002 | near 0.012 | mismatch 0.020 b1 0.35 split +0.10 | absent 0.000
+  [12.0,13.0) n=433: matched 0.982 b1 1.21 split -0.28 | inside 0.000 | near 0.000 | mismatch 0.018 | absent 0.000
+== sp10 (no hysteresis)
+snap 100: 12191 split hosts; with a progenitor: split hosts 0.775, other halos 0.890
+   Nfof [20,40) n=6694 with progenitor 0.703, progenitor a split host 0.998
+   Nfof [40,100) n=3137 with progenitor 0.842, progenitor a split host 0.998
+   Nfof [100,1000) n=1990 with progenitor 0.879, progenitor a split host 0.991
+   Nfof [1000,99999999) n=370 with progenitor 0.943, progenitor a split host 0.974
+   split hosts without progenitor 2744: largest donor a split host 0.232, median donor Nfof 826
+snap 90: 12276 split hosts; with a progenitor: split hosts 0.730, other halos 0.876
+   Nfof [20,40) n=6693 with progenitor 0.654, progenitor a split host 0.996
+   Nfof [40,100) n=3198 with progenitor 0.798, progenitor a split host 0.996
+   Nfof [100,1000) n=2018 with progenitor 0.841, progenitor a split host 0.991
+   Nfof [1000,99999999) n=367 with progenitor 0.921, progenitor a split host 0.938
+   split hosts without progenitor 3309: largest donor a split host 0.211, median donor Nfof 728
+snap 52: 12119 split hosts; with a progenitor: split hosts 0.545, other halos 0.865
+   Nfof [20,40) n=6626 with progenitor 0.461, progenitor a split host 0.995
+   Nfof [40,100) n=3190 with progenitor 0.607, progenitor a split host 0.996
+   Nfof [100,1000) n=2005 with progenitor 0.687, progenitor a split host 0.992
+   Nfof [1000,99999999) n=298 with progenitor 0.802, progenitor a split host 0.987
+   split hosts without progenitor 5514: largest donor a split host 0.218, median donor Nfof 838
+== sp10h
+snap 100: 15144 split hosts; with a progenitor: split hosts 0.770, other halos 0.890
+   Nfof [20,40) n=8438 with progenitor 0.695, progenitor a split host 0.998
+   Nfof [40,100) n=3931 with progenitor 0.840, progenitor a split host 0.999
+   Nfof [100,1000) n=2354 with progenitor 0.889, progenitor a split host 0.993
+   Nfof [1000,99999999) n=421 with progenitor 0.950, progenitor a split host 0.977
+   split hosts without progenitor 3480: largest donor a split host 0.457, median donor Nfof 862
+snap 90: 15060 split hosts; with a progenitor: split hosts 0.726, other halos 0.877
+   Nfof [20,40) n=8301 with progenitor 0.641, progenitor a split host 0.997
+   Nfof [40,100) n=3917 with progenitor 0.802, progenitor a split host 0.997
+   Nfof [100,1000) n=2425 with progenitor 0.861, progenitor a split host 0.993
+   Nfof [1000,99999999) n=417 with progenitor 0.928, progenitor a split host 0.946
+   split hosts without progenitor 4119: largest donor a split host 0.414, median donor Nfof 701
+snap 52: 15442 split hosts; with a progenitor: split hosts 0.578, other halos 0.866
+   Nfof [20,40) n=8429 with progenitor 0.479, progenitor a split host 0.996
+   Nfof [40,100) n=4142 with progenitor 0.656, progenitor a split host 0.997
+   Nfof [100,1000) n=2517 with progenitor 0.743, progenitor a split host 0.995
+   Nfof [1000,99999999) n=354 with progenitor 0.850, progenitor a split host 0.990
+   split hosts without progenitor 6514: largest donor a split host 0.391, median donor Nfof 626
+=== main branches from snap 100: OTF (prog_haloID) vs consistent-trees on the same particles (mmp)
+  19985 matched z = 0 hosts with Mvir > 1e10
+  per output: n both alive, frac OTF progenitor > 0.5 Rvir from ctrees one, median M_OTF/M_ctrees, frac OTF branch ended while ctrees alive
+    snap 100 a = 1.000: n  19985  far 0.005  M ratio 1.005  OTF ended 0.000
+    snap  90 a = 0.909: n  17611  far 0.046  M ratio 1.003  OTF ended 0.116
+    snap  80 a = 0.817: n  16568  far 0.056  M ratio 1.002  OTF ended 0.166
+    snap  70 a = 0.723: n  16087  far 0.067  M ratio 1.001  OTF ended 0.188
+    snap  60 a = 0.630: n  15760  far 0.078  M ratio 1.001  OTF ended 0.201
+    snap  50 a = 0.539: n  15467  far 0.097  M ratio 1.002  OTF ended 0.212
+    snap  40 a = 0.447: n  15168  far 0.125  M ratio 1.000  OTF ended 0.221
+    snap  30 a = 0.354: n  14715  far 0.164  M ratio 0.999  OTF ended 0.230
+    snap  20 a = 0.262: n  13615  far 0.236  M ratio 0.983  OTF ended 0.244
+    snap  10 a = 0.169: n   8905  far 0.308  M ratio 0.971  OTF ended 0.293
+    snap   5 a = 0.123: n   3258  far 0.341  M ratio 1.000  OTF ended 0.358
+    snap   2 a = 0.095: n    494  far 0.342  M ratio 1.000  OTF ended 0.418
+  a_half: OTF first / last, ctrees-branch first / last, Rockstar halfmassscale column; corr(OTF last, column)
+    Mvir [1e+10,1e+11) n=16388: OTF 0.450 / 0.528  ctrees 0.412 / 0.484  column 0.391  corr(OTF first, column) 0.387 corr(OTF last, column) 0.385
+    Mvir [1e+11,1e+12) n= 3105: OTF 0.473 / 0.494  ctrees 0.459 / 0.487  column 0.436  corr(OTF first, column) 0.525 corr(OTF last, column) 0.506
+    Mvir [1e+12,1e+13) n=  442: OTF 0.533 / 0.540  ctrees 0.522 / 0.545  column 0.510  corr(OTF first, column) 0.643 corr(OTF last, column) 0.615
+    Mvir [1e+13,1e+16) n=   50: OTF 0.578 / 0.612  ctrees 0.598 / 0.614  column 0.575  corr(OTF first, column) 0.825 corr(OTF last, column) 0.786
+  median M_OTF / M_ctrees along the branch (both alive), per Mvir(z=0) bin, at a = 0.26 0.40 0.54 0.68 0.82 0.91 1.00
+    [1e+10,1e+11): 0.970(10714) 0.994(11968) 0.999(12403) 0.999(12785) 1.000(13330) 1.001(14237) 1.005(16388)
+    [1e+11,1e+12): 1.008(2466) 1.009(2567) 1.008(2618) 1.006(2683) 1.005(2775) 1.004(2893) 1.005(3105)
+    [1e+12,1e+13): 1.037(387) 1.020(396) 1.015(398) 1.010(403) 1.007(415) 1.005(432) 1.005(442)
+    [1e+13,1e+16): 1.121(48) 1.040(48) 1.018(48) 1.017(48) 1.011(48) 1.007(49) 1.005(50)
+=== clustering by concentration (train set, model fitted on it): per Mvir bin, n, mean b1, b1 of lowest / highest quartile of the split variable, difference high - low +- bootstrap
+    bins: [10.5,11.0), [11.0,11.5), [11.5,12.0), [12.0,13.0)
+  snap 100 (z = 0.000)
+    pkdgrav3 hosts: c_NFW                 7403 0.64 0.39/1.10 +0.71+-0.05 |  2681 0.62 0.43/1.10 +0.66+-0.08 |   988 0.78 0.71/1.13 +0.42+-0.14 |   462 0.90 0.82/1.18 +0.35+-0.21
+    pkdgrav3 hosts: c_K                   7403 0.64 0.38/1.04 +0.66+-0.05 |  2681 0.62 0.42/1.12 +0.70+-0.08 |   988 0.78 0.77/1.06 +0.29+-0.14 |   462 0.90 0.85/1.07 +0.22+-0.19
+    pkdgrav3 hosts: alpha                 7403 0.64 -0.32/1.55 +1.87+-0.04 |  2681 0.62 -0.37/1.55 +1.92+-0.07 |   988 0.78 -0.30/1.92 +2.23+-0.10 |   462 0.90 -0.14/2.21 +2.35+-0.17
+    OTF raw c_K                           7796 1.05 0.97/1.88 +0.91+-0.05 |  2666 0.86 1.06/1.17 +0.10+-0.09 |   992 0.89 1.26/0.78 -0.48+-0.14 |   469 0.99 1.18/0.79 -0.39+-0.18
+    OTF corrected: base                   9690 0.92 1.38/0.66 -0.72+-0.05 |  3455 1.00 1.58/0.69 -0.89+-0.07 |  1073 0.95 1.44/0.65 -0.79+-0.14 |   488 0.95 1.21/0.77 -0.44+-0.20
+    OTF corrected: +alpha,delta R4        9752 0.94 0.95/1.09 +0.14+-0.05 |  3290 0.91 0.97/1.02 +0.04+-0.09 |  1062 0.89 0.90/0.97 +0.08+-0.14 |   483 0.95 0.92/0.91 -0.01+-0.19
+    OTF corrected: +alpha,delta R2,4,8    9762 0.94 0.98/1.07 +0.09+-0.05 |  3281 0.90 1.00/1.01 +0.01+-0.08 |  1059 0.88 0.85/0.97 +0.12+-0.14 |   485 0.95 0.90/0.87 -0.03+-0.20
+    OTF corrected: +env (with b1)         9762 0.94 0.96/1.08 +0.13+-0.05 |  3280 0.90 0.96/1.02 +0.06+-0.08 |  1061 0.88 0.83/0.99 +0.15+-0.13 |   484 0.95 0.86/0.88 +0.02+-0.21
+    OTF corrected: base, kNN residual     9728 0.94 0.85/1.23 +0.37+-0.05 |  3189 0.85 0.81/1.27 +0.46+-0.08 |  1036 0.87 0.81/1.10 +0.29+-0.13 |   486 0.95 1.12/0.96 -0.16+-0.21
+    OTF corrected: +env, kNN residual     9703 0.93 0.83/1.27 +0.44+-0.05 |  3181 0.85 0.78/1.31 +0.53+-0.08 |  1043 0.88 0.84/1.06 +0.21+-0.14 |   489 0.95 1.16/0.87 -0.29+-0.21
+    pkd hosts with OTF match: c_NFW       5354 0.45 0.28/0.66 +0.38+-0.06 |  2303 0.49 0.35/0.78 +0.44+-0.08 |   923 0.70 0.74/0.88 +0.14+-0.15 |   448 0.84 0.76/0.92 +0.16+-0.19
+    pkd hosts without OTF match: c_NFW    2049 1.16 0.68/1.68 +1.00+-0.09 |   378 1.39 1.03/2.18 +1.14+-0.23 | - | -
+    matched pairs, pkd M, b1: true c      5359 0.45 0.28/0.66 +0.38+-0.06 |  2305 0.49 0.34/0.78 +0.44+-0.09 |   923 0.70 0.74/0.88 +0.14+-0.14 |   448 0.84 0.76/0.92 +0.16+-0.22
+    matched pairs: corrected base         5359 0.45 0.53/0.41 -0.12+-0.06 |  2305 0.49 0.57/0.51 -0.06+-0.08 |   923 0.70 0.74/0.59 -0.15+-0.15 |   448 0.84 0.68/0.78 +0.10+-0.20
+    matched pairs: corrected +env         5359 0.45 0.36/0.57 +0.20+-0.06 |  2305 0.49 0.33/0.70 +0.37+-0.09 |   923 0.70 0.59/0.92 +0.33+-0.14 |   448 0.84 0.56/0.97 +0.42+-0.20
+    matched pairs: base, kNN residual     5359 0.45 0.25/0.54 +0.28+-0.05 |  2305 0.49 0.35/0.79 +0.44+-0.09 |   923 0.70 0.51/0.90 +0.39+-0.14 |   448 0.84 0.87/0.87 -0.00+-0.18
+    matched pairs: +env, kNN residual     5359 0.45 0.26/0.59 +0.33+-0.06 |  2305 0.49 0.38/0.80 +0.42+-0.09 |   923 0.70 0.54/0.85 +0.30+-0.14 |   448 0.84 0.86/0.80 -0.06+-0.21
+    matched pairs: raw OTF c_K            5359 0.45 0.48/0.44 -0.04+-0.05 |  2305 0.49 0.56/0.50 -0.07+-0.09 |   923 0.70 0.74/0.62 -0.12+-0.14 |   448 0.84 0.76/0.62 -0.13+-0.19
+    OTF: alpha                            7796 1.05 -0.11/1.94 +2.05+-0.04 |  2666 0.86 -0.29/1.89 +2.18+-0.06 |   992 0.89 -0.19/2.09 +2.29+-0.10 |   469 0.99 -0.12/2.27 +2.40+-0.16
+  snap 52 (z = 0.794)
+    pkdgrav3 hosts: c_NFW                 8344 0.78 0.64/1.07 +0.43+-0.06 |  2939 0.88 0.73/1.19 +0.46+-0.11 |  1002 1.12 1.08/1.28 +0.19+-0.19 |   433 1.20 1.51/1.25 -0.26+-0.31
+    pkdgrav3 hosts: c_K                   8344 0.78 0.64/1.08 +0.45+-0.06 |  2939 0.88 0.82/1.21 +0.39+-0.11 |  1002 1.12 1.03/1.23 +0.21+-0.19 |   433 1.20 1.48/1.38 -0.10+-0.29
+    pkdgrav3 hosts: alpha                 8344 0.78 -0.28/1.74 +2.02+-0.06 |  2939 0.88 -0.25/2.02 +2.27+-0.10 |  1002 1.12 -0.09/2.29 +2.38+-0.16 |   433 1.20 0.11/2.69 +2.58+-0.24
+    OTF raw c_K                           9859 1.11 1.01/1.68 +0.67+-0.06 |  3185 1.09 1.27/1.15 -0.13+-0.09 |  1077 1.25 1.44/1.17 -0.28+-0.19 |   434 1.28 1.47/1.03 -0.44+-0.24
+    OTF corrected: base                  12100 1.10 1.26/0.99 -0.28+-0.05 |  3673 1.05 1.35/0.69 -0.65+-0.09 |  1155 1.25 1.66/1.05 -0.61+-0.17 |   454 1.31 1.39/1.01 -0.38+-0.28
+    OTF corrected: +alpha,delta R4       11601 1.05 0.96/1.27 +0.31+-0.06 |  3614 1.02 1.06/0.97 -0.09+-0.11 |  1141 1.23 1.28/1.31 +0.03+-0.19 |   452 1.27 1.13/1.08 -0.05+-0.27
+    OTF corrected: +alpha,delta R2,4,8   11637 1.05 0.99/1.26 +0.27+-0.06 |  3614 1.01 1.05/0.95 -0.10+-0.10 |  1151 1.23 1.28/1.27 -0.01+-0.19 |   451 1.26 1.08/1.01 -0.07+-0.25
+    OTF corrected: +env (with b1)        11635 1.05 0.96/1.27 +0.31+-0.06 |  3616 1.01 1.02/0.98 -0.04+-0.10 |  1149 1.23 1.26/1.33 +0.07+-0.18 |   451 1.26 1.05/1.05 -0.01+-0.26
+    OTF corrected: base, kNN residual    11301 1.00 0.90/1.36 +0.46+-0.06 |  3434 1.00 0.98/1.18 +0.20+-0.10 |  1132 1.22 0.94/1.45 +0.51+-0.17 |   474 1.28 1.44/1.48 +0.04+-0.27
+    OTF corrected: +env, kNN residual    11300 0.99 0.93/1.33 +0.40+-0.06 |  3432 0.99 0.98/1.22 +0.24+-0.11 |  1134 1.23 1.01/1.53 +0.52+-0.18 |   476 1.27 1.52/1.29 -0.23+-0.28
+    pkd hosts with OTF match: c_NFW       7117 0.67 0.58/0.81 +0.23+-0.07 |  2770 0.81 0.69/1.04 +0.35+-0.11 |   968 1.10 1.11/1.25 +0.13+-0.20 |   425 1.21 1.54/1.27 -0.28+-0.29
+    pkd hosts without OTF match: c_NFW    1227 1.45 0.86/2.20 +1.34+-0.16 |   169 1.94 1.29/2.96 +1.67+-0.42 | - | -
+    matched pairs, pkd M, b1: true c      7193 0.67 0.59/0.81 +0.22+-0.08 |  2777 0.82 0.68/1.04 +0.36+-0.11 |   968 1.10 1.11/1.25 +0.13+-0.19 |   425 1.21 1.54/1.27 -0.28+-0.29
+    matched pairs: corrected base         7193 0.67 0.76/0.59 -0.17+-0.06 |  2777 0.82 0.94/0.61 -0.32+-0.11 |   968 1.10 1.27/1.05 -0.22+-0.22 |   425 1.21 1.17/0.89 -0.28+-0.25
+    matched pairs: corrected +env         7193 0.67 0.61/0.70 +0.09+-0.07 |  2777 0.82 0.75/0.82 +0.06+-0.11 |   968 1.10 1.01/1.22 +0.21+-0.19 |   425 1.21 1.13/0.96 -0.17+-0.29
+    matched pairs: base, kNN residual     7193 0.67 0.59/0.89 +0.30+-0.07 |  2777 0.82 0.79/1.00 +0.21+-0.11 |   968 1.10 0.91/1.16 +0.25+-0.20 |   425 1.21 1.60/1.30 -0.30+-0.30
+    matched pairs: +env, kNN residual     7193 0.67 0.62/0.86 +0.25+-0.07 |  2777 0.82 0.77/1.00 +0.23+-0.11 |   968 1.10 0.87/1.30 +0.43+-0.19 |   425 1.21 1.63/1.25 -0.37+-0.30
+    matched pairs: raw OTF c_K            7193 0.67 0.66/0.69 +0.03+-0.06 |  2777 0.82 0.90/0.90 -0.00+-0.11 |   968 1.10 1.23/0.95 -0.29+-0.20 |   425 1.21 1.34/0.97 -0.37+-0.27
+    OTF: alpha                            9859 1.11 -0.01/2.13 +2.14+-0.05 |  3185 1.09 0.04/2.17 +2.13+-0.10 |  1077 1.25 0.07/2.41 +2.33+-0.16 |   434 1.28 0.10/2.86 +2.76+-0.25
