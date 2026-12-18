@@ -447,7 +447,15 @@ def ab_report(O, K, tag):
             ('OTF: alpha', O['Mo'].values, O['alpha4'].values, O['b1'].values, os_),
         ] + [('OTF ' + nm, O['Mo'].values, painted(O, s, nm, 'Mo'), O['b1'].values, os_) for nm, _ in PSETS] + [
             ('OTF paint M+env+b1, not split hosts', O['Mo'].values, painted(O, s, 'paint M+env+b1', 'Mo'),
-             O['b1'].values, os_ & (O['sp'].values == 0))] + [
+             O['b1'].values, os_ & (O['sp'].values == 0)),
+            ('OTF paint M+env+b1, outside bigger Rvir', O['Mo'].values, painted(O, s, 'paint M+env+b1', 'Mo'),
+             O['b1'].values, os_ & (O['dpar'].values > 0)),
+            ('OTF: alpha, outside bigger Rvir', O['Mo'].values, O['alpha4'].values, O['b1'].values,
+             os_ & (O['dpar'].values > 0)),
+            ('OTF split hosts inside bigger Rvir: n, b1', O['Mo'].values, O['alpha4'].values, O['b1'].values,
+             os_ & (O['dpar'].values <= 0) & (O['sp'].values > 0)),
+            ('pkd hosts inside bigger Rvir: n, b1', K['mvir'].values, K['alpha4'].values, K['b1'].values,
+             ks & (K['dpar'].values <= 0))] + [
             ('pkd self-' + nm, K['mvir'].values, painted(K, s, nm, 'mvir'), K['b1'].values, ks) for nm, _ in PSETS]
         for nm, M, c, b, msk in cases:
             rows = quartile_bias(M, c, b, msk & np.isfinite(c) & np.isfinite(b))

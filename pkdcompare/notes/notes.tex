@@ -1227,6 +1227,42 @@ goes from $-0.03$ to $+0.45\pm0.05$ (pkdgrav3 $+0.71$). The recovered hosts carr
 trained on this run is worse ($-0.70$ for the Gaussian base model), because in-run $a_{1/2}$, its strongest
 predictor, is meaningless on the cut branches. It must be refitted once the branches are fixed.
 
+\subsection{What FastPM can and cannot give: painting $c$ from the environment}\label{sec:paint}
+\emph{Resolution.} With $B=2$ the force mesh cell is $0.049\Mpch$. A $10^{11}\,h^{-1}M_\odot$ host has
+$R_\mathrm{vir}\approx0.1\Mpch$ (two cells) and $r_s\approx0.01\Mpch$ (0.2 cells); at $10^{13}$, $r_s\approx1.4$
+cells. FastPM's profile measures ($c_K$, $V_\mathrm{max}/V_\mathrm{vir}$, \dots) are set by the force kernel at every
+mass in this box, and environment-dependent: the raw $c$ split of $b_1$ has the wrong sign above $10^{11}$
+($-0.14$, $-0.41$, $-0.38$ against $+0.66$, $+0.42$, $+0.35$). A finer mesh cannot be bought at $2048^3$
+($B=3$ is a $6144^3$ mesh, 0.9\,TB for one field). This is a limit of the method.
+
+\emph{Ceiling, on pkdgrav3 alone} (\code{tools/ab\_ceiling.py}, \code{results/ceiling}): $\log c_\mathrm{NFW}$ of the
+Rockstar hosts fitted on $\log M$ and $\alpha,\delta$ at $2,4,8\,R_{200b}$ (all resolved by FastPM), 2-fold
+cross-validated, painted as prediction plus Gaussian residual. $b_1$ split, $z=0$, $10^{10.5}$--$10^{11}$: true
+$+0.71$ / $+0.74$ (seeds 1 / 2), painted from $M$ alone $+0.06$ / $-0.02$, from $M$ + environment $+0.66$ / $+0.68$;
+the same in the other bins and at $z=0.8$. Per-halo rms only drops from 0.267 to 0.247\,dex: the environment carries
+the signal, not the individual $c$. Adding $b_1$, the distance to a bigger host or the history changes the split
+little. The signal is a neighbour effect: hosts beyond $5R_\mathrm{vir}$ of a bigger one carry $+0.26$--$+0.32$.
+The prediction without scatter gives $+1.8$: the painted split depends on calibrating the scatter.
+
+\emph{Consequence.} The correction of FastPM's own $c$ trained on matched pairs (Sections~\ref{sec:nfw},
+\ref{sec:alpha}, \ref{sec:split}) leans on the unresolved profile measures and on a training set without the
+neighbour hosts that carry the signal (pkd hosts with an OTF match $+0.37$, without $+1.00$). Instead, paint $c$ from
+$P(c\mid M,\alpha,\delta)$ fitted on all pkdgrav3 hosts and applied with FastPM's own $M$ and environment
+(\code{ab\_tidal.py}, rows \code{paint}). Out of sample (fit on seed 63048 pkdgrav3, applied to seed-114160 FastPM
+without split), $z=0$, four bins from $10^{10.5}$: painted $+0.45$, $+0.58$, $+0.72$, $+0.46$ against pkdgrav3
+$+0.74$, $+0.82$, $+0.69$, $+0.35$ (old split-x correction $+0.09$, $+0.03$, $+0.10$, $-0.08$); $z=0.8$: $+0.31$,
+$+0.30$, $+0.33$, $+0.22$ against $+0.49$, $+0.46$, $+0.62$, $-0.23$. The seed-1 fit painted on seed-2 pkdgrav3 gives
+$+0.67$: the calibration transfers.
+
+\emph{The remaining limit is the population.} Without split FastPM lacks neighbour hosts (4745 against 7500 at
+$10^{10.5}$--$10^{11}$, mean $b_1$ 0.46 against 0.56, $\alpha$ split $+1.61$ against $+1.85$), so the painted split is
+low. With split (\code{sp10l}) 881 split hosts in that bin lie inside a bigger halo's $R_\mathrm{vir}$ (mean $b_1$
+2.31); Rockstar has no host there by definition. All OTF halos: painted $+1.21$ (overshoot). Hosts outside any bigger
+$R_\mathrm{vir}$ (Rockstar's rule): painted $+0.73$, $+0.74$, $+1.02$, $+0.81$ against $+0.71$, $+0.66$, $+0.42$,
+$+0.35$; $\alpha$ split $+1.90$ against $+1.87$; mean $b_1$ 0.69 against 0.64. $z=0.8$: $+0.45$, $+0.30$ against
+$+0.43$, $+0.46$. So: split, then apply the Rockstar host rule, then paint $c$. Seed-2 split run (\code{seed2s})
+gives the out-of-sample test of this chain.
+
 \subsection{Estimate: $5120^3$, $L=500\Mpch$}
 Same spacing as production; $N_p=1.34\times10^{11}$ (15.6 times $2048^3$). Lean layout, 44\,B per particle,
 5\% ghosts, 12\% overhead: $B=1.5$: particles 6.2\,TB + mesh (7680$^3$) 1.8\,TB $\to\approx9.0$\,TB;
@@ -1360,6 +1396,10 @@ draining as the pkdgrav3 production runs.
     hysteresis keep the mass function of \code{sp10}, end fewer branches early (9.1\% at output 90) and cost 1319\,s; now
     the default. Link rescue of merged donors (\code{split512l}): split-host progenitor fraction
     0.78 $\to$ 0.81 at $z=0$, branches ended at output 90 9.1\% $\to$ 7.3\%; no other change.
+  \item[2026-12-18, night] Is correcting FastPM's $c$ the right path? No (Section~\ref{sec:paint}): $r_s$ is below the
+    mesh cell at all masses, but $M$ + tidal environment reproduce the whole $c$-dependent bias of pkdgrav3 hosts.
+    Painting $c$ from pkdgrav3's $P(c\mid M,\mathrm{env})$ works out of sample; the remaining error is the host
+    population near bigger haloes, fixed in the split run by Rockstar's host rule. Seed-2 split run submitted.
 \end{description}
 
 \end{document}
