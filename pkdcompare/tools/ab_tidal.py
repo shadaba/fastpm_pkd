@@ -149,6 +149,8 @@ def load_set(spec, tag):
         # split host (flags bit 9) and the distance to the nearest more massive OTF halo in units of its Rvir
         # (log10, capped at 10 Rvir): a split host sits at its parent's edge, an isolated halo far from any
         d['sp'] = ((o['flags'].astype(np.int64) >> 9) & 1).astype(float)
+        # Rockstar host rule written by halo_otf (pid = -1 for hosts); older catalogues: nan
+        d['host'] = (o['pid'] < 0).astype(float) if 'pid' in o.dtype.names else np.nan
         pos = np.stack([o['x'], o['y'], o['z']], 1).astype(float) % L
         nb = min(33, len(mo))
         dn, jn = cKDTree(pos, boxsize=L).query(pos, k=nb)
@@ -464,6 +466,8 @@ def ab_report(O, K, tag):
              O['b1'].values, os_ & (O['dpar'].values > 0)),
             ('OTF paint M x env+b1, outside bigger Rvir', O['Mo'].values, painted(O, s, 'paint M x env+b1', 'Mo'),
              O['b1'].values, os_ & (O['dpar'].values > 0)),
+            ('OTF paint M x env+b1, pid = -1 (in run)', O['Mo'].values, painted(O, s, 'paint M x env+b1', 'Mo'),
+             O['b1'].values, os_ & (O['host'].values == 1)),
             ('OTF: alpha, outside bigger Rvir', O['Mo'].values, O['alpha4'].values, O['b1'].values,
              os_ & (O['dpar'].values > 0)),
             ('OTF split hosts inside bigger Rvir: n, b1', O['Mo'].values, O['alpha4'].values, O['b1'].values,

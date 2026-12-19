@@ -62,6 +62,7 @@ typedef struct {
     int64_t nsph[NSPH];
     double phisph[NSPH];
     int64_t prog, prog_n, nprog;
+    int64_t pid, upid;      /* Rockstar's host rule: least / most massive halo whose Rvir holds the centre (g), or -1 */
 } OTFHalo;
 
 typedef struct { uint64_t minid; int64_t g; int32_t src; int32_t idx; } IdRec;
@@ -238,6 +239,133 @@ eig3(const double c[6], double out[3])
 }
 
 /* np.interp formula of vahc_fast._interp_rows for one row */
+/* ------------------------------------------------------------------ Rockstar's host rule */
+
+/* A halo whose centre lies inside Rvir of a more massive halo (Mvir; equal mass: lower g) is a subhalo: pid = the
+ * least massive such halo, upid = the most massive (Rockstar's pid / upid), else -1; flags bit 12 for subhalos.
+ * Parallel over x slabs: each halo goes to the slab of its centre as a child, and as a parent candidate to every
+ * slab within its Rvir; children are looked up in cells of side cs by sorted cell key. */
+typedef struct { int64_t g, key; double x[3], m, r; int32_t home; int32_t pad; } HRRec;
+typedef struct { int64_t g, pid, upid; } HRAns;
+
+static int cmp_hrkey(const void * a_, const void * b_) {
+    const HRRec * a = a_, * b = b_;
+    return (a->key > b->key) - (a->key < b->key);
+}
+
+static void
+host_rule(OTFHalo * H, size_t nown, int64_t myoff, const int64_t * offs, double L, int64_t * nsub_out,
+          int64_t * nsubsplit_out, MPI_Comm comm)
+{
+    int NTask, ThisTask;
+    MPI_Comm_size(comm, &NTask);
+    MPI_Comm_rank(comm, &ThisTask);
+    size_t k;
+    double rmax = 0;
+    for(k = 0; k < nown; k ++) { H[k].pid = H[k].upid = -1; if(H[k].rvir > rmax) rmax = H[k].rvir; }
+    MPI_Allreduce(MPI_IN_PLACE, &rmax, 1, MPI_DOUBLE, MPI_MAX, comm);
+    double w = L / NTask;
+    double cs = fmax(L / 2048, 0.25);
+    int64_t nc = (int64_t) (L / cs); if(nc < 1) nc = 1;
+    cs = L / nc;
+    /* sends: children to their home slab (home = 1), parent candidates to slabs overlapping [x - r, x + r] */
+    size_t cap = 2 * nown + 16, ns = 0;
+    HRRec * snd = malloc(sizeof(HRRec) * cap);
+    int * dest = malloc(sizeof(int) * cap);
+    for(k = 0; k < nown; k ++) {
+        HRRec q; int d;
+        q.g = myoff + k; q.m = H[k].mvir; q.r = H[k].rvir; q.pad = 0;
+        for(d = 0; d < 3; d ++) q.x[d] = wrap(H[k].cen[d], L);
+        int hs = (int) (q.x[0] / w); if(hs >= NTask) hs = NTask - 1;
+        int64_t ix = (int64_t) (q.x[0] / cs), iy = (int64_t) (q.x[1] / cs), iz = (int64_t) (q.x[2] / cs);
+        if(ix >= nc) ix = nc - 1; if(iy >= nc) iy = nc - 1; if(iz >= nc) iz = nc - 1;
+        q.key = (ix * nc + iy) * nc + iz;
+        int nslab = 0, s0 = 0;
+        if(q.r > 0 && q.m > 0) {
+            s0 = (int) floor((q.x[0] - q.r) / w);
+            int s1 = (int) floor((q.x[0] + q.r) / w);
+            nslab = s1 - s0 + 1; if(nslab > NTask) nslab = NTask;
+        }
+        if(ns + nslab + 1 > cap) {
+            cap = 2 * cap + nslab + 1;
+            snd = realloc(snd, sizeof(HRRec) * cap); dest = realloc(dest, sizeof(int) * cap);
+        }
+        q.home = 1; snd[ns] = q; dest[ns ++] = hs;
+        int j;
+        for(j = 0; j < nslab; j ++) {
+            q.home = 0; snd[ns] = q; dest[ns ++] = ((s0 + j) % NTask + NTask) % NTask;
+        }
+    }
+    size_t nr;
+    HRRec * rr = exchange(snd, dest, ns, sizeof(HRRec), &nr, comm);
+    free(snd); free(dest);
+    /* children sorted by cell key; parents loop over the cells within their Rvir */
+    size_t nch = 0, a;
+    for(a = 0; a < nr; a ++) if(rr[a].home) nch ++;
+    HRRec * ch = malloc(sizeof(HRRec) * (nch + 1));
+    nch = 0;
+    for(a = 0; a < nr; a ++) if(rr[a].home) ch[nch ++] = rr[a];
+    qsort(ch, nch, sizeof(HRRec), cmp_hrkey);
+    double * pm = malloc(sizeof(double) * (nch + 1)), * um = malloc(sizeof(double) * (nch + 1));
+    int64_t * pg = malloc(sizeof(int64_t) * (nch + 1)), * ug = malloc(sizeof(int64_t) * (nch + 1));
+    for(a = 0; a < nch; a ++) { pm[a] = DBL_MAX; um[a] = -1; pg[a] = ug[a] = -1; }
+    for(a = 0; a < nr; a ++) {
+        const HRRec * P = &rr[a];
+        if(P->home || !(P->r > 0)) continue;
+        int64_t lo[3], hi[3];
+        int d;
+        for(d = 0; d < 3; d ++) {
+            lo[d] = (int64_t) floor((P->x[d] - P->r) / cs);
+            hi[d] = (int64_t) floor((P->x[d] + P->r) / cs);
+            if(hi[d] - lo[d] >= nc) { lo[d] = 0; hi[d] = nc - 1; }
+        }
+        int64_t i, j, l;
+        for(i = lo[0]; i <= hi[0]; i ++)
+        for(j = lo[1]; j <= hi[1]; j ++)
+        for(l = lo[2]; l <= hi[2]; l ++) {
+            int64_t key = (((i % nc + nc) % nc) * nc + ((j % nc + nc) % nc)) * nc + ((l % nc + nc) % nc);
+            size_t b0 = 0, b1 = nch;     /* first child with key >= key */
+            while(b0 < b1) { size_t mid = (b0 + b1) / 2; if(ch[mid].key < key) b0 = mid + 1; else b1 = mid; }
+            size_t b;
+            for(b = b0; b < nch && ch[b].key == key; b ++) {
+                const HRRec * C = &ch[b];
+                if(C->g == P->g) continue;
+                if(!(P->m > C->m || (P->m == C->m && P->g < C->g))) continue;
+                double r2 = 0;
+                for(d = 0; d < 3; d ++) { double dx = periodic(C->x[d] - P->x[d], L); r2 += dx * dx; }
+                if(r2 >= P->r * P->r) continue;
+                if(P->m < pm[b] || (P->m == pm[b] && P->g > pg[b])) { pm[b] = P->m; pg[b] = P->g; }
+                if(P->m > um[b] || (P->m == um[b] && P->g < ug[b])) { um[b] = P->m; ug[b] = P->g; }
+            }
+        }
+    }
+    free(rr);
+    size_t na = 0;
+    for(a = 0; a < nch; a ++) if(pg[a] >= 0) na ++;
+    HRAns * ans = malloc(sizeof(HRAns) * (na + 1));
+    dest = malloc(sizeof(int) * (na + 1));
+    na = 0;
+    for(a = 0; a < nch; a ++) {
+        if(pg[a] < 0) continue;
+        ans[na].g = ch[a].g; ans[na].pid = pg[a]; ans[na].upid = ug[a];
+        dest[na ++] = owner_of(ch[a].g, offs, NTask);
+    }
+    free(ch); free(pm); free(um); free(pg); free(ug);
+    HRAns * got = exchange(ans, dest, na, sizeof(HRAns), &nr, comm);
+    free(ans); free(dest);
+    int64_t nsub = 0, nss = 0;
+    for(a = 0; a < nr; a ++) {
+        OTFHalo * h = &H[got[a].g - myoff];
+        h->pid = got[a].pid; h->upid = got[a].upid; h->flags |= 1 << 12;
+        nsub ++;
+        if(h->flags & (1 << 9)) nss ++;
+    }
+    free(got);
+    MPI_Allreduce(MPI_IN_PLACE, &nsub, 1, MPI_INT64_T, MPI_SUM, comm);
+    MPI_Allreduce(MPI_IN_PLACE, &nss, 1, MPI_INT64_T, MPI_SUM, comm);
+    *nsub_out = nsub; *nsubsplit_out = nss;
+}
+
 static double
 interp_row(double x, const double * xp, const double * fp, int n)
 {
@@ -1688,6 +1816,13 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             }
         }
     }
+    {
+        double th = MPI_Wtime();
+        int64_t nsub, nss;
+        host_rule(H, nown, myoff, offs, L, &nsub, &nss, comm);
+        fastpm_info("halo_otf: %ld of %ld halos lie inside Rvir of a more massive halo (pid >= 0, flags bit 12; %ld of "
+                    "them split hosts); host rule %.2f s\n", (long) nsub, (long) ntot, (long) nss, MPI_Wtime() - th);
+    }
     LAP(3);
 
     /* pass 2: exact spheres (potential sums) and the core velocity (within 0.1 Rvir) */
@@ -2281,7 +2416,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             {"x_cm", 'f'}, {"y_cm", 'f'}, {"z_cm", 'f'}, {"vx_fof", 'f'}, {"vy_fof", 'f'}, {"vz_fof", 'f'},
             {"Mfof", 'f'}, {"M200b", 'f'}, {"R200b", 'f'}, {"Mvir", 'f'}, {"Rvir", 'f'}, {"M200c", 'f'}, {"R200c", 'f'},
             {"M500c", 'f'}, {"R500c", 'f'}, {"Vmax", 'f'}, {"Rvmax", 'f'}, {"rs", 'f'}, {"phi_min", 'f'},
-            {"prog_haloID", 'q'}, {"prog_nshared", 'q'}, {"n_prog", 'q'}, {"flags", 'q'} };
+            {"prog_haloID", 'q'}, {"prog_nshared", 'q'}, {"n_prog", 'q'}, {"flags", 'q'}, {"pid", 'q'}, {"upid", 'q'} };
         int ncol = sizeof(cols) / sizeof(cols[0]);
         size_t rs = 0;
         int c;
@@ -2305,12 +2440,14 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             b = put_f(b, h->vmax); b = put_f(b, h->rvmax * 1000); b = put_f(b, h->rs * 1000);
             b = put_f(b, h->phimin < DBL_MAX ? h->phimin * C_KMS * C_KMS : NAN);
             b = put_q(b, h->prog); b = put_q(b, h->prog_n); b = put_q(b, h->nprog); b = put_q(b, h->flags);
+            b = put_q(b, h->pid >= 0 ? ((int64_t) snap << 32) | h->pid : -1);
+            b = put_q(b, h->upid >= 0 ? ((int64_t) snap << 32) | h->upid : -1);
         }
         char header[1024];
         snprintf(header, sizeof header,
             "# FastPM on-the-fly halos: FOF b = %g (>= %d particles), centre = shrinking sphere over members (from the FOF centre of mass to < max(%d, Nfof/100) members), phi_min = lowest particle potential in the group, "
             "spherical overdensity around it; a = %.6f, z = %.6f, particle mass %.6g Msun/h; positions Mpc/h (pkdgrav3 frame), "
-            "velocities km/s, masses Msun/h, radii kpc/h comoving; prog = main progenitor at the previous output\n#",
+            "velocities km/s, masses Msun/h, radii kpc/h comoving; prog = main progenitor at the previous output; pid/upid = least/most massive halo whose Rvir holds the centre (Rockstar host rule), -1 for hosts\n#",
             P->ll, P->nmin, SHRINK_NMIN, aout, zout, mp);
         size_t hl = strlen(header);
         for(c = 0; c < ncol; c ++) hl += snprintf(header + hl, sizeof header - hl, " %s", cols[c].name);
