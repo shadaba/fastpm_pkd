@@ -8,6 +8,9 @@ usage: cpaint_test.py --pp POSTPROCESS --otf HALODIR --pkd DIR --aout outputs_a.
 With --cal C --draws N: paint N times here (draw seeds 1..N) instead of reading .cpaint files; the painted split is
 the mean over draws, its error the halo bootstrap of one draw; the draw-to-draw rms is printed. --self: paint the
 pkdgrav3 hosts themselves (their own mass and vahc, no map, no shift): the ceiling of the residual model.
+--pkd may also be a sahyadri production halo directory (parquet/out_<snap>_{basic,vahc}.parquet; cpaint.read_hosts);
+--mmin: only pkdgrav3 hosts above this Mvir (with --self the ranks are taken among them: keep it 0.2 dex below the
+lowest bin, 10^10.5).
 Summary with draws: the predictive chi2 (truth as one more draw: error = draw rms x sqrt(1 + 1/N)), the offsets
 weighted by 1 / draw variance (the plain mean is dominated by the noisy high-z outputs) and the mean z.
 """
@@ -31,11 +34,11 @@ ap.add_argument('--draws', type=int, default=0)
 ap.add_argument('--resid', choices=['gauss', 'emp'])
 ap.add_argument('--self', action='store_true')
 ap.add_argument('--bin', default='own', choices=['own', 'map'], help='bin FastPM hosts by own Mvir or by Mvir_map')
+ap.add_argument('--mmin', type=float, default=0.0, help='pkdgrav3 hosts above this Mvir only')
 a = ap.parse_args()
 sys.path.insert(0, a.pp)
 import halo_table_io as hti  # noqa: E402
 import pandas as pd  # noqa: E402
-from scipy.spatial import cKDTree  # noqa: E402
 
 L = a.box
 names = cpaint.rockstar_names(a.pp)
@@ -44,11 +47,13 @@ BINS = ((10**10.5, 1e11), (1e11, 10**11.5), (10**11.5, 1e12), (1e12, 1e13), (1e1
 rng = np.random.default_rng(7)
 
 
-def split(c, b):
+def split(c, b, boot=True):
     if len(c) < 80:
         return None
     q = np.quantile(c, [0.25, 0.75])
     x, y = b[c <= q[0]], b[c >= q[1]]
+    if not boot:
+        return y.mean() - x.mean(), np.nan
     bs = [rng.choice(y, y.size).mean() - rng.choice(x, x.size).mean() for _ in range(200)]
     return y.mean() - x.mean(), np.std(bs)
 
@@ -56,10 +61,7 @@ def split(c, b):
 tot = {'n': 0, 'chi2': 0.0}
 cal = cpaint.load(a.cal) if a.cal else None
 for s in [int(v) for v in a.snaps.split(',')]:
-    k = pd.read_csv(os.path.join(a.pkd, 'out_%d.trees' % s), sep=r'\s+', comment='#', header=None, names=names,
-                    usecols=['ID', 'pid', 'mvir', 'rvir', 'rs'], engine='c')
-    k = k[(k['pid'] == -1) & (k['rs'] > 0)].reset_index(drop=True)
-    kv = pd.DataFrame(hti.read_records(os.path.join(a.pkd, 'out_%d.vahc' % s))).set_index('haloID').reindex(k['ID'].values)
+    k, kv = cpaint.read_hosts(a.pkd, s, names, mmin=a.mmin)
     kc, kb, km = np.log10(k['rvir'].values / k['rs'].values), kv['b1'].values, k['mvir'].values
     if a.self:
         how, ids, mo, ob, host = 'pkdgrav3 hosts painted', k['ID'].values, km, kb, np.ones(len(k), bool)
@@ -72,11 +74,8 @@ for s in [int(v) for v in a.snaps.split(',')]:
         how = 'pid = -1' if 'pid' in o.dtype.names else 'outside bigger Rvir (python)'
         ids, ob, mv_in, v_in, sh, mp = o['haloID'], v['b1'].values, o['Mvir'].astype(float), v, True, True
     if cal is not None and a.draws > 0:
-        OC = []
-        for dseed in range(1, a.draws + 1):
-            c, _, _, mmap = cpaint.paint(cal, s, mv_in, v_in, ids, seed=dseed, shift=sh, mapmass=mp, resid=a.resid,
-                                         host=None if a.self else host)
-            OC.append(np.log10(c))
+        OC, mmap = cpaint.paint_draws(cal, s, mv_in, v_in, ids, range(1, a.draws + 1), mapmass=mp,
+                                      host=None if a.self else host, shift=sh, resid=a.resid)
         if not a.self:
             mo = mv_in if a.bin == 'own' else mmap
     else:
@@ -92,7 +91,7 @@ for s in [int(v) for v in a.snaps.split(',')]:
         if mk.sum() < 20 or mf.sum() < 20:
             continue
         sk = split(kc[mk], kb[mk])
-        SF = [split(oc[mf], ob[mf]) for oc in OC]
+        SF = [split(oc[mf], ob[mf], boot=(i == 0)) for i, oc in enumerate(OC)]   # bootstrap error: first draw
         med = np.mean([np.median(oc[mf]) for oc in OC])
         tot.setdefault('off', []).append(med - np.median(kc[mk]))
         row = '  [%.1f,%.1f) %6d/%6d | %.3f/%.3f | %.3f/%.3f' % (

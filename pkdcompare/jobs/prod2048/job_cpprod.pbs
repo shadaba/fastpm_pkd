@@ -1,0 +1,63 @@
+#!/bin/bash -l
+#PBS -N cpprod
+#PBS -l select=1:ncpus=32:mem=240gb
+#PBS -l walltime=06:00:00
+#PBS -j oe
+# Production concentration-painting calibration: normal-score model fitted on the pkdgrav3 production runs
+# Sahyadri_L200N2048/default2048 r3, r4, r5 (seeds 63048, 114160, 200936; all 101 outputs; hosts Mvir > 1e10;
+# environment from the production vahc: PP_GRID 1024, b1 with kmax 0.1 h/Mpc), read from the archived Parquet
+# tables (read only). Normal scores ranked within each box. Mass map copied from the L50N512 calibration (FastPM
+# twins at the same particle spacing).
+# Tests (20 draws, 11 outputs z = 0-2.8):
+#   self   pkdgrav3 hosts of each production box painted with the pooled calibration (in sample)
+#   loo    each box painted with the calibration fitted on the other two (out of sample)
+#   x50    the production calibration on the L50N512 catalogues (pkdgrav3 self-paint and FastPM; their vahc is on a
+#          0.098 Mpc/h grid with b1 kmax 0.3, so this checks how far the relation carries across settings)
+set -u
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+F=/storage/shadab/fastpm_dev
+T=$F/tools
+A=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt
+PR=/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048     # production archive, read only
+L50=$T/cpaint_L50N512.json                                              # packaged L50N512 calibration
+H=$F/pipe/halos/fastpm_cmp
+S1=$F/host512/sp10r/halos
+S2=$F/seed2s/sp10s2/halos
+SN=100,95,90,80,70,60,52,45,40,30,20
+W=$F/cpprod; mkdir -p $W; cd $W
+(exec bash $T/memmon.sh $$ $W/mem_job.tsv 10 $BASHPID) &               # whole job, PSS summed over processes
+echo "host $(hostname), start $(date -Is)" > times.txt
+fit() { out=$1; shift; $PYP $T/cpaint_fit.py --pp $PP --aout $A --box 200 --npart 2048 --pp-grid 1024 --b1-kmax 0.1 \
+          --mmap-from $L50 "$@" --out $out.json > fit_$out.log 2>&1; }
+tp() { n=$1; shift; $PYP $T/cpaint_test.py --pp $PP --otf none --aout $A --box 200 --snaps $SN --draws 20 --self \
+          --mmin 2e10 "$@" > test_$n.log 2>&1; }
+t50() { n=$1; shift; $PYP $T/cpaint_test.py --pp $PP --aout $A --box 50 --snaps $SN --draws 20 "$@" > test_$n.log 2>&1; }
+t0=$SECONDS
+fit prod --pkd $PR/r3,$PR/r4,$PR/r5 --snaps 0-100 --nproc 24 \
+    --label "L200N2048 production r3+r4+r5 (seeds 63048, 114160, 200936), normal-score model" || exit 1
+echo "fit prod (101 outputs, 3 boxes, 24 processes): $((SECONDS - t0)) s" >> times.txt
+t0=$SECONDS
+P=()                                         # background PIDs (a bare wait would also wait for memmon)
+bg() { "$@" & P+=($!); }
+for r in 3 4 5; do bg tp self_r$r --pkd $PR/r$r --cal prod.json; done
+bg fit loo_r3 --pkd $PR/r4,$PR/r5 --snaps $SN --nproc 6 --label "loo: r4+r5"
+bg fit loo_r4 --pkd $PR/r3,$PR/r5 --snaps $SN --nproc 6 --label "loo: r3+r5"
+bg fit loo_r5 --pkd $PR/r3,$PR/r4 --snaps $SN --nproc 6 --label "loo: r3+r4"
+wait "${P[@]}"
+echo "self tests and leave-one-out fits: $((SECONDS - t0)) s" >> times.txt
+t0=$SECONDS
+P=()
+for r in 3 4 5; do bg tp loo_r$r --pkd $PR/r$r --cal loo_r$r.json; done
+bg t50 x50_self_s1 --otf $S1 --pkd $H/pkd512/r1 --cal prod.json --self
+bg t50 x50_self_s2 --otf $S2 --pkd $H/pkd512s2/r1 --cal prod.json --self
+bg t50 x50_fpm_s1 --otf $S1 --pkd $H/pkd512/r1 --cal prod.json --bin map
+bg t50 x50_fpm_s2 --otf $S2 --pkd $H/pkd512s2/r1 --cal prod.json --bin map
+wait "${P[@]}"
+echo "leave-one-out and L50 tests: $((SECONDS - t0)) s" >> times.txt
+$PYP $T/cpaint_sumlog.py test_*.log > summary.txt
+$PYP $T/cpaint_cmp.py prod.json loo_r3.json loo_r4.json loo_r5.json $L50 --snaps 100,52,20 > cmp.txt
+awk '!/^#/ && $3 > m {m = $3} END {printf "peak PSS of the job %.1f GB\n", m / 1048576}' mem_job.tsv >> times.txt
+echo "end $(date -Is)" >> times.txt
+echo done > DONE

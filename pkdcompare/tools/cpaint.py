@@ -44,10 +44,63 @@ MKNOTS = np.arange(9.5, 15.001, 0.1)         # log10 Mvir knots of the FastPM ->
 UQ = np.array([0.001, 0.003, 0.01, 0.02, 0.05] + list(np.arange(0.1, 0.91, 0.05)) + [0.95, 0.98, 0.99, 0.997, 0.999])
 RRANGES = (11.0, 12.0)                       # log10 Mvir limits of the ranges with their own residual quantiles
 NSCALE = np.log([2.0, 4.0, 6.0, 8.0])        # n R200b scales of the vahc used for the radius correction
+VAHC_COLS = ['lam%d_R%dR200b' % (i, n) for n in (2, 4, 6, 8) for i in (1, 2, 3)]
 
 
 def log10p(x):
     return np.log10(np.maximum(np.asarray(x, float), 1e-30))
+
+
+def _parquet_paths(d, snap):
+    for base in (os.path.join(d, 'parquet'), d):
+        b, v = (os.path.join(base, 'out_%d_%s.parquet' % (snap, t)) for t in ('basic', 'vahc'))
+        if os.path.exists(b) and os.path.exists(v):
+            return b, v
+    return None
+
+
+def has_hosts(d, snap):
+    """a pkdgrav3 halo directory has the host catalogue and vahc of this output (read_hosts formats)"""
+    return _parquet_paths(d, snap) is not None or all(
+        os.path.exists(os.path.join(d, 'out_%d.%s' % (snap, t))) for t in ('trees', 'vahc'))
+
+
+def read_hosts(d, snap, names=None, mmin=0.0, pos=False):
+    """Rockstar hosts (pid = -1, rs > 0, Mvir > mmin) of a pkdgrav3 halo directory with their vahc values, row
+    aligned: (k, v) DataFrames, k: ID, mvir, rvir, rs (+ x, y, z with pos); v: lam<i>_R<n>R200b, b1 (as .vahc).
+    Formats:
+      - sahyadri production archive: <d>/parquet/out_<snap>_{basic,vahc}.parquet (or in <d>), the Parquet copy of
+        the FITS tables of compress_halo_outputs.py; b1 is in basic; rows of basic and vahc are the same halos
+        (checked: id == haloID);
+      - pipeline outputs: <d>/out_<snap>.trees (consistent-trees ASCII; names = rockstar_names(pp)) and
+        <d>/out_<snap>.vahc (halo_table_io; the sahyadri post-process directory must be on sys.path)."""
+    import pandas as pd
+    pqp = _parquet_paths(d, snap)
+    if pqp is not None:
+        import pyarrow.parquet as pq
+        b = pq.read_table(pqp[0], columns=['id', 'pid', 'Mvir', 'Rvir', 'rs', 'b1'] + (['x', 'y', 'z'] if pos else []))
+        col = lambda t, c: t.column(c).to_numpy()  # noqa: E731
+        mv, rs = col(b, 'Mvir').astype(np.float64), col(b, 'rs').astype(np.float64)
+        sel = (col(b, 'pid') == -1) & (rs > 0) & (mv > mmin)
+        k = pd.DataFrame({'ID': col(b, 'id')[sel], 'mvir': mv[sel], 'rvir': col(b, 'Rvir')[sel].astype(np.float64),
+                          'rs': rs[sel]})
+        for c in ('xyz' if pos else ''):
+            k[c] = col(b, c)[sel]
+        b1 = col(b, 'b1')[sel].astype(np.float64)
+        nrow = b.num_rows
+        del b
+        t = pq.read_table(pqp[1], columns=['haloID'] + VAHC_COLS)
+        if t.num_rows != nrow or not np.array_equal(col(t, 'haloID')[sel], k['ID'].values):
+            raise RuntimeError('%s: rows of basic and vahc are not the same halos' % pqp[1])
+        v = pd.DataFrame({c: col(t, c)[sel].astype(np.float64) for c in VAHC_COLS})
+        v['b1'] = b1
+        return k, v
+    import halo_table_io as hti
+    k = pd.read_csv(os.path.join(d, 'out_%d.trees' % snap), sep=r'\s+', comment='#', header=None, names=names,
+                    usecols=['ID', 'pid', 'mvir', 'rvir', 'rs'] + (['x', 'y', 'z'] if pos else []), engine='c')
+    k = k[(k['pid'] == -1) & (k['rs'] > 0) & (k['mvir'] > mmin)].drop(columns='pid').reset_index(drop=True)
+    v = pd.DataFrame(hti.read_records(os.path.join(d, 'out_%d.vahc' % snap))).set_index('haloID')
+    return k, v.reindex(k['ID'].values).reset_index(drop=True)
 
 
 def tidal(v, n):
@@ -427,19 +480,29 @@ def _hat_mean(lm, x):
         return np.where(hw > 0.5, hx / hw, np.nan)
 
 
-def fit_ns(lm, E, logc, het=False, basis='lin', method='vc', lam=NS_LAM, s2mode='unit'):
+def fit_ns(lm, E, logc, het=False, basis='lin', method='vc', lam=NS_LAM, s2mode='unit', group=None):
     """fit the normal-score model on hosts (lm = log10 Mvir, E = ENV columns, logc); returns a dict of tables.
     method 'vc': coefficients smooth in mass (varying-coefficient fit, _vc_fit); 'win': separate fits in mass windows
     merged to NS_NREG hosts (one-sided at the ends of the mass range).
     s2mode 'unit': residual variance s2 = 1 - <zbar^2 | M>, so the painted normal score of c has unit variance at
     fixed mass, as the normal scores it stands for (a shrunk fit otherwise paints too narrow a distribution and too
     tight a dependence); 'resid': s2 = <(z_c - zbar)^2 | M>. Key '_diag' (both variances per centre) is for logging
-    and is not meant to be saved."""
+    and is not meant to be saved.
+    group (one label per host, e.g. the box): normal scores of E and log c are ranks within each group, as paint()
+    ranks a catalogue among its own hosts; None: ranks among all hosts. The quantiles of log c are always pooled."""
     lm, E, logc = np.asarray(lm, float), np.asarray(E, float), np.asarray(logc, float)
     ok = np.isfinite(lm) & np.isfinite(logc) & np.all(np.isfinite(E), axis=1)
     lm, E, logc = lm[ok], E[ok], logc[ok]
-    zE = nscores(lm, E)
-    zc = nscores(lm, logc)[:, 0]
+    if group is None:
+        zE = nscores(lm, E)
+        zc = nscores(lm, logc)[:, 0]
+    else:
+        g = np.asarray(group)[ok]
+        zE, zc = np.empty(E.shape), np.empty(len(lm))
+        for gg in np.unique(g):
+            s = g == gg
+            zE[s] = nscores(lm[s], E[s])
+            zc[s] = nscores(lm[s], logc[s])[:, 0]
     ib = np.clip(np.searchsorted(MEDGES, lm) - 1, 0, len(NS_CEN) - 1)
     D = ns_design(zE, basis)
     XL = np.column_stack([np.ones(len(lm)), zE])
@@ -500,8 +563,9 @@ def fit_ns(lm, E, logc, het=False, basis='lin', method='vc', lam=NS_LAM, s2mode=
     out = {'beta': _fill_rows(beta).tolist(), 's2': _fill_rows(s2[:, None])[:, 0].tolist(),
            'q': _fill_rows(q).tolist(), 't': _fill_rows(t[:, None])[:, 0].tolist(),
            'n': np.bincount(ib, minlength=len(NS_CEN)).tolist(), 'basis': basis, 'method': method,
-           's2mode': s2mode, '_diag': {'s2resid': _fill_rows(np.asarray(s2r, float)[:, None])[:, 0],
-                                       'vpred': _fill_rows(np.asarray(vp, float)[:, None])[:, 0]}}
+           's2mode': s2mode, 'rank': 'pooled' if group is None else 'group',
+           '_diag': {'s2resid': _fill_rows(np.asarray(s2r, float)[:, None])[:, 0],
+                     'vpred': _fill_rows(np.asarray(vp, float)[:, None])[:, 0]}}
     if method == 'vc':
         out['lam'] = lam
     if het:
@@ -586,6 +650,46 @@ def _splitmix(x):
         return z ^ (z >> np.uint64(31))
 
 
+def _uniforms(seed, snap, halo_id):
+    """two uniform deviates per halo from (seed, output, haloID): independent of row order and rank count"""
+    key = _splitmix(np.array([(seed * 1000003 + snap) & 0xffffffffffffffff], np.uint64))[0]
+    h1 = _splitmix(np.asarray(halo_id).astype(np.uint64) ^ key)
+    h2 = _splitmix(h1)
+    return (((h1 >> np.uint64(11)).astype(np.float64) + 0.5) / 2.0**53,
+            ((h2 >> np.uint64(11)).astype(np.float64) + 0.5) / 2.0**53)
+
+
+def _ns_moments(e, mvir, vahc, host):
+    """normal-score model at the (mapped) masses: log10 M, mean and variance of the normal score of c, and the rows
+    with all ENV values; ENV ranks among the rows that are hosts"""
+    lm = log10p(mvir)
+    Em = env_matrix(features(mvir, vahc))
+    ok = np.all(np.isfinite(Em), axis=1)
+    ref = ok if host is None else ok & np.asarray(host, bool)
+    zE = nscores(lm, Em, lm[ref], Em[ref])
+    zbar, var = ns_mean_var(e['ns'], lm, zE)
+    return lm, zbar, var, ok
+
+
+def paint_draws(cal, snap, mvir, vahc, halo_id, seeds, mapmass=True, host=None, **kw):
+    """log10 c painted with every seed of seeds (list of arrays, each equal to log10 of paint(..., seed=s)[0]) and the
+    mapped Mvir. Normal-score model: the mass map, the ranks and the conditional moments are computed once; other
+    models call paint per seed (kw: its further arguments)."""
+    e = model_for(cal, snap)
+    if 'ns' not in e:
+        P = [paint(cal, snap, mvir, vahc, halo_id, seed=sd, mapmass=mapmass, host=host, **kw) for sd in seeds]
+        return [np.log10(p[0]) for p in P], P[0][3]
+    mo = np.asarray(mvir, float)
+    mv = map_mass(e, mo)[0] if mapmass and 'mmap' in e else mo
+    lm, zbar, var, _ = _ns_moments(e, mv, vahc, host)
+    out = []
+    for sd in seeds:
+        u1, u2 = _uniforms(sd, snap, halo_id)
+        g = np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2)
+        out.append(ns_logc(e['ns'], lm, ndtr(zbar + np.sqrt(var) * g)))
+    return out, mv
+
+
 def paint(cal, snap, mvir, vahc, halo_id, seed=12345, shift=True, mapmass=True, resid=None, host=None):
     """painted c_NFW, mean log c (normal-score model: the conditional median), model used (1 mass + environment,
     0 mass only), mapped Mvir; deterministic for (seed, snap, haloID). mapmass: use the output's FastPM -> pkdgrav3
@@ -598,19 +702,9 @@ def paint(cal, snap, mvir, vahc, halo_id, seed=12345, shift=True, mapmass=True, 
         mvir, dm = map_mass(e, mo)
     else:
         mvir, dm = mo, np.zeros(len(mo))
-    # one normal deviate per halo from its ID, independent of row order and rank count
-    key = _splitmix(np.array([(seed * 1000003 + snap) & 0xffffffffffffffff], np.uint64))[0]
-    h1 = _splitmix(np.asarray(halo_id).astype(np.uint64) ^ key)
-    h2 = _splitmix(h1)
-    u1 = ((h1 >> np.uint64(11)).astype(np.float64) + 0.5) / 2.0**53
-    u2 = ((h2 >> np.uint64(11)).astype(np.float64) + 0.5) / 2.0**53
+    u1, u2 = _uniforms(seed, snap, halo_id)
     if 'ns' in e:
-        lm = log10p(mvir)
-        Em = env_matrix(features(mvir, vahc))
-        ok = np.all(np.isfinite(Em), axis=1)
-        ref = ok if host is None else ok & np.asarray(host, bool)
-        zE = nscores(lm, Em, lm[ref], Em[ref])
-        zbar, var = ns_mean_var(e['ns'], lm, zE)
+        lm, zbar, var, ok = _ns_moments(e, mvir, vahc, host)
         g = np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2)
         logc = ns_logc(e['ns'], lm, ndtr(zbar + np.sqrt(var) * g))
         return 10**logc, ns_logc(e['ns'], lm, ndtr(zbar)), ok.astype(np.int64), mvir

@@ -2,16 +2,22 @@
 """Fit the concentration-painting calibration (cpaint.py) per output on pkdgrav3 Rockstar hosts.
 
 usage: cpaint_fit.py --pp POSTPROCESS --pkd DIR[,DIR...] --aout outputs_a.txt --box 50 --npart 512 --pp-grid 512
-                     [--snaps 0-100|a,b,..] [--shift OTF:PKD,...] [--map none|am|pairs] [--envrad]
-                     [--resid gauss|emp] --out calib.json
-Each DIR holds out_<snap>.trees (ctrees ASCII) and out_<snap>.vahc. Several DIRs (seeds) are pooled.
+                     [--snaps 0-100|a,b,..] [--shift OTF:PKD,...] [--map none|am|pairs] [--mmap-from CAL] [--envrad]
+                     [--resid gauss|emp] [--nproc N] [--rank box|pooled] [--b1-kmax K] --out calib.json
+Each DIR holds out_<snap>.trees (ctrees ASCII) and out_<snap>.vahc, or is a sahyadri production halo directory with
+parquet/out_<snap>_{basic,vahc}.parquet (cpaint.read_hosts). Several DIRs (boxes) are pooled; with --rank box (the
+default) the normal scores are ranks within each box, as a catalogue is ranked among its own hosts when painted.
 --map (needs the FastPM twins of --shift): per output a map of FastPM host Mvir to pkdgrav3-equivalent Mvir, by
 abundance matching (am) or the median of matched pairs (pairs); applied before painting, and with --envrad the
 n R200b environment is taken at the radius of the mapped mass. The shift is computed after the map.
+--mmap-from CAL: copy the mass map of every output from another calibration (a box without FastPM twins at the same
+particle spacing, e.g. the production L200N2048 runs with the map of the L50N512 twins).
+--nproc N: N outputs are fitted at a time (processes).
 """
 import argparse
 import os
 import sys
+import time
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cpaint  # noqa: E402
@@ -41,6 +47,11 @@ ap.add_argument('--ns-het', action='store_true')
 ap.add_argument('--ns-basis', default='lin', choices=['lin', 'hinge'])
 ap.add_argument('--ns-s2', default='unit', choices=['unit', 'resid'],
                 help='residual variance: 1 - <zbar^2> (painted score has unit variance) or the fit residual')
+ap.add_argument('--rank', default='box', choices=['box', 'pooled'],
+                help='normal scores ranked within each --pkd box (as on application) or among the pooled hosts')
+ap.add_argument('--mmap-from', help='calibration whose per-output mass map is copied (instead of --map)')
+ap.add_argument('--b1-kmax', type=float, help='kmax [h/Mpc] of the vahc b1 (metadata)')
+ap.add_argument('--nproc', type=int, default=1)
 ap.add_argument('--out', required=True)
 a = ap.parse_args()
 sys.path.insert(0, a.pp)
@@ -55,54 +66,74 @@ if '-' in a.snaps:
 else:
     SN = sorted(int(v) for v in a.snaps.split(','))
 DIAG = [int(v) for v in a.diag.split(',')]
+PKD = a.pkd.split(',')
 cal = {'version': cpaint.VERSION, 'model': a.model, 'resid': a.resid, 'envrad': bool(a.envrad), 'map': a.map, 'box': a.box, 'npart': a.npart, 'pp_grid': a.pp_grid, 'mmin_fit': a.mmin,
        'medges': [float(v) for v in cpaint.MEDGES], 'label': a.label,
-       'sources': [os.path.join(*d.rstrip('/').split('/')[-2:]) for d in a.pkd.split(',')],
+       'sources': [os.path.join(*d.rstrip('/').split('/')[-2:]) for d in PKD],
        'target': 'log10 c_NFW = log10(rvir / rs) of Rockstar hosts (pid = -1)', 'outputs': {}}
-fitted = []
-for s in SN:
-    F, Y, M = [], [], []
-    for d in a.pkd.split(','):
-        tf = os.path.join(d, 'out_%d.trees' % s)
-        vf = os.path.join(d, 'out_%d.vahc' % s)
-        if not (os.path.exists(tf) and os.path.exists(vf)):
+if a.b1_kmax is not None:
+    cal['b1_kmax'] = a.b1_kmax
+
+
+def fit_one(s):
+    """fit output s on the hosts of all --pkd boxes; returns (s, calibration entry, log line, seconds)"""
+    t0 = time.time()
+    F, Y, M, G = [], [], [], []
+    for ib, d in enumerate(PKD):
+        if not cpaint.has_hosts(d, s):
             continue
-        k = pd.read_csv(tf, sep=r'\s+', comment='#', header=None, names=names,
-                        usecols=['ID', 'pid', 'mvir', 'rvir', 'rs'], engine='c')
-        k = k[(k['pid'] == -1) & (k['rs'] > 0) & (k['mvir'] > a.mmin)]
+        k, v = cpaint.read_hosts(d, s, names, mmin=a.mmin)
         if len(k) == 0:
             continue
-        v = pd.DataFrame(hti.read_records(vf)).set_index('haloID').reindex(k['ID'].values)
         F.append(cpaint.features(k['mvir'].values, v))
         Y.append(np.log10(k['rvir'].values / k['rs'].values))
         M.append(k['mvir'].values)
+        G.append(np.full(len(k), ib))
+        del k, v
     n = sum(len(y) for y in Y)
     e = {'a': float(aout[s]), 'z': float(1 / aout[s] - 1)}
+    msg = 'snap %3d z %6.3f: %d hosts in %d boxes, too few: uses the nearest fitted output' % (s, e['z'], n, len(Y))
     if n >= cpaint.MIN_FIT:
         f = {key: np.concatenate([x[key] for x in F]) for key in F[0]}
         if a.model == 'ols':
             e.update(cpaint.fit_output(f, np.concatenate(Y), np.concatenate(M)))
-            print('snap %3d z %6.3f: %6d hosts, rms full %.3f mass-only %.3f' % (s, e['z'], e['n'], e['full']['rms'],
-                                                                                e['monly']['rms']), flush=True)
+            msg = 'snap %3d z %6.3f: %6d hosts, rms full %.3f mass-only %.3f' % (s, e['z'], e['n'], e['full']['rms'],
+                                                                              e['monly']['rms'])
         else:
             Em = cpaint.env_matrix(f)
             ok = np.all(np.isfinite(Em), axis=1)
-            kw = dict(het=a.ns_het, basis=a.ns_basis, method=a.ns_method, s2mode=a.ns_s2)
+            kw = dict(het=a.ns_het, basis=a.ns_basis, method=a.ns_method, s2mode=a.ns_s2,
+                      group=np.concatenate(G) if a.rank == 'box' else None)
             if a.ns_lam is not None:
                 kw['lam'] = a.ns_lam
-            e['ns'] = cpaint.fit_ns(np.log10(np.concatenate(M)), Em, np.concatenate(Y), **kw)
+            lm = np.log10(np.concatenate(M))
+            e['ns'] = cpaint.fit_ns(lm, Em, np.concatenate(Y), **kw)
             e['n'] = int(ok.sum())
             ns = e['ns']
             dg = ns.pop('_diag')
             at = lambda t, m: np.interp(m, cpaint.NS_CEN, t)  # noqa: E731
-            print('snap %3d z %6.3f: %6d hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used '
-                  '%.3f / %.3f (fit residual %.3f / %.3f, <zbar^2> %.3f / %.3f)' % (
-                      s, e['z'], e['n'], at(ns['s2'], 10.625), at(ns['s2'], 12.125), at(dg['s2resid'], 10.625),
-                      at(dg['s2resid'], 12.125), at(dg['vpred'], 10.625), at(dg['vpred'], 12.125)), flush=True)
-        fitted.append(s)
+            msg = ('snap %3d z %6.3f: %8d hosts (%d boxes; %.4f with all ENV); normal-score model at 10^10.6 / 10^12.1: '
+                   'residual variance used %.3f / %.3f (fit residual %.3f / %.3f, <zbar^2> %.3f / %.3f)' % (
+                       s, e['z'], e['n'], len(Y), ok.mean(), at(ns['s2'], 10.625), at(ns['s2'], 12.125),
+                       at(dg['s2resid'], 10.625), at(dg['s2resid'], 12.125), at(dg['vpred'], 10.625),
+                       at(dg['vpred'], 12.125)))
     else:
         e['n'] = n
+    return s, e, msg, time.time() - t0
+
+
+if a.nproc > 1:
+    import multiprocessing as mp
+    with mp.get_context('fork').Pool(a.nproc) as pool:      # high-z outputs (few hosts) last
+        res = list(pool.imap_unordered(fit_one, sorted(SN, key=lambda t: -t)))
+else:
+    res = map(fit_one, SN)
+fitted = []
+for s, e, msg, dt in res:
+    print(msg + ' [%.0f s]' % dt, flush=True)
     cal['outputs'][str(s)] = e
+    if 'full' in e or 'ns' in e:
+        fitted.append(s)
 for s in SN:
     e = cal['outputs'][str(s)]
     if 'full' not in e and 'ns' not in e:
@@ -110,7 +141,26 @@ for s in SN:
             raise SystemExit('no output has enough hosts')
         e['use'] = int(min(fitted, key=lambda t: abs(t - s)))
         print('snap %3d: %d hosts, uses output %d' % (s, e['n'], e['use']))
-if a.map != 'none' and not a.shift:
+cal['outputs'] = {str(s): cal['outputs'][str(s)] for s in SN}       # in output order
+if a.model == 'ns':
+    cal['rank'] = a.rank
+if a.mmap_from:
+    if a.map != 'none' or a.shift:
+        raise SystemExit('--mmap-from replaces --map / --shift')
+    src = cpaint.load(a.mmap_from)
+    cal['map'] = src.get('map', 'none')
+    cal['mmap_from'] = {'file': os.path.basename(a.mmap_from), 'label': src.get('label', ''),
+                        'box': src.get('box'), 'npart': src.get('npart'),
+                        'shift_sources': src.get('shift_sources', [])}
+    for s in SN:
+        e = cal['outputs'][str(s)]
+        if 'use' in e:
+            continue
+        m = cpaint.model_for(src, s).get('mmap')
+        if m is not None:
+            e['mmap'] = m
+    print('mass map of every fitted output copied from', a.mmap_from, flush=True)
+if a.map != 'none' and not a.shift and not a.mmap_from:
     raise SystemExit('--map needs the FastPM twins (--shift OTF:PKD,...)')
 if a.shift:
     pairs = [p.split(':') for p in a.shift.split(',')]
