@@ -1,0 +1,13 @@
+#!/bin/bash -l
+#PBS -N envbias
+#PBS -l select=1:ncpus=4:mem=32gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# Environment of matched halos, FastPM vs pkdgrav3 (env_bias.py): seed 63048 (host512) and seed 114160 (seed2s).
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+mkdir -p $F/envbias && cd $F/envbias
+$PYP $F/tools/env_bias.py --pp $PP --otf $F/host512/sp10r/halos --pkd $H/pkd512/r1 --box 50 > envbias_s1.log 2>&1
+$PYP $F/tools/env_bias.py --pp $PP --otf $F/seed2s/sp10s2/halos --pkd $H/pkd512s2/r1 --box 50 > envbias_s2.log 2>&1

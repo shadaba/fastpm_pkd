@@ -1,0 +1,37 @@
+#!/bin/bash -l
+#PBS -N cpaint
+#PBS -l select=1:ncpus=4:mem=48gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+# Concentration painting: fit per output on pkdgrav3 hosts (cpaint_fit.py), apply to FastPM on-the-fly halos
+# (cpaint_apply.py), test against pkdgrav3 (cpaint_test.py). The mean log c offset FastPM vs pkdgrav3 per output and
+# mass bin (--shift) comes from the seed-63048 FastPM run in 1-2, from both runs in 3.
+#  1. calibration from seed 63048 only -> applied to the seed-114160 FastPM split run (out of sample)
+#  2. same calibration -> seed-63048 FastPM run with the in-run host rule (host512)
+#  3. final calibration from both seeds pooled (packaged in the repo) -> both runs
+set -u
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+T=$F/tools
+A=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt
+W=$F/cpaint
+mkdir -p $W && cd $W
+S2=$F/seed2s/sp10s2/halos
+S1=$F/host512/sp10r/halos
+SN=100,95,90,80,70,60,52,45,40,30,20
+$PYP $T/cpaint_fit.py --pp $PP --pkd $H/pkd512/r1 --aout $A --box 50 --npart 512 --pp-grid 512 \
+    --label "L50N512 seed 63048" --shift $S1:$H/pkd512/r1 --out cal_s1.json > fit_s1.log 2>&1 || exit 1
+$PYP $T/cpaint_apply.py --pp $PP --cal cal_s1.json --otf $S2 > apply_s1_on_s2.log 2>&1 || exit 1
+$PYP $T/cpaint_test.py --pp $PP --otf $S2 --pkd $H/pkd512s2/r1 --aout $A --box 50 --snaps $SN > test_s1_on_s2.log 2>&1
+$PYP $T/cpaint_apply.py --pp $PP --cal cal_s1.json --otf $S1 > apply_s1_on_s1.log 2>&1
+$PYP $T/cpaint_test.py --pp $PP --otf $S1 --pkd $H/pkd512/r1 --aout $A --box 50 --snaps $SN > test_s1_on_s1.log 2>&1
+$PYP $T/cpaint_fit.py --pp $PP --pkd $H/pkd512/r1,$H/pkd512s2/r1 --aout $A --box 50 --npart 512 --pp-grid 512 \
+    --label "L50N512 seeds 63048+114160" --shift $S1:$H/pkd512/r1,$S2:$H/pkd512s2/r1 --out cpaint_L50N512.json > fit_final.log 2>&1 || exit 1
+for r in $S1 $S2; do
+  $PYP $T/cpaint_apply.py --pp $PP --cal cpaint_L50N512.json --otf $r >> apply_final.log 2>&1
+done
+$PYP $T/cpaint_test.py --pp $PP --otf $S1 --pkd $H/pkd512/r1 --aout $A --box 50 --snaps $SN > test_final_s1.log 2>&1
+$PYP $T/cpaint_test.py --pp $PP --otf $S2 --pkd $H/pkd512s2/r1 --aout $A --box 50 --snaps $SN > test_final_s2.log 2>&1
+echo done

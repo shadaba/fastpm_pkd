@@ -1,0 +1,200 @@
+snap   3 z  8.562:   1148 hosts, rms full 0.230 mass-only 0.254
+snap   4 z  7.791:   2272 hosts, rms full 0.225 mass-only 0.251
+snap   5 z  7.114:   3867 hosts, rms full 0.221 mass-only 0.249
+snap   6 z  6.546:   5834 hosts, rms full 0.222 mass-only 0.246
+snap   7 z  6.071:   7822 hosts, rms full 0.222 mass-only 0.242
+snap   8 z  5.626:  10291 hosts, rms full 0.218 mass-only 0.237
+snap   9 z  5.257:  12689 hosts, rms full 0.220 mass-only 0.236
+snap  10 z  4.909:  15172 hosts, rms full 0.219 mass-only 0.233
+snap  11 z  4.601:  17504 hosts, rms full 0.217 mass-only 0.229
+snap  12 z  4.330:  19647 hosts, rms full 0.220 mass-only 0.230
+snap  13 z  4.072:  21705 hosts, rms full 0.219 mass-only 0.227
+snap  14 z  3.844:  23602 hosts, rms full 0.219 mass-only 0.224
+snap  15 z  3.645:  25248 hosts, rms full 0.220 mass-only 0.225
+snap  16 z  3.454:  26825 hosts, rms full 0.220 mass-only 0.225
+snap  17 z  3.270:  28297 hosts, rms full 0.221 mass-only 0.225
+snap  18 z  3.110:  29568 hosts, rms full 0.221 mass-only 0.224
+snap  19 z  2.956:  30604 hosts, rms full 0.222 mass-only 0.224
+snap  20 z  2.823:  31470 hosts, rms full 0.225 mass-only 0.227
+snap  21 z  2.693:  32388 hosts, rms full 0.224 mass-only 0.226
+snap  22 z  2.569:  33158 hosts, rms full 0.227 mass-only 0.229
+snap  23 z  2.461:  33797 hosts, rms full 0.226 mass-only 0.228
+snap  24 z  2.344:  34414 hosts, rms full 0.227 mass-only 0.229
+snap  25 z  2.256:  34680 hosts, rms full 0.228 mass-only 0.230
+snap  26 z  2.158:  35121 hosts, rms full 0.228 mass-only 0.230
+snap  27 z  2.063:  35575 hosts, rms full 0.229 mass-only 0.231
+snap  28 z  1.982:  35927 hosts, rms full 0.229 mass-only 0.230
+snap  29 z  1.903:  36061 hosts, rms full 0.228 mass-only 0.230
+snap  30 z  1.827:  36387 hosts, rms full 0.229 mass-only 0.231
+snap  31 z  1.752:  36563 hosts, rms full 0.231 mass-only 0.233
+snap  32 z  1.690:  36672 hosts, rms full 0.233 mass-only 0.235
+snap  33 z  1.619:  36853 hosts, rms full 0.235 mass-only 0.237
+snap  34 z  1.559:  36888 hosts, rms full 0.233 mass-only 0.235
+snap  35 z  1.501:  37041 hosts, rms full 0.234 mass-only 0.236
+snap  36 z  1.445:  36984 hosts, rms full 0.234 mass-only 0.236
+snap  37 z  1.389:  37068 hosts, rms full 0.235 mass-only 0.237
+snap  38 z  1.335:  37035 hosts, rms full 0.235 mass-only 0.238
+snap  39 z  1.291:  36999 hosts, rms full 0.236 mass-only 0.239
+snap  40 z  1.239:  37048 hosts, rms full 0.235 mass-only 0.239
+snap  41 z  1.197:  36956 hosts, rms full 0.235 mass-only 0.239
+snap  42 z  1.155:  36897 hosts, rms full 0.236 mass-only 0.240
+snap  43 z  1.106:  36796 hosts, rms full 0.237 mass-only 0.240
+snap  44 z  1.067:  36613 hosts, rms full 0.236 mass-only 0.240
+snap  45 z  1.027:  36454 hosts, rms full 0.236 mass-only 0.240
+snap  46 z  0.997:  36345 hosts, rms full 0.237 mass-only 0.241
+snap  47 z  0.959:  36234 hosts, rms full 0.237 mass-only 0.241
+snap  48 z  0.922:  36016 hosts, rms full 0.236 mass-only 0.241
+snap  49 z  0.893:  35868 hosts, rms full 0.237 mass-only 0.242
+snap  50 z  0.857:  35766 hosts, rms full 0.237 mass-only 0.242
+snap  51 z  0.829:  35597 hosts, rms full 0.236 mass-only 0.242
+snap  52 z  0.794:  35412 hosts, rms full 0.237 mass-only 0.243
+snap  53 z  0.767:  35245 hosts, rms full 0.237 mass-only 0.244
+snap  54 z  0.740:  35188 hosts, rms full 0.238 mass-only 0.244
+snap  55 z  0.714:  35161 hosts, rms full 0.238 mass-only 0.245
+snap  56 z  0.681:  35041 hosts, rms full 0.239 mass-only 0.246
+snap  57 z  0.656:  34971 hosts, rms full 0.240 mass-only 0.248
+snap  58 z  0.631:  34883 hosts, rms full 0.240 mass-only 0.248
+snap  59 z  0.606:  34750 hosts, rms full 0.240 mass-only 0.249
+snap  60 z  0.588:  34639 hosts, rms full 0.240 mass-only 0.248
+snap  61 z  0.564:  34549 hosts, rms full 0.239 mass-only 0.248
+snap  62 z  0.540:  34405 hosts, rms full 0.241 mass-only 0.249
+snap  63 z  0.517:  34283 hosts, rms full 0.241 mass-only 0.250
+snap  64 z  0.499:  34178 hosts, rms full 0.241 mass-only 0.251
+snap  65 z  0.476:  34070 hosts, rms full 0.242 mass-only 0.252
+snap  66 z  0.460:  33980 hosts, rms full 0.242 mass-only 0.253
+snap  67 z  0.438:  33825 hosts, rms full 0.242 mass-only 0.253
+snap  68 z  0.421:  33745 hosts, rms full 0.242 mass-only 0.254
+snap  69 z  0.400:  33598 hosts, rms full 0.244 mass-only 0.255
+snap  70 z  0.384:  33536 hosts, rms full 0.244 mass-only 0.256
+snap  71 z  0.368:  33379 hosts, rms full 0.243 mass-only 0.255
+snap  72 z  0.347:  33252 hosts, rms full 0.243 mass-only 0.256
+snap  73 z  0.332:  33170 hosts, rms full 0.243 mass-only 0.255
+snap  74 z  0.317:  33133 hosts, rms full 0.243 mass-only 0.256
+snap  75 z  0.302:  32990 hosts, rms full 0.241 mass-only 0.255
+snap  76 z  0.287:  32899 hosts, rms full 0.243 mass-only 0.257
+snap  77 z  0.267:  32799 hosts, rms full 0.245 mass-only 0.260
+snap  78 z  0.253:  32689 hosts, rms full 0.245 mass-only 0.260
+snap  79 z  0.239:  32503 hosts, rms full 0.245 mass-only 0.259
+snap  80 z  0.224:  32441 hosts, rms full 0.244 mass-only 0.259
+snap  81 z  0.210:  32301 hosts, rms full 0.242 mass-only 0.258
+snap  82 z  0.201:  32239 hosts, rms full 0.243 mass-only 0.259
+snap  83 z  0.188:  32157 hosts, rms full 0.243 mass-only 0.258
+snap  84 z  0.174:  32096 hosts, rms full 0.241 mass-only 0.257
+snap  85 z  0.161:  32024 hosts, rms full 0.243 mass-only 0.259
+snap  86 z  0.147:  31905 hosts, rms full 0.243 mass-only 0.259
+snap  87 z  0.134:  31805 hosts, rms full 0.242 mass-only 0.258
+snap  88 z  0.126:  31776 hosts, rms full 0.244 mass-only 0.260
+snap  89 z  0.113:  31702 hosts, rms full 0.243 mass-only 0.260
+snap  90 z  0.100:  31576 hosts, rms full 0.244 mass-only 0.261
+snap  91 z  0.092:  31482 hosts, rms full 0.242 mass-only 0.259
+snap  92 z  0.079:  31416 hosts, rms full 0.245 mass-only 0.262
+snap  93 z  0.067:  31337 hosts, rms full 0.244 mass-only 0.263
+snap  94 z  0.059:  31263 hosts, rms full 0.244 mass-only 0.264
+snap  95 z  0.047:  31266 hosts, rms full 0.245 mass-only 0.265
+snap  96 z  0.039:  31219 hosts, rms full 0.244 mass-only 0.264
+snap  97 z  0.027:  31135 hosts, rms full 0.245 mass-only 0.265
+snap  98 z  0.019:  31071 hosts, rms full 0.246 mass-only 0.266
+snap  99 z  0.008:  30993 hosts, rms full 0.247 mass-only 0.267
+snap 100 z  0.000:  30944 hosts, rms full 0.246 mass-only 0.267
+snap   0: 25 hosts, uses output 3
+snap   1: 130 hosts, uses output 3
+snap   2: 451 hosts, uses output 3
+snap   3: mean log c shift +0.020 at 10^10.6, +0.020 at 10^13
+snap   4: mean log c shift +0.079 at 10^10.6, +0.079 at 10^13
+snap   5: mean log c shift +0.004 at 10^10.6, +0.005 at 10^13
+snap   6: mean log c shift -0.004 at 10^10.6, +0.046 at 10^13
+snap   7: mean log c shift +0.048 at 10^10.6, +0.036 at 10^13
+snap   8: mean log c shift +0.011 at 10^10.6, +0.025 at 10^13
+snap   9: mean log c shift +0.026 at 10^10.6, +0.066 at 10^13
+snap  10: mean log c shift +0.029 at 10^10.6, +0.063 at 10^13
+snap  11: mean log c shift +0.009 at 10^10.6, +0.028 at 10^13
+snap  12: mean log c shift +0.024 at 10^10.6, +0.056 at 10^13
+snap  13: mean log c shift +0.015 at 10^10.6, +0.034 at 10^13
+snap  14: mean log c shift +0.010 at 10^10.6, +0.023 at 10^13
+snap  15: mean log c shift +0.018 at 10^10.6, +0.050 at 10^13
+snap  16: mean log c shift +0.005 at 10^10.6, +0.040 at 10^13
+snap  17: mean log c shift +0.012 at 10^10.6, +0.002 at 10^13
+snap  18: mean log c shift +0.015 at 10^10.6, +0.058 at 10^13
+snap  19: mean log c shift +0.010 at 10^10.6, +0.073 at 10^13
+snap  20: mean log c shift +0.016 at 10^10.6, +0.024 at 10^13
+snap  21: mean log c shift +0.010 at 10^10.6, +0.026 at 10^13
+snap  22: mean log c shift +0.007 at 10^10.6, +0.036 at 10^13
+snap  23: mean log c shift +0.016 at 10^10.6, +0.074 at 10^13
+snap  24: mean log c shift +0.011 at 10^10.6, +0.020 at 10^13
+snap  25: mean log c shift +0.010 at 10^10.6, +0.062 at 10^13
+snap  26: mean log c shift +0.012 at 10^10.6, +0.090 at 10^13
+snap  27: mean log c shift +0.009 at 10^10.6, +0.049 at 10^13
+snap  28: mean log c shift +0.013 at 10^10.6, +0.083 at 10^13
+snap  29: mean log c shift +0.013 at 10^10.6, +0.082 at 10^13
+snap  30: mean log c shift +0.014 at 10^10.6, +0.052 at 10^13
+snap  31: mean log c shift +0.016 at 10^10.6, +0.084 at 10^13
+snap  32: mean log c shift +0.017 at 10^10.6, +0.096 at 10^13
+snap  33: mean log c shift +0.015 at 10^10.6, +0.042 at 10^13
+snap  34: mean log c shift +0.015 at 10^10.6, +0.092 at 10^13
+snap  35: mean log c shift +0.016 at 10^10.6, +0.091 at 10^13
+snap  36: mean log c shift +0.018 at 10^10.6, +0.115 at 10^13
+snap  37: mean log c shift +0.019 at 10^10.6, +0.105 at 10^13
+snap  38: mean log c shift +0.017 at 10^10.6, +0.114 at 10^13
+snap  39: mean log c shift +0.016 at 10^10.6, +0.105 at 10^13
+snap  40: mean log c shift +0.012 at 10^10.6, +0.059 at 10^13
+snap  41: mean log c shift +0.011 at 10^10.6, +0.073 at 10^13
+snap  42: mean log c shift +0.014 at 10^10.6, +0.076 at 10^13
+snap  43: mean log c shift +0.012 at 10^10.6, +0.137 at 10^13
+snap  44: mean log c shift +0.015 at 10^10.6, +0.133 at 10^13
+snap  45: mean log c shift +0.013 at 10^10.6, +0.086 at 10^13
+snap  46: mean log c shift +0.013 at 10^10.6, +0.061 at 10^13
+snap  47: mean log c shift +0.012 at 10^10.6, +0.047 at 10^13
+snap  48: mean log c shift +0.011 at 10^10.6, +0.153 at 10^13
+snap  49: mean log c shift +0.013 at 10^10.6, +0.140 at 10^13
+snap  50: mean log c shift +0.011 at 10^10.6, +0.125 at 10^13
+snap  51: mean log c shift +0.015 at 10^10.6, +0.077 at 10^13
+snap  52: mean log c shift +0.016 at 10^10.6, +0.090 at 10^13
+snap  53: mean log c shift +0.015 at 10^10.6, +0.066 at 10^13
+snap  54: mean log c shift +0.012 at 10^10.6, +0.071 at 10^13
+snap  55: mean log c shift +0.015 at 10^10.6, +0.031 at 10^13
+snap  56: mean log c shift +0.013 at 10^10.6, +0.038 at 10^13
+snap  57: mean log c shift +0.014 at 10^10.6, +0.041 at 10^13
+snap  58: mean log c shift +0.014 at 10^10.6, +0.073 at 10^13
+snap  59: mean log c shift +0.016 at 10^10.6, +0.102 at 10^13
+snap  60: mean log c shift +0.015 at 10^10.6, +0.149 at 10^13
+snap  61: mean log c shift +0.018 at 10^10.6, +0.149 at 10^13
+snap  62: mean log c shift +0.020 at 10^10.6, +0.163 at 10^13
+snap  63: mean log c shift +0.017 at 10^10.6, +0.060 at 10^13
+snap  64: mean log c shift +0.017 at 10^10.6, +0.065 at 10^13
+snap  65: mean log c shift +0.015 at 10^10.6, +0.078 at 10^13
+snap  66: mean log c shift +0.019 at 10^10.6, +0.136 at 10^13
+snap  67: mean log c shift +0.017 at 10^10.6, +0.102 at 10^13
+snap  68: mean log c shift +0.016 at 10^10.6, +0.107 at 10^13
+snap  69: mean log c shift +0.012 at 10^10.6, +0.093 at 10^13
+snap  70: mean log c shift +0.012 at 10^10.6, +0.075 at 10^13
+snap  71: mean log c shift +0.010 at 10^10.6, +0.067 at 10^13
+snap  72: mean log c shift +0.011 at 10^10.6, +0.060 at 10^13
+snap  73: mean log c shift +0.008 at 10^10.6, +0.075 at 10^13
+snap  74: mean log c shift +0.009 at 10^10.6, +0.075 at 10^13
+snap  75: mean log c shift +0.011 at 10^10.6, +0.069 at 10^13
+snap  76: mean log c shift +0.006 at 10^10.6, +0.060 at 10^13
+snap  77: mean log c shift +0.011 at 10^10.6, +0.064 at 10^13
+snap  78: mean log c shift +0.010 at 10^10.6, +0.070 at 10^13
+snap  79: mean log c shift +0.009 at 10^10.6, +0.081 at 10^13
+snap  80: mean log c shift +0.009 at 10^10.6, +0.072 at 10^13
+snap  81: mean log c shift +0.009 at 10^10.6, +0.073 at 10^13
+snap  82: mean log c shift +0.010 at 10^10.6, +0.093 at 10^13
+snap  83: mean log c shift +0.011 at 10^10.6, +0.129 at 10^13
+snap  84: mean log c shift +0.014 at 10^10.6, +0.110 at 10^13
+snap  85: mean log c shift +0.014 at 10^10.6, +0.086 at 10^13
+snap  86: mean log c shift +0.012 at 10^10.6, +0.072 at 10^13
+snap  87: mean log c shift +0.013 at 10^10.6, +0.064 at 10^13
+snap  88: mean log c shift +0.012 at 10^10.6, +0.050 at 10^13
+snap  89: mean log c shift +0.015 at 10^10.6, +0.103 at 10^13
+snap  90: mean log c shift +0.012 at 10^10.6, +0.120 at 10^13
+snap  91: mean log c shift +0.013 at 10^10.6, +0.121 at 10^13
+snap  92: mean log c shift +0.014 at 10^10.6, +0.128 at 10^13
+snap  93: mean log c shift +0.014 at 10^10.6, +0.134 at 10^13
+snap  94: mean log c shift +0.020 at 10^10.6, +0.138 at 10^13
+snap  95: mean log c shift +0.016 at 10^10.6, +0.128 at 10^13
+snap  96: mean log c shift +0.018 at 10^10.6, +0.107 at 10^13
+snap  97: mean log c shift +0.019 at 10^10.6, +0.095 at 10^13
+snap  98: mean log c shift +0.019 at 10^10.6, +0.088 at 10^13
+snap  99: mean log c shift +0.020 at 10^10.6, +0.086 at 10^13
+snap 100: mean log c shift +0.021 at 10^10.6, +0.093 at 10^13
+wrote cal_s1.json 238075 bytes
