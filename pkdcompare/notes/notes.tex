@@ -1279,7 +1279,18 @@ $z=0$: $+0.76$, $+0.85$, $+0.90$, $+0.48$ against pkdgrav3 $+0.74$, $+0.82$, $+0
 $\alpha$ split $+1.82$, $+1.92$, $+2.26$, $+2.67$ against $+1.85$, $+1.90$, $+2.13$, $+2.47$; mean $b_1$ 0.62 against
 0.56. $z=0.8$: $+0.56$, $+0.43$, $+0.17$, $-0.35$ against $+0.49$, $+0.46$, $+0.62$, $-0.23$ (the third bin is also
 low in pkdgrav3 self-paint, $+0.29$: a model limit). Without the host rule: $+1.59$ at $10^{10.5}$ (split hosts inside
-a bigger $R_\mathrm{vir}$). The chain holds out of sample. Seed-2 split run (\code{seed2s})
+a bigger $R_\mathrm{vir}$). The chain holds out of sample.
+
+\emph{Host rule in \code{halo\_otf}.} After the SO step every halo whose centre lies inside $R_\mathrm{vir}$ of a more
+massive one ($M_\mathrm{vir}$; equal mass: lower index) gets \code{pid} (least massive such halo) and \code{upid}
+(most massive), Rockstar's convention, and flags bit 12; hosts have \code{pid} $=-1$. Nothing is removed. Parallel
+over $x$ slabs: a halo goes to its own slab as a child and, as a parent candidate, to every slab within its
+$R_\mathrm{vir}$; children are found by sorted cell keys. $64^3$: \code{pid}/\code{upid} identical to a brute-force
+search at all 20 outputs on 1 and 4 ranks, all other columns unchanged. $512^3$ (\code{host512}, seed 63048):
+1.5\,s for all 101 outputs (wall 7873\,s, node not shared); 8372 of 155\,924 halos are subhalos at $z=0$ (2669
+of them split hosts); links and mass function identical to \code{sp10t}. Painted split with in-run hosts,
+$z=0$: $+0.64$, $+0.66$, $+0.49$, $+0.50$ against pkdgrav3 $+0.71$, $+0.66$, $+0.42$, $+0.35$ (all within
+$1.2\sigma$); $z=0.8$: $+0.43$, $+0.17$, $+0.34$, $-0.16$ against $+0.43$, $+0.46$, $+0.19$, $-0.26$. Seed-2 split run (\code{seed2s})
 gives the out-of-sample test of this chain.
 
 \subsection{Estimate: $5120^3$, $L=500\Mpch$}
@@ -1420,7 +1431,8 @@ draining as the pkdgrav3 production runs.
     Painting $c$ from pkdgrav3's $P(c\mid M,\mathrm{env})$ works out of sample; the remaining error is the host
     population near bigger haloes, fixed in the split run by Rockstar's host rule. Seed-2 split run submitted.
   \item[2026-12-19] Tracked cores: small gain, kept. Painting with mass-dependent slopes. Seed-2 split run: the
-    chain split + host rule + painting reproduces the $c$-dependent bias out of sample.
+    chain split + host rule + painting reproduces the $c$-dependent bias out of sample. Host rule built into
+    \code{halo\_otf} (\code{pid}/\code{upid}); costs 1.5\,s per run at $512^3$.
 \end{description}
 
 \end{document}
