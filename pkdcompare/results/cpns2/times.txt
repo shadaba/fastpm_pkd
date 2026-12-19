@@ -1,0 +1,3 @@
+fit ns_lin (101 outputs): 501 s
+apply s1 (all outputs): 101 s
+apply s2 (all outputs): 208 s

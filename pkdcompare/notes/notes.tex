@@ -8,6 +8,8 @@
 \usepackage{listings}
 \lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,columns=fullflexible}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\fitwidth}[1]{\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{#1}}  % shrink wide tables only
+\setlength{\emergencystretch}{3em}  % long unbreakable \code words: stretch the line rather than overflow
 \newcommand{\Mpch}{\,h^{-1}\mathrm{Mpc}}
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 
@@ -45,10 +47,10 @@ Targets and rules agreed with the user:
 %======================================================================
 \section{The production configuration}\label{sec:prod}
 %======================================================================
-Source: \code{Sahyadri_L200N2048/default2048/r<R>/p.par} on pawna (copy of r3 in
-\code{pkdcompare/config/L200N2048/p.par.r3}).
+Source on pawna: \code{Sahyadri_L200N2048/default2048/r<R>/p.par}.\\
+Copy of r3: \code{pkdcompare/config/L200N2048/p.par.r3}.
 \begin{center}
-\begin{tabular}{ll}
+\fitwidth{\begin{tabular}{ll}
 \toprule
 Box, particles & $L=200\Mpch$, $N=2048^3$, mean spacing $0.0977\Mpch$\\
 Initial conditions & 2LPT at $z=49$, \code{iSeed} per realisation\\
@@ -60,7 +62,7 @@ Gravity & \code{dEta}=0.3, \code{bEpsAccStep}, Ewald, \code{bNewKDK}\\
 Steps, outputs & 2126 steps; 101 outputs (\code{outputs_a.txt}), \code{.pkc} format\\
 Seeds & r3 63048, r4 114160, r5 200936, r8 605493, r9 284645, r10 32302, r12 772917\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 
 \subsection{Cost of pkdgrav3 and the speed target}\label{sec:target}
@@ -175,7 +177,7 @@ Test at $128^3$, $L=12.5\Mpch$ (production spacing is irrelevant here), pkdgrav3
 ICs with \code{bWriteIC} (\code{pkdcompare/jobs/ictest}), compared with
 \code{tools/compare_ic.py}:
 \begin{center}
-\begin{tabular}{lccc}
+\fitwidth{\begin{tabular}{lccc}
 \toprule
 Stage & disp.\ correlation & slope & rms residual\\
 \midrule
@@ -183,7 +185,7 @@ First port & $-0.26$ to $-0.14$ & -- & -- \\
 + plain precision, $\delta=-n$ & 0.9998 & 0.999 & 1.9\% (high-$k$ deficit)\\
 + \code{kernel_type = 1_4_DIFF0} & 0.999996 & 0.9998 & 0.34\% \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 Final state: the power of the displacement difference is $\sim10^{-7}$ of the signal up to the
 axis Nyquist frequency; only corner modes beyond it differ (3.5--8\%). Velocities agree to the
@@ -210,7 +212,7 @@ outputs at indices 7, 18, 27, 46, 64, 100 of \code{outputs_a.txt}
 ($z\approx 6.07, 3.11, 2.06, 1.0, 0.5, 0$).
 
 \begin{center}
-\begin{tabular}{lrrrr}
+\fitwidth{\begin{tabular}{lrrrr}
 \toprule
 Run & steps & $B$ & wall [s] & peak PSS [GB]\\
 \midrule
@@ -227,7 +229,7 @@ lin\_s20\_B3 & 20 & 3 & 229.6 & 6.23\\
 lin\_s40\_B3 & 40 & 3 & 419.1 & 6.25\\
 lin\_s80\_B3 & 80 & 3 & 789.0 & 6.44\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 Wall time includes 6 snapshot writes to local disk. Memory is sampled every second (PSS over all
 ranks, \code{tools/memmon.sh}).
@@ -279,7 +281,7 @@ force-mesh factor $B$, 80 steps.}\label{fig:hmf}
 \end{figure}
 
 \begin{center}
-\begin{tabular}{lccccccc}
+\fitwidth{\begin{tabular}{lccccccc}
 \toprule
 $z=0$, $B=2$ & \multicolumn{3}{c}{$P_\mathrm{FastPM}/P_\mathrm{pkd}$ at $k$ [$h$/Mpc]} & $r(5)$ &
 \multicolumn{3}{c}{halo count ratio, particles}\\
@@ -291,7 +293,7 @@ steps & 1 & 2 & 5 & & 20--50 & 50--200 & 200--1000\\
 80  & 0.981 & 0.952 & 0.881 & 0.997 & 0.72 & 0.83 & 0.94\\
 160 & 0.997 & 0.989 & 0.938 & 0.998 & 0.73 & 0.85 & 0.94\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 
 Findings:
@@ -339,7 +341,7 @@ $N_p = 8.59\times10^9$. Mesh: $n_f=2.2$ fields of $(2048B)^3$ floats: 76\,GB ($B
 \emph{Superseded:} the $\alpha\approx1.1$ below assumed small rank-to-rank scatter; the measured pencil imbalance
 is much larger (Section~\ref{sec:pencil}), and the budget is revised in Section~\ref{sec:trim}.
 \begin{center}
-\begin{tabular}{lrrrrr}
+\fitwidth{\begin{tabular}{lrrrrr}
 \toprule
 particle storage & $\alpha$ & particles [GB] & $+B=1$ & $+B=1.5$ & $+B=2$\\
 \midrule
@@ -348,7 +350,7 @@ current & 1.2 & 629 & 705 & 884 & 1234\\
 slim (44\,B/slot: \code{f4} positions, no \code{rand}/\code{mask}) & 1.2 & 454 & 530 & 709 & 1059\\
 slim & 1.1 & 416 & 492 & 671 & 1021\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 Conclusions (to be confirmed at $512^3$ with $\alpha\approx1.2$):
 \begin{itemize}
@@ -409,7 +411,7 @@ $512^3$ single-precision fields (1.07\,GB). The 2LPT initial conditions run on t
 Revised $2048^3$ prediction with lean particles and one field ($(2048B)^3\times4$\,B: 67\,GB at $B=1.25$,
 116\,GB at $B=1.5$, 275\,GB at $B=2$):
 \begin{center}
-\begin{tabular}{lrrrrr}
+\fitwidth{\begin{tabular}{lrrrrr}
 \toprule
 layout & $\alpha$ & particles [GB] & $+B=1.25$ & $+B=1.5$ & $+B=2$\\
 \midrule
@@ -417,7 +419,7 @@ lean, 1 field & 1.2 & 454 & 521 & 570 & 729\\
 lean, 1 field & 1.1 & 416 & 483 & 532 & 691\\
 lean, 2 fields & 1.1 & 416 & 550 & 648 & 966\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 The IC stage now peaks at particles $+$ four $2048^3$ meshes $=416+137\approx553$\,GB ($\alpha=1.1$), below
 the force peak for $B\ge1.5$. Ghosts (a layer of about 5 cells on the faces of each rank's pencil), MPI buffers and the libraries come on
@@ -427,7 +429,7 @@ and $B=2$ fits only with $\alpha\lesssim1.15$; the $512^3$ run will measure $\al
 \begin{table}[h]
 \centering
 \caption{Lean layout at $256^3/25\Mpch$, 40 steps, 4 ranks $\times$ 8 threads (job \code{fpm_lean}).}\label{tab:lean}
-\begin{tabular}{llrrrrrl}
+\fitwidth{\begin{tabular}{llrrrrrl}
 \toprule
 run & build & $\alpha$ & wall [s] & peak PSS [GB] & c2r [s] & ghosts [s] & note\\
 \midrule
@@ -437,7 +439,7 @@ run & build & $\alpha$ & wall [s] & peak PSS [GB] & c2r [s] & ghosts [s] & note\
 \code{lean_s40_B2_a1.5} & lean & 1.5 & 440 & 2.02 & & & \\
 \code{lean_s40_B2_a1.2} & lean & 1.2 & -- & -- & & & overflow (4 ranks, $25\Mpch$)\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 Memory falls as planned: one field saves 0.51\,GB (one $512^3$ mesh, 0.54\,GB), the lean store 0.52\,GB
@@ -450,7 +452,7 @@ instead (same ghosts; $20\times$ faster at $64^3$); the $512^3$ job includes it.
 Accuracy against pkdgrav3 at $z=0$ (same analysis as Section~\ref{sec:sweep}; $P$ ratio, $r(k)$, ratio of FOF halo
 counts per particle-number bin):
 \begin{center}
-\begin{tabular}{lrrrrrrrr}
+\fitwidth{\begin{tabular}{lrrrrrrrr}
 \toprule
 run & $P(1)$ & $P(2)$ & $P(5)$ & $r(5)$ & $n_{20-50}$ & $n_{50-200}$ & $n_{200-1000}$ & $n_{>1000}$\\
 \midrule
@@ -459,7 +461,7 @@ run & $P(1)$ & $P(2)$ & $P(5)$ & $r(5)$ & $n_{20-50}$ & $n_{50-200}$ & $n_{200-1
 \code{lean_s40_B2_a1.5} & 0.937 & 0.854 & 0.704 & 0.9861 & 0.736 & 0.837 & 0.942 & 0.998\\
 \code{lean_s40_B1.5} & 0.941 & 0.861 & 0.718 & 0.9866 & 0.568 & 0.678 & 0.847 & 0.963\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 The lean layout reproduces the default run to the third decimal in $P(k)$ and $r(k)$ at every output, and
 halo counts within 0.3\% (above 1000 particles, 309 halos, within 2\%). The halo bias ratio and $r_{hh}$
@@ -470,7 +472,7 @@ positions at the $10^{-5}$ level near FOF linking thresholds. The lean layout th
 Job \code{fpm_layout}: $256^3/25\Mpch$, 40 steps, $B=2$, no snapshots, 32 cores (node4 shared with other
 jobs, so times are indicative).
 \begin{center}
-\begin{tabular}{rrrrrrrr}
+\fitwidth{\begin{tabular}{rrrrrrrr}
 \toprule
 ranks$\times$threads & $\alpha$ & wall [s] & peak PSS [GB] & force [s] & r2c [s] & c2r [s] & decompose [s]\\
 \midrule
@@ -480,7 +482,7 @@ ranks$\times$threads & $\alpha$ & wall [s] & peak PSS [GB] & force [s] & r2c [s]
 16$\times$2 & 3.0 & 96 & 4.50 & 73 & 12 & 34 & 7\\
 32$\times$1 & 4.0 & 87 & 5.33 & 65 & 10 & 32 & 6\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 The threaded FFTs and painting scale poorly: pure MPI is $3\times$ faster than 4$\times$8, so the speed
 figures of the sweeps (4$\times$8) are pessimistic by about that factor. More ranks need a larger
@@ -494,7 +496,7 @@ $512^3/50\Mpch$ ($12.5\times12.5\Mpch$); the $512^3$ job measures the imbalance 
 Matched ICs (seed 63048), $\alpha$ fixed per run, node4 shared with other jobs. ``lean'' = float positions,
 \code{lean_store}, single-field force; ``default'' = stock layout and force.
 \begin{center}
-\begin{tabular}{lrrrrrl}
+\fitwidth{\begin{tabular}{lrrrrrl}
 \toprule
 run & ranks$\times$thr & $\alpha$ & wall [s] & peak PSS [GB] & max imbalance & result\\
 \midrule
@@ -504,7 +506,7 @@ lean, 80 steps, $B=2$ & 16$\times$3 & 1.6 & 471 & 14.93 & 1.44 & out of slots at
 lean, 40 steps, $B=2$ & 4$\times$12 & 1.2 & 1137 & 13.11 & 1.11 & finished\\
 default, 40 steps, $B=2$ & 16$\times$3 & 2.0 & 799 & 24.80 & 1.97 & finished\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 (A 32$\times$1 run did not start: the PBS request gave 16 MPI slots.)
 \begin{itemize}
@@ -543,7 +545,7 @@ production pkdgrav3 L200N2048 r3 snapshots (1\% subsample, 86 million particles;
 0.003), ghosts = cells $[{\rm start}-2,{\rm end}+3)$ of the single-field force at $B=1.5$. Columns: max of
 own particles over the mean, its standard deviation, and max of own + ghost particles (what $\alpha$ must cover).
 \begin{center}
-\begin{tabular}{rrr rrr rrr rr}
+\fitwidth{\begin{tabular}{rrr rrr rrr rr}
 \toprule
 & & & \multicolumn{3}{c}{$z=0$} & \multicolumn{3}{c}{$z=0.5$} & \multicolumn{2}{c}{$z=1$}\\
 grid & ranks & pencil [$\Mpch$] & max & std & +ghost & max & std & +ghost & max & +ghost\\
@@ -555,7 +557,7 @@ grid & ranks & pencil [$\Mpch$] & max & std & +ghost & max & std & +ghost & max 
 4$\times$4 & 16 & $50\times50$ & 1.26 & 0.13 & 1.28 & 1.18 & 0.10 & 1.20 & 1.13 & 1.15\\
 4$\times$2 & 8 & $50\times100$ & 1.21 & 0.09 & 1.22 & 1.15 & 0.07 & 1.16 & 1.12 & 1.13\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 The prediction ($\sigma=0.29$) matches the measured 0.27. The $\alpha\approx1.1$ assumed in
 Section~\ref{sec:mem} is therefore wrong for any layout. Pure MPI on 192 cores needs $\alpha=2.1$, or
@@ -580,14 +582,14 @@ second $512^3$ round (job \code{fpm512b}, 32$\times$1, $\alpha=3$) measures the 
 
 Revised $2048^3$ budget with trimming (lean, 44\,B per particle; mesh one field; overhead 12\% as measured):
 \begin{center}
-\begin{tabular}{lrrrr}
+\fitwidth{\begin{tabular}{lrrrr}
 \toprule
 & particles + 5\% ghosts & mesh & +12\% & total\\
 \midrule
 $B=1.5$ & 397\,GB & 116\,GB & 62\,GB & $\approx575$\,GB\\
 $B=2$ & 397\,GB & 275\,GB & 81\,GB & $\approx753$\,GB\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 $B=1.5$ fits on one node with room to spare at any rank count. $B=2$ fits only if the overhead is smaller at
 scale (FFT buffers do not grow with $N$ per rank as fast); the $512^3$ round gives the overhead with
@@ -598,7 +600,7 @@ trimming.
 32 MPI ranks $\times$ 1 thread, lean build, $\alpha=3$ (address space only), \code{store_trim_slack = 0}
 unless noted; node4 shared. The largest rank held 2.93 times the mean at $z=0$ in every run.
 \begin{center}
-\begin{tabular}{lrrrl}
+\fitwidth{\begin{tabular}{lrrrl}
 \toprule
 run & wall [s] & peak PSS [GB] & core-h & outputs\\
 \midrule
@@ -608,7 +610,7 @@ run & wall [s] & peak PSS [GB] & core-h & outputs\\
 80 steps, $B=2$ & 1011 & 12.70 & 9.0 & 6 bigfile\\
 40 steps, $B=2$, no trimming & 543 & 13.57 & 4.8 & none\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 \begin{itemize}
   \item With trimming the memory follows the total particle number. For $\alpha=1$ the model gives 10.2\,GB
@@ -649,7 +651,7 @@ The Sahyadri production halo chain is Rockstar (phase-space FOF, run on the \cod
 $\to$ consistent-trees $\to$ value-added catalogues (\code{vahc_fast.py}: \code{.vahc}, \code{.tens},
 \code{.vpot}) $\to$ FITS. For \code{L200N2048/r8} (run-manager logs):
 \begin{center}
-\begin{tabular}{lrrrr}
+\fitwidth{\begin{tabular}{lrrrr}
 \toprule
 Stage & wall [h] & cores & core-h & memory\\
 \midrule
@@ -660,7 +662,7 @@ FITS & 10.9 & 16 & $\approx170$ & \\
 \midrule
 total & & & $\approx5500$ & \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 That is $\approx18\times$ the predicted FastPM run at $2048^3$ ($\approx300$ core-h, Section~\ref{sec:f512b}):
 with the production chain the halo catalogues, not the simulation, set the cost.
@@ -779,7 +781,7 @@ masses; job \code{otfdiag}, which adds per-column percentiles of $|\Delta|/\math
         Gaussian $\phi$ at $2R_{200b}$/$4R_{200b}$: median $10^{-5}$, but a few small halos off by factors of
         2--10 (to be checked: interpolation over \code{RGtab} below the smallest tabulated scale).
   \item The max-over-halos metric used so far ($|\Delta|$ / max of the column) is dominated by these few halos;
-        in \code{otf512b} it gave 0.2 for \code{lam3\_R6R200b}, in \code{otfdiag} $<5\times10^{-3}$ (the
+        in \code{otf512b} it gave 0.2 for \code{lam3_R6R200b}, in \code{otfdiag} $<5\times10^{-3}$ (the
         \code{otf512b} \code{.pkc} were not kept, so its outliers cannot be traced; the runs differ only in the
         number of outputs).
   \item SO masses: median halo equals the exact count; $\ge20$ particles: median $1.5\times10^{-3}$,
@@ -800,7 +802,7 @@ FastPM \code{.pkc} (\code{fpm512}: Rockstar 5984\,s, consistent-trees 2111\,s, v
 (\code{pid}$=-1$; nearest centre within $0.5R_{200b}$, mass ratio within 2), at outputs 100, 85, 70, 52;
 main branches from $z=0$. Numbers at $z=0$ (Rockstar/OTF, median $\pm$ scatter):
 \begin{center}
-\begin{tabular}{lcccc}
+\fitwidth{\begin{tabular}{lcccc}
 \toprule
 $M_{200b}$ [$h^{-1}M_\odot$] & $10^{10}$--$10^{11}$ & $10^{11}$--$10^{12}$ & $10^{12}$--$10^{13}$ & $>10^{13}$\\
 \midrule
@@ -816,7 +818,7 @@ $M_\mathrm{vir}$ & $1.398\pm0.247$ & $1.111\pm0.071$ & $1.067\pm0.041$ & $1.078\
 $V_\mathrm{max}$ & $1.538\pm0.158$ & $1.285\pm0.093$ & $1.166\pm0.063$ & $1.125\pm0.054$\\
 $n$(hosts)/$n$(FOF), $M_{200b}$ & 1.52--1.71 & 1.15--1.29 & 1.09--1.20 & $\approx1.0$--1.1\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 \begin{itemize}
   \item On the same particles, OTF and the production chain agree: $M_\mathrm{vir}$ and $V_\mathrm{max}$ to
@@ -869,7 +871,7 @@ off; wall 2714\,s on 32 ranks). The fragment step finds about 1000 progenitors p
 Main branches of the 16\,891 matched $z=0$ hosts ($M_\mathrm{vir}>10^{10}$), against consistent-trees on the
 same particles (\code{diag_branches_nfw.py}):
 \begin{center}
-{\small\setlength{\tabcolsep}{4pt}\begin{tabular}{lcccccc}
+{\small\setlength{\tabcolsep}{4pt}\fitwidth{\begin{tabular}{lcccccc}
 \toprule
 output (a) & 90 (0.91) & 70 (0.72) & 40 (0.45) & 20 (0.26) & 10 (0.17) & 5 (0.12)\\
 \midrule
@@ -878,7 +880,7 @@ OTF branch ended, ctrees alive: before & 0.038 & -- & 0.096 & -- & 0.20 & --\\
 progenitor $>0.5R_\mathrm{vir}$ from ctrees' & 0.043 & 0.069 & 0.126 & 0.238 & 0.312 & 0.343\\
 median $M_\mathrm{OTF}/M_\mathrm{ctrees}$ & 1.001 & 1.001 & 1.000 & 0.982 & 0.971 & 1.000\\
 \bottomrule
-\end{tabular}}
+\end{tabular}}}
 \end{center}
 The half-mass scales do not change (0.422, 0.459, 0.520, 0.568 per mass bin; they are set by the large
 progenitors). The remaining differences come from FOF joining what Rockstar separates in 6D (the
@@ -888,7 +890,7 @@ progenitors). The remaining differences come from FOF joining what Rockstar sepa
 Matched hosts at $z=0$, Rockstar on FastPM (\code{fpm512}) against Rockstar on pkdgrav3, medians
 (\code{diag_branches_nfw.py}):
 \begin{center}
-\begin{tabular}{lcccc}
+\fitwidth{\begin{tabular}{lcccc}
 \toprule
 $M_\mathrm{vir}$ [$h^{-1}M_\odot$] & $10^{10}$--$10^{11}$ & $10^{11}$--$10^{12}$ & $10^{12}$--$10^{13}$ & $>10^{13}$\\
 \midrule
@@ -897,14 +899,14 @@ $c_\mathrm{K}=R_\mathrm{vir}/r_{s,\mathrm{Klypin}}$ ratio & 0.18 & 0.31 & 0.47 &
 $V_\mathrm{max}$ ratio & 0.67 & 0.78 & 0.86 & 0.90\\
 OTF $c_\mathrm{K}$ / Rockstar $c_\mathrm{K}$, same particles & 0.88 & 0.98 & 0.99 & 0.99\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 The halo finder is not the cause: on the same particles OTF and Rockstar agree. FastPM halos have scale radii
 at or below the force resolution: the PM cell is $0.049\Mpch$ at $B=2$, and $r_s$ of a $10^{11}$ halo in
 pkdgrav3 is $\approx0.01\Mpch$. Two runs at $z=0$ (job \code{links512}, \code{conc_otf.py}; OTF $c_\mathrm{K}$
 over pkdgrav3 $c_\mathrm{K}$):
 \begin{center}
-\begin{tabular}{lcccc}
+\fitwidth{\begin{tabular}{lcccc}
 \toprule
 run & $10^{10}$--$10^{11}$ & $10^{11}$--$10^{12}$ & $10^{12}$--$10^{13}$ & $>10^{13}$\\
 \midrule
@@ -912,7 +914,7 @@ run & $10^{10}$--$10^{11}$ & $10^{11}$--$10^{12}$ & $10^{12}$--$10^{13}$ & $>10^
 80 steps, $B=2$ & 0.153 & 0.300 & 0.562 & 0.716\\
 40 steps, $B=3$ & 0.198 & 0.363 & 0.478 & 0.534\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 More steps help only massive halos and a finer mesh only small ones. Both stay a factor of 2--6 low, and
 $B=3$ does not fit one node at $2048^3$. A PM code will not reach pkdgrav3's inner profiles at this mass
@@ -928,7 +930,7 @@ and $\log(M_\mathrm{peak}/M)$. The fit is linear least squares with two-fold cro
 over outputs 100, 70, 52, 40 adds $\log a$ and its products with every predictor. Cross-validated rms in dex
 (pooled; all, then $10^{10}$--$10^{11}$, $10^{11}$--$10^{12}$, $>10^{12}$):
 \begin{center}
-\begin{tabular}{lcccc}
+\fitwidth{\begin{tabular}{lcccc}
 \toprule
 target & scatter of target & mass only & + profile & + profile + history\\
 \midrule
@@ -937,7 +939,7 @@ $\log c_\mathrm{K}$ & 0.203 & 0.154 & 0.141 & 0.130 (0.133, 0.116, 0.117)\\
 $\log V_\mathrm{max}$ & 0.152 (raw OTF off by 0.111) & 0.033 & 0.031 & 0.026\\
 $\log M_\mathrm{vir}$ & 0.492 (raw OTF off by 0.091) & 0.051 & 0.050 & 0.046\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 For comparison, Rockstar + consistent-trees predictors on the FastPM particles (\code{c_correction.py})
 reach 0.159 for $c_\mathrm{NFW}$ at $z=0$. Even pkdgrav3's own half-mass scale only reaches 0.150. The
@@ -948,7 +950,7 @@ The corrected catalogue is prediction plus a Gaussian residual with the rms of i
 the pkdgrav3 distribution (median / standard deviation of $\log_{10}c_\mathrm{NFW}$; pkdgrav3 | raw OTF |
 corrected):
 \begin{center}
-{\footnotesize\setlength{\tabcolsep}{3pt}\begin{tabular}{lccc}
+{\footnotesize\setlength{\tabcolsep}{3pt}\fitwidth{\begin{tabular}{lccc}
 \toprule
 output & $10^{10}$--$10^{11}$ & $10^{11}$--$10^{12}$ & $>10^{12}$\\
 \midrule
@@ -957,7 +959,7 @@ output & $10^{10}$--$10^{11}$ & $10^{11}$--$10^{12}$ & $>10^{12}$\\
 52 ($z=0.79$) & 1.00/0.22 $|$ 0.38/0.09 $|$ 0.98/0.22 & 0.87/0.18 $|$ 0.46/0.11 $|$ 0.85/0.18 & 0.73/0.18 $|$ 0.40/0.10 $|$ 0.70/0.17\\
 40 ($z=1.24$) & 0.89/0.22 $|$ 0.36/0.09 $|$ 0.87/0.22 & 0.77/0.18 $|$ 0.42/0.12 $|$ 0.75/0.17 & 0.65/0.17 $|$ 0.37/0.10 $|$ 0.61/0.15\\
 \bottomrule
-\end{tabular}}
+\end{tabular}}}
 \end{center}
 Medians agree to 0.00--0.04\,dex. The largest offset (3--9\% low) is in the $>10^{12}$ bin, which has few
 halos and is fitted together with the small ones. The coefficients are in
@@ -997,7 +999,7 @@ quartile of $c$ in each mass bin.
         $z=0$, mass bins $[10.5,11)$, $[11,11.5)$, $[11.5,12)$, $[12,13)$:
 \end{itemize}
 \begin{center}{\small
-\begin{tabular}{lcccc}
+\fitwidth{\begin{tabular}{lcccc}
 \toprule
 catalogue & $10^{10.5}$--$10^{11}$ & $10^{11}$--$10^{11.5}$ & $10^{11.5}$--$10^{12}$ & $10^{12}$--$10^{13}$\\
 \midrule
@@ -1012,7 +1014,7 @@ matched pairs only (pkdgrav3 $M$ and $b_1$): true $c$ & $+0.34\pm0.05$ & $+0.41\
 \quad raw OTF $c_\mathrm{K}$ & $+0.03\pm0.05$ & $+0.03\pm0.09$ & $-0.03\pm0.14$ & $+0.07\pm0.19$\\
 pkdgrav3 hosts without an OTF counterpart & $+0.99\pm0.09$ & $+1.05\pm0.19$ & $+1.58\pm0.33$ & --\\
 \bottomrule
-\end{tabular}}\end{center}
+\end{tabular}}}\end{center}
 At $z=0.79$ (output 52) the pattern is the same, with smaller signals. For pkdgrav3 hosts in the two lowest
 bins it is $+0.43$ and $+0.46$; for matched pairs, $+0.30$ and $+0.39$ with true $c$ against $+0.36$ and
 $+0.17$ from the kNN correction.
@@ -1034,7 +1036,7 @@ Same setting for a second matched pair: pkdgrav3 with the full production chain,
 seed 63048 and applied unchanged to seed 114160. Rms of $\log c_\mathrm{NFW}$ (dex; all,
 $10^{10}$--$10^{11}$, $10^{11}$--$10^{12}$, $>10^{12}$):
 \begin{center}\small
-\begin{tabular}{lcc}
+\fitwidth{\begin{tabular}{lcc}
 \hline
 predictors & seed 63048 (cross-validated) & seed 114160 (out of sample)\\
 \hline
@@ -1042,12 +1044,12 @@ $M$ only & 0.206 0.213 0.177 0.178 & 0.205 0.211 0.176 0.161\\
 base (M, profile, history) & 0.176 0.185 0.136 0.130 & 0.174 0.182 0.136 0.123\\
 + environment ($\alpha,\delta$ at 2, 4, 8 $R_{200b}$, $b_1$) & 0.174 0.182 0.134 0.130 & 0.171 0.179 0.134 0.124\\
 \hline
-\end{tabular}\end{center}
+\end{tabular}}\end{center}
 The median offset is $+0.012$\,dex; for $V_\mathrm{max}$ and $M_\mathrm{vir}$ it is $\le0.001$\,dex with rms
 0.026 and 0.044\,dex. The tidal anisotropy of FastPM and pkdgrav3 agrees (correlation of $\log\alpha$
 0.983--0.992). Concentration split of $b_1$ at $10^{10.5}$--$10^{11}$ / $10^{11}$--$10^{11.5}$, $z=0$:
 \begin{center}\small
-\begin{tabular}{lcc}
+\fitwidth{\begin{tabular}{lcc}
 \hline
  & seed 63048 & seed 114160\\
 \hline
@@ -1059,7 +1061,7 @@ matched pairs, true $c$ & $+0.34$ / $+0.41$ & $+0.21$ / $+0.30$\\
 matched pairs, + env, kNN residual & $+0.23$ / $+0.42$ & $+0.21$ / $+0.27$\\
 pkdgrav3 hosts without OTF match & $+0.99$ / $+1.05$ & $+1.19$ / $+1.46$\\
 \hline
-\end{tabular}\end{center}
+\end{tabular}}\end{center}
 (Errors $\pm0.04$--0.09.) All three conclusions hold on the new seed: the correction does not overfit, and on
 matched halos it recovers the assembly bias. The gap to the full pkdgrav3 catalogue is in the hosts that FOF
 merges, which the split of Section~\ref{sec:split} addresses.
@@ -1109,18 +1111,18 @@ Checks at $64^3$ (20 outputs, \code{OMP_NUM_THREADS=1}):
 
 \emph{Host mass function}, $n_\mathrm{pkdgrav3}/n_\mathrm{OTF}$ in $M_{200b}$ (\code{compare_otf.py}):
 \begin{center}{\small\setlength{\tabcolsep}{4pt}
-\begin{tabular}{lcccccc}
+\fitwidth{\begin{tabular}{lcccccc}
 \toprule
 $\log M_{200b}$ & 10.12 & 10.38 & 10.62 & 10.88 & 11.38 & 12.12\\
 \midrule
 no split (\code{lk_s40_B2}) & 1.71 & 1.52 & 1.40 & 1.32 & 1.22 & 1.16\\
 split, $b=0.1$ & 1.33 & 1.00 & 0.88 & 0.96 & 0.95 & 0.90\\
 \bottomrule
-\end{tabular}}\end{center}
+\end{tabular}}}\end{center}
 
 \emph{Missing-host classes} (pkdgrav3 hosts, \code{miss_class.py}; fraction \emph{near} / matched):
 \begin{center}{\small\setlength{\tabcolsep}{4pt}
-\begin{tabular}{lcccc}
+\fitwidth{\begin{tabular}{lcccc}
 \toprule
  & $10^{10.5}$--$10^{11}$ & $10^{11}$--$10^{11.5}$ & $10^{11.5}$--$10^{12}$ & $10^{12}$--$10^{13}$\\
 \midrule
@@ -1131,7 +1133,7 @@ $z=0$, split $b=0.1$, \code{rfac} 0.7 & 0.146 / 0.726 & 0.089 / 0.858 & 0.037 / 
 $z=0.79$, no split & 0.130 / 0.778 & 0.096 / 0.851 & 0.087 / 0.866 & 0.051 / 0.896\\
 $z=0.79$, split $b=0.1$ & 0.075 / 0.848 & 0.034 / 0.938 & 0.012 / 0.964 & 0.000 / 0.982\\
 \bottomrule
-\end{tabular}}\end{center}
+\end{tabular}}}\end{center}
 $b=0.1$ is better than 0.15, and \code{rfac} 0.7 gains nothing over 1. Above $10^{11}$ most near hosts are
 recovered. At $10^{10.5}$--$10^{11}$, $z=0$, 15\% remain: their cores are below 20 particles at $b=0.1$, or
 merged with the main core.
@@ -1163,7 +1165,7 @@ core is nearer. The split host then holds its bound outskirts. At $64^3$, $\sum 
 At $512^3$ (job \code{split512o}, outskirts with hysteresis 0.5, results in \code{results/split512o}) the gain
 is small and the mass function is worse. Job \code{split512x} repeats it without hysteresis:
 \begin{center}\footnotesize\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lcccc}
+\fitwidth{\begin{tabular}{lcccc}
 \hline
  & \code{sp10} & \code{sp10h} (hyst.) & \code{sp10o} (hyst.+outsk.) & \code{sp10x} (outsk.)\\
 \hline
@@ -1174,7 +1176,7 @@ $n_\mathrm{pkd}/n_\mathrm{OTF}$ at $\log M_{200b}=10.4/10.6/11.1$ & 1.00 / 0.88 
 near, $10^{10.5}$--$10^{11}$, $z=0$ & 0.149 & -- & 0.147 & 0.149\\
 split step, 101 outputs & -- & -- & 3467\,s & 1319\,s\\
 \hline
-\end{tabular}\end{center}
+\end{tabular}}\end{center}
 Without the split, 3.1\% / 10.8\% of branches end early. The progenitor fraction rises only at $z=0.8$. The missing-host
 classes do not change. Each step adds split hosts that pkdgrav3 does not have: at $10^{10.6}$ OTF now has 55\% more halos
 than Rockstar. Hysteresis lets a core within half the radius of a kept core survive if it was a split host before,
@@ -1201,7 +1203,7 @@ flags bit 10 and \code{is_main_desc} = 3. At $64^3$, 1 and 4 ranks give the same
 shared by two halos. At $512^3$ (same run as \code{sp10x} otherwise; halo catalogue, mass function and
 missing-host classes identical):
 \begin{center}\small
-\begin{tabular}{lccc}
+\fitwidth{\begin{tabular}{lccc}
 \hline
  & no split & \code{sp10x} & \code{sp10l} (rescue)\\
 \hline
@@ -1210,7 +1212,7 @@ branch ended, output 90 / 40 / 10 & 3.1\% / 10.8\% / -- & 9.1\% / 17.9\% / -- & 
 corr($a_{1/2}$ OTF last, Rockstar), $10^{10}$--$10^{11}$ & -- & -- & 0.466\\
 split step, 101 outputs & -- & 1319\,s & 1276\,s\\
 \hline
-\end{tabular}\end{center}
+\end{tabular}}\end{center}
 About 600 halos per low-$z$ output take their merged largest donor. Of the 2325 split hosts still without a
 progenitor at $z=0$, 73\% have the parent group as largest donor (median $N_\mathrm{fof}$ 2364): their core was
 inside the parent's radius at the previous outputs, so it never was a halo to link to. Closing that gap needs the
@@ -1235,7 +1237,7 @@ mass in this box, and environment-dependent: the raw $c$ split of $b_1$ has the 
 ($-0.14$, $-0.41$, $-0.38$ against $+0.66$, $+0.42$, $+0.35$). A finer mesh cannot be bought at $2048^3$
 ($B=3$ is a $6144^3$ mesh, 0.9\,TB for one field). This is a limit of the method.
 
-\emph{Ceiling, on pkdgrav3 alone} (\code{tools/ab\_ceiling.py}, \code{results/ceiling}): $\log c_\mathrm{NFW}$ of the
+\emph{Ceiling, on pkdgrav3 alone} (\code{tools/ab_ceiling.py}, \code{results/ceiling}): $\log c_\mathrm{NFW}$ of the
 Rockstar hosts fitted on $\log M$ and $\alpha,\delta$ at $2,4,8\,R_{200b}$ (all resolved by FastPM), 2-fold
 cross-validated, painted as prediction plus Gaussian residual. $b_1$ split, $z=0$, $10^{10.5}$--$10^{11}$: true
 $+0.71$ / $+0.74$ (seeds 1 / 2), painted from $M$ alone $+0.06$ / $-0.02$, from $M$ + environment $+0.66$ / $+0.68$;
@@ -1248,7 +1250,7 @@ The prediction without scatter gives $+1.8$: the painted split depends on calibr
 \ref{sec:alpha}, \ref{sec:split}) leans on the unresolved profile measures and on a training set without the
 neighbour hosts that carry the signal (pkd hosts with an OTF match $+0.37$, without $+1.00$). Instead, paint $c$ from
 $P(c\mid M,\alpha,\delta)$ fitted on all pkdgrav3 hosts and applied with FastPM's own $M$ and environment
-(\code{ab\_tidal.py}, rows \code{paint}). Out of sample (fit on seed 63048 pkdgrav3, applied to seed-114160 FastPM
+(\code{ab_tidal.py}, rows \code{paint}). Out of sample (fit on seed 63048 pkdgrav3, applied to seed-114160 FastPM
 without split), $z=0$, four bins from $10^{10.5}$: painted $+0.45$, $+0.58$, $+0.72$, $+0.46$ against pkdgrav3
 $+0.74$, $+0.82$, $+0.69$, $+0.35$ (old split-x correction $+0.09$, $+0.03$, $+0.10$, $-0.08$); $z=0.8$: $+0.31$,
 $+0.30$, $+0.33$, $+0.22$ against $+0.49$, $+0.46$, $+0.62$, $-0.23$. The seed-1 fit painted on seed-2 pkdgrav3 gives
@@ -1271,7 +1273,7 @@ $z=0.8$: $+0.41$, $+0.19$, $-0.21$, $+0.50$ against $+0.43$, $+0.46$, $+0.19$, $
 cores (\code{split512t}): split-host progenitor fraction 0.809 $\to$ 0.816 at $z=0$, 0.644 $\to$ 0.657 at $z=0.8$,
 about 175 rescues per output, mass function unchanged; kept on (about 1\,s per output).
 
-\emph{Out of sample: seed 114160 with split} (\code{seed2s}, job \code{job\_seed2s.pbs}; current defaults, painting
+\emph{Out of sample: seed 114160 with split} (\code{seed2s}, job \code{job_seed2s.pbs}; current defaults, painting
 fitted on seed-63048 pkdgrav3). Run: 16\,685\,s wall on 32 cores (node shared), peak 16.9\,GB, split step 3224\,s
 in all; split-host progenitor fraction 0.811 ($z=0$), 0.657 ($z=0.8$). Mass function $M_\mathrm{vir}$, Rockstar/OTF
 from $10^{10.6}$: 1.07, 0.99, 0.99, 1.09, 1.03, 1.05. Full chain (split, Rockstar host rule, paint $M\times$env),
@@ -1281,7 +1283,7 @@ $\alpha$ split $+1.82$, $+1.92$, $+2.26$, $+2.67$ against $+1.85$, $+1.90$, $+2.
 low in pkdgrav3 self-paint, $+0.29$: a model limit). Without the host rule: $+1.59$ at $10^{10.5}$ (split hosts inside
 a bigger $R_\mathrm{vir}$). The chain holds out of sample.
 
-\emph{Host rule in \code{halo\_otf}.} After the SO step every halo whose centre lies inside $R_\mathrm{vir}$ of a more
+\emph{Host rule in \code{halo_otf}.} After the SO step every halo whose centre lies inside $R_\mathrm{vir}$ of a more
 massive one ($M_\mathrm{vir}$; equal mass: lower index) gets \code{pid} (least massive such halo) and \code{upid}
 (most massive), Rockstar's convention, and flags bit 12; hosts have \code{pid} $=-1$. Nothing is removed. Parallel
 over $x$ slabs: a halo goes to its own slab as a child and, as a parent candidate, to every slab within its
@@ -1293,7 +1295,7 @@ $z=0$: $+0.64$, $+0.66$, $+0.49$, $+0.50$ against pkdgrav3 $+0.71$, $+0.66$, $+0
 $1.2\sigma$); $z=0.8$: $+0.43$, $+0.17$, $+0.34$, $-0.16$ against $+0.43$, $+0.46$, $+0.19$, $-0.26$. Seed-2 split run (\code{seed2s})
 gives the out-of-sample test of this chain.
 
-\emph{Where the remaining offset comes from} (\code{tools/env\_bias.py}, results \code{results/envbias}). Matched
+\emph{Where the remaining offset comes from} (\code{tools/env_bias.py}, results \code{results/envbias}). Matched
 hosts (pkdgrav3 host to nearest FastPM host within $0.5R_\mathrm{vir}$, mass ratio 0.5--2; about 18\,000 at $z=0$,
 26\,000 at $z=0.8$, both seeds). At fixed smoothing scales (2, 3, 5$\Mpch$) $\log\alpha$, $\log q$, $\log(1+\delta)$
 and $b_1$ agree to $<0.002$\,dex with correlation 1.000: FastPM's tidal field is unbiased. FastPM $M_\mathrm{vir}$ is
@@ -1303,7 +1305,7 @@ low by 0.04, 0.02, 0.007, 0 and $\log(1+\delta)$ high by 0.05, 0.02, 0, 0 at $z=
 $2R_{200b}$ the correlation drops to 0.83 ($\delta$), 0.93 ($\alpha$). The calibration (\code{tools/cpaint*.py})
 with a per-mass-bin shift of the mean leaves the median $\log c$ about 0.03\,dex low ($\chi^2=60.5/43$ out of sample).
 
-\emph{Traceless determinant $U$} (\code{tools/u\_env.py}, results \code{results/uenv}). Nikakhtar et al.\
+\emph{Traceless determinant $U$} (\code{tools/u_env.py}, results \code{results/uenv}). Nikakhtar et al.\
 (arXiv:2509.07153, eq.~8): with $x_i=\lambda_i-\epsilon/3$, $q^2=\frac32\sum x_i^2$ (our $q$), $U^3=\sum
 x_i^3=3x_1x_2x_3$, and $\mu_3=\frac92(U/q)^3\in[-1,1]$. In a Gaussian field $\mu_3$ is uniform and independent of
 $\delta$ and $q$ (checked on $2\times10^5$ random tensors: $\rho<0.004$), while $|U|$ follows $q$ ($\rho=0.75$).
@@ -1324,7 +1326,7 @@ $\mathrm{pred}_\mathrm{FastPM}-\mathrm{pred}_\mathrm{pkd}$ 0.007--0.009 against 
 predictors (cv rms 0.2527, $r=0.41$ against 0.2470, 0.45); the mean transfer offset, $+0.02$\,dex at $10^{10.5}$, is
 the same for all sets: it is the mass bias. Next: map FastPM mass to pkdgrav3 mass before painting.
 
-\emph{Mass map} (\code{cpaint.py}, \code{cpaint\_fit.py --map}, job \code{job\_cpmap.pbs}, results
+\emph{Mass map} (\code{cpaint.py}, \code{cpaint_fit.py --map}, job \code{job_cpmap.pbs}, results
 \code{results/cpmap}). First the question whether the low FastPM mass is real or a binning effect (two noisy masses
 binned by one of them make the other look low): over matched pairs (FastPM host to nearest pkdgrav3 host within
 $0.5R_\mathrm{vir}$, mass ratio 1/4--4; 31\,735 pairs at $z=0$, seed 63048), $\langle\log M_\mathrm{pkd}/M_\mathrm{FastPM}\rangle$
@@ -1342,7 +1344,7 @@ probabilities, per range $<10^{11}$, $10^{11}$--$10^{12}$, $>10^{12}$) instead o
 Out of sample (calibration, map and shift from seed 63048; applied to seed 114160; 11 outputs $z=0$--2.8; $\chi^2$ of
 the $b_1$ split; median offset of $\log c$ painted $-$ pkdgrav3, mean and rms over output and mass bins; one draw):
 \begin{center}\small
-\begin{tabular}{lccc}
+\fitwidth{\begin{tabular}{lccc}
 variant & FastPM binned by & $\chi^2$ & median offset \\\hline
 v0 Gaussian, no map (before) & own $M$ & 45.1/43 & $-0.041$ / 0.051 \\
 v1 empirical residuals & own $M$ & 71.5/43 & $-0.015$ / 0.028 \\
@@ -1350,10 +1352,10 @@ v2 v1 + map (\code{am}) & mapped $M$ & 65.8/44 & $-0.015$ / 0.026 \\
 v3 v2 + environment at mapped radius & mapped $M$ & 72.9/44 & $-0.015$ / 0.026 \\
 v4 v1 + map (\code{pairs}) + env.\ radius & mapped $M$ & 73.6/44 & $-0.015$ / 0.026 \\
 v3 without the mean shift & own $M$ & 83.4/43 & $-0.057$ / 0.078 \\
-\end{tabular}
+\end{tabular}}
 \end{center}
 With the map the FastPM host counts per bin match pkdgrav3 out of sample (z=0: 7665/7500, 2883/2808, 994/992, 468/465,
-65/63 in $[10.5,11)$ \dots\ $[13,15)$), so \code{Mvir\_map} is itself a useful corrected mass. The empirical residual
+65/63 in $[10.5,11)$ \dots\ $[13,15)$), so \code{Mvir_map} is itself a useful corrected mass. The empirical residual
 removes most of the median offset (the true $\log c$ distribution has a low tail). The environment at the mapped
 radius does not help, and the mean shift is still needed after the map ($+0.02$ at $10^{10.6}$, $+0.1$ at $10^{13}$,
 $z=0$): the remaining offset is not the mass.
@@ -1364,27 +1366,141 @@ effect. The Gaussian draw hid it (its sign came from a better-mixed second numbe
 uses only the first, did not. Now splitmix64 of (ID XOR splitmix64(seed, output)): lag-1 and seed-to-seed
 correlations $<0.002$. All numbers above are with the fixed draw.
 
-\emph{Averaged over 20 draws} (\code{cpaint\_test.py --cal --draws 20}, job \code{job\_cpdraws.pbs}, results
+\emph{Averaged over 20 draws} (\code{cpaint_test.py --cal --draws 20}, job \code{job_cpdraws.pbs}, results
 \code{results/cpdraws}). The draw-to-draw rms of the painted split is 0.04--0.17, as large as the bootstrap error, so
 one draw is a noisy test. Mean over the 44 split values of (painted $-$ pkdgrav3), $\chi^2$, and median $\log c$
-offset (mean/rms), final pooled calibration (\code{calib/cpaint\_L50N512.json}, \code{am} map):
+offset (mean/rms), final pooled calibration (\code{calib/cpaint_L50N512.json}, \code{am} map):
 \begin{center}\small
-\begin{tabular}{lcccc}
+\fitwidth{\begin{tabular}{lcccc}
 painted set & residual & split offset & $\chi^2$/44 & median offset \\\hline
 pkdgrav3 hosts, own model (ceiling), seed 1 & Gauss / emp & $+0.14$ / $+0.17$ & 34.8 / 53.5 & $-0.037$ / $-0.013$ \\
 pkdgrav3 hosts, own model, seed 2 & Gauss / emp & $+0.06$ / $+0.08$ & 29.8 / 24.2 & $-0.043$ / $-0.019$ \\
 FastPM seed 1 & Gauss / emp & $+0.14$ / $+0.18$ & 39.7 / 65.1 & $-0.023$ / $+0.001$ \\
 FastPM seed 2 & Gauss / emp & $+0.08$ / $+0.09$ & 33.9 / 55.1 & $-0.031$ / $-0.006$ \\
 FastPM seed 2, out of sample (v2) & Gauss / emp & $+0.05$ / $+0.06$ & 36.7 / 44.8 & $-0.037$ / $-0.014$ \\
-\end{tabular}
+\end{tabular}}
 \end{center}
 FastPM painted with the calibration reproduces pkdgrav3 painted with its own model: the transfer from pkdgrav3 to
 FastPM is no longer the limit. What remains is the model itself: painting pkdgrav3 hosts from their own $P(c\mid
 M,\mathrm{env})$ overshoots the true split by 0.06--0.14 (more where the split is small, above $10^{11.5}$), so the
 linear model with a residual independent of environment ties $c$ to $b_1$ more tightly than nature. Empirical
 residuals fix the median of $\log c$ (offset $-0.03\to0$) and add 0.02--0.03 to the split overshoot. The packaged
-calibration uses empirical residuals; \code{cpaint\_apply.py --resid gauss} gives the Gaussian draw. Next, if the split
+calibration uses empirical residuals; \code{cpaint_apply.py --resid gauss} gives the Gaussian draw. Next, if the split
 must be exact: a residual scatter that depends on environment, fitted so the self-paint split matches.
+
+\emph{Normal-score model} (\code{cpaint.fit_ns}, now the default of \code{cpaint_fit.py}; brief of the problem in
+\code{notes/cpaint_problem.md}). The split is a statistic of the ranks of $c$ at fixed mass: it depends on how $c$
+depends on $b_1$ and the environment at fixed mass (the copula), not on the one-point distribution of $\log c$. The
+OLS model ties the two together, because the slopes that fit the mean of $\log c$ also set the dependence. So model
+the ranks and take the one-point distribution from pkdgrav3. Each of the seven environment variables $E_j$ of the OLS
+model, and $\log c$, becomes a conditional normal score $z=\Phi^{-1}(u)$, with $u$ the mid-rank among the hosts within
+$\pm0.1$\,dex of the mass (at least 50 hosts). Then
+\[
+z_c=\beta_0(M)+\sum_j\beta_j(M)\,z_{E_j}+s(M)\,\mathcal N(0,1),\qquad \log c=Q_M\big(\Phi(z_c)\big),
+\]
+with $Q_M$ the quantile function of $\log c$ of the pkdgrav3 hosts at mass $M$. $Q_M$ is tabulated at 35 levels from
+0.0005 to 0.9995, in windows of at least 300 hosts with a linear trend in mass removed. $\beta$ and $s^2$ are
+tabulated on the 22 centres of the 0.25-dex mass bins and are piecewise linear in $\log M$ between them. They are fitted
+jointly over all hosts, with a penalty $\lambda=300$ on their second differences across centres. Where a centre has a
+hat weight below 50 hosts, the values of the last well-populated centre are kept, and $s^2$ is clipped to $[0.05,1]$.
+
+FastPM hosts are ranked among FastPM hosts at the mapped mass. A monotone bias of an environment variable between the
+codes therefore cancels (for example $\log(1+\delta)$ at $4R_{200b}$, which is $+0.3\sigma$ at low mass). The
+one-point distribution of $\log c$ is pkdgrav3's by construction, so there is no mean shift. The draw is as before:
+one Gaussian deviate per halo, from its ID.
+
+\emph{The coefficients must be smooth in mass.} A first version fitted the regression separately in mass windows of
+at least 1500 hosts. At the top of the mass range the window is one-sided and borrows the steeper slopes of lower
+masses. In a synthetic test whose true slope falls with mass, it gave $+0.25$ in the top bin against a true $+0.01$;
+the smooth fit gave $+0.04$. On pkdgrav3 hosts at $z=0$ in $[10^{12},10^{13})$, the residual of the windowed model
+falls from $+0.18$ to $-0.17$ across the $b_1$ quintiles, so its $b_1$ slope is too steep.
+
+\emph{Painters compared on pkdgrav3 hosts} (\code{cpaint_diag.py}, job \code{job_cpdiag2.pbs}, results
+\code{results/cpdiag2}). Setup: 11 outputs ($z=0$--2.8) $\times$ 4 mass bins, 40 draws. Each painter is fitted on
+seed $i$ and paints the pkdgrav3 hosts of seed $j$ ($i\to j$). Entries are the mean split offset (painted $-$ true)
+for the two seeds, with the predictive $\chi^2$ in brackets. The predictive $\chi^2$ takes the truth as one more
+draw; its error is the draw-to-draw rms times $\sqrt{1+1/N}$, and 44 is expected for a perfect model. The last column
+is the median $\log c$ offset in dex, for $1\to1$.
+\begin{center}\footnotesize\setlength{\tabcolsep}{3pt}
+\fitwidth{\begin{tabular}{lccc}
+painter & $1\to1$, $2\to2$ & $1\to2$, $2\to1$ & median \\\hline
+OLS (calibration v2) & $+0.125$, $+0.070$ (58, 63) & $+0.032$, $+0.182$ (101, 171) & $-0.022$ \\
+OLS per mass bin & $+0.120$, $+0.096$ (49, 50) & $+0.060$, $+0.200$ (111, 167) & $-0.025$ \\
+normal score, mass windows & $+0.157$, $+0.128$ (55, 51) & $+0.094$, $+0.218$ (115, 152) & $+0.000$ \\
+normal score, smooth in mass & $+0.048$, $+0.007$ (20, 17) & $-0.028$, $+0.124$ (114, 129) & $+0.000$ \\
+\quad $\lambda=100$ & $+0.043$, $+0.004$ (17, 16) & $-0.027$, $+0.124$ (120, 133) & $+0.000$ \\
+\quad $\lambda=1000$ & $+0.052$, $+0.008$ (24, 20) & $-0.027$, $+0.124$ (112, 125) & $+0.000$ \\
+\quad $s^2$ linear in $z_E$ & $-0.021$, $-0.097$ (44, 100) & $-0.111$, $+0.028$ (261, 57) & $-0.001$ \\
+\quad hinge basis & $+0.056$, $+0.044$ (20, 20) & $+0.038$, $+0.110$ (74, 87) & $-0.001$ \\
+$k$-NN, $k=20$ in ($z_E$, $\log M$) & $+0.034$, $-0.047$ (18, 31) & $+0.042$, $-0.044$ (102, 72) & $-0.002$ \\
+\end{tabular}}
+\end{center}
+\begin{itemize}
+\item \textbf{In sample} the smooth normal-score fit has the smallest offset of the parametric painters, and its median
+offset is zero by construction. The OLS rms ratio painted/true is 0.98--1.03; the normal-score one is 0.98--1.00.
+\item \textbf{The penalty} matters little between $\lambda=100$ and 1000.
+\item \textbf{A scatter that depends on environment} overcorrects: it undershoots by up to 0.1, with $\chi^2$ up to
+261.
+\item \textbf{Across seeds} $\chi^2$ is mostly 70--170 for every painter. The relation itself differs between the two
+$50\Mpch$ boxes by more than the painting noise, which sets a floor for any calibration trained on one box.
+\item \textbf{In-sample $\chi^2$} is below 44 because the fit absorbs part of the truth's own noise.
+\end{itemize}
+
+\emph{Packaged calibration} (\code{calib/cpaint_L50N512.json}, 0.86\,MB, both seeds pooled, all 101 outputs, map
+\code{am}; job \code{job_cpns2.pbs}, results \code{results/cpns2}, 20 draws, 11 outputs $\times$ 4 bins). Columns:
+\begin{itemize}
+\item split offset, plain mean over the 44 values / mean weighted by 1/(draw variance);
+\item $\langle z\rangle$, the mean predictive $z$;
+\item $\chi^2_\mathrm{pred}$ for 44 values;
+\item median $\log c$ offset, mean / rms over outputs and bins.
+\end{itemize}
+The plain mean is dominated by $z=1.8$ and 2.8, where the true split above $10^{12}$ is $-1$ to $-3$ with errors
+0.4--1.0. The OLS weighted means and $\langle z\rangle$ are recomputed from the printed rows (two decimals;
+\code{tools/cpaint_sumlog.py}), as is every value in the hinge row.
+\begin{center}\small
+\fitwidth{\begin{tabular}{lcccc}
+painted set & split offset & $\langle z\rangle$ & $\chi^2_\mathrm{pred}$ & median offset \\\hline
+pkdgrav3 hosts, own model, seed 1 & $+0.085$ / $+0.060$ & $+0.63$ & 67.7 & $+0.006$ / 0.014 \\
+pkdgrav3 hosts, own model, seed 2 & $-0.012$ / $-0.031$ & $-0.28$ & 53.2 & $-0.001$ / 0.009 \\
+FastPM seed 1 (mapped mass) & $+0.087$ / $+0.061$ & $+0.61$ & 62.8 & $+0.005$ / 0.011 \\
+FastPM seed 2 & $+0.021$ / $+0.003$ & $+0.00$ & 42.3 & $-0.002$ / 0.007 \\
+FastPM seed 2, out of sample (fit on seed 1) & $+0.014$ / $-0.037$ & $-0.37$ & 95.5 & $-0.004$ / 0.012 \\\hline
+OLS v2, pkdgrav3 hosts, seed 1 & $+0.165$ / $+0.100$ & $+1.14$ & 118.6 & $-0.013$ / 0.038 \\
+OLS v2, pkdgrav3 hosts, seed 2 & $+0.082$ / $+0.020$ & $+0.38$ & 58.5 & $-0.019$ / 0.039 \\
+OLS v2, FastPM seed 1 & $+0.181$ / $+0.108$ & $+1.14$ & 143.1 & $+0.001$ / 0.019 \\
+OLS v2, FastPM seed 2 & $+0.094$ / $+0.085$ & $+0.86$ & 145.6 & $-0.006$ / 0.016 \\
+hinge basis, the five sets above & $+0.04$ to $+0.08$ / $+0.01$ to $+0.06$ & $+0.25$ to $+0.68$ & 45--85 & $|$mean$|\le0.008$ \\
+\end{tabular}}
+\end{center}
+\begin{itemize}
+\item \textbf{FastPM overshoot.} Against OLS v2, the weighted overshoot falls from $+0.108$ to $+0.061$ (seed 1) and
+from $+0.085$ to $+0.003$ (seed 2). $\chi^2_\mathrm{pred}$ falls from 143 / 146 to 63 / 42.
+\item \textbf{Median and scatter of $\log c$.} The median is unbiased (mean $\le0.006$\,dex; rms over outputs and
+bins 0.007--0.014, OLS 0.016--0.039). The painted/true rms of $\log c$ is 1.00--1.01 below $10^{11.5}$ and 0.96--0.99
+in $[10^{11.5},10^{13})$; OLS is 1.00--1.05 there.
+\item \textbf{FastPM reproduces the pkdgrav3 self-paint.} $\langle z\rangle$ FastPM minus self-paint is $-0.02$
+(seed 1) and $+0.28$ (seed 2), so the transfer between codes adds little.
+\item \textbf{The rest is box-to-box variance.} The pooled model lies between the two boxes (self-paint
+$\langle z\rangle=+0.63$, $-0.28$). Fitted on one box and applied to the other, $\chi^2_\mathrm{pred}$ is 95--130.
+In seed 1 the largest offset is in $[10^{11},10^{11.5})$ at $z=0$, 0.05, 0.1. The true split there is $+0.66$,
+$+0.49$, $+0.31$. Self-paint gives $+0.76$, $+0.68$, $+0.61$ ($0.8$, $1.7$, $2.4\sigma$); FastPM gives $+0.77$,
+$+0.69$, $+0.66$ (up to $2.9\sigma$). The three outputs largely share their halos, so this is one fluctuation.
+\item \textbf{The hinge basis} is biased high in all five sets, so the linear basis is kept.
+\item \textbf{Files and cost.} The written \code{.cpaint} files (one draw, seed 12345) give the same picture: split
+offset $+0.073$ / $-0.024$, bootstrap $\chi^2$ 42.4 / 32.0 for 44, median offset $+0.003$ / $-0.002$. Applying to all
+101 outputs takes 101\,s for seed 1 (in-run \code{pid}) and 208\,s for seed 2 (Python host rule) on one core; fitting
+101 outputs of both seeds takes 501\,s.
+\end{itemize}
+Against the brief's pass criteria:
+\begin{itemize}
+\item the median is met;
+\item the rms is met within 4\%;
+\item for seed 2 the split offset ($+0.003$) and $\chi^2$ (42) are met;
+\item for seed 1 both equal the model's own ceiling on that box ($+0.060$, 68).
+\end{itemize}
+For L200N2048 the normal-score model needs only the mass map from FastPM twins. The $c\mid$environment part can be
+fitted on the pkdgrav3 production runs themselves (several seeds, each 64 times the volume of a test box) on the
+production vahc grid. That averages over far more large-scale modes than two $50\Mpch$ boxes.
 
 \subsection{Estimate: $5120^3$, $L=500\Mpch$}
 Same spacing as production; $N_p=1.34\times10^{11}$ (15.6 times $2048^3$). Lean layout, 44\,B per particle,
@@ -1438,7 +1554,7 @@ velocities within $1.22$\,km/s, i.e.\ half a quantum. $256^3$ on pawna: all $16\
 \paragraph{Cost at $256^3$} (40 steps, $B=2$, 101 outputs, 4 ranks $\times$ 8 threads, node-local disk;
 \code{jobs/sweep256/job_io.pbs}):
 \begin{center}
-\begin{tabular}{lrrr}
+\fitwidth{\begin{tabular}{lrrr}
 \toprule
 Outputs & wall [s] & peak PSS [GB] & disk [GB]\\
 \midrule
@@ -1448,7 +1564,7 @@ none (P(k) only) & 185.0 & 3.32 & 0\\
 101 bigfile, no sort (sweep 2) & 237.1 & 3.37 & 50.5\\
 101 bigfile, sorted by ID (sweep 2) & 538.5 & 4.43 & 50.5\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 \code{.pkc}: 7.9 bytes per particle, 0.38\,s per output for the slowest rank, $\approx0.4$\,s per output in
 total including the interpolation to the output time. The default ID sort costs $\approx3$\,s per output
@@ -1525,11 +1641,14 @@ draining as the pkdgrav3 production runs.
     population near bigger haloes, fixed in the split run by Rockstar's host rule. Seed-2 split run submitted.
   \item[2026-12-19] Tracked cores: small gain, kept. Painting with mass-dependent slopes. Seed-2 split run: the
     chain split + host rule + painting reproduces the $c$-dependent bias out of sample. Host rule built into
-    \code{halo\_otf} (\code{pid}/\code{upid}); costs 1.5\,s per run at $512^3$. Calibration tools
+    \code{halo_otf} (\code{pid}/\code{upid}); costs 1.5\,s per run at $512^3$. Calibration tools
     (\code{cpaint*.py}). Environment bias: fields unbiased at fixed scale; FastPM $M_\mathrm{vir}$ low at low mass.
     Traceless determinant $U$ / $\mu_3$: unbiased between codes, but no extra information on $c$. Mass map
     (abundance matching): FastPM host mass function matches pkdgrav3 out of sample; empirical residuals fix the
-    median of $\log c$; random-draw hash bug fixed; calibration packaged (\code{calib/cpaint\_L50N512.json}).
+    median of $\log c$; random-draw hash bug fixed; calibration packaged (\code{calib/cpaint_L50N512.json}).
+    Normal-score (Gaussian-copula) painting model with coefficients smooth in mass: it halves the FastPM
+    $c$-split overshoot (seed 2: removes it), with the median of $\log c$ unbiased; it replaces the OLS calibration.
+    The rest is box-to-box variance between the two $50\Mpch$ boxes.
 \end{description}
 
 \end{document}

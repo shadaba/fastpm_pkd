@@ -8,6 +8,8 @@ usage: cpaint_test.py --pp POSTPROCESS --otf HALODIR --pkd DIR --aout outputs_a.
 With --cal C --draws N: paint N times here (draw seeds 1..N) instead of reading .cpaint files; the painted split is
 the mean over draws, its error the halo bootstrap of one draw; the draw-to-draw rms is printed. --self: paint the
 pkdgrav3 hosts themselves (their own mass and vahc, no map, no shift): the ceiling of the residual model.
+Summary with draws: the predictive chi2 (truth as one more draw: error = draw rms x sqrt(1 + 1/N)), the offsets
+weighted by 1 / draw variance (the plain mean is dominated by the noisy high-z outputs) and the mean z.
 """
 import argparse
 import os
@@ -106,6 +108,8 @@ for s in [int(v) for v in a.snaps.split(',')]:
             tot.setdefault('d', []).append(sf[0] - sk[0])
             if len(SF) > 1:                 # predictive check: the truth as one more draw of the model
                 tot.setdefault('zp', []).append((sf[0] - sk[0]) / (dr * np.sqrt(1 + 1.0 / len(SF))))
+                tot.setdefault('dr', []).append(dr)
+                tot.setdefault('zs', []).append(1 / aout[s] - 1)
             tot.setdefault('bin', []).append((lo, hi))
         print(row, flush=True)
 print('\nb1 split, all outputs and bins: chi2 %.1f for %d values (painted against pkdgrav3, bootstrap errors '
@@ -117,5 +121,13 @@ print('b1 split painted - pkdgrav3 per bin: %s' % '  '.join('[%.1f,%.1f) %+.3f' 
 if 'zp' in tot:
     print('b1 split, predictive check (error = draw-to-draw rms of the painted split): chi2 %.1f for %d values' % (
         np.sum(np.square(tot['zp'])), len(tot['zp'])))
+    zp, d, w, zs = np.array(tot['zp']), np.array(tot['d']), 1 / np.square(tot['dr']), np.array(tot['zs'])
+    bw = np.array([b[0] for b in tot['bin']])
+    lz = zs < 1.3
+    print('b1 split painted - pkdgrav3 weighted by 1 / draw variance: mean %+.3f; per bin: %s; mean z %+.2f; '
+          'chi2 at z < 1.3: %.1f for %d values, at z > 1.3: %.1f for %d values' % (
+              np.sum(w * d) / np.sum(w), '  '.join('[%.1f,%.1f) %+.3f' % (
+                  np.log10(lo), np.log10(hi), np.sum((w * d)[bw == lo]) / np.sum(w[bw == lo])) for lo, hi in bins_seen),
+              zp.mean(), np.sum(zp[lz]**2), lz.sum(), np.sum(zp[~lz]**2), (~lz).sum()))
 print('median log c, painted - pkdgrav3, all outputs and bins: mean %+.3f, rms %.3f, max |.| %.3f' % (
     np.mean(tot['off']), np.sqrt(np.mean(np.square(tot['off']))), np.max(np.abs(tot['off']))))

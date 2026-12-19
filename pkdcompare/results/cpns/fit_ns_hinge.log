@@ -1,0 +1,69 @@
+snap  20 z  2.823:  63187 hosts; normal-score model: residual variance 0.926 / 0.723 at 10^10.6 / 10^12.1
+snap  30 z  1.827:  73126 hosts; normal-score model: residual variance 0.929 / 0.776 at 10^10.6 / 10^12.1
+snap  40 z  1.239:  74170 hosts; normal-score model: residual variance 0.913 / 0.742 at 10^10.6 / 10^12.1
+snap  45 z  1.027:  73243 hosts; normal-score model: residual variance 0.908 / 0.744 at 10^10.6 / 10^12.1
+snap  52 z  0.794:  71412 hosts; normal-score model: residual variance 0.889 / 0.780 at 10^10.6 / 10^12.1
+snap  60 z  0.588:  69736 hosts; normal-score model: residual variance 0.861 / 0.781 at 10^10.6 / 10^12.1
+snap  70 z  0.384:  67541 hosts; normal-score model: residual variance 0.847 / 0.786 at 10^10.6 / 10^12.1
+snap  80 z  0.224:  65362 hosts; normal-score model: residual variance 0.821 / 0.788 at 10^10.6 / 10^12.1
+snap  90 z  0.100:  63977 hosts; normal-score model: residual variance 0.813 / 0.796 at 10^10.6 / 10^12.1
+snap  95 z  0.047:  63395 hosts; normal-score model: residual variance 0.792 / 0.721 at 10^10.6 / 10^12.1
+snap 100 z  0.000:  62830 hosts; normal-score model: residual variance 0.784 / 0.766 at 10^10.6 / 10^12.1
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint_fit.py:149: RuntimeWarning: divide by zero encountered in log10
+  lo_all, lk_all = np.log10(np.concatenate(mo)), np.log10(np.concatenate(mk))
+snap  52 mass diagnostics (110149 matched pairs): bin | n OTF/pkd hosts | mean log(Mpkd/Motf) binned by Motf, by Mpkd | map am, pairs
+  [10.00,10.25)  19280/ 28613 0.674 | +0.134  +0.177 | +0.108 +0.142
+  [10.25,10.50)  13204/ 17263 0.765 | +0.104  +0.131 | +0.063 +0.104
+  [10.50,10.75)   8816/ 10348 0.852 | +0.077  +0.097 | +0.045 +0.083
+  [10.75,11.00)   5598/  6266 0.893 | +0.057  +0.071 | +0.029 +0.061
+  [11.00,11.25)   3515/  3768 0.933 | +0.043  +0.054 | +0.023 +0.049
+  [11.25,11.50)   2100/  2195 0.957 | +0.037  +0.043 | +0.018 +0.044
+  [11.50,11.75)   1191/  1256 0.948 | +0.039  +0.044 | +0.023 +0.045
+  [11.75,12.00)    745/   754 0.988 | +0.041  +0.048 | +0.029 +0.046
+  [12.00,12.25)    410/   420 0.976 | +0.044  +0.052 | +0.033 +0.052
+  [12.25,12.50)    221/   248 0.891 | +0.049  +0.056 | +0.050 +0.052
+  [12.50,12.75)    130/   135 0.963 | +0.057  +0.052 | +0.050 +0.055
+  [12.75,13.00)     62/    73 0.849 | +0.058  +0.066 | +0.060 +0.056
+  [13.00,13.25)     34/    40 0.850 | +0.049  +0.077 | +0.067 +0.056
+  [13.25,13.50)     17/    23 0.739 | +0.052  +0.058 | +0.066 +0.056
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint_fit.py:149: RuntimeWarning: divide by zero encountered in log10
+  lo_all, lk_all = np.log10(np.concatenate(mo)), np.log10(np.concatenate(mk))
+snap 100 mass diagnostics (62556 matched pairs): bin | n OTF/pkd hosts | mean log(Mpkd/Motf) binned by Motf, by Mpkd | map am, pairs
+  [10.00,10.25)  14288/ 24388 0.586 | +0.168  +0.219 | +0.167 +0.171
+  [10.25,10.50)  10005/ 15026 0.666 | +0.128  +0.164 | +0.110 +0.123
+  [10.50,10.75)   6951/  9328 0.745 | +0.097  +0.120 | +0.078 +0.100
+  [10.75,11.00)   4631/  5575 0.831 | +0.071  +0.085 | +0.051 +0.069
+  [11.00,11.25)   3003/  3439 0.873 | +0.050  +0.060 | +0.038 +0.054
+  [11.25,11.50)   1874/  2050 0.914 | +0.037  +0.043 | +0.027 +0.038
+  [11.50,11.75)   1185/  1248 0.950 | +0.028  +0.032 | +0.020 +0.031
+  [11.75,12.00)    682/   732 0.932 | +0.021  +0.025 | +0.015 +0.026
+  [12.00,12.25)    420/   432 0.972 | +0.020  +0.024 | +0.015 +0.025
+  [12.25,12.50)    244/   241 1.012 | +0.024  +0.028 | +0.026 +0.028
+  [12.50,12.75)    150/   163 0.920 | +0.021  +0.030 | +0.026 +0.027
+  [12.75,13.00)     90/    91 0.989 | +0.024  +0.020 | +0.021 +0.027
+  [13.00,13.25)     52/    55 0.945 | +0.021  +0.030 | +0.026 +0.027
+  [13.25,13.50)     31/    30 1.033 | +0.038  +0.030 | +0.032 +0.027
+  [13.50,13.75)     16/    19 0.842 | +0.017  +0.034 | +0.006 +0.027
+wrote ns_hinge.json 140241 bytes

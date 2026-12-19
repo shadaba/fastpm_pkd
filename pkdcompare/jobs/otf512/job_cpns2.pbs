@@ -1,0 +1,45 @@
+#!/bin/bash -l
+#PBS -N cpns2
+#PBS -l select=1:ncpus=4:mem=48gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+# Normal-score model, final form (packaged as pkdcompare/calib/cpaint_L50N512.json): as job_cpns ns_lin, with the
+# residual variance smooth in mass (same penalty as the coefficients, clipped to [0.05, 1]) and sparse mass tails
+# (hat weight < 50) held at the last well-populated row. Fit pooled seeds 63048 + 114160 (all 101 outputs) and seed
+# 63048 alone (test outputs); 20-draw tests as job_cpns; then applied to both FastPM runs (all outputs, written
+# .cpaint files, timed) and tested from the files (one draw).
+set -u
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+T=$F/tools
+A=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt
+S1=$F/host512/sp10r/halos
+S2=$F/seed2s/sp10s2/halos
+SN=100,95,90,80,70,60,52,45,40,30,20
+W=$F/cpns2; mkdir -p $W; cd $W
+fit() { out=$1; shift; $PYP $T/cpaint_fit.py --pp $PP --aout $A --box 50 --npart 512 --pp-grid 512 --map am "$@" \
+          --out $out.json > fit_$out.log 2>&1; }
+t0=$SECONDS
+fit ns_lin --pkd $H/pkd512/r1,$H/pkd512s2/r1 --shift $S1:$H/pkd512/r1,$S2:$H/pkd512s2/r1 --snaps 0-100 \
+    --label "L50N512 seeds 63048+114160, normal-score model" || exit 1
+echo "fit ns_lin (101 outputs): $((SECONDS - t0)) s" >> times.txt
+fit ns_lin_s1 --pkd $H/pkd512/r1 --shift $S1:$H/pkd512/r1 --snaps $SN --label "L50N512 seed 63048, normal-score model"
+t() { n=$1; shift; $PYP $T/cpaint_test.py --pp $PP --aout $A --box 50 --snaps $SN --draws 20 "$@" > test_$n.log 2>&1; }
+t ns_lin_self_s1 --otf $S1 --pkd $H/pkd512/r1 --cal ns_lin.json --self
+t ns_lin_self_s2 --otf $S2 --pkd $H/pkd512s2/r1 --cal ns_lin.json --self
+t ns_lin_fpm_s1 --otf $S1 --pkd $H/pkd512/r1 --cal ns_lin.json --bin map
+t ns_lin_fpm_s2 --otf $S2 --pkd $H/pkd512s2/r1 --cal ns_lin.json --bin map
+t ns_lin_oos_s2 --otf $S2 --pkd $H/pkd512s2/r1 --cal ns_lin_s1.json --bin map
+for r in s1:$S1:pkd512 s2:$S2:pkd512s2; do
+  IFS=: read n d k <<< "$r"
+  mkdir -p cp_$n
+  t0=$SECONDS
+  $PYP $T/cpaint_apply.py --pp $PP --cal ns_lin.json --otf $d --outdir cp_$n > apply_$n.log 2>&1
+  echo "apply $n (all outputs): $((SECONDS - t0)) s" >> times.txt
+  $PYP $T/cpaint_test.py --pp $PP --otf $d --cpdir cp_$n --pkd $H/$k/r1 --aout $A --box 50 --snaps $SN --bin map \
+      > testfile_$n.log 2>&1
+done
+$PYP $T/cpaint_sumlog.py test_*.log > summary.txt
+echo done > DONE

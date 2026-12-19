@@ -3,14 +3,28 @@
 FastPM does not resolve the NFW scale radius of its halos (rs is below the force-mesh cell at all masses of the
 production spacing), but it does resolve their mass and tidal environment, which carry the concentration-dependent
 clustering (notes, Section "What FastPM can and cannot give"). So c_NFW is drawn from P(log c | M, environment),
-fitted per output on pkdgrav3 Rockstar hosts (pid = -1, c = rvir / rs) of matched-IC reference runs:
+fitted per output on pkdgrav3 Rockstar hosts (pid = -1, c = rvir / rs) of matched-IC reference runs. The environment
+E is the tidal anisotropy log10 alpha and overdensity log10(1 + delta) at 2, 4, 8 R200b and the per-halo bias b1,
+from the .vahc of the same output (lam<i>_R<n>R200b eigenvalues of the tidal tensor, b1), so the FastPM halos need
+the in-run vahc. Halos without vahc values get the mass-only model. FastPM masses are first mapped to the
+pkdgrav3-equivalent mass (per-output abundance-matching map 'mmap').
 
-    log10 c = w . f + sigma(M) N(0, 1)
+Two models, set by the calibration (cal['model']):
 
-with features f = 1, m, m^2, the tidal anisotropy log10 alpha and overdensity log10(1 + delta) at 2, 4, 8 R200b,
-the per-halo bias b1, and m x (each of those); m = log10(Mvir / 1e11 Msun/h). alpha, delta, b1 come from the .vahc
-of the same output (lam<i>_R<n>R200b eigenvalues of the tidal tensor, b1), so the FastPM halos need the in-run vahc.
-Halos without vahc values get the mass-only model. Features are clipped to the training range.
+'ns' (normal-score, i.e. Gaussian-copula, model; the default of cpaint_fit.py):
+    z_E     = Phi^-1(mid-rank of each E column among the hosts within +-0.1 dex of M)
+    z_c     = beta(M) . (1, z_E) + sqrt(s2(M)) N(0, 1)
+    log10 c = Q_M(Phi(z_c)),   Q_M = quantile function of log10 c of the pkdgrav3 hosts at mass M
+beta and s2 are tabulated on the 0.25-dex mass centres NS_CEN, smooth in mass (second-difference penalty NS_LAM)
+and held constant in sparse mass tails. The dependence on E enters only through ranks at fixed mass, so the
+one-point distribution of log c at fixed mass is pkdgrav3's by construction (no mean shift needed), and a
+monotone code-to-code bias of an environment variable drops out: FastPM halos are ranked among FastPM hosts
+(paint(..., host=...)).
+
+'ols' (calibrations of version <= 2):
+    log10 c = w . f + sigma(M) z
+with features f = 1, m, m^2, E and m x E, m = log10(Mvir / 1e11 Msun/h); z Gaussian or from the empirical residual
+quantiles; a per-mass-bin mean shift from FastPM twins. Features are clipped to the training range.
 
 The calibration depends on the vahc grid spacing (L / pp_grid) through the smoothed fields: use a calibration made
 with the same spacing as the target run (stored in its metadata).
@@ -369,8 +383,8 @@ def _hat(lm):
 def _vc_fit(lm, X, y, lam, wt=None):
     """varying-coefficient least squares: y = sum_b hat_b(lm) beta_b . x with beta piecewise linear in log M between
     the bin centres (exactly as applied), penalty lam * |second difference of beta across bins|^2, weights wt.
-    Returns beta (one row per bin centre; beyond the populated range: the nearest populated row) and the hat weight
-    of the data at every centre."""
+    Returns beta (one row per bin centre; beyond the well-populated range, hat weight >= NS_KMIN: the nearest
+    well-populated row, so sparse tails are held constant, not extrapolated) and the hat weight at every centre."""
     nb, p = len(NS_CEN), X.shape[1]
     j, w = _hat(lm)
     wt = np.ones(len(lm)) if wt is None else np.asarray(wt, float)
@@ -390,7 +404,9 @@ def _vc_fit(lm, X, y, lam, wt=None):
     A = A.reshape(nb * p, nb * p) + lam * np.kron(D2.T @ D2, np.eye(p)) + 1e-8 * np.eye(nb * p)
     beta = np.linalg.solve(A, rhs.reshape(-1)).reshape(nb, p)
     hw = np.bincount(j, weights=1 - w, minlength=nb) + np.bincount(j + 1, weights=w, minlength=nb)
-    pop = np.where(hw > 0.5)[0]
+    pop = np.where(hw >= NS_KMIN)[0]
+    if len(pop) == 0:
+        pop = np.where(hw > 0.5)[0]
     beta[:pop[0]] = beta[pop[0]]
     beta[pop[-1] + 1:] = beta[pop[-1]]
     return beta, hw
@@ -436,7 +452,8 @@ def fit_ns(lm, E, logc, het=False, basis='lin', method='vc', lam=NS_LAM):
                 v = np.exp(np.clip(_vc_eval(lm, XL, gam), -10, 10))
                 beta, _ = _vc_fit(lm, D, zc, lam, wt=1 / v)
                 r = zc - _vc_eval(lm, D, beta)
-        s2 = _hat_mean(lm, r**2)
+        s2v, _ = _vc_fit(lm, np.ones((len(lm), 1)), r**2, lam)    # residual variance, smooth in mass like beta
+        s2 = np.clip(s2v[:, 0], 0.05, 1.0)                         # a normal score has unit variance
     else:
         beta = np.full((len(NS_CEN), D.shape[1]), np.nan)
         gam = np.full((len(NS_CEN), E.shape[1] + 1), np.nan) if het else None
@@ -459,7 +476,7 @@ def fit_ns(lm, E, logc, het=False, basis='lin', method='vc', lam=NS_LAM):
                     r = zc[w] - X @ co
                 gam[b] = g
             beta[b] = co
-            s2[b] = np.mean(r**2)
+            s2[b] = min(np.mean(r**2), 1.0)
     q = np.full((len(NS_CEN), len(UQB)), np.nan)
     t = np.full(len(NS_CEN), np.nan)
     for b, wb in enumerate(_windows(ib, NS_NQ)):
