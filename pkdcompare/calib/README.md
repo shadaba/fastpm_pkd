@@ -85,8 +85,9 @@ massive halo), so paint a whole output at once. Select hosts with `pid == -1`.
     - out of sample: +0.037 / +0.040 / −0.007 (χ²_pred 218 / 193 / 83).
   - The split itself is +0.3 to +0.7 below 10^12 at z ≤ 1. The excess χ² is at z < 1.3, where the halo
     bootstrap errors are 0.01-0.02.
-  - The leave-one-out coefficients agree to 0.005, so this is not fit noise. The relation varies between
-    200 Mpc/h boxes by a few hundredths, and the linear copula overshoots by +0.02 on average.
+  - Below 10^12 the leave-one-out coefficients agree with the pooled fit within 0.014 (typically 0.004), so this
+    is not fit noise. The relation varies between 200 Mpc/h boxes by a few hundredths, and the linear copula
+    overshoots by +0.02 on average.
   - On the L50N512 FastPM runs, out of sample in box size and vahc settings: +0.046 / +0.008 (χ² 87 / 46 for 44).
     The L50 calibration fitted on those boxes gives +0.060 / +0.001 (χ² 62 / 43).
 - **Accuracy of `cpaint_L50N512.json`** (20 draws, 11 outputs z = 0-2.8, 4 mass bins; `results/cpns3`; notes,

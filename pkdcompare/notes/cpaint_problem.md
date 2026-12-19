@@ -16,7 +16,7 @@
 > - **Production calibration (2026-12-19).** `calib/cpaint_L200N2048.json`, fitted on the pkdgrav3 production runs
 >   L200N2048 r3, r4, r5 (`results/cpprod`). Out of sample (fit on two boxes, test on the third), the weighted
 >   split offset is +0.037 / +0.040 / −0.007 and the median is within 0.005 dex (rms). The split itself is +0.3 to
->   +0.7, and the coefficients of the three leave-one-out fits agree to 0.005. What remains is variation of the
+>   +0.7, and below 10^12 the leave-one-out coefficients agree within 0.014. What remains is variation of the
 >   relation between 200 Mpc/h boxes (a few hundredths) and a small average overshoot (+0.02). On the L50N512
 >   FastPM runs it gives +0.046 / +0.008 (χ² 87 / 46), close to the L50 calibration fitted on those boxes.
 >
