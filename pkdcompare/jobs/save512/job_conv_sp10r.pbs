@@ -1,0 +1,41 @@
+#!/bin/bash -l
+#PBS -N conv512
+#PBS -l select=1:ncpus=16:mem=96gb
+#PBS -l walltime=03:00:00
+#PBS -j oe
+# Converter test at 512^3 / 50 Mpc/h on the existing sp10r in-run halos (seed 63048, built before the new .fofso
+# columns, so M2500c, vrms, Xoff, Voff, J, Halfmass_Radius are NaN, and without .vpot):
+#  1. otf_to_parquet.py -> production-schema Parquet (basic, extended, vahc, tens) on node-local disk: time, memory, sizes
+#  2. test_otf_to_parquet.py: history / forest columns against the consistent-trees port, at scale
+#  3. cmp_otf_parquet.py: hosts per mass bin against matched-IC pkdgrav3 Rockstar + consistent-trees (pkd512/r1)
+set -u
+W=/storage/shadab/fastpm_dev/save512
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1
+CAL=/storage/shadab/fastpm_dev/calib/cpaint_L200N2048.json
+OTF=/storage/shadab/fastpm_dev/host512/sp10r/halos
+R=$W/conv_sp10r
+mkdir -p $R
+LOC=/var/tmp/shadab_conv_${PBS_JOBID%%.*}
+mkdir -p $LOC
+echo "conv_sp10r node $(hostname) $LOC start $(date)" | tee -a $W/job.log
+/usr/bin/time -v $PYP $T/otf_to_parquet.py --otf $OTF --out $LOC/pq --pp $PP --cal $CAL --box 50 --npart 512 \
+    --nproc 16 --tables basic,extended,vahc,tens > $R/convert.log 2>&1
+echo "convert rc=$? $(date)" | tee -a $W/job.log
+for t in basic extended vahc tens; do
+    echo "$t $(ls $LOC/pq/out_*_$t.parquet | wc -l) files $(cat $LOC/pq/out_*_$t.parquet | wc -c) bytes"
+done > $R/sizes.txt
+$PYP - $LOC/pq >> $R/sizes.txt <<'PY'
+import sys, glob, pyarrow.parquet as pq
+n = sum(pq.ParquetFile(f).metadata.num_rows for f in glob.glob(sys.argv[1] + '/out_*_basic.parquet'))
+print('rows (halo entries, all outputs)', n)
+PY
+/usr/bin/time -v $PYP $T/test_otf_to_parquet.py --parquet $LOC/pq > $R/test.log 2>&1
+echo "test rc=$? $(date)" | tee -a $W/job.log
+$PYP $T/cmp_otf_parquet.py --fpm $LOC/pq --pkd $H --pp $PP --snaps 100,90,70,52,40,30 --out $R/cmp > $R/cmp.log 2>&1
+echo "cmp rc=$? $(date)" | tee -a $W/job.log
+cp -r $LOC/pq $R/
+cd / && rm -rf $LOC
+echo "conv_sp10r done $(date)" | tee -a $W/job.log

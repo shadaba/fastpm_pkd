@@ -2498,7 +2498,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         char header[4096];
         snprintf(header, sizeof header,
             "# FastPM on-the-fly halos: FOF b = %g (>= %d particles), centre = shrinking sphere over members (from the FOF centre of mass to < max(%d, Nfof/100) members), phi_min = lowest particle potential in the group, "
-            "spherical overdensity around it; a = %.6f, z = %.6f, particle mass %.6g Msun/h; positions Mpc/h (pkdgrav3 frame), "
+            "spherical overdensity around the centre; a = %.6f, z = %.6f, particle mass %.6g Msun/h; positions Mpc/h (pkdgrav3 frame), "
             "velocities km/s, masses Msun/h, radii kpc/h comoving; prog = main progenitor at the previous output; pid/upid = least/most massive halo whose Rvir holds the centre (Rockstar host rule), -1 for hosts; "
             "within Rvir as Rockstar but all particles (no unbinding): vrms about the mean velocity, Xoff (kpc/h) / Voff = offset of the mean position / velocity from the centre / core velocity (vx, vy, vz: within 0.1 Rvir), "
             "J = m a sum dx x (v - v_core) in Msun/h Mpc/h km/s (physical), Halfmass_Radius (kpc/h) holding half the particles\n#",

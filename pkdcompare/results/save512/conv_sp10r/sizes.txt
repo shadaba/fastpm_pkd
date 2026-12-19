@@ -1,0 +1,5 @@
+basic 101 files 1107019073 bytes
+extended 101 files 2106326057 bytes
+vahc 101 files 1529990037 bytes
+tens 101 files 2443053289 bytes
+rows (halo entries, all outputs) 16311598

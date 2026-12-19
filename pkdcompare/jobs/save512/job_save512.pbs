@@ -1,0 +1,88 @@
+#!/bin/bash -l
+#PBS -N save512
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=128gb
+#PBS -l walltime=06:00:00
+#PBS -j oe
+# Saving policy end to end at 512^3 / 50 Mpc/h (seed 63048, matched pkdgrav3 ICs, 40 steps, B = 2, lean build bin/v14),
+# halo_otf as sp10r (split_ll 0.1, rfac 1.0, hyst 0, vahc on, kmax_b1 0.3):
+#  particles: pkc_subsamples {0.1, 0.2, 0.5, 99.2}, pkc_write_percent 0.8 -> three files per output, all 101 outputs;
+#             potential in the .pkc at z <= 0.5 (pkc_pot_step 100), as pkdgrav3 production
+#  halos:     compute_potential (-> .vpot at z <= 0.5), halo_otf_tens = true (toggle test), new .fofso columns
+# then (node-local disk, results copied to $W):
+#  otf_to_parquet.py (basic, extended, vahc, tens) -> test_otf_to_parquet.py -> cmp_otf_parquet.py vs pkd512 Rockstar
+#  cmp_pkc_subsample.py: FastPM 0.8% files vs pkdgrav3 s01 (IDs, membership, positions, velocities) at every output
+set -u
+W=/storage/shadab/fastpm_dev/save512
+T=/storage/shadab/fastpm_dev/tools
+BIN=/storage/shadab/fastpm_dev/bin/v14
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1
+PK=/storage/shadab/fastpm_dev/pipe/sims/fastpm_cmp/pkd512/r1/compressed
+CAL=/storage/shadab/fastpm_dev/calib/cpaint_L200N2048.json
+source $SRC/env_pawna.sh
+R=$W/save512
+mkdir -p $R
+LOC=/var/tmp/shadab_save_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
+echo "save512 node $(hostname) $LOC start $(date)" | tee -a $W/job.log
+v=lean
+rsync -a --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+      --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/build_$v/
+sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/build_$v/Makefile.local
+( cd $LOC/build_$v && make -j32 > build.log 2>&1 ) || { echo "build failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
+mkdir -p $BIN/$v && cp $LOC/build_$v/src/fastpm $LOC/build_$v/build.log $BIN/$v/
+rm -rf $LOC/build_*
+echo "built $(date)" | tee -a $W/job.log
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { echo "tables failed"; exit 1; }
+
+export OMP_NUM_THREADS=1
+name=run
+$PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed 63048 --pk pk_z49.txt --no-sort --no-snapshot --pkc --steps 40 --B 2 \
+    --np-alloc 3.0 --outputs all --extra lean_store=true --extra force_realspace_gradient=true --extra store_trim_slack=0 \
+    --extra halo_otf=\"$name/halos\" --outdir $name > $name.lua
+cat tables.lua >> $name.lua      # first: it sets halo_otf_kmax_b1 = 0.1, overridden below
+cat >> $name.lua <<'LUA'
+pkc_subsamples = {0.1, 0.2, 0.5, 99.2}
+pkc_write_percent = 0.8
+compute_potential = true
+pkc_pot_step = 100
+pkc_pot_maxz = 0.5
+halo_otf_tens = true
+halo_otf_split_ll = 0.1
+halo_otf_split_rfac = 1.0
+halo_otf_split_hyst = 0
+halo_otf_kmax_b1 = 0.3   -- production 0.1 is below the first k bin at L = 50 (pipeline uses PP_KMAX = 0.3)
+LUA
+mkdir -p $name/halos
+t0=$(date +%s.%N)
+/usr/bin/time -v mpirun --map-by slot:PE=1 --bind-to core -np 32 $BIN/$v/fastpm $name.lua > $name.log 2> $name.time
+rc=$?
+t1=$(date +%s.%N)
+echo "fastpm rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}') $(date)" | tee -a $W/job.log $R/summary.txt
+cp $name.lua $name.log $name.time $R/
+grep -a "halo_otf snap 100 \|halo_otf snap 52 \|pkc snapshot run/snap.02126\|pkc snapshot run/snap.01029" $name.log | tee -a $R/summary.txt
+du -sb $name/halos | tee -a $R/summary.txt
+for e in fofso links vahc vpot tens; do echo "$e $(ls $name/halos/*.$e 2>/dev/null | wc -l) files $(cat $name/halos/*.$e 2>/dev/null | wc -c) bytes"; done | tee -a $R/summary.txt
+echo "pkc $(ls $name/*.pkc | wc -l) files $(cat $name/*.pkc | wc -c) bytes" | tee -a $R/summary.txt
+
+/usr/bin/time -v $PYP $T/otf_to_parquet.py --otf $name/halos --out $LOC/pq --pp $PP --cal $CAL --box 50 --npart 512 \
+    --nproc 16 --tables basic,extended,vahc,tens > $R/convert.log 2>&1
+echo "convert rc=$? $(date)" | tee -a $W/job.log
+for t in basic extended vahc tens; do
+    echo "$t $(ls $LOC/pq/out_*_$t.parquet | wc -l) files $(cat $LOC/pq/out_*_$t.parquet | wc -c) bytes"
+done | tee -a $R/summary.txt
+/usr/bin/time -v $PYP $T/test_otf_to_parquet.py --parquet $LOC/pq > $R/test.log 2>&1
+echo "test rc=$? $(date)" | tee -a $W/job.log
+$PYP $T/cmp_otf_parquet.py --fpm $LOC/pq --pkd $H --pp $PP --snaps 100,90,70,52,40,30 --out $R/cmp > $R/cmp.log 2>&1
+echo "cmp rc=$? $(date)" | tee -a $W/job.log
+$PYP $T/cmp_pkc_subsample.py --fpm $name --pkd $PK --pp $PP --out $R/pkc_cmp.json > $R/pkc_cmp.log 2>&1
+echo "pkc_cmp rc=$? $(date)" | tee -a $W/job.log
+mkdir -p $R/pkc $R/halos
+cp $name/*.pkc $name/*.done $name/snapnames.txt $R/pkc/ 2>/dev/null
+cp -r $name/halos/. $R/halos/
+cp -r $LOC/pq $R/
+cd / && rm -rf $LOC
+echo "save512 done $(date)" | tee -a $W/job.log

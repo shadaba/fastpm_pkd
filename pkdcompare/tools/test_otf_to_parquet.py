@@ -284,7 +284,6 @@ def ref_columns(H, order):
 def tree_columns(T, sl=slice(None)):
     """build_trees output under the production names (global order, or a slice)"""
     fa = T['first_acc'][sl]
-    ttm = T['ttm'][sl]
 
     def idof(g):
         g = np.asarray(g, np.int64)
@@ -296,16 +295,16 @@ def tree_columns(T, sl=slice(None)):
     d = T['desc'][sl]
     return {
         'num_prog': T['nprog'][sl], 'mmp?': np.where(d >= 0, T['prog'][np.maximum(d, 0)] == np.arange(len(T['desc']))[sl], 1).astype(int),
-        'desc_scale': np.where(d >= 0, T['a'][np.maximum(d, 0)], 0.0),
+        'desc_scale': np.where(d >= 0, O.scale_of(T, np.maximum(d, 0)), 0.0),
         'desc_pid': np.where(d >= 0, T['pid'][np.maximum(d, 0)], -1),
         'scale_of_last_MM': T['last_mm'][sl], 'Mpeak': T['mpeak'][sl], 'Vpeak': T['vpeak'][sl],
         'Macc': T['macc'][sl], 'Vacc': T['vacc'][sl], 'Halfmass_Scale': T['halfmass'][sl],
         'Acc_Rate_Inst': T['acc_inst'][sl], 'Acc_Rate_100Myr': T['acc_100'][sl], 'Acc_Rate_1*Tdyn': T['acc_dyn'][sl],
         'Acc_Rate_2*Tdyn': T['acc_2dyn'][sl], 'Acc_Rate_Mpeak': T['acc_mpeak'][sl],
         'Acc_Log_Vmax_Inst': T['dlv_inst'][sl], 'Acc_Log_Vmax_1*Tdyn': T['dlv_dyn'][sl],
-        'Mpeak_Scale': T['mpeak_scale'][sl], 'Acc_Scale': T['acc_scale'][sl], 'First_Acc_Scale': T['a'][fa],
+        'Mpeak_Scale': T['mpeak_scale'][sl], 'Acc_Scale': T['acc_scale'][sl], 'First_Acc_Scale': O.scale_of(T, fa),
         'First_Acc_Mvir': T['M'][fa], 'First_Acc_Vmax': T['V'][fa], 'Vmax\\@Mpeak': T['vmpeak'][sl],
-        'Log_': T['lvmax'][sl], 'Time_to_future_merger': np.where(ttm > -1, ttm / 1e9, -1.0),
+        'Log_': T['lvmax'][sl], 'Time_to_future_merger': T['ttm_gyr'][sl],
         'Future_merger_MMP_ID': idof(T['fm'][sl]), 'Depth_first_ID': T['DF'][sl], 'Breadth_first_ID': T['BF'][sl],
         'Tree_root_ID': idof(T['root'][sl]), 'Next_coprogenitor_depthfirst_ID': T['nextcop'][sl],
         'Last_progenitor_depthfirst_ID': T['lastprog'][sl], 'Last_mainleaf_depthfirst_ID': T['mainleaf'][sl],
@@ -343,6 +342,8 @@ def synthetic(rng, K=40, nmax=60):
         M[tie] = 10**np.round(np.log10(M[tie]), 1)          # repeated masses
         V = rng.uniform(50, 400, n)
         V[rng.random(n) < 0.03] = 0.0
+        M = M.astype(np.float32).astype(np.float64)        # float32 values, as the converter's inputs
+        V = V.astype(np.float32).astype(np.float64)
         pid = np.full(n, -1, np.int64)
         upid = np.full(n, -1, np.int64)
         hid = (np.int64(k) << 32) | np.arange(n, dtype=np.int64)
@@ -381,7 +382,7 @@ def main():
             T = O.build_trees(P, a.om, a.hubble)
             H = reference(P, a.om, a.hubble)
             ids = np.concatenate([p['hid'] for p in P])
-            bad += compare(ref_columns(H, ids), tree_columns(T), 1e-9, 'synthetic forest %d' % it)
+            bad += compare(ref_columns(H, ids), tree_columns(T), 1e-6, 'synthetic forest %d' % it)   # float32 storage
     if a.parquet:
         import pyarrow.parquet as pq
         files = sorted(glob.glob(os.path.join(a.parquet, 'out_*_basic.parquet')),
@@ -410,7 +411,7 @@ def main():
         H = reference(P, a.om, a.hubble)
         ref = ref_columns(H, ids)
         T = O.build_trees(P, a.om, a.hubble)
-        bad += compare(ref, tree_columns(T), 1e-9, 'logic on the stored (float32) masses')
+        bad += compare(ref, tree_columns(T), 1e-6, 'logic on the stored (float32) masses')
         # the stored values (computed from float64 masses): float32 rounding; differences of masses
         # (accretion rates) to 1e-5 of Mvir per 100 Myr
         mv = np.maximum(got['Mvir'].to_numpy(float), got['Mpeak'].to_numpy(float))    # scale of the mass differences

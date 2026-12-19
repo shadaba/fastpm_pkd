@@ -1,0 +1,34 @@
+logic on the stored (float32) masses: 32 columns, 16311598 halos, all equal
+  stored scale_of_last_MM               147 differ, e.g. ref [0.371775 0.371775 0.371775] got [0.215289 0.178535 0.215289]
+  stored Halfmass_Scale                 11040 differ, e.g. ref [0.077039 0.077039 0.086065] got [0.086065 0.086065 0.095416]
+  stored Depth_first_ID                 193 differ, e.g. ref [9366413 9366412 9366317] got [9366319 9366318 9366416]
+  stored Breadth_first_ID               193 differ, e.g. ref [9366416 9366415 9366317] got [9366322 9366321 9366416]
+  stored Next_coprogenitor_depthfirst_ID 2 differ, e.g. ref [9366414 9366415] got [9366320 9366321]
+  stored Last_progenitor_depthfirst_ID  193 differ, e.g. ref [9366413 9366413 9366317] got [9366319 9366319 9366416]
+  stored Last_mainleaf_depthfirst_ID    193 differ, e.g. ref [9366413 9366413 9366317] got [9366319 9366319 9366416]
+stored values vs reference: 11961 differ
+conventions: desc_scale == 0 ok, desc_id == -1 ok, desc_pid == -1 ok, mmp? == 1 ok, Time_to_future_merger == -1 ok, Next_coprogenitor == -1 ok, Tree_root_ID == id ok, Future_merger_MMP_ID == id ok, Depth_first_ID == Breadth_first_ID ok, Last_progenitor >= Depth_first ok, Orig_halo_ID == id & 0xffffffff ok, Snap_idx == id >> 32 ok
+Command exited with non-zero status 1
+	Command being timed: "/user/shadab/sahyadri_prod/codes/venv/bin/python /storage/shadab/fastpm_dev/tools/test_otf_to_parquet.py --parquet /var/tmp/shadab_conv_2539692/pq"
+	User time (seconds): 751.54
+	System time (seconds): 104.71
+	Percent of CPU this job got: 103%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 13:49.72
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 59085464
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 70
+	Minor (reclaiming a frame) page faults: 100497513
+	Voluntary context switches: 19875
+	Involuntary context switches: 2771
+	Swaps: 0
+	File system inputs: 14624
+	File system outputs: 88
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 1

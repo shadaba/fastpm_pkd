@@ -9,8 +9,8 @@ Kinds: **production** = production definition, computed the same way from FastPM
 | column | dtype | kind | unit | definition |
 |---|---|---|---|---|
 | `id` | int64 | production |  | halo ID, unique over all outputs: (output << 32) \| index within the output |
-| `pid` | int64 | fastpm |  | ID of the least massive halo whose Rvir_fastpm holds this centre (Rockstar host rule applied to FOF groups: FastPM has no subhalo finder), -1 for hosts |
-| `Mvir` | float32 | calibrated | Msun/h | virial mass (Bryan & Norman), pkdgrav3-equivalent: Mvir_fastpm mapped with the calibration mass map of this output (host mass function matches pkdgrav3 Rockstar to ~2%) |
+| `pid` | int64 | fastpm |  | ID of the least massive halo whose Rvir_fastpm holds this centre (Rockstar host rule applied to FOF groups: FastPM has no subhalo finder, about 5% of rows have pid >= 0), -1 for hosts |
+| `Mvir` | float32 | calibrated | Msun/h | virial mass (Bryan & Norman), pkdgrav3-equivalent: Mvir_fastpm mapped with the calibration mass map of this output (host mass function matches pkdgrav3 Rockstar to a few %). 0 for FOF groups whose centre does not reach the virial density (small groups: at 512^3 / 50 Mpc/h, 20% of those with 20-30 particles, 10% with 30-50, 4% with 50-100, <1% above; 3% of all rows, 10% at z = 0); kept so that the trees stay connected: select Mvir > 0 |
 | `Rvir` | float32 | calibrated | kpc/h comoving | virial radius of Mvir: Rvir_fastpm (Mvir / Mvir_fastpm)^(1/3) |
 | `rs` | float32 | painted | kpc/h comoving | NFW scale radius Rvir / c, c drawn from P(c \| Mvir, tidal environment, b1) of pkdgrav3 Rockstar hosts (cpaint, normal-score model; fixed by seed, output and id) |
 | `vrms` | float32 | fastpm | km/s | velocity dispersion of all particles within Rvir_fastpm about their mean velocity |
@@ -28,7 +28,7 @@ Kinds: **production** = production definition, computed the same way from FastPM
 | `T/|U|` | float32 | unavailable |  | needs particle potential energies |
 | `Mpeak` | float32 | calibrated | Msun/h | peak Mvir along the main branch (consistent-trees definition) |
 | `Vpeak` | float32 | fastpm | km/s | peak vmax along the main branch (FastPM vmax, see vmax) |
-| `b1` | float32 | production |  | halo-by-halo linear bias from the density field (sahyadri vahc definition, production grid and kmax) |
+| `b1` | float32 | fastpm |  | halo-by-halo linear bias, sahyadri vahc definition (production grid and kmax), from the FastPM density field |
 | `Mvir_fastpm` | float32 | extra | Msun/h | FastPM's own SO virial mass around the centre (all particles) |
 | `Rvir_fastpm` | float32 | extra | kpc/h comoving | FastPM's own virial radius |
 | `rs_fastpm` | float32 | extra | kpc/h comoving | FastPM's own scale radius from Vmax / Vvir (Klypin); not resolved at the production spacing below ~1e13, use rs |
@@ -38,9 +38,9 @@ Kinds: **production** = production definition, computed the same way from FastPM
 | column | dtype | kind | unit | definition |
 |---|---|---|---|---|
 | `scale` | float64 | production |  | scale factor of the output |
-| `desc_scale` | float64 | production |  | scale factor of the descendant (0 if none); the descendant may be up to halo_otf_ngap - 1 outputs later (no phantom halos) |
+| `desc_scale` | float64 | production |  | scale factor of the descendant (0 if none); the descendant may be up to halo_otf_ngap outputs later (halo missing at up to ngap - 1 outputs; no phantom halos) |
 | `desc_id` | int64 | production |  | ID of the descendant (is_main_desc = 1 link), -1 if none |
-| `num_prog` | int64 | production |  | number of halos whose descendant this is |
+| `num_prog` | int64 | production |  | number of halos whose descendant this is (FOF groups absorb infalling halos at once, so massive hosts have many more progenitors than in Rockstar + consistent-trees) |
 | `upid` | int64 | fastpm |  | ID of the most massive halo whose Rvir_fastpm holds this centre, -1 for hosts |
 | `desc_pid` | int64 | production |  | pid of the descendant, -1 if none |
 | `phantom` | int64 | production |  | always 0 (no phantom halos) |

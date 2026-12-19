@@ -22,7 +22,7 @@ Calibrated and painted columns (cpaint calibration, e.g. calib/cpaint_L200N2048.
 Merger history and tree columns follow consistent-trees: halo_trees_to_catalog.pl (Mpeak, Vpeak, Macc, Vacc,
 Halfmass_Scale, accretion rates, Mpeak_Scale, Acc_Scale, First_Acc_*, Vmax@Mpeak, Log_, future mergers) and
 find_parents_and_cleanup.c (scale_of_last_MM), on the in-run links: each halo's descendant is its is_main_desc = 1
-link (possibly up to halo_otf_ngap - 1 outputs later), the main progenitor of a halo is its most massive progenitor.
+link (possibly up to halo_otf_ngap outputs later), the main progenitor of a halo is its most massive progenitor.
 Depth-first, breadth-first, tree-root and co-progenitor IDs are those of the resulting forest (one tree per halo
 without descendant). Columns FastPM does not provide are NaN (floats) or -1 (integers).
 
@@ -97,9 +97,12 @@ DM = {
     # basic
     'id': ('production', '', 'halo ID, unique over all outputs: (output << 32) | index within the output'),
     'pid': ('fastpm', '', 'ID of the least massive halo whose Rvir_fastpm holds this centre (Rockstar host rule '
-            'applied to FOF groups: FastPM has no subhalo finder), -1 for hosts'),
+            'applied to FOF groups: FastPM has no subhalo finder, about 5% of rows have pid >= 0), -1 for hosts'),
     'Mvir': ('calibrated', M, 'virial mass (Bryan & Norman), pkdgrav3-equivalent: Mvir_fastpm mapped with the '
-             'calibration mass map of this output (host mass function matches pkdgrav3 Rockstar to ~2%)'),
+             'calibration mass map of this output (host mass function matches pkdgrav3 Rockstar to a few %). '
+             '0 for FOF groups whose centre does not reach the virial density (small groups: at 512^3 / 50 Mpc/h, '
+             '20% of those with 20-30 particles, 10% with 30-50, 4% with 50-100, <1% above; 3% of all rows, 10% '
+             'at z = 0); kept so that the trees stay connected: select Mvir > 0'),
     'Rvir': ('calibrated', 'kpc/h comoving', 'virial radius of Mvir: Rvir_fastpm (Mvir / Mvir_fastpm)^(1/3)'),
     'rs': ('painted', 'kpc/h comoving', 'NFW scale radius Rvir / c, c drawn from P(c | Mvir, tidal environment, '
            'b1) of pkdgrav3 Rockstar hosts (cpaint, normal-score model; fixed by seed, output and id)'),
@@ -117,8 +120,8 @@ DM = {
     'T/|U|': ('unavailable', '', 'needs particle potential energies'),
     'Mpeak': ('calibrated', M, 'peak Mvir along the main branch (consistent-trees definition)'),
     'Vpeak': ('fastpm', 'km/s', 'peak vmax along the main branch (FastPM vmax, see vmax)'),
-    'b1': ('production', '', 'halo-by-halo linear bias from the density field (sahyadri vahc definition, '
-           'production grid and kmax)'),
+    'b1': ('fastpm', '', 'halo-by-halo linear bias, sahyadri vahc definition (production grid and kmax), from '
+           'the FastPM density field'),
     'Mvir_fastpm': ('extra', M, "FastPM's own SO virial mass around the centre (all particles)"),
     'Rvir_fastpm': ('extra', 'kpc/h comoving', "FastPM's own virial radius"),
     'rs_fastpm': ('extra', 'kpc/h comoving', "FastPM's own scale radius from Vmax / Vvir (Klypin); not resolved at "
@@ -126,9 +129,10 @@ DM = {
     # extended
     'scale': ('production', '', 'scale factor of the output'),
     'desc_scale': ('production', '', 'scale factor of the descendant (0 if none); the descendant may be up to '
-                   'halo_otf_ngap - 1 outputs later (no phantom halos)'),
+                   'halo_otf_ngap outputs later (halo missing at up to ngap - 1 outputs; no phantom halos)'),
     'desc_id': ('production', '', 'ID of the descendant (is_main_desc = 1 link), -1 if none'),
-    'num_prog': ('production', '', 'number of halos whose descendant this is'),
+    'num_prog': ('production', '', 'number of halos whose descendant this is (FOF groups absorb infalling halos at '
+                 'once, so massive hosts have many more progenitors than in Rockstar + consistent-trees)'),
     'upid': ('fastpm', '', 'ID of the most massive halo whose Rvir_fastpm holds this centre, -1 for hosts'),
     'desc_pid': ('production', '', 'pid of the descendant, -1 if none'),
     'phantom': ('production', '', 'always 0 (no phantom halos)'),
@@ -331,11 +335,13 @@ def prep(s):
     else:
         c = mu = mmap = np.zeros(0)
         model = np.zeros(0, np.int64)
-    mcal = np.where(mf > 0, np.asarray(mmap, float), 0.0)
-    out = dict(snap=s, n=n, a=info['a'], info=info, cal_snap=cs, cal_a=ca, hid=hid, M=mcal, Mf=mf,
-               V=np.asarray(o['Vmax'], float), pid=np.asarray(o['pid'], np.int64),
-               upid=np.asarray(o['upid'], np.int64), c=np.asarray(c, float), logc=np.asarray(mu, float),
-               model=np.asarray(model, np.int64))
+    # the history and forest use the stored (float32) masses: FastPM masses are particle counts, so equal or exactly
+    # proportional masses are common, and their ties must be decided as anyone recomputing from the tables would
+    mcal = np.where(mf > 0, np.asarray(mmap, float), 0.0).astype(np.float32).astype(np.float64)
+    out = dict(snap=s, n=n, a=info['a'], info=info, cal_snap=cs, cal_a=ca, M=mcal, Mf=mf.astype(np.float32),
+               V=np.asarray(o['Vmax'], np.float32), pid=np.asarray(o['pid'], np.int64),
+               upid=np.asarray(o['upid'], np.int64), c=np.asarray(c, np.float32), logc=np.asarray(mu, np.float32),
+               model=np.asarray(model, np.int8))
     lp = ld = np.zeros(0, np.int64)
     if os.path.exists(path(s, 'links')):
         L = HTI.read_records(path(s, 'links'))
@@ -355,7 +361,8 @@ def build_trees(P, om, h):
     nk = np.array([p['n'] for p in P], np.int64)
     off = np.concatenate([[0], np.cumsum(nk)])
     N = int(off[-1])
-    kof = np.repeat(np.arange(K), nk)
+    IT = np.int32 if N < 2**31 - 1 else np.int64      # halo indices (memory: ~1e9 halos at 2048^3)
+    kof = np.repeat(np.arange(K, dtype=np.int16), nk)
     snaps = np.array([p['snap'] for p in P])
     k_of_snap = np.full(snaps.max() + 1, -1, np.int64)
     k_of_snap[snaps] = np.arange(K)
@@ -372,17 +379,17 @@ def build_trees(P, om, h):
         kk = np.where(ok, k_of_snap[np.where(ok, sn, 0)], -1)
         ok &= kk >= 0
         ok &= g < np.where(ok, nk[np.maximum(kk, 0)], 0)
-        return np.where(ok, off[np.maximum(kk, 0)] + g, -1)
+        return np.where(ok, off[np.maximum(kk, 0)] + g, -1).astype(IT)
 
     M = np.concatenate([p['M'] for p in P]) if N else np.zeros(0)
-    V = np.concatenate([p['V'] for p in P]) if N else np.zeros(0)
+    V = np.concatenate([p['V'] for p in P]).astype(np.float64) if N else np.zeros(0)
     host = np.concatenate([p['pid'] < 0 for p in P]) if N else np.zeros(0, bool)
     sub = np.concatenate([p['upid'] > -1 for p in P]) if N else np.zeros(0, bool)
     pidg = gidx(np.concatenate([p['pid'] for p in P])) if N else np.zeros(0, np.int64)
     a = ak[kof]
     t = tk[kof]
 
-    desc = np.full(N, -1, np.int64)
+    desc = np.full(N, -1, IT)
     sib = []
     nbad = 0
     for k, p in enumerate(P):
@@ -397,24 +404,27 @@ def build_trees(P, om, h):
         ps, ds = pg[o], dg[o]
         first = np.r_[True, ds[1:] != ds[:-1]] if len(ds) else np.zeros(0, bool)
         sib.append((ps, ds, first))
-    prog = np.full(N, -1, np.int64)
-    nprog = np.zeros(N, np.int64)
+    prog = np.full(N, -1, IT)
+    nprog = np.zeros(N, np.int32)
     for ps, ds, first in sib:
         prog[ds[first]] = ps[first]
         np.add.at(nprog, ds, 1)
 
     # ---- forward: calc_mass_vmax_acc, calc_halfmass, calc_accretion_rates (halo_trees_to_catalog.pl), last_mm
-    size = np.ones(N, np.int64)
-    mpeak, mpeak_scale, vpeak, vmpeak = M.copy(), a.copy(), V.copy(), V.copy()
-    macc, vacc, acc_scale, first_acc = M.copy(), V.copy(), a.copy(), np.arange(N)
-    rec, prevrec, halfmass = np.arange(N), np.full(N, -1, np.int64), a.copy()
+    size = np.ones(N, IT)
+    # float64 where the values enter later arithmetic or comparisons (mpeak, mpeak_scale, last_mm); float32 where
+    # they are only copied or stored (V and M are float32 values, so those copies are exact)
+    f4 = np.float32
+    mpeak, mpeak_scale = M.copy(), a.copy()
+    vpeak, vmpeak, vacc, macc = V.astype(f4), V.astype(f4), V.astype(f4), M.astype(f4)
+    acc_scale, first_acc = a.astype(f4), np.arange(N, dtype=IT)
+    rec, prevrec, halfmass = np.arange(N, dtype=IT), np.full(N, -1, IT), a.astype(f4)
     last_mm = np.zeros(N)
-    gd, g2d, g100, gmp = np.arange(N), np.arange(N), np.arange(N), np.arange(N)
-    tdyn = tdk[kof]
+    gd, g2d, g100, gmp = (np.arange(N, dtype=IT) for _ in range(4))
     with np.errstate(divide='ignore', invalid='ignore'):
-        lead = M / tdyn
-    acc_inst, acc_100, acc_dyn, acc_2dyn, acc_mpeak = (lead.copy() for _ in range(5))
-    dlv_inst, dlv_dyn, lvmax = np.zeros(N), np.zeros(N), np.zeros(N)
+        acc_inst = (M / tdk[kof]).astype(f4)          # leaves: Mvir / Tdyn for every rate
+    acc_100, acc_dyn, acc_2dyn, acc_mpeak = (acc_inst.copy() for _ in range(4))
+    dlv_inst, dlv_dyn, lvmax = np.zeros(N, f4), np.zeros(N, f4), np.zeros(N, f4)
     ratio = MAJOR_MERGER / (1.0 + MAJOR_MERGER)
 
     def find(gs, T, tnow, hh, interp=True):
@@ -489,7 +499,7 @@ def build_trees(P, om, h):
                 acc_2dyn[hh] = (M[hh] - m2) / (2 * td)
                 acc_100[hh] = (M[hh] - m3) / 1e8
                 acc_inst[hh] = (M[hh] - M[pp]) / (t[hh] - t[pp])
-                acc_mpeak[hh] = (mpeak[hh] - mpeak[gm_]) / (t[hh] - t[gm_])
+                acc_mpeak[hh] = (mpeak[hh] - mpeak[gm_]) / (t[hh] - t[gm_])     # (mpeak float64)
                 vv, vp, vd = V[hh], V[pp], V[gd_]
                 ok = (vv > 0) & (vp > 0)
                 dli = np.zeros(len(hh))
@@ -521,9 +531,10 @@ def build_trees(P, om, h):
         last_mm[par[mm]] = ak[k]
 
     # ---- backward: tree roots, future mergers (calc_future_merger_info)
-    root = np.arange(N)
+    del rec, prevrec, gd, g2d, g100, gmp, host, sub, pidg
+    root = np.arange(N, dtype=IT)
     ttm = np.full(N, -1.0)
-    fm = np.arange(N)
+    fm = np.arange(N, dtype=IT)
     for k in range(K - 1, -1, -1):
         h = np.arange(off[k], off[k + 1])
         d = desc[h]
@@ -544,9 +555,9 @@ def build_trees(P, om, h):
     roots = np.flatnonzero(desc < 0)
     o = np.lexsort((roots, -M[roots], -kof[roots]))
     rs_ = roots[o]
-    DF = np.full(N, -1, np.int64)
+    DF = np.full(N, -1, IT)
     DF[rs_] = np.cumsum(size[rs_]) - size[rs_]
-    offp = np.zeros(N, np.int64)
+    offp = np.zeros(N, IT)
     for ps, ds, first in sib:
         if not len(ps):
             continue
@@ -558,29 +569,42 @@ def build_trees(P, om, h):
         h = np.arange(off[k], off[k + 1])
         w = desc[h] >= 0
         DF[h[w]] = DF[desc[h[w]]] + offp[h[w]]
+    del offp
     lastprog = DF + size - 1
+    del size
     mainleaf = DF.copy()
     for k in range(K):
         h = np.arange(off[k], off[k + 1])
         w = prog[h] >= 0
         mainleaf[h[w]] = mainleaf[prog[h[w]]]
-    nextcop = np.full(N, -1, np.int64)
+    nextcop = np.full(N, -1, IT)
     for ps, ds, first in sib:
         if len(ps) > 1:
             hn = np.flatnonzero(~first[1:])          # i such that ps[i + 1] has the same descendant
             nextcop[ps[hn]] = DF[ps[hn + 1]]
-    BF = np.empty(N, np.int64)
-    BF[np.lexsort((DF, -kof, DF[root]))] = np.arange(N)
+    BF = np.empty(N, IT)
+    BF[np.lexsort((DF, -kof.astype(np.int32), DF[root]))] = np.arange(N, dtype=IT)
     if N:
         assert np.array_equal(np.sort(DF), np.arange(N)), 'depth-first IDs are not a permutation'
-    T = dict(off=off, kof=kof, snap_of_k=snaps.astype(np.int64), pid=np.concatenate([p['pid'] for p in P]) if N
-             else np.zeros(0, np.int64), desc=desc, prog=prog, nprog=nprog, size=size, M=M, V=V, a=a, mpeak=mpeak,
-             mpeak_scale=mpeak_scale, vpeak=vpeak, vmpeak=vmpeak, macc=macc, vacc=vacc, acc_scale=acc_scale,
-             first_acc=first_acc, halfmass=halfmass, last_mm=last_mm, acc_inst=acc_inst, acc_100=acc_100,
-             acc_dyn=acc_dyn, acc_2dyn=acc_2dyn, acc_mpeak=acc_mpeak, dlv_inst=dlv_inst, dlv_dyn=dlv_dyn,
-             lvmax=lvmax, root=root, ttm=ttm, fm=fm, DF=DF, lastprog=lastprog, mainleaf=mainleaf, nextcop=nextcop,
-             BF=BF, nbad_links=nbad)
+    # stored: float32 where the Parquet column is float32 (one array at a time, to keep the peak low)
+    M = M.astype(f4)
+    V = V.astype(f4)
+    mpeak = mpeak.astype(f4)
+    mpeak_scale = mpeak_scale.astype(f4)
+    ttm = np.where(ttm > -1, ttm / 1e9, -1.0).astype(f4)
+    T = dict(off=off, kof=kof, ak=ak, snap_of_k=snaps.astype(np.int64), N=N,
+             pid=np.concatenate([p['pid'] for p in P]) if N else np.zeros(0, np.int64), desc=desc, prog=prog,
+             nprog=nprog, M=M, V=V, mpeak=mpeak, mpeak_scale=mpeak_scale, vpeak=vpeak, vmpeak=vmpeak, macc=macc,
+             vacc=vacc, acc_scale=acc_scale, first_acc=first_acc, halfmass=halfmass, last_mm=last_mm,
+             acc_inst=acc_inst, acc_100=acc_100, acc_dyn=acc_dyn, acc_2dyn=acc_2dyn, acc_mpeak=acc_mpeak,
+             dlv_inst=dlv_inst, dlv_dyn=dlv_dyn, lvmax=lvmax, root=root, ttm_gyr=ttm, fm=fm, DF=DF,
+             lastprog=lastprog, mainleaf=mainleaf, nextcop=nextcop, BF=BF, nbad_links=nbad)
     return T
+
+
+def scale_of(T, g):
+    """scale factor of global halo indices"""
+    return T['ak'][T['kof'][np.asarray(g)]]
 
 
 # ---------------------------------------------------------------------------------------------- writing
@@ -613,7 +637,7 @@ def emit(k):
     sl = slice(T['off'][k], T['off'][k + 1])
     o = HTI.read_records(path(s, 'fofso'))
     names = o.dtype.names
-    hid = p['hid']
+    hid = (np.int64(s) << 32) | np.arange(n, dtype=np.int64)
 
     def idof(gi):
         """haloID of global halo indices (-1 for -1)"""
@@ -629,7 +653,7 @@ def emit(k):
 
     nanf = np.full(n, np.nan)
     a = p['a']
-    mf, M = p['Mf'], p['M']
+    mf, M = p['Mf'].astype(np.float64), T['M'][sl].astype(np.float64)
     rvf = col('Rvir').astype(float)
     with np.errstate(divide='ignore', invalid='ignore'):
         rv = np.where(mf > 0, rvf * np.cbrt(M / mf), 0.0)
@@ -644,21 +668,20 @@ def emit(k):
         b1 = vahc.get('b1', nanf)
     gi = np.arange(sl.start, sl.stop)
     desc = T['desc'][sl]
-    pid = p['pid']
+    pid = T['pid'][sl]
     w = desc >= 0
     dpid = np.where(w, T['pid'][np.maximum(desc, 0)], -1)
     mmp = np.where(desc >= 0, (T['prog'][np.maximum(desc, 0)] == gi).astype(np.int64), 1)
-    ttm = T['ttm'][sl]
     C = {
         'id': hid, 'pid': pid, 'Mvir': M, 'Rvir': rv, 'rs': rs, 'vrms': col('vrms'),
         'x': col('x'), 'y': col('y'), 'z': col('z'), 'vx': col('vx'), 'vy': col('vy'), 'vz': col('vz'),
         'Mvir_all': nanf, 'M200b': col('M200b'), 'M200c': col('M200c'), 'M500c': col('M500c'), 'M2500c': col('M2500c'),
         'T/|U|': nanf, 'Mpeak': T['mpeak'][sl], 'Vpeak': T['vpeak'][sl], 'b1': b1,
         'Mvir_fastpm': mf, 'Rvir_fastpm': rvf, 'rs_fastpm': col('rs'),
-        'scale': np.full(n, a), 'desc_scale': np.where(w, T['a'][np.maximum(desc, 0)], 0.0),
+        'scale': np.full(n, a), 'desc_scale': np.where(w, scale_of(T, np.maximum(desc, 0)), 0.0),
         'desc_id': idof(desc), 'num_prog': T['nprog'][sl], 'upid': p['upid'], 'desc_pid': dpid,
         'phantom': np.zeros(n, np.int64), 'sam_Mvir': M, 'mmp?': mmp, 'scale_of_last_MM': T['last_mm'][sl],
-        'vmax': p['V'], 'Jx': col('Jx'), 'Jy': col('Jy'), 'Jz': col('Jz'), 'Spin': nanf,
+        'vmax': T['V'][sl], 'Jx': col('Jx'), 'Jy': col('Jy'), 'Jz': col('Jz'), 'Spin': nanf,
         'Breadth_first_ID': T['BF'][sl], 'Depth_first_ID': T['DF'][sl], 'Tree_root_ID': idof(T['root'][sl]),
         'Orig_halo_ID': hid & 0xffffffff, 'Snap_idx': np.full(n, s, np.int64),
         'Next_coprogenitor_depthfirst_ID': T['nextcop'][sl], 'Last_progenitor_depthfirst_ID': T['lastprog'][sl],
@@ -670,9 +693,9 @@ def emit(k):
         'Acc_Rate_2*Tdyn': T['acc_2dyn'][sl], 'Acc_Rate_Mpeak': T['acc_mpeak'][sl],
         'Acc_Log_Vmax_Inst': T['dlv_inst'][sl], 'Acc_Log_Vmax_1*Tdyn': T['dlv_dyn'][sl],
         'Mpeak_Scale': T['mpeak_scale'][sl], 'Acc_Scale': T['acc_scale'][sl],
-        'First_Acc_Scale': T['a'][T['first_acc'][sl]], 'First_Acc_Mvir': T['M'][T['first_acc'][sl]],
+        'First_Acc_Scale': scale_of(T, T['first_acc'][sl]), 'First_Acc_Mvir': T['M'][T['first_acc'][sl]],
         'First_Acc_Vmax': T['V'][T['first_acc'][sl]], 'Vmax\\@Mpeak': T['vmpeak'][sl], 'Tidal_Force_Tdyn': nanf,
-        'Log_': T['lvmax'][sl], 'Time_to_future_merger': np.where(ttm > -1, ttm / 1e9, -1.0),
+        'Log_': T['lvmax'][sl], 'Time_to_future_merger': T['ttm_gyr'][sl],
         'Future_merger_MMP_ID': idof(T['fm'][sl]), 'Spin_at_Mpeak_Scale': nanf,
         'Nfof': col('Nfof', -1), 'Mfof': col('Mfof'), 'R200b': col('R200b'), 'R200c': col('R200c'),
         'R500c': col('R500c'), 'R2500c': col('R2500c'), 'Rvmax': col('Rvmax'), 'x_cm': col('x_cm'),
@@ -782,6 +805,9 @@ def main():
     print('read and painted %d outputs, %d halos, in %.1f s (largest |a - a_calibration| %.2g)'
           % (len(P_ALL), sum(p['n'] for p in P_ALL), t1 - t0, da), flush=True)
     TREE = build_trees(P_ALL, A.om, A.hubble)
+    for p in P_ALL:                  # what emit still needs (the rest is in TREE)
+        for k in ('M', 'V', 'pid', 'lprog', 'ldesc'):
+            del p[k]
     t2 = time.time()
     print('trees: %d roots, %d links dropped (halo not in the catalogue), %.1f s'
           % (int((TREE['desc'] < 0).sum()), TREE['nbad_links'], t2 - t1), flush=True)
