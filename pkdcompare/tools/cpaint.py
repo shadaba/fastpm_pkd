@@ -222,6 +222,299 @@ def mass_shift(logc_pkd, m_pkd, mu_otf, m_otf, nmin=20):
     return [float(v) for v in sh]
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# Normal-score (Gaussian copula) model, per mass bin.
+#
+# The quartile split of b1 by c is a rank statistic of c at fixed mass, and the one-point distribution of c is a
+# marginal: the two separate. Ranks: every variable x (log c and each ENV variable) becomes its normal score
+# z = Phi^-1(P(X < x | M)), the mid-rank among hosts within +-NS_H dex in mass. In each 0.25-dex mass bin (merged
+# with neighbours until NS_NREG hosts) z_c is regressed on the z_ENV: z_c = beta . (1, z_ENV) + s N(0, 1)
+# (with het=True, log s^2 linear in z_ENV). Marginal: painted z_c -> u = Phi(z_c) -> log c from the conditional
+# quantiles of log c given M of pkdgrav3 hosts (table on the bin centres at levels UQB, interpolated in M and u).
+# On application the ENV normal scores of a halo are its ranks among the hosts of the target catalogue at its
+# (mapped) mass, so a monotone bias of an ENV variable between codes drops out, and the painted log c has the
+# pkdgrav3 marginal at every mass by construction (no shift needed).
+# ---------------------------------------------------------------------------------------------------------------
+NS_H = 0.1            # half width (dex) of the mass window of the conditional ranks
+NS_KMIN = 50          # the window is widened to hold at least this many hosts
+NS_FINE = 0.02        # windows are evaluated on fine mass bins of this width
+NS_NREG = 1500        # hosts in a regression window (0.25-dex bins merged until reached)
+NS_NQ = 300           # hosts in a quantile window
+NS_LAM = 300.0        # second-difference penalty across mass bins of the varying-coefficient fit (method='vc')
+NS_KNOTS = (-1.0, 0.0, 1.0)  # hinge knots of the additive basis in each normal score (basis='hinge')
+UQB = np.array([0.0005, 0.001, 0.0025, 0.005, 0.01, 0.02, 0.035, 0.05, 0.075] + list(np.arange(0.1, 0.91, 0.05)) +
+               [0.925, 0.95, 0.965, 0.98, 0.99, 0.995, 0.9975, 0.999, 0.9995])
+NS_CEN = 0.5 * (MEDGES[1:] + MEDGES[:-1])
+
+
+def ndtr(z):
+    """standard normal CDF, numpy only (erfc of Numerical Recipes, fractional error < 1.2e-7)"""
+    x = -np.asarray(z, float) / np.sqrt(2.0)
+    t = 1.0 / (1.0 + 0.5 * np.abs(x))
+    y = t * np.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (
+        -0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))))
+    return 0.5 * np.where(x >= 0, y, 2.0 - y)
+
+
+def ndtri(p):
+    """inverse standard normal CDF, numpy only (Acklam's rational approximation, relative error < 1.2e-9)"""
+    p = np.clip(np.asarray(p, float), 1e-300, 1 - 1e-16)
+    a = (-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02,
+         -3.066479806614716e+01, 2.506628277459239e+00)
+    b = (-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01,
+         -1.328068155288572e+01)
+    c = (-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00,
+         4.374664141464968e+00, 2.938163982698783e+00)
+    d = (7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00)
+    plo = 0.02425
+    z = np.empty_like(p)
+    lo, hi = p < plo, p > 1 - plo
+    mid = ~(lo | hi)
+    q = np.sqrt(-2 * np.log(p[lo]))
+    z[lo] = (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / \
+        ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+    q = np.sqrt(-2 * np.log(1 - p[hi]))
+    z[hi] = -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / \
+        ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+    q = p[mid] - 0.5
+    r = q * q
+    z[mid] = (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / \
+        (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
+    return z
+
+
+def cond_u(lm, x, lm_ref, x_ref, h=NS_H, kmin=NS_KMIN):
+    """P(X < x | M) of every (lm, x) from the reference hosts (lm_ref, x_ref): mid-rank of x among the reference
+    values within +-h dex of mass (widened to >= kmin values), evaluated on NS_FINE mass bins; nan if x is nan"""
+    lm, x = np.asarray(lm, float), np.asarray(x, float)
+    lm_ref, x_ref = np.asarray(lm_ref, float), np.asarray(x_ref, float)
+    u = np.full(len(lm), np.nan)
+    okr = np.isfinite(lm_ref) & np.isfinite(x_ref)
+    o = np.argsort(lm_ref[okr], kind='stable')
+    ms, xs = lm_ref[okr][o], x_ref[okr][o]
+    ok = np.isfinite(lm) & np.isfinite(x)
+    if len(ms) == 0 or not ok.any():
+        return u
+    idx = np.where(ok)[0]
+    fb = np.floor(lm[idx] / NS_FINE).astype(np.int64)
+    for b in np.unique(fb):
+        sel = idx[fb == b]
+        mc = (b + 0.5) * NS_FINE
+        hh = h
+        while True:
+            i0, i1 = np.searchsorted(ms, mc - hh), np.searchsorted(ms, mc + hh)
+            if i1 - i0 >= kmin or (i0 == 0 and i1 == len(ms)):
+                break
+            hh *= 1.5
+        w = np.sort(xs[i0:i1])
+        n = len(w)
+        if n == 0:
+            continue
+        cl, cr = np.searchsorted(w, x[sel], 'left'), np.searchsorted(w, x[sel], 'right')
+        u[sel] = np.clip((cl + cr) / (2.0 * n), 0.5 / n, 1 - 0.5 / n)
+    return u
+
+
+def nscores(lm, X, lm_ref=None, X_ref=None):
+    """normal scores of the columns of X given mass, ranked against the reference hosts (default: themselves)"""
+    X = np.atleast_2d(np.asarray(X, float).T).T
+    if lm_ref is None:
+        lm_ref, X_ref = lm, X
+    X_ref = np.atleast_2d(np.asarray(X_ref, float).T).T
+    return np.column_stack([ndtri(cond_u(lm, X[:, j], lm_ref, X_ref[:, j])) for j in range(X.shape[1])])
+
+
+def _windows(ib, nmin):
+    """for every 0.25-dex bin the bin range (b - k, b + k), k smallest with >= nmin hosts; None for empty bins"""
+    nb = np.bincount(ib, minlength=len(NS_CEN))
+    out = []
+    for b in range(len(NS_CEN)):
+        if nb[b] == 0:
+            out.append(None)
+            continue
+        k = 0
+        while nb[max(0, b - k):b + k + 1].sum() < nmin and (b - k > 0 or b + k < len(NS_CEN) - 1):
+            k += 1
+        out.append((b - k, b + k))
+    return out
+
+
+def _fill_rows(A):
+    """rows of nan (empty bins) take the nearest filled row"""
+    A = np.asarray(A, float)
+    good = np.where(np.all(np.isfinite(A.reshape(len(A), -1)), axis=1))[0]
+    for i in range(len(A)):
+        if i not in good:
+            A[i] = A[good[np.argmin(np.abs(good - i))]]
+    return A
+
+
+def ns_design(zE, basis='lin'):
+    """design matrix of the normal-score regression: 1, z_j, and for basis='hinge' max(z_j - k, 0) per knot k"""
+    cols = [np.ones(len(zE))]
+    for j in range(zE.shape[1]):
+        cols.append(zE[:, j])
+        if basis == 'hinge':
+            cols += [np.maximum(zE[:, j] - k, 0.0) for k in NS_KNOTS]
+    return np.column_stack(cols)
+
+
+def _hat(lm):
+    """bin-centre index j and weight w: lm lies between NS_CEN[j] and NS_CEN[j+1] (clamped at the ends)"""
+    j = np.clip(np.searchsorted(NS_CEN, lm) - 1, 0, len(NS_CEN) - 2)
+    w = np.clip((lm - NS_CEN[j]) / (NS_CEN[j + 1] - NS_CEN[j]), 0.0, 1.0)
+    return j, w
+
+
+def _vc_fit(lm, X, y, lam, wt=None):
+    """varying-coefficient least squares: y = sum_b hat_b(lm) beta_b . x with beta piecewise linear in log M between
+    the bin centres (exactly as applied), penalty lam * |second difference of beta across bins|^2, weights wt.
+    Returns beta (one row per bin centre; beyond the populated range: the nearest populated row) and the hat weight
+    of the data at every centre."""
+    nb, p = len(NS_CEN), X.shape[1]
+    j, w = _hat(lm)
+    wt = np.ones(len(lm)) if wt is None else np.asarray(wt, float)
+    A = np.zeros((nb, p, nb, p))
+    rhs = np.zeros((nb, p))
+    for b in np.unique(j):
+        s = j == b
+        Xs, ws, ys = X[s], w[s], y[s]
+        a0, a1 = (1 - ws) * wt[s], ws * wt[s]
+        A[b, :, b, :] += (Xs * ((1 - ws) * a0)[:, None]).T @ Xs
+        A[b, :, b + 1, :] += (Xs * (ws * a0)[:, None]).T @ Xs
+        A[b + 1, :, b, :] += (Xs * ((1 - ws) * a1)[:, None]).T @ Xs
+        A[b + 1, :, b + 1, :] += (Xs * (ws * a1)[:, None]).T @ Xs
+        rhs[b] += Xs.T @ (a0 * ys)
+        rhs[b + 1] += Xs.T @ (a1 * ys)
+    D2 = np.diff(np.eye(nb), 2, axis=0)
+    A = A.reshape(nb * p, nb * p) + lam * np.kron(D2.T @ D2, np.eye(p)) + 1e-8 * np.eye(nb * p)
+    beta = np.linalg.solve(A, rhs.reshape(-1)).reshape(nb, p)
+    hw = np.bincount(j, weights=1 - w, minlength=nb) + np.bincount(j + 1, weights=w, minlength=nb)
+    pop = np.where(hw > 0.5)[0]
+    beta[:pop[0]] = beta[pop[0]]
+    beta[pop[-1] + 1:] = beta[pop[-1]]
+    return beta, hw
+
+
+def _vc_eval(lm, X, beta):
+    j, w = _hat(lm)
+    return np.sum(X * ((1 - w)[:, None] * beta[j] + w[:, None] * beta[j + 1]), axis=1)
+
+
+def _hat_mean(lm, x):
+    """hat-weighted mean of x at every bin centre (nan where no data)"""
+    j, w = _hat(lm)
+    nb = len(NS_CEN)
+    hw = np.bincount(j, weights=1 - w, minlength=nb) + np.bincount(j + 1, weights=w, minlength=nb)
+    hx = np.bincount(j, weights=(1 - w) * x, minlength=nb) + np.bincount(j + 1, weights=w * x, minlength=nb)
+    with np.errstate(invalid='ignore', divide='ignore'):
+        return np.where(hw > 0.5, hx / hw, np.nan)
+
+
+def fit_ns(lm, E, logc, het=False, basis='lin', method='vc', lam=NS_LAM):
+    """fit the normal-score model on hosts (lm = log10 Mvir, E = ENV columns, logc); returns a dict of tables.
+    method 'vc': coefficients smooth in mass (varying-coefficient fit, _vc_fit); 'win': separate fits in mass windows
+    merged to NS_NREG hosts (one-sided at the ends of the mass range)"""
+    lm, E, logc = np.asarray(lm, float), np.asarray(E, float), np.asarray(logc, float)
+    ok = np.isfinite(lm) & np.isfinite(logc) & np.all(np.isfinite(E), axis=1)
+    lm, E, logc = lm[ok], E[ok], logc[ok]
+    zE = nscores(lm, E)
+    zc = nscores(lm, logc)[:, 0]
+    ib = np.clip(np.searchsorted(MEDGES, lm) - 1, 0, len(NS_CEN) - 1)
+    D = ns_design(zE, basis)
+    XL = np.column_stack([np.ones(len(lm)), zE])
+    gam = None
+    if method == 'vc':
+        beta, _ = _vc_fit(lm, D, zc, lam)
+        r = zc - _vc_eval(lm, D, beta)
+        if het:
+            for _ in range(2):
+                gam, _ = _vc_fit(lm, XL, np.log(r**2 + 1e-8), lam)
+                v = np.exp(np.clip(_vc_eval(lm, XL, gam), -10, 10))
+                corr = np.log(_hat_mean(lm, r**2) / _hat_mean(lm, v))
+                gam[:, 0] += np.where(np.isfinite(corr), corr, 0.0)
+                v = np.exp(np.clip(_vc_eval(lm, XL, gam), -10, 10))
+                beta, _ = _vc_fit(lm, D, zc, lam, wt=1 / v)
+                r = zc - _vc_eval(lm, D, beta)
+        s2 = _hat_mean(lm, r**2)
+    else:
+        beta = np.full((len(NS_CEN), D.shape[1]), np.nan)
+        gam = np.full((len(NS_CEN), E.shape[1] + 1), np.nan) if het else None
+        s2 = np.full(len(NS_CEN), np.nan)
+        for b, wb in enumerate(_windows(ib, NS_NREG)):
+            if wb is None:
+                continue
+            w = (ib >= wb[0]) & (ib <= wb[1])
+            X, Xl = D[w], XL[w]
+            co = np.linalg.lstsq(X, zc[w], rcond=None)[0]
+            r = zc[w] - X @ co
+            if het:                          # log-variance linear in z_ENV, then weighted mean fit, twice
+                for _ in range(2):
+                    g = np.linalg.lstsq(Xl, np.log(r**2 + 1e-8), rcond=None)[0]
+                    v = np.exp(np.clip(Xl @ g, -10, 10))
+                    g[0] += np.log(np.mean(r**2) / np.mean(v))
+                    v = np.exp(np.clip(Xl @ g, -10, 10))
+                    sw = 1 / np.sqrt(v)
+                    co = np.linalg.lstsq(X * sw[:, None], zc[w] * sw, rcond=None)[0]
+                    r = zc[w] - X @ co
+                gam[b] = g
+            beta[b] = co
+            s2[b] = np.mean(r**2)
+    q = np.full((len(NS_CEN), len(UQB)), np.nan)
+    t = np.full(len(NS_CEN), np.nan)
+    for b, wb in enumerate(_windows(ib, NS_NQ)):
+        if wb is None:
+            continue
+        w = (ib >= wb[0]) & (ib <= wb[1])
+        t[b] = np.polyfit(lm[w] - NS_CEN[b], logc[w], 1)[0] if wb[1] > wb[0] else 0.0
+        q[b] = np.quantile(logc[w] - t[b] * (lm[w] - NS_CEN[b]), UQB)
+    out = {'beta': _fill_rows(beta).tolist(), 's2': _fill_rows(s2[:, None])[:, 0].tolist(),
+           'q': _fill_rows(q).tolist(), 't': _fill_rows(t[:, None])[:, 0].tolist(),
+           'n': np.bincount(ib, minlength=len(NS_CEN)).tolist(), 'basis': basis, 'method': method}
+    if method == 'vc':
+        out['lam'] = lam
+    if het:
+        out['gam'] = _fill_rows(gam).tolist()
+    return out
+
+
+def _interp_coef(lm, T):
+    T = np.asarray(T, float)
+    return np.column_stack([np.interp(lm, NS_CEN, T[:, j]) for j in range(T.shape[1])])
+
+
+def ns_mean_var(ns, lm, zE):
+    """mean and variance of the painted normal score of c; rows with any nan in zE: mass only (0, 1)"""
+    zE = np.asarray(zE, float)
+    ok = np.all(np.isfinite(zE), axis=1)
+    z0 = np.where(np.isfinite(zE), zE, 0.0)
+    zbar = np.sum(ns_design(z0, ns.get('basis', 'lin')) * _interp_coef(lm, ns['beta']), axis=1)
+    var = np.interp(lm, NS_CEN, np.asarray(ns['s2']))
+    if 'gam' in ns:
+        XL = np.column_stack([np.ones(len(lm)), z0])
+        v = np.exp(np.clip(np.sum(XL * _interp_coef(lm, ns['gam']), axis=1), -10, 10))
+        var = np.clip(v, 0.1 * var, 4.0 * var)
+    return np.where(ok, zbar, 0.0), np.where(ok, var, 1.0)
+
+
+def ns_logc(ns, lm, u):
+    """log c at level u of the conditional distribution of log c given mass (table interpolated in u and M)"""
+    Q, T = np.asarray(ns['q'], float), np.asarray(ns['t'], float)
+    lm, u = np.asarray(lm, float), np.asarray(u, float)
+    j = np.clip(np.searchsorted(NS_CEN, lm) - 1, 0, len(NS_CEN) - 2)
+    w = np.clip((lm - NS_CEN[j]) / (NS_CEN[j + 1] - NS_CEN[j]), 0.0, 1.0)
+    k = np.clip(np.searchsorted(UQB, u) - 1, 0, len(UQB) - 2)
+    f = np.clip((u - UQB[k]) / (UQB[k + 1] - UQB[k]), 0.0, 1.0)
+
+    def row(jj):
+        return Q[jj, k] + f * (Q[jj, k + 1] - Q[jj, k]) + T[jj] * (lm - NS_CEN[jj])
+    return (1 - w) * row(j) + w * row(j + 1)
+
+
+def env_matrix(f):
+    return np.column_stack([np.asarray(f[u], float) for u in ENV])
+
+
 def _round(x):
     if isinstance(x, float):
         return float('%.5g' % x)
@@ -262,16 +555,34 @@ def _splitmix(x):
         return z ^ (z >> np.uint64(31))
 
 
-def paint(cal, snap, mvir, vahc, halo_id, seed=12345, shift=True, mapmass=True, resid=None):
-    """painted c_NFW, mean log c, model used (1 full, 0 mass only), mapped Mvir; deterministic for
-    (seed, snap, haloID). mapmass: use the output's FastPM -> pkdgrav3 mass map (and, if cal['envrad'], take the
-    environment at the mapped radius); resid: 'gauss' or 'emp' (residual quantiles); default from cal"""
+def paint(cal, snap, mvir, vahc, halo_id, seed=12345, shift=True, mapmass=True, resid=None, host=None):
+    """painted c_NFW, mean log c (normal-score model: the conditional median), model used (1 mass + environment,
+    0 mass only), mapped Mvir; deterministic for (seed, snap, haloID). mapmass: use the output's FastPM -> pkdgrav3
+    mass map (and, for the OLS model with cal['envrad'], take the environment at the mapped radius); resid: 'gauss' or
+    'emp' (OLS model only); host: rows that are hosts (the reference of the environment ranks of the normal-score
+    model; default all rows)"""
     e = model_for(cal, snap)
     mo = np.asarray(mvir, float)
     if mapmass and 'mmap' in e:
         mvir, dm = map_mass(e, mo)
     else:
         mvir, dm = mo, np.zeros(len(mo))
+    # one normal deviate per halo from its ID, independent of row order and rank count
+    key = _splitmix(np.array([(seed * 1000003 + snap) & 0xffffffffffffffff], np.uint64))[0]
+    h1 = _splitmix(np.asarray(halo_id).astype(np.uint64) ^ key)
+    h2 = _splitmix(h1)
+    u1 = ((h1 >> np.uint64(11)).astype(np.float64) + 0.5) / 2.0**53
+    u2 = ((h2 >> np.uint64(11)).astype(np.float64) + 0.5) / 2.0**53
+    if 'ns' in e:
+        lm = log10p(mvir)
+        Em = env_matrix(features(mvir, vahc))
+        ok = np.all(np.isfinite(Em), axis=1)
+        ref = ok if host is None else ok & np.asarray(host, bool)
+        zE = nscores(lm, Em, lm[ref], Em[ref])
+        zbar, var = ns_mean_var(e['ns'], lm, zE)
+        g = np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2)
+        logc = ns_logc(e['ns'], lm, ndtr(zbar + np.sqrt(var) * g))
+        return 10**logc, ns_logc(e['ns'], lm, ndtr(zbar)), ok.astype(np.int64), mvir
     f = features(mvir, vahc, dm if (cal.get('envrad') and mapmass and 'mmap' in e) else None)
     full_ok = np.all([np.isfinite(f[u]) for u in ENV], axis=0)
     mu = np.empty(len(mvir))
@@ -287,12 +598,6 @@ def paint(cal, snap, mvir, vahc, halo_id, seed=12345, shift=True, mapmass=True, 
         sg[sel] = np.asarray(m['sigma'])[ib[sel]]
     if shift and 'shift' in e:          # FastPM-vs-pkdgrav3 offset of the mean, per mass bin
         mu = mu + np.asarray(e['shift'])[ib]
-    # one normal deviate per halo from its ID, independent of row order and rank count
-    key = _splitmix(np.array([(seed * 1000003 + snap) & 0xffffffffffffffff], np.uint64))[0]
-    h1 = _splitmix(np.asarray(halo_id).astype(np.uint64) ^ key)
-    h2 = _splitmix(h1)
-    u1 = ((h1 >> np.uint64(11)).astype(np.float64) + 0.5) / 2.0**53
-    u2 = ((h2 >> np.uint64(11)).astype(np.float64) + 0.5) / 2.0**53
     resid = resid or cal.get('resid', 'gauss')
     if resid == 'emp' and 'zq' in e['full']:
         z = np.empty(len(lm))

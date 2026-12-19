@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Paint c_NFW onto FastPM on-the-fly halos with a cpaint calibration; writes out_<snap>.cpaint next to the
 out_<snap>.fofso / .vahc files (or into --outdir): haloID, c_paint, rs_paint (kpc/h comoving, Rvir / c_paint),
-logc_mean (the model mean), model (1 mass + environment, 0 mass only: no vahc row), Mvir_map (mapped mass).
+logc_mean (the model mean; normal-score model: the conditional median), model (1 mass + environment, 0 mass only: no vahc row), Mvir_map (mapped mass).
 
 usage: cpaint_apply.py --pp POSTPROCESS --cal calib.json --otf HALODIR [--snaps all|a,b,..] [--seed 12345] [--outdir D]
 """
@@ -23,6 +23,7 @@ ap.add_argument('--seed', type=int, default=12345)
 ap.add_argument('--outdir')
 ap.add_argument('--no-shift', action='store_true')
 ap.add_argument('--no-map', action='store_true', help='diagnostic: ignore the mass map')
+ap.add_argument('--box', type=float, help='box of the run (host rule without pid; default: the calibration box)')
 ap.add_argument('--resid', choices=['gauss', 'emp'], help='diagnostic: override the residual model')
 a = ap.parse_args()
 sys.path.insert(0, a.pp)
@@ -45,8 +46,9 @@ for s in snaps:
         v = pd.DataFrame({c: np.full(len(o), np.nan) for c in
                           ['b1'] + ['lam%d_R%dR200b' % (i, n) for i in (1, 2, 3) for n in (2, 4, 6, 8)]})
     mv = o['Mvir'].astype(float)
+    host = cpaint.hosts(o, a.box or cal['box'])
     c, mu, model, mmap = cpaint.paint(cal, s, mv, v, o['haloID'], seed=a.seed, shift=not a.no_shift,
-                                       mapmass=not a.no_map, resid=a.resid)
+                                       mapmass=not a.no_map, resid=a.resid, host=host)
     rv = o['Rvir'].astype(float)
     rec = np.zeros(len(o), dtype=[('haloID', '<i8'), ('c_paint', '<f4'), ('rs_paint', '<f4'), ('logc_mean', '<f4'),
                                   ('model', '<i8'), ('Mvir_map', '<f4')])
@@ -54,7 +56,7 @@ for s in snaps:
     rec['logc_mean'] = mu; rec['model'] = model; rec['Mvir_map'] = mmap
     e = cal['outputs'][str(s)]
     hdr = ('# c_NFW painted from P(log c | Mvir, alpha, delta at 2,4,8 R200b, b1) of pkdgrav3 Rockstar hosts '
-           '(cpaint.py, calibration %s, label %s, output %d%s, seed %d); rs_paint kpc/h comoving = Rvir / c_paint; '
+           '(cpaint.py ' + cal.get('model', 'ols') + ' model, calibration %s, label %s, output %d%s, seed %d); rs_paint kpc/h comoving = Rvir / c_paint; '
            'Mvir_map = Mvir mapped to the pkdgrav3-equivalent mass (map %s; = Mvir if none)\n'
            '# haloID c_paint rs_paint logc_mean model Mvir_map\n' % (os.path.basename(a.cal), cal.get('label', ''), s,
                                                           ' fitted at output %d' % e['use'] if 'use' in e else '', a.seed, cal.get('map', 'none')))

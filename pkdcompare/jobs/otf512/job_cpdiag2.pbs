@@ -1,0 +1,20 @@
+#!/bin/bash -l
+#PBS -N cpdiag2
+#PBS -l select=1:ncpus=4:mem=32gb
+#PBS -l walltime=08:00:00
+#PBS -j oe
+# Painter comparison on pkdgrav3 hosts (cpaint_diag.py): current OLS, OLS per mass bin, normal-score (Gaussian
+# copula) models, kNN reference; in sample and across seeds 63048 <-> 114160, 11 outputs, 40 draws.
+# MODE=quick: one output, 2 draws (smoke test).
+set -u
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+mkdir -p $F/cpdiag2 && cd $F/cpdiag2
+if [ "${MODE:-full}" = quick ]; then
+  $PYP $F/tools/cpaint_diag.py --pp $PP --pkd $H/pkd512/r1,$H/pkd512s2/r1 --snaps 100 --draws 2 --detail 100 > quick.log 2>&1
+else
+  $PYP $F/tools/cpaint_diag.py --pp $PP --pkd $H/pkd512/r1,$H/pkd512s2/r1 --draws 40 > diag.log 2>&1
+fi
+echo rc=$? >> ${MODE:-full}.rc

@@ -72,7 +72,8 @@ for s in [int(v) for v in a.snaps.split(',')]:
     if cal is not None and a.draws > 0:
         OC = []
         for dseed in range(1, a.draws + 1):
-            c, _, _, mmap = cpaint.paint(cal, s, mv_in, v_in, ids, seed=dseed, shift=sh, mapmass=mp, resid=a.resid)
+            c, _, _, mmap = cpaint.paint(cal, s, mv_in, v_in, ids, seed=dseed, shift=sh, mapmass=mp, resid=a.resid,
+                                         host=None if a.self else host)
             OC.append(np.log10(c))
         if not a.self:
             mo = mv_in if a.bin == 'own' else mmap
@@ -103,9 +104,18 @@ for s in [int(v) for v in a.snaps.split(',')]:
             tot['n'] += 1
             tot['chi2'] += ((sf[0] - sk[0]) / np.hypot(sk[1], sf[1]))**2
             tot.setdefault('d', []).append(sf[0] - sk[0])
+            if len(SF) > 1:                 # predictive check: the truth as one more draw of the model
+                tot.setdefault('zp', []).append((sf[0] - sk[0]) / (dr * np.sqrt(1 + 1.0 / len(SF))))
+            tot.setdefault('bin', []).append((lo, hi))
         print(row, flush=True)
 print('\nb1 split, all outputs and bins: chi2 %.1f for %d values (painted against pkdgrav3, bootstrap errors '
       'of both added in quadrature)' % (tot['chi2'], tot['n']))
 print('b1 split painted - pkdgrav3: mean %+.3f over %d values' % (np.mean(tot['d']), len(tot['d'])))
+bins_seen = sorted(set(b for b in tot['bin']))
+print('b1 split painted - pkdgrav3 per bin: %s' % '  '.join('[%.1f,%.1f) %+.3f' % (
+    np.log10(lo), np.log10(hi), np.mean([d for d, b in zip(tot['d'], tot['bin']) if b == (lo, hi)])) for lo, hi in bins_seen))
+if 'zp' in tot:
+    print('b1 split, predictive check (error = draw-to-draw rms of the painted split): chi2 %.1f for %d values' % (
+        np.sum(np.square(tot['zp'])), len(tot['zp'])))
 print('median log c, painted - pkdgrav3, all outputs and bins: mean %+.3f, rms %.3f, max |.| %.3f' % (
     np.mean(tot['off']), np.sqrt(np.mean(np.square(tot['off']))), np.max(np.abs(tot['off']))))

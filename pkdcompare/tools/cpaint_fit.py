@@ -33,6 +33,12 @@ ap.add_argument('--map', default='none', choices=['none', 'am', 'pairs'])
 ap.add_argument('--envrad', action='store_true')
 ap.add_argument('--resid', default='gauss', choices=['gauss', 'emp'])
 ap.add_argument('--diag', default='100,52', help='outputs with printed mass diagnostics')
+ap.add_argument('--model', default='ns', choices=['ns', 'ols'],
+                help='ns: normal-score (Gaussian copula) model smooth in mass (cpaint.fit_ns); ols: global OLS (v2)')
+ap.add_argument('--ns-method', default='vc', choices=['vc', 'win'])
+ap.add_argument('--ns-lam', type=float, default=None)
+ap.add_argument('--ns-het', action='store_true')
+ap.add_argument('--ns-basis', default='lin', choices=['lin', 'hinge'])
 ap.add_argument('--out', required=True)
 a = ap.parse_args()
 sys.path.insert(0, a.pp)
@@ -47,7 +53,7 @@ if '-' in a.snaps:
 else:
     SN = sorted(int(v) for v in a.snaps.split(','))
 DIAG = [int(v) for v in a.diag.split(',')]
-cal = {'version': cpaint.VERSION, 'resid': a.resid, 'envrad': bool(a.envrad), 'map': a.map, 'box': a.box, 'npart': a.npart, 'pp_grid': a.pp_grid, 'mmin_fit': a.mmin,
+cal = {'version': cpaint.VERSION, 'model': a.model, 'resid': a.resid, 'envrad': bool(a.envrad), 'map': a.map, 'box': a.box, 'npart': a.npart, 'pp_grid': a.pp_grid, 'mmin_fit': a.mmin,
        'medges': [float(v) for v in cpaint.MEDGES], 'label': a.label,
        'sources': [os.path.join(*d.rstrip('/').split('/')[-2:]) for d in a.pkd.split(',')],
        'target': 'log10 c_NFW = log10(rvir / rs) of Rockstar hosts (pid = -1)', 'outputs': {}}
@@ -72,16 +78,29 @@ for s in SN:
     e = {'a': float(aout[s]), 'z': float(1 / aout[s] - 1)}
     if n >= cpaint.MIN_FIT:
         f = {key: np.concatenate([x[key] for x in F]) for key in F[0]}
-        e.update(cpaint.fit_output(f, np.concatenate(Y), np.concatenate(M)))
+        if a.model == 'ols':
+            e.update(cpaint.fit_output(f, np.concatenate(Y), np.concatenate(M)))
+            print('snap %3d z %6.3f: %6d hosts, rms full %.3f mass-only %.3f' % (s, e['z'], e['n'], e['full']['rms'],
+                                                                                e['monly']['rms']), flush=True)
+        else:
+            Em = cpaint.env_matrix(f)
+            ok = np.all(np.isfinite(Em), axis=1)
+            kw = dict(het=a.ns_het, basis=a.ns_basis, method=a.ns_method)
+            if a.ns_lam is not None:
+                kw['lam'] = a.ns_lam
+            e['ns'] = cpaint.fit_ns(np.log10(np.concatenate(M)), Em, np.concatenate(Y), **kw)
+            e['n'] = int(ok.sum())
+            ns = e['ns']
+            print('snap %3d z %6.3f: %6d hosts; normal-score model: residual variance %.3f / %.3f at 10^10.6 / '
+                  '10^12.1' % (s, e['z'], e['n'], np.interp(10.625, cpaint.NS_CEN, ns['s2']),
+                               np.interp(12.125, cpaint.NS_CEN, ns['s2'])), flush=True)
         fitted.append(s)
-        print('snap %3d z %6.3f: %6d hosts, rms full %.3f mass-only %.3f' % (s, e['z'], e['n'], e['full']['rms'],
-                                                                            e['monly']['rms']), flush=True)
     else:
         e['n'] = n
     cal['outputs'][str(s)] = e
 for s in SN:
     e = cal['outputs'][str(s)]
-    if 'full' not in e:
+    if 'full' not in e and 'ns' not in e:
         if not fitted:
             raise SystemExit('no output has enough hosts')
         e['use'] = int(min(fitted, key=lambda t: abs(t - s)))
@@ -92,7 +111,7 @@ if a.shift:
     pairs = [p.split(':') for p in a.shift.split(',')]
     cal['shift_sources'] = [os.path.join(*o.rstrip('/').split('/')[-3:]) for o, _ in pairs]
     for s in SN:
-        if 'full' not in cal['outputs'][str(s)]:
+        if 'full' not in cal['outputs'][str(s)] and 'ns' not in cal['outputs'][str(s)]:
             continue
         TW = []
         for od, kd in pairs:
@@ -141,6 +160,8 @@ if a.shift:
                     b0, b0 + 0.25, no, nk, no / max(nk, 1),
                     (pk[bo] - po[bo]).mean() if bo.sum() > 10 else np.nan,
                     (pk[bk] - po[bk]).mean() if bk.sum() > 10 else np.nan, am[i], pm[i]), flush=True)
+        if a.model == 'ns':          # the normal-score model has the pkdgrav3 marginal by construction: no shift
+            continue
         LK, MK, MU, MO = [], [], [], []
         for o, v, k in TW:
             _, mu, _, mmap = cpaint.paint(cal, s, o['Mvir'].astype(float), v, o['haloID'], shift=False)
