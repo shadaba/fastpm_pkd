@@ -1293,6 +1293,37 @@ $z=0$: $+0.64$, $+0.66$, $+0.49$, $+0.50$ against pkdgrav3 $+0.71$, $+0.66$, $+0
 $1.2\sigma$); $z=0.8$: $+0.43$, $+0.17$, $+0.34$, $-0.16$ against $+0.43$, $+0.46$, $+0.19$, $-0.26$. Seed-2 split run (\code{seed2s})
 gives the out-of-sample test of this chain.
 
+\emph{Where the remaining offset comes from} (\code{tools/env\_bias.py}, results \code{results/envbias}). Matched
+hosts (pkdgrav3 host to nearest FastPM host within $0.5R_\mathrm{vir}$, mass ratio 0.5--2; about 18\,000 at $z=0$,
+26\,000 at $z=0.8$, both seeds). At fixed smoothing scales (2, 3, 5$\Mpch$) $\log\alpha$, $\log q$, $\log(1+\delta)$
+and $b_1$ agree to $<0.002$\,dex with correlation 1.000: FastPM's tidal field is unbiased. FastPM $M_\mathrm{vir}$ is
+low by 0.18, 0.11, 0.05, 0.03--0.05\,dex in $[10,10.5)$, $[10.5,11)$, $[11,12)$, $[12,15)$ (softened centres), so
+$R_{200b}$ is small and the $nR_{200b}$ variables are taken at a smaller radius: at $4R_{200b}$, $\log\alpha$ is
+low by 0.04, 0.02, 0.007, 0 and $\log(1+\delta)$ high by 0.05, 0.02, 0, 0 at $z=0$ (up to 0.07 at $z=0.8$); at
+$2R_{200b}$ the correlation drops to 0.83 ($\delta$), 0.93 ($\alpha$). The calibration (\code{tools/cpaint*.py})
+with a per-mass-bin shift of the mean leaves the median $\log c$ about 0.03\,dex low ($\chi^2=60.5/43$ out of sample).
+
+\emph{Traceless determinant $U$} (\code{tools/u\_env.py}, results \code{results/uenv}). Nikakhtar et al.\
+(arXiv:2509.07153, eq.~8): with $x_i=\lambda_i-\epsilon/3$, $q^2=\frac32\sum x_i^2$ (our $q$), $U^3=\sum
+x_i^3=3x_1x_2x_3$, and $\mu_3=\frac92(U/q)^3\in[-1,1]$. In a Gaussian field $\mu_3$ is uniform and independent of
+$\delta$ and $q$ (checked on $2\times10^5$ random tensors: $\rho<0.004$), while $|U|$ follows $q$ ($\rho=0.75$).
+On pkdgrav3 hosts: $\log|U|$ on $\log(1+\delta)$ alone gives slope $p=1.9$ (2, $4R_{200b}$), 1.1 ($8R_{200b}$),
+0.4--0.6 (fixed scales); $U/(1+\delta)^p$ still correlates with $\log\alpha$ at $\rho=-0.5$ to $-0.7$, because
+$|U|\propto q$. The joint fit $|U|\propto q^a(1+\delta)^p$ gives $a=1.04$--1.12, $p\approx0$: the
+decorrelated variable is $U/q$, i.e.\ $\mu_3$. Its remaining correlation ($\rho=-0.15$ to $-0.45$ with $\delta$ and
+$\alpha$ at $nR_{200b}$, $-0.3$ with $\delta$ at fixed scales) is in the sign (denser regions more sheet-like), which no
+power of $(1+\delta)$ removes. Bias FastPM$-$pkdgrav3, in units of the pkdgrav3 rms: at fixed scales all $U$
+variables $<0.015$, correlation $\ge0.998$; at $4R_{200b}$, low mass, $U$ and $\mu_3$ $\le0.01$ against
+$+0.30$/$+0.47$ ($z=0$/$0.8$) for $\log(1+\delta)$ and $-0.11$/$-0.17$ for $\log\alpha$; $U/(1+\delta)^p$ inherits
+$+0.06$. So $\mu_3$ is insensitive to the radius bias. But it carries no information on $c$: the Spearman
+correlation of every $U$ variable with the residual of $\log c$ after $M+\alpha,\delta$ is $\le0.05$ below
+$10^{12}$ (up to 0.19 above, few haloes); adding $U$, $U/(1+\delta)^p$, $U/q^a(1+\delta)^p$ or $\mu_3$ changes the
+cross-validated rms by $\le0.001$\,dex (0.2470 $\to$ 0.2460 at best, $z=0$), and the painted $b_1$ split moves
+within its errors. Fixed-scale $\alpha,\delta$ halve the transfer scatter between codes (rms of
+$\mathrm{pred}_\mathrm{FastPM}-\mathrm{pred}_\mathrm{pkd}$ 0.007--0.009 against 0.012--0.018\,dex) but are weaker
+predictors (cv rms 0.2527, $r=0.41$ against 0.2470, 0.45); the mean transfer offset, $+0.02$\,dex at $10^{10.5}$, is
+the same for all sets: it is the mass bias. Next: map FastPM mass to pkdgrav3 mass before painting.
+
 \subsection{Estimate: $5120^3$, $L=500\Mpch$}
 Same spacing as production; $N_p=1.34\times10^{11}$ (15.6 times $2048^3$). Lean layout, 44\,B per particle,
 5\% ghosts, 12\% overhead: $B=1.5$: particles 6.2\,TB + mesh (7680$^3$) 1.8\,TB $\to\approx9.0$\,TB;
@@ -1432,7 +1463,9 @@ draining as the pkdgrav3 production runs.
     population near bigger haloes, fixed in the split run by Rockstar's host rule. Seed-2 split run submitted.
   \item[2026-12-19] Tracked cores: small gain, kept. Painting with mass-dependent slopes. Seed-2 split run: the
     chain split + host rule + painting reproduces the $c$-dependent bias out of sample. Host rule built into
-    \code{halo\_otf} (\code{pid}/\code{upid}); costs 1.5\,s per run at $512^3$.
+    \code{halo\_otf} (\code{pid}/\code{upid}); costs 1.5\,s per run at $512^3$. Calibration tools
+    (\code{cpaint*.py}). Environment bias: fields unbiased at fixed scale; FastPM $M_\mathrm{vir}$ low at low mass.
+    Traceless determinant $U$ / $\mu_3$: unbiased between codes, but no extra information on $c$.
 \end{description}
 
 \end{document}

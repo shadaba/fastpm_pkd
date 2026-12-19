@@ -1,0 +1,13 @@
+#!/bin/bash -l
+#PBS -N uenv
+#PBS -l select=1:ncpus=4:mem=32gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# Traceless determinant U (arXiv:2509.07153 eq. 8) as environment variable (u_env.py): seeds 63048 and 114160.
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+mkdir -p $F/uenv && cd $F/uenv
+$PYP $F/tools/u_env.py --pp $PP --otf $F/host512/sp10r/halos --pkd $H/pkd512/r1 --box 50 --out uenv_s1 > uenv_s1.log 2>&1; echo rc=$? >> uenv_s1.log
+$PYP $F/tools/u_env.py --pp $PP --otf $F/seed2s/sp10s2/halos --pkd $H/pkd512s2/r1 --box 50 --out uenv_s2 > uenv_s2.log 2>&1; echo rc=$? >> uenv_s2.log
