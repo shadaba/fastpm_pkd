@@ -1,0 +1,13 @@
+snap 100 z  0.000:  3952040 hosts (2 boxes; 0.9927 with all ENV); normal-score model at 10^10.6 / 10^12.1: residual variance used 0.875 / 0.932 (fit residual 0.873 / 0.924, <zbar^2> 0.125 / 0.068) [45 s]
+snap  95 z  0.047:  3991568 hosts (2 boxes; 0.9931 with all ENV); normal-score model at 10^10.6 / 10^12.1: residual variance used 0.880 / 0.937 (fit residual 0.878 / 0.930, <zbar^2> 0.120 / 0.063) [47 s]
+snap  90 z  0.100:  4036452 hosts (2 boxes; 0.9936 with all ENV); normal-score model at 10^10.6 / 10^12.1: residual variance used 0.887 / 0.944 (fit residual 0.884 / 0.939, <zbar^2> 0.113 / 0.056) [47 s]
+snap  80 z  0.224:  4135614 hosts (2 boxes; 0.9944 with all ENV); normal-score model at 10^10.6 / 10^12.1: residual variance used 0.902 / 0.948 (fit residual 0.900 / 0.941, <zbar^2> 0.098 / 0.052) [50 s]
+snap  70 z  0.384:  4256191 hosts (2 boxes; 0.9953 with all ENV); normal-score model at 10^10.6 / 10^12.1: residual variance used 0.920 / 0.953 (fit residual 0.916 / 0.948, <zbar^2> 0.080 / 0.047) [55 s]
+snap  60 z  0.588:  4388833 hosts (2 boxes; 0.9962 with all ENV); normal-score model at 10^10.6 / 10^12.1: residual variance used 0.938 / 0.958 (fit residual 0.933 / 0.957, <zbar^2> 0.062 / 0.042) [57 s]
+snap  52 z  0.794:  4496448 hosts (2 boxes; 0.9967 with all ENV); normal-score model at 10^10.6 / 10^12.1: residual variance used 0.955 / 0.957 (fit residual 0.949 / 0.954, <zbar^2> 0.045 / 0.043) [60 s]
+snap  20 z  2.823:  3959879 hosts (2 boxes; 0.9987 with all ENV); normal-score model at 10^10.6 / 10^12.1: residual variance used 0.983 / 0.800 (fit residual 0.969 / 0.797, <zbar^2> 0.017 / 0.200) [50 s]
+snap  40 z  1.239:  4619560 hosts (2 boxes; 0.9976 with all ENV); normal-score model at 10^10.6 / 10^12.1: residual variance used 0.978 / 0.944 (fit residual 0.968 / 0.938, <zbar^2> 0.022 / 0.056) [58 s]
+snap  45 z  1.027:  4580290 hosts (2 boxes; 0.9972 with all ENV); normal-score model at 10^10.6 / 10^12.1: residual variance used 0.970 / 0.955 (fit residual 0.961 / 0.954, <zbar^2> 0.030 / 0.045) [59 s]
+snap  30 z  1.827:  4557864 hosts (2 boxes; 0.9983 with all ENV); normal-score model at 10^10.6 / 10^12.1: residual variance used 0.992 / 0.905 (fit residual 0.978 / 0.902, <zbar^2> 0.008 / 0.095) [60 s]
+mass map of every fitted output copied from /storage/shadab/fastpm_dev/tools/cpaint_L50N512.json
+wrote loo_r4.json 96798 bytes

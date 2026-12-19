@@ -100,7 +100,7 @@ for s in [int(v) for v in a.snaps.split(',')]:
         if sk and SF[0]:
             sf = (np.mean([x[0] for x in SF]), SF[0][1])
             dr = np.std([x[0] for x in SF]) if len(SF) > 1 else np.nan
-            row += ' | %+.2f+-%.2f / %+.2f+-%.2f (%.2f)  (%+.1f sigma)' % (sk[0], sk[1], sf[0], sf[1], dr,
+            row += ' | %+.3f+-%.3f / %+.3f+-%.3f (%.3f)  (%+.1f sigma)' % (sk[0], sk[1], sf[0], sf[1], dr,
                                                                        (sf[0] - sk[0]) / np.hypot(sk[1], sf[1]))
             tot['n'] += 1
             tot['chi2'] += ((sf[0] - sk[0]) / np.hypot(sk[1], sf[1]))**2

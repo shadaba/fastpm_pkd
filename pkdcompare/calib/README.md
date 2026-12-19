@@ -8,6 +8,17 @@ matched-IC runs (notes, section "What FastPM can and cannot give").
 
 ## Files
 
+- `cpaint_L200N2048.json`: calibration for the production box, L = 200 Mpc/h, N = 2048³ (`"model": "ns"`). The
+  vahc grid is 1024³ (production `PP_GRID`; 0.195 Mpc/h cells), and b1 uses kmax = 0.1 h/Mpc.
+  - Fitted on the pkdgrav3 production runs Sahyadri_L200N2048/default2048 r3, r4 and r5 (seeds 63048, 114160 and
+    200936), all 101 outputs.
+  - Hosts have Mvir > 1e10 Msun/h: 3,634 at output 0, 6.8 million at z = 0.8 and 5.9 million at z = 0.
+  - Read from the archived Parquet tables (`cpaint.read_hosts`). Job `jobs/prod2048/job_cpprod.pbs`; results in
+    `results/cpprod`.
+  - Normal scores are ranks within each box (`"rank": "box"`), as on application.
+  - The mass map of every output is copied from `cpaint_L50N512.json` (`mmap_from`): FastPM twins at the same
+    particle spacing.
+  - The JSON layout is the same as for `cpaint_L50N512.json` below.
 - `cpaint_L50N512.json`: calibration for L = 50 Mpc/h, N = 512³, vahc grid 512³ (`"model": "ns"`).
   - Fitted on pkdgrav3 seeds 63048 and 114160, all 101 sahyadri outputs.
   - Outputs 0 to 2 have fewer than 1000 hosts and use output 3.
@@ -38,6 +49,9 @@ python pkdcompare/tools/cpaint_apply.py --pp <sahyadri post-process dir> --cal p
     --otf <run>/halos [--snaps all] [--seed 12345]
 ```
 
+For a FastPM run of the production box, use `cpaint_L200N2048.json`. The run's in-run vahc must match production.
+The defaults at N = 2048 already do: `halo_otf_pp_grid` = min(Nc, 1024) and `halo_otf_kmax_b1` = 0.1.
+
 This writes `out_<snap>.cpaint` next to each `out_<snap>.fofso`, in the sahyadri binary table format. The columns
 are:
 
@@ -57,12 +71,26 @@ massive halo), so paint a whole output at once. Select hosts with `pid == -1`.
 
 - **Grid spacing:** the environment fields are smoothed on the vahc grid, so a calibration holds for runs with the
   same L / pp_grid and particle spacing.
-  - A box with a different grid (for example L200N2048 with its production pp_grid) needs its own fit.
+  - A box with a different grid needs its own fit.
   - The normal-score model takes from FastPM twins only the mass map, which depends on the particle spacing. The
-    c|environment part can be fitted on pkdgrav3 runs of the target box alone, for example the production
-    L200N2048 runs.
+    c|environment part is fitted on pkdgrav3 runs of the target box alone, as for `cpaint_L200N2048.json`.
 - **Cosmology:** one cosmology (sahyadri default). Other cosmologies are untested.
-- **Accuracy** (20 draws, 11 outputs z = 0-2.8, 4 mass bins; `results/cpns3`; notes, "Packaged calibration"):
+- **Accuracy of `cpaint_L200N2048.json`** (20 draws, 11 outputs z = 0-2.8, 5 mass bins from 10^10.5 to 10^15;
+  `results/cpprod`; notes, "Production calibration"):
+  - Median log c: mean offset ≤ 0.001 dex, rms 0.003-0.005 over outputs and bins. This also holds out of sample,
+    for each box painted with the fit of the other two.
+  - The painted/true rms of log c is 1.00-1.02.
+  - b1 split, weighted by 1/draw variance (r3 / r4 / r5):
+    - in sample: +0.033 / +0.034 / +0.003 (χ²_pred 160 / 135 / 50 for 54-55 values);
+    - out of sample: +0.037 / +0.040 / −0.007 (χ²_pred 218 / 193 / 83).
+  - The split itself is +0.3 to +0.7 below 10^12 at z ≤ 1. The excess χ² is at z < 1.3, where the halo
+    bootstrap errors are 0.01-0.02.
+  - The leave-one-out coefficients agree to 0.005, so this is not fit noise. The relation varies between
+    200 Mpc/h boxes by a few hundredths, and the linear copula overshoots by +0.02 on average.
+  - On the L50N512 FastPM runs, out of sample in box size and vahc settings: +0.046 / +0.008 (χ² 87 / 46 for 44).
+    The L50 calibration fitted on those boxes gives +0.060 / +0.001 (χ² 62 / 43).
+- **Accuracy of `cpaint_L50N512.json`** (20 draws, 11 outputs z = 0-2.8, 4 mass bins; `results/cpns3`; notes,
+  "Packaged calibration"):
   - Median log c of painted FastPM hosts is within 0.006 dex of pkdgrav3 (rms 0.007-0.011 over outputs and mass
     bins).
   - The painted/true rms of log c is 0.97-1.02 in the four bins from 10^10.5 to 10^13. Above that it is 0.90-1.10,
@@ -74,4 +102,6 @@ massive halo), so paint a whole output at once. Select hosts with `pid == -1`.
     box-to-box variance of the relation between the two 50 Mpc/h boxes, not the transfer to FastPM.
 - **Testing:** `cpaint_test.py` compares painted FastPM hosts with pkdgrav3 hosts (median and rms of log c, b1 split
   by c quartile). With `--cal C --draws 20` it paints internally and adds the predictive check. `--self` paints the
-  pkdgrav3 hosts with their own model. `cpaint_sumlog.py` summarises the logs.
+  pkdgrav3 hosts with their own model. `--pkd` may be a production halo directory (Parquet archive); `--mmin`
+  restricts the pkdgrav3 hosts (keep it 0.2 dex below the lowest bin). `cpaint_sumlog.py` summarises the logs, and
+  `cpaint_cmp.py` compares calibrations: coefficients, explained variance and log c quantiles.

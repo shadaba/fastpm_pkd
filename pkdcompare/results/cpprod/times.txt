@@ -1,0 +1,6 @@
+host node2, start 2026-12-19T23:44:07+05:30
+fit prod (101 outputs, 3 boxes, 24 processes): 377 s
+self tests and leave-one-out fits: 192 s
+leave-one-out and L50 tests: 176 s
+peak PSS of the job 97.9 GB
+end 2026-12-19T23:56:33+05:30
