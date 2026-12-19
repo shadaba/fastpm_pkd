@@ -1340,24 +1340,51 @@ $\log n$ between 2, 4, 6, $8R_{200b}$). The residual is drawn from its empirical
 probabilities, per range $<10^{11}$, $10^{11}$--$10^{12}$, $>10^{12}$) instead of a Gaussian.
 
 Out of sample (calibration, map and shift from seed 63048; applied to seed 114160; 11 outputs $z=0$--2.8; $\chi^2$ of
-the $b_1$ split; median offset of $\log c$ painted $-$ pkdgrav3, mean and rms over output and mass bins):
+the $b_1$ split; median offset of $\log c$ painted $-$ pkdgrav3, mean and rms over output and mass bins; one draw):
 \begin{center}\small
 \begin{tabular}{lccc}
 variant & FastPM binned by & $\chi^2$ & median offset \\\hline
-v0 Gaussian, no map (before) & own $M$ & 60.5/43 & $-0.035$ / 0.043 \\
-v1 empirical residuals & own $M$ & 56.5/43 & $-0.016$ / 0.030 \\
-v2 v1 + map (\code{am}) & mapped $M$ & 49.1/44 & $-0.017$ / 0.030 \\
-v3 v2 + environment at mapped radius & mapped $M$ & 52.2/44 & $-0.017$ / 0.031 \\
-v4 v1 + map (\code{pairs}) + env.\ radius & mapped $M$ & 50.1/44 & $-0.017$ / 0.030 \\
-v3 without the mean shift & own $M$ & 61.0/43 & $-0.059$ / 0.078 \\
+v0 Gaussian, no map (before) & own $M$ & 45.1/43 & $-0.041$ / 0.051 \\
+v1 empirical residuals & own $M$ & 71.5/43 & $-0.015$ / 0.028 \\
+v2 v1 + map (\code{am}) & mapped $M$ & 65.8/44 & $-0.015$ / 0.026 \\
+v3 v2 + environment at mapped radius & mapped $M$ & 72.9/44 & $-0.015$ / 0.026 \\
+v4 v1 + map (\code{pairs}) + env.\ radius & mapped $M$ & 73.6/44 & $-0.015$ / 0.026 \\
+v3 without the mean shift & own $M$ & 83.4/43 & $-0.057$ / 0.078 \\
 \end{tabular}
 \end{center}
 With the map the FastPM host counts per bin match pkdgrav3 out of sample (z=0: 7665/7500, 2883/2808, 994/992, 468/465,
 65/63 in $[10.5,11)$ \dots\ $[13,15)$), so \code{Mvir\_map} is itself a useful corrected mass. The empirical residual
-removes half the median offset (the true $\log c$ distribution has a low tail). The environment at the mapped radius
-does not help, and the mean shift is still needed after the map ($+0.02$ at $10^{10.6}$, $+0.1$ at $10^{13}$,
-$z=0$): the remaining offset is not the mass. Left: median low by 0.04 at $[11.5,12)$ and painted rms too wide above
-$10^{12}$ (0.21 against 0.18). Chosen: v2 (empirical residuals, \code{am} map, shift).
+removes most of the median offset (the true $\log c$ distribution has a low tail). The environment at the mapped
+radius does not help, and the mean shift is still needed after the map ($+0.02$ at $10^{10.6}$, $+0.1$ at $10^{13}$,
+$z=0$): the remaining offset is not the mass.
+
+\emph{Random draw (bug, fixed).} The per-halo deviate came from a multiplicative hash of the halo ID with the seed
+XOR-ed into bits that the 53-bit uniform mostly drops: consecutive IDs had lag-1 correlation $-0.42$ and the seed had no
+effect. The Gaussian draw hid it (its sign came from a better-mixed second number); the empirical-quantile draw, which
+uses only the first, did not. Now splitmix64 of (ID XOR splitmix64(seed, output)): lag-1 and seed-to-seed
+correlations $<0.002$. All numbers above are with the fixed draw.
+
+\emph{Averaged over 20 draws} (\code{cpaint\_test.py --cal --draws 20}, job \code{job\_cpdraws.pbs}, results
+\code{results/cpdraws}). The draw-to-draw rms of the painted split is 0.04--0.17, as large as the bootstrap error, so
+one draw is a noisy test. Mean over the 44 split values of (painted $-$ pkdgrav3), $\chi^2$, and median $\log c$
+offset (mean/rms), final pooled calibration (\code{calib/cpaint\_L50N512.json}, \code{am} map):
+\begin{center}\small
+\begin{tabular}{lcccc}
+painted set & residual & split offset & $\chi^2$/44 & median offset \\\hline
+pkdgrav3 hosts, own model (ceiling), seed 1 & Gauss / emp & $+0.14$ / $+0.17$ & 34.8 / 53.5 & $-0.037$ / $-0.013$ \\
+pkdgrav3 hosts, own model, seed 2 & Gauss / emp & $+0.06$ / $+0.08$ & 29.8 / 24.2 & $-0.043$ / $-0.019$ \\
+FastPM seed 1 & Gauss / emp & $+0.14$ / $+0.18$ & 39.7 / 65.1 & $-0.023$ / $+0.001$ \\
+FastPM seed 2 & Gauss / emp & $+0.08$ / $+0.09$ & 33.9 / 55.1 & $-0.031$ / $-0.006$ \\
+FastPM seed 2, out of sample (v2) & Gauss / emp & $+0.05$ / $+0.06$ & 36.7 / 44.8 & $-0.037$ / $-0.014$ \\
+\end{tabular}
+\end{center}
+FastPM painted with the calibration reproduces pkdgrav3 painted with its own model: the transfer from pkdgrav3 to
+FastPM is no longer the limit. What remains is the model itself: painting pkdgrav3 hosts from their own $P(c\mid
+M,\mathrm{env})$ overshoots the true split by 0.06--0.14 (more where the split is small, above $10^{11.5}$), so the
+linear model with a residual independent of environment ties $c$ to $b_1$ more tightly than nature. Empirical
+residuals fix the median of $\log c$ (offset $-0.03\to0$) and add 0.02--0.03 to the split overshoot. The packaged
+calibration uses empirical residuals; \code{cpaint\_apply.py --resid gauss} gives the Gaussian draw. Next, if the split
+must be exact: a residual scatter that depends on environment, fitted so the self-paint split matches.
 
 \subsection{Estimate: $5120^3$, $L=500\Mpch$}
 Same spacing as production; $N_p=1.34\times10^{11}$ (15.6 times $2048^3$). Lean layout, 44\,B per particle,
@@ -1500,7 +1527,9 @@ draining as the pkdgrav3 production runs.
     chain split + host rule + painting reproduces the $c$-dependent bias out of sample. Host rule built into
     \code{halo\_otf} (\code{pid}/\code{upid}); costs 1.5\,s per run at $512^3$. Calibration tools
     (\code{cpaint*.py}). Environment bias: fields unbiased at fixed scale; FastPM $M_\mathrm{vir}$ low at low mass.
-    Traceless determinant $U$ / $\mu_3$: unbiased between codes, but no extra information on $c$.
+    Traceless determinant $U$ / $\mu_3$: unbiased between codes, but no extra information on $c$. Mass map
+    (abundance matching): FastPM host mass function matches pkdgrav3 out of sample; empirical residuals fix the
+    median of $\log c$; random-draw hash bug fixed; calibration packaged (\code{calib/cpaint\_L50N512.json}).
 \end{description}
 
 \end{document}

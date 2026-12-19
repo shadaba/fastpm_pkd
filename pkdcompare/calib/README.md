@@ -52,5 +52,10 @@ Each draw is fixed by (seed, output, haloID), so it does not depend on row order
   same L / pp_grid and particle spacing. A box with different spacing (for example L200N2048 with its production
   pp_grid) needs its own fit: run `cpaint_fit.py` on its pkdgrav3 reference and FastPM twin.
 - **Cosmology:** one cosmology (sahyadri default). Other cosmologies are untested.
+- **Accuracy** (20 draws, `results/cpdraws`): median log c of painted FastPM hosts within 0.01 dex of pkdgrav3
+  (rms 0.02 over outputs and mass bins). The c-split of b1 overshoots pkdgrav3 by 0.08-0.18. pkdgrav3 hosts painted
+  with their own model overshoot by about the same amount, so this is a limit of the model, not of FastPM.
+  `cpaint_apply.py --resid gauss` uses a Gaussian residual instead: the split overshoot drops by 0.02-0.04, and the
+  median falls to 0.03 dex low.
 - **Testing:** `cpaint_test.py` compares painted FastPM hosts with pkdgrav3 hosts (median and rms of log c, b1 split
   by c quartile). Results are in `pkdcompare/results/cpaint`.
