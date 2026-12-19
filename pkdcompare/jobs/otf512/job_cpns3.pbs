@@ -1,0 +1,34 @@
+#!/bin/bash -l
+#PBS -N cpns3
+#PBS -l select=1:ncpus=4:mem=48gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+# Normal-score model with the unit-variance residual (cpaint_fit.py --ns-s2 unit, now the default): s2 = 1 - <zbar^2|M>,
+# so the painted normal score of c has unit variance at fixed mass. Otherwise as job_cpns2 (fits and 20-draw tests;
+# no apply). Compare with results/cpns2 (--ns-s2 resid).
+set -u
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+T=$F/tools
+A=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt
+S1=$F/host512/sp10r/halos
+S2=$F/seed2s/sp10s2/halos
+SN=100,95,90,80,70,60,52,45,40,30,20
+W=$F/cpns3; mkdir -p $W; cd $W
+fit() { out=$1; shift; $PYP $T/cpaint_fit.py --pp $PP --aout $A --box 50 --npart 512 --pp-grid 512 --map am "$@" \
+          --out $out.json > fit_$out.log 2>&1; }
+t0=$SECONDS
+fit ns_lin --pkd $H/pkd512/r1,$H/pkd512s2/r1 --shift $S1:$H/pkd512/r1,$S2:$H/pkd512s2/r1 --snaps 0-100 \
+    --label "L50N512 seeds 63048+114160, normal-score model" || exit 1
+echo "fit ns_lin (101 outputs): $((SECONDS - t0)) s" >> times.txt
+fit ns_lin_s1 --pkd $H/pkd512/r1 --shift $S1:$H/pkd512/r1 --snaps $SN --label "L50N512 seed 63048, normal-score model"
+t() { n=$1; shift; $PYP $T/cpaint_test.py --pp $PP --aout $A --box 50 --snaps $SN --draws 20 "$@" > test_$n.log 2>&1; }
+t ns_lin_self_s1 --otf $S1 --pkd $H/pkd512/r1 --cal ns_lin.json --self
+t ns_lin_self_s2 --otf $S2 --pkd $H/pkd512s2/r1 --cal ns_lin.json --self
+t ns_lin_fpm_s1 --otf $S1 --pkd $H/pkd512/r1 --cal ns_lin.json --bin map
+t ns_lin_fpm_s2 --otf $S2 --pkd $H/pkd512s2/r1 --cal ns_lin.json --bin map
+t ns_lin_oos_s2 --otf $S2 --pkd $H/pkd512s2/r1 --cal ns_lin_s1.json --bin map
+$PYP $T/cpaint_sumlog.py test_*.log > summary.txt
+echo done > DONE

@@ -22,7 +22,8 @@ matched-IC runs (notes, section "What FastPM can and cannot give").
   - JSON per output:
     - `ns.beta`: coefficients of (1, z_E) per mass centre (22 centres of the 0.25-dex bins in `medges`; z_E =
       normal scores of log alpha at 2, 4, 8 R200b, log(1 + delta) at 2, 4, 8 R200b, b1, in that order).
-    - `ns.s2`: residual variance of the normal score of c per centre.
+    - `ns.s2`: residual variance of the normal score of c per centre, 1 - <zbar^2 | M> (`ns.s2mode` = `unit`), so
+      the painted score has unit variance at fixed mass.
     - `ns.q`, `ns.t`: quantiles of log10 c at probabilities `UQB` (cpaint.py) per centre, after removing the linear
       trend `t` (dex per dex) inside the window; `ns.n`: hosts per bin; `ns.lam`: smoothing penalty.
     - `mmap.dm`: log10 M_pkd - log10 M_FastPM on the 0.1-dex knots `MKNOTS` (cpaint.py).
@@ -55,13 +56,22 @@ massive halo), so paint a whole output at once. Select hosts with `pid == -1`.
 ## Validity
 
 - **Grid spacing:** the environment fields are smoothed on the vahc grid, so a calibration holds for runs with the
-  same L / pp_grid and particle spacing. A box with different spacing (for example L200N2048 with its production
-  pp_grid) needs its own fit: run `cpaint_fit.py` on its pkdgrav3 reference and FastPM twin.
+  same L / pp_grid and particle spacing.
+  - A box with a different grid (for example L200N2048 with its production pp_grid) needs its own fit.
+  - The normal-score model takes from FastPM twins only the mass map, which depends on the particle spacing. The
+    c|environment part can be fitted on pkdgrav3 runs of the target box alone, for example the production
+    L200N2048 runs.
 - **Cosmology:** one cosmology (sahyadri default). Other cosmologies are untested.
-- **Accuracy** (20 draws, `results/cpdraws`): median log c of painted FastPM hosts within 0.01 dex of pkdgrav3
-  (rms 0.02 over outputs and mass bins). The c-split of b1 overshoots pkdgrav3 by 0.08-0.18. pkdgrav3 hosts painted
-  with their own model overshoot by about the same amount, so this is a limit of the model, not of FastPM.
-  `cpaint_apply.py --resid gauss` uses a Gaussian residual instead: the split overshoot drops by 0.02-0.04, and the
-  median falls to 0.03 dex low.
+- **Accuracy** (20 draws, 11 outputs z = 0-2.8, 4 mass bins; `results/cpns3`; notes, "Packaged calibration"):
+  - Median log c of painted FastPM hosts is within 0.006 dex of pkdgrav3 (rms 0.007-0.011 over outputs and mass
+    bins).
+  - The painted/true rms of log c is 0.97-1.02 in the four bins from 10^10.5 to 10^13. Above that it is 0.90-1.10,
+    with at most 65 hosts per bin.
+  - The c-split of b1 (top minus bottom quartile of c), weighted by 1/draw variance, is +0.060 (seed 63048) and
+    +0.001 (seed 114160). The OLS v2 calibration gave +0.108 and +0.085.
+  - The predictive chi2 is 62 and 43 for 44 values.
+  - pkdgrav3 hosts painted with their own model give the same seed-63048 offset (+0.058). What remains is
+    box-to-box variance of the relation between the two 50 Mpc/h boxes, not the transfer to FastPM.
 - **Testing:** `cpaint_test.py` compares painted FastPM hosts with pkdgrav3 hosts (median and rms of log c, b1 split
-  by c quartile). Results are in `pkdcompare/results/cpaint`.
+  by c quartile). With `--cal C --draws 20` it paints internally and adds the predictive check. `--self` paints the
+  pkdgrav3 hosts with their own model. `cpaint_sumlog.py` summarises the logs.

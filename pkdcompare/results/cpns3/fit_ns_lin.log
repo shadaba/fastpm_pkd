@@ -1,0 +1,333 @@
+snap   3 z  8.562:   2217 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.773 / 0.773 (fit residual 0.749 / 0.749, <zbar^2> 0.227 / 0.227)
+snap   4 z  7.791:   4364 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.795 / 0.797 (fit residual 0.779 / 0.754, <zbar^2> 0.205 / 0.203)
+snap   5 z  7.114:   7567 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.751 / 0.738 (fit residual 0.729 / 0.751, <zbar^2> 0.249 / 0.262)
+snap   6 z  6.546:  11397 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.765 / 0.686 (fit residual 0.743 / 0.710, <zbar^2> 0.235 / 0.314)
+snap   7 z  6.071:  15450 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.771 / 0.637 (fit residual 0.752 / 0.661, <zbar^2> 0.229 / 0.363)
+snap   8 z  5.626:  20342 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.782 / 0.687 (fit residual 0.772 / 0.731, <zbar^2> 0.218 / 0.313)
+snap   9 z  5.257:  25062 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.781 / 0.670 (fit residual 0.771 / 0.673, <zbar^2> 0.219 / 0.330)
+snap  10 z  4.909:  30091 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.821 / 0.675 (fit residual 0.810 / 0.644, <zbar^2> 0.179 / 0.325)
+snap  11 z  4.601:  34738 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.842 / 0.586 (fit residual 0.831 / 0.597, <zbar^2> 0.158 / 0.414)
+snap  12 z  4.330:  39042 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.862 / 0.645 (fit residual 0.849 / 0.596, <zbar^2> 0.138 / 0.355)
+snap  13 z  4.072:  43209 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.887 / 0.629 (fit residual 0.880 / 0.620, <zbar^2> 0.113 / 0.371)
+snap  14 z  3.844:  47147 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.901 / 0.664 (fit residual 0.890 / 0.649, <zbar^2> 0.099 / 0.336)
+snap  15 z  3.645:  50495 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.916 / 0.674 (fit residual 0.904 / 0.663, <zbar^2> 0.084 / 0.326)
+snap  16 z  3.454:  53672 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.931 / 0.600 (fit residual 0.913 / 0.604, <zbar^2> 0.069 / 0.400)
+snap  17 z  3.270:  56693 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.938 / 0.657 (fit residual 0.926 / 0.672, <zbar^2> 0.062 / 0.343)
+snap  18 z  3.110:  59264 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.949 / 0.671 (fit residual 0.941 / 0.675, <zbar^2> 0.051 / 0.329)
+snap  19 z  2.956:  61260 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.955 / 0.736 (fit residual 0.942 / 0.733, <zbar^2> 0.045 / 0.264)
+snap  20 z  2.823:  63187 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.965 / 0.754 (fit residual 0.949 / 0.730, <zbar^2> 0.035 / 0.246)
+snap  21 z  2.693:  65070 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.969 / 0.710 (fit residual 0.958 / 0.669, <zbar^2> 0.031 / 0.290)
+snap  22 z  2.569:  66568 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.973 / 0.725 (fit residual 0.957 / 0.701, <zbar^2> 0.027 / 0.275)
+snap  23 z  2.461:  67940 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.976 / 0.730 (fit residual 0.965 / 0.718, <zbar^2> 0.024 / 0.270)
+snap  24 z  2.344:  69170 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.976 / 0.740 (fit residual 0.964 / 0.717, <zbar^2> 0.024 / 0.260)
+snap  25 z  2.256:  69966 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.976 / 0.741 (fit residual 0.962 / 0.706, <zbar^2> 0.024 / 0.259)
+snap  26 z  2.158:  70729 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.976 / 0.777 (fit residual 0.959 / 0.766, <zbar^2> 0.024 / 0.223)
+snap  27 z  2.063:  71578 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.977 / 0.814 (fit residual 0.961 / 0.797, <zbar^2> 0.023 / 0.186)
+snap  28 z  1.982:  72246 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.979 / 0.828 (fit residual 0.965 / 0.833, <zbar^2> 0.021 / 0.172)
+snap  29 z  1.903:  72605 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.978 / 0.820 (fit residual 0.965 / 0.810, <zbar^2> 0.022 / 0.180)
+snap  30 z  1.827:  73126 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.977 / 0.817 (fit residual 0.959 / 0.808, <zbar^2> 0.023 / 0.183)
+snap  31 z  1.752:  73542 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.974 / 0.820 (fit residual 0.956 / 0.800, <zbar^2> 0.026 / 0.180)
+snap  32 z  1.690:  73780 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.976 / 0.816 (fit residual 0.962 / 0.793, <zbar^2> 0.024 / 0.184)
+snap  33 z  1.619:  73971 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.972 / 0.833 (fit residual 0.956 / 0.800, <zbar^2> 0.028 / 0.167)
+snap  34 z  1.559:  74095 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.971 / 0.868 (fit residual 0.953 / 0.842, <zbar^2> 0.029 / 0.132)
+snap  35 z  1.501:  74182 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.970 / 0.838 (fit residual 0.952 / 0.823, <zbar^2> 0.030 / 0.162)
+snap  36 z  1.445:  74144 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.969 / 0.852 (fit residual 0.955 / 0.828, <zbar^2> 0.031 / 0.148)
+snap  37 z  1.389:  74192 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.966 / 0.829 (fit residual 0.953 / 0.794, <zbar^2> 0.034 / 0.171)
+snap  38 z  1.335:  74129 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.964 / 0.824 (fit residual 0.950 / 0.786, <zbar^2> 0.036 / 0.176)
+snap  39 z  1.291:  74144 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.959 / 0.848 (fit residual 0.949 / 0.820, <zbar^2> 0.041 / 0.152)
+snap  40 z  1.239:  74170 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.957 / 0.837 (fit residual 0.948 / 0.798, <zbar^2> 0.043 / 0.163)
+snap  41 z  1.197:  73991 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.954 / 0.846 (fit residual 0.946 / 0.810, <zbar^2> 0.046 / 0.154)
+snap  42 z  1.155:  73904 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.949 / 0.845 (fit residual 0.940 / 0.828, <zbar^2> 0.051 / 0.155)
+snap  43 z  1.106:  73752 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.949 / 0.855 (fit residual 0.938 / 0.840, <zbar^2> 0.051 / 0.145)
+snap  44 z  1.067:  73496 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.952 / 0.833 (fit residual 0.942 / 0.807, <zbar^2> 0.048 / 0.167)
+snap  45 z  1.027:  73243 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.946 / 0.845 (fit residual 0.939 / 0.804, <zbar^2> 0.054 / 0.155)
+snap  46 z  0.997:  73016 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.946 / 0.849 (fit residual 0.934 / 0.830, <zbar^2> 0.054 / 0.151)
+snap  47 z  0.959:  72799 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.945 / 0.859 (fit residual 0.932 / 0.839, <zbar^2> 0.055 / 0.141)
+snap  48 z  0.922:  72516 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.942 / 0.822 (fit residual 0.931 / 0.797, <zbar^2> 0.058 / 0.178)
+snap  49 z  0.893:  72236 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.938 / 0.847 (fit residual 0.924 / 0.840, <zbar^2> 0.062 / 0.153)
+snap  50 z  0.857:  71981 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.936 / 0.844 (fit residual 0.925 / 0.821, <zbar^2> 0.064 / 0.156)
+snap  51 z  0.829:  71749 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.932 / 0.854 (fit residual 0.925 / 0.830, <zbar^2> 0.068 / 0.146)
+snap  52 z  0.794:  71412 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.930 / 0.864 (fit residual 0.923 / 0.839, <zbar^2> 0.070 / 0.136)
+snap  53 z  0.767:  71117 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.927 / 0.844 (fit residual 0.916 / 0.824, <zbar^2> 0.073 / 0.156)
+snap  54 z  0.740:  70908 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.927 / 0.859 (fit residual 0.918 / 0.837, <zbar^2> 0.073 / 0.141)
+snap  55 z  0.714:  70805 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.925 / 0.862 (fit residual 0.913 / 0.850, <zbar^2> 0.075 / 0.138)
+snap  56 z  0.681:  70533 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.917 / 0.842 (fit residual 0.908 / 0.815, <zbar^2> 0.083 / 0.158)
+snap  57 z  0.656:  70374 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.909 / 0.844 (fit residual 0.900 / 0.818, <zbar^2> 0.091 / 0.156)
+snap  58 z  0.631:  70217 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.904 / 0.842 (fit residual 0.894 / 0.814, <zbar^2> 0.096 / 0.158)
+snap  59 z  0.606:  69938 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.905 / 0.849 (fit residual 0.898 / 0.833, <zbar^2> 0.095 / 0.151)
+snap  60 z  0.588:  69736 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.905 / 0.846 (fit residual 0.899 / 0.826, <zbar^2> 0.095 / 0.154)
+snap  61 z  0.564:  69541 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.900 / 0.838 (fit residual 0.894 / 0.825, <zbar^2> 0.100 / 0.162)
+snap  62 z  0.540:  69306 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.897 / 0.834 (fit residual 0.892 / 0.824, <zbar^2> 0.103 / 0.166)
+snap  63 z  0.517:  69071 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.900 / 0.828 (fit residual 0.894 / 0.787, <zbar^2> 0.100 / 0.172)
+snap  64 z  0.499:  68864 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.898 / 0.871 (fit residual 0.891 / 0.844, <zbar^2> 0.102 / 0.129)
+snap  65 z  0.476:  68614 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.896 / 0.862 (fit residual 0.892 / 0.820, <zbar^2> 0.104 / 0.138)
+snap  66 z  0.460:  68451 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.892 / 0.869 (fit residual 0.890 / 0.840, <zbar^2> 0.108 / 0.131)
+snap  67 z  0.438:  68105 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.891 / 0.867 (fit residual 0.889 / 0.840, <zbar^2> 0.109 / 0.133)
+snap  68 z  0.421:  67920 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.887 / 0.847 (fit residual 0.883 / 0.815, <zbar^2> 0.113 / 0.153)
+snap  69 z  0.400:  67693 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.887 / 0.853 (fit residual 0.882 / 0.823, <zbar^2> 0.113 / 0.147)
+snap  70 z  0.384:  67541 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.889 / 0.865 (fit residual 0.888 / 0.835, <zbar^2> 0.111 / 0.135)
+snap  71 z  0.368:  67324 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.887 / 0.860 (fit residual 0.885 / 0.820, <zbar^2> 0.113 / 0.140)
+snap  72 z  0.347:  67063 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.887 / 0.849 (fit residual 0.886 / 0.812, <zbar^2> 0.113 / 0.151)
+snap  73 z  0.332:  66877 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.880 / 0.848 (fit residual 0.875 / 0.808, <zbar^2> 0.120 / 0.152)
+snap  74 z  0.317:  66704 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.878 / 0.847 (fit residual 0.873 / 0.810, <zbar^2> 0.122 / 0.153)
+snap  75 z  0.302:  66448 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.876 / 0.854 (fit residual 0.870 / 0.815, <zbar^2> 0.124 / 0.146)
+snap  76 z  0.287:  66257 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.876 / 0.865 (fit residual 0.872 / 0.822, <zbar^2> 0.124 / 0.135)
+snap  77 z  0.267:  65989 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.869 / 0.873 (fit residual 0.863 / 0.843, <zbar^2> 0.131 / 0.127)
+snap  78 z  0.253:  65808 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.872 / 0.862 (fit residual 0.869 / 0.839, <zbar^2> 0.128 / 0.138)
+snap  79 z  0.239:  65530 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.873 / 0.873 (fit residual 0.868 / 0.837, <zbar^2> 0.127 / 0.127)
+snap  80 z  0.224:  65362 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.868 / 0.872 (fit residual 0.862 / 0.824, <zbar^2> 0.132 / 0.128)
+snap  81 z  0.210:  65172 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.860 / 0.853 (fit residual 0.856 / 0.805, <zbar^2> 0.140 / 0.147)
+snap  82 z  0.201:  65066 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.862 / 0.856 (fit residual 0.861 / 0.812, <zbar^2> 0.138 / 0.144)
+snap  83 z  0.188:  64966 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.860 / 0.860 (fit residual 0.860 / 0.826, <zbar^2> 0.140 / 0.140)
+snap  84 z  0.174:  64805 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.858 / 0.864 (fit residual 0.855 / 0.817, <zbar^2> 0.142 / 0.136)
+snap  85 z  0.161:  64677 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.859 / 0.858 (fit residual 0.856 / 0.819, <zbar^2> 0.141 / 0.142)
+snap  86 z  0.147:  64516 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.863 / 0.841 (fit residual 0.859 / 0.799, <zbar^2> 0.137 / 0.159)
+snap  87 z  0.134:  64360 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.860 / 0.876 (fit residual 0.857 / 0.841, <zbar^2> 0.140 / 0.124)
+snap  88 z  0.126:  64263 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.860 / 0.873 (fit residual 0.856 / 0.833, <zbar^2> 0.140 / 0.127)
+snap  89 z  0.113:  64129 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.861 / 0.865 (fit residual 0.858 / 0.815, <zbar^2> 0.139 / 0.135)
+snap  90 z  0.100:  63977 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.857 / 0.867 (fit residual 0.856 / 0.836, <zbar^2> 0.143 / 0.133)
+snap  91 z  0.092:  63843 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.853 / 0.861 (fit residual 0.851 / 0.818, <zbar^2> 0.147 / 0.139)
+snap  92 z  0.079:  63714 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.853 / 0.856 (fit residual 0.849 / 0.817, <zbar^2> 0.147 / 0.144)
+snap  93 z  0.067:  63530 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.846 / 0.855 (fit residual 0.848 / 0.827, <zbar^2> 0.154 / 0.145)
+snap  94 z  0.059:  63441 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.841 / 0.845 (fit residual 0.841 / 0.810, <zbar^2> 0.159 / 0.155)
+snap  95 z  0.047:  63395 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.840 / 0.852 (fit residual 0.838 / 0.808, <zbar^2> 0.160 / 0.148)
+snap  96 z  0.039:  63321 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.835 / 0.852 (fit residual 0.834 / 0.816, <zbar^2> 0.165 / 0.148)
+snap  97 z  0.027:  63205 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.832 / 0.856 (fit residual 0.827 / 0.813, <zbar^2> 0.168 / 0.144)
+snap  98 z  0.019:  63108 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.838 / 0.858 (fit residual 0.838 / 0.827, <zbar^2> 0.162 / 0.142)
+snap  99 z  0.008:  62922 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.830 / 0.860 (fit residual 0.830 / 0.841, <zbar^2> 0.170 / 0.140)
+snap 100 z  0.000:  62830 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.831 / 0.849 (fit residual 0.827 / 0.821, <zbar^2> 0.169 / 0.151)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint_fit.py:154: RuntimeWarning: divide by zero encountered in log10
+  lo_all, lk_all = np.log10(np.concatenate(mo)), np.log10(np.concatenate(mk))
+snap   0: 44 hosts, uses output 3
+snap   1: 247 hosts, uses output 3
+snap   2: 872 hosts, uses output 3
+snap  52 mass diagnostics (110149 matched pairs): bin | n OTF/pkd hosts | mean log(Mpkd/Motf) binned by Motf, by Mpkd | map am, pairs
+  [10.00,10.25)  19280/ 28613 0.674 | +0.134  +0.177 | +0.108 +0.142
+  [10.25,10.50)  13204/ 17263 0.765 | +0.104  +0.131 | +0.063 +0.104
+  [10.50,10.75)   8816/ 10348 0.852 | +0.077  +0.097 | +0.045 +0.083
+  [10.75,11.00)   5598/  6266 0.893 | +0.057  +0.071 | +0.029 +0.061
+  [11.00,11.25)   3515/  3768 0.933 | +0.043  +0.054 | +0.023 +0.049
+  [11.25,11.50)   2100/  2195 0.957 | +0.037  +0.043 | +0.018 +0.044
+  [11.50,11.75)   1191/  1256 0.948 | +0.039  +0.044 | +0.023 +0.045
+  [11.75,12.00)    745/   754 0.988 | +0.041  +0.048 | +0.029 +0.046
+  [12.00,12.25)    410/   420 0.976 | +0.044  +0.052 | +0.033 +0.052
+  [12.25,12.50)    221/   248 0.891 | +0.049  +0.056 | +0.050 +0.052
+  [12.50,12.75)    130/   135 0.963 | +0.057  +0.052 | +0.050 +0.055
+  [12.75,13.00)     62/    73 0.849 | +0.058  +0.066 | +0.060 +0.056
+  [13.00,13.25)     34/    40 0.850 | +0.049  +0.077 | +0.067 +0.056
+  [13.25,13.50)     17/    23 0.739 | +0.052  +0.058 | +0.066 +0.056
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint_fit.py:154: RuntimeWarning: divide by zero encountered in log10
+  lo_all, lk_all = np.log10(np.concatenate(mo)), np.log10(np.concatenate(mk))
+snap 100 mass diagnostics (62556 matched pairs): bin | n OTF/pkd hosts | mean log(Mpkd/Motf) binned by Motf, by Mpkd | map am, pairs
+  [10.00,10.25)  14288/ 24388 0.586 | +0.168  +0.219 | +0.167 +0.171
+  [10.25,10.50)  10005/ 15026 0.666 | +0.128  +0.164 | +0.110 +0.123
+  [10.50,10.75)   6951/  9328 0.745 | +0.097  +0.120 | +0.078 +0.100
+  [10.75,11.00)   4631/  5575 0.831 | +0.071  +0.085 | +0.051 +0.069
+  [11.00,11.25)   3003/  3439 0.873 | +0.050  +0.060 | +0.038 +0.054
+  [11.25,11.50)   1874/  2050 0.914 | +0.037  +0.043 | +0.027 +0.038
+  [11.50,11.75)   1185/  1248 0.950 | +0.028  +0.032 | +0.020 +0.031
+  [11.75,12.00)    682/   732 0.932 | +0.021  +0.025 | +0.015 +0.026
+  [12.00,12.25)    420/   432 0.972 | +0.020  +0.024 | +0.015 +0.025
+  [12.25,12.50)    244/   241 1.012 | +0.024  +0.028 | +0.026 +0.028
+  [12.50,12.75)    150/   163 0.920 | +0.021  +0.030 | +0.026 +0.027
+  [12.75,13.00)     90/    91 0.989 | +0.024  +0.020 | +0.021 +0.027
+  [13.00,13.25)     52/    55 0.945 | +0.021  +0.030 | +0.026 +0.027
+  [13.25,13.50)     31/    30 1.033 | +0.038  +0.030 | +0.032 +0.027
+  [13.50,13.75)     16/    19 0.842 | +0.017  +0.034 | +0.006 +0.027
+wrote ns_lin.json 857602 bytes

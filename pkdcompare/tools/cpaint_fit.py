@@ -39,6 +39,8 @@ ap.add_argument('--ns-method', default='vc', choices=['vc', 'win'])
 ap.add_argument('--ns-lam', type=float, default=None)
 ap.add_argument('--ns-het', action='store_true')
 ap.add_argument('--ns-basis', default='lin', choices=['lin', 'hinge'])
+ap.add_argument('--ns-s2', default='unit', choices=['unit', 'resid'],
+                help='residual variance: 1 - <zbar^2> (painted score has unit variance) or the fit residual')
 ap.add_argument('--out', required=True)
 a = ap.parse_args()
 sys.path.insert(0, a.pp)
@@ -85,15 +87,18 @@ for s in SN:
         else:
             Em = cpaint.env_matrix(f)
             ok = np.all(np.isfinite(Em), axis=1)
-            kw = dict(het=a.ns_het, basis=a.ns_basis, method=a.ns_method)
+            kw = dict(het=a.ns_het, basis=a.ns_basis, method=a.ns_method, s2mode=a.ns_s2)
             if a.ns_lam is not None:
                 kw['lam'] = a.ns_lam
             e['ns'] = cpaint.fit_ns(np.log10(np.concatenate(M)), Em, np.concatenate(Y), **kw)
             e['n'] = int(ok.sum())
             ns = e['ns']
-            print('snap %3d z %6.3f: %6d hosts; normal-score model: residual variance %.3f / %.3f at 10^10.6 / '
-                  '10^12.1' % (s, e['z'], e['n'], np.interp(10.625, cpaint.NS_CEN, ns['s2']),
-                               np.interp(12.125, cpaint.NS_CEN, ns['s2'])), flush=True)
+            dg = ns.pop('_diag')
+            at = lambda t, m: np.interp(m, cpaint.NS_CEN, t)  # noqa: E731
+            print('snap %3d z %6.3f: %6d hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used '
+                  '%.3f / %.3f (fit residual %.3f / %.3f, <zbar^2> %.3f / %.3f)' % (
+                      s, e['z'], e['n'], at(ns['s2'], 10.625), at(ns['s2'], 12.125), at(dg['s2resid'], 10.625),
+                      at(dg['s2resid'], 12.125), at(dg['vpred'], 10.625), at(dg['vpred'], 12.125)), flush=True)
         fitted.append(s)
     else:
         e['n'] = n

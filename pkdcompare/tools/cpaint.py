@@ -427,10 +427,14 @@ def _hat_mean(lm, x):
         return np.where(hw > 0.5, hx / hw, np.nan)
 
 
-def fit_ns(lm, E, logc, het=False, basis='lin', method='vc', lam=NS_LAM):
+def fit_ns(lm, E, logc, het=False, basis='lin', method='vc', lam=NS_LAM, s2mode='unit'):
     """fit the normal-score model on hosts (lm = log10 Mvir, E = ENV columns, logc); returns a dict of tables.
     method 'vc': coefficients smooth in mass (varying-coefficient fit, _vc_fit); 'win': separate fits in mass windows
-    merged to NS_NREG hosts (one-sided at the ends of the mass range)"""
+    merged to NS_NREG hosts (one-sided at the ends of the mass range).
+    s2mode 'unit': residual variance s2 = 1 - <zbar^2 | M>, so the painted normal score of c has unit variance at
+    fixed mass, as the normal scores it stands for (a shrunk fit otherwise paints too narrow a distribution and too
+    tight a dependence); 'resid': s2 = <(z_c - zbar)^2 | M>. Key '_diag' (both variances per centre) is for logging
+    and is not meant to be saved."""
     lm, E, logc = np.asarray(lm, float), np.asarray(E, float), np.asarray(logc, float)
     ok = np.isfinite(lm) & np.isfinite(logc) & np.all(np.isfinite(E), axis=1)
     lm, E, logc = lm[ok], E[ok], logc[ok]
@@ -440,6 +444,7 @@ def fit_ns(lm, E, logc, het=False, basis='lin', method='vc', lam=NS_LAM):
     D = ns_design(zE, basis)
     XL = np.column_stack([np.ones(len(lm)), zE])
     gam = None
+    one = np.ones((len(lm), 1))
     if method == 'vc':
         beta, _ = _vc_fit(lm, D, zc, lam)
         r = zc - _vc_eval(lm, D, beta)
@@ -452,12 +457,15 @@ def fit_ns(lm, E, logc, het=False, basis='lin', method='vc', lam=NS_LAM):
                 v = np.exp(np.clip(_vc_eval(lm, XL, gam), -10, 10))
                 beta, _ = _vc_fit(lm, D, zc, lam, wt=1 / v)
                 r = zc - _vc_eval(lm, D, beta)
-        s2v, _ = _vc_fit(lm, np.ones((len(lm), 1)), r**2, lam)    # residual variance, smooth in mass like beta
-        s2 = np.clip(s2v[:, 0], 0.05, 1.0)                         # a normal score has unit variance
+        s2r = np.clip(_vc_fit(lm, one, r**2, lam)[0][:, 0], 0.05, 1.0)            # smooth in mass like beta
+        vp = _vc_fit(lm, one, (zc - r)**2, lam)[0][:, 0]                            # <zbar^2 | M>
+        s2u = np.clip(1.0 - vp, 0.05, 1.0)
+        s2 = s2u if s2mode == 'unit' else s2r
     else:
         beta = np.full((len(NS_CEN), D.shape[1]), np.nan)
         gam = np.full((len(NS_CEN), E.shape[1] + 1), np.nan) if het else None
         s2 = np.full(len(NS_CEN), np.nan)
+        vp = np.full(len(NS_CEN), np.nan)
         for b, wb in enumerate(_windows(ib, NS_NREG)):
             if wb is None:
                 continue
@@ -476,7 +484,11 @@ def fit_ns(lm, E, logc, het=False, basis='lin', method='vc', lam=NS_LAM):
                     r = zc[w] - X @ co
                 gam[b] = g
             beta[b] = co
+            vp[b] = np.mean((zc[w] - r)**2)
             s2[b] = min(np.mean(r**2), 1.0)
+        s2r = s2.copy()
+        if s2mode == 'unit':
+            s2 = np.clip(1.0 - vp, 0.05, 1.0)
     q = np.full((len(NS_CEN), len(UQB)), np.nan)
     t = np.full(len(NS_CEN), np.nan)
     for b, wb in enumerate(_windows(ib, NS_NQ)):
@@ -487,7 +499,9 @@ def fit_ns(lm, E, logc, het=False, basis='lin', method='vc', lam=NS_LAM):
         q[b] = np.quantile(logc[w] - t[b] * (lm[w] - NS_CEN[b]), UQB)
     out = {'beta': _fill_rows(beta).tolist(), 's2': _fill_rows(s2[:, None])[:, 0].tolist(),
            'q': _fill_rows(q).tolist(), 't': _fill_rows(t[:, None])[:, 0].tolist(),
-           'n': np.bincount(ib, minlength=len(NS_CEN)).tolist(), 'basis': basis, 'method': method}
+           'n': np.bincount(ib, minlength=len(NS_CEN)).tolist(), 'basis': basis, 'method': method,
+           's2mode': s2mode, '_diag': {'s2resid': _fill_rows(np.asarray(s2r, float)[:, None])[:, 0],
+                                       'vpred': _fill_rows(np.asarray(vp, float)[:, None])[:, 0]}}
     if method == 'vc':
         out['lam'] = lam
     if het:

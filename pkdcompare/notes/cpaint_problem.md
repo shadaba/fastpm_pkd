@@ -2,14 +2,14 @@
 
 > **Status, 2026-12-19: largely solved by a normal-score (Gaussian-copula) model.** It is now the packaged
 > calibration. See notes.tex, sec:paint, paragraphs "Normal-score model" and "Packaged calibration"; results are in
-> `results/cpdiag2`, `results/cpns` and `results/cpns2`.
+> `results/cpdiag2`, `results/cpns`, `results/cpns2` and `results/cpns3` (the packaged version).
 >
 > - **Model.** Environment variables and log c become normal scores at fixed mass. The c score is linear in them,
 >   with coefficients smooth in mass and a Gaussian residual. log c is read from pkdgrav3's quantile function of log c
 >   at that mass.
 > - **Results** (20 draws, 44 values, mean weighted by 1/draw variance):
->   - FastPM split overshoot: +0.108 / +0.085 (seed 1 / 2) becomes +0.061 / +0.003.
->   - Predictive χ²: 143 / 146 becomes 63 / 42.
+>   - FastPM split overshoot: +0.108 / +0.085 (seed 1 / 2) becomes +0.060 / +0.001.
+>   - Predictive χ²: 143 / 146 becomes 62 / 43.
 >   - Median log c offset: within 0.006 dex.
 > - **Seed 1.** FastPM matches the model's own ceiling on that box. The rest is box-to-box variance: fitted on one
 >   box and applied to the other, χ² is 95–130.

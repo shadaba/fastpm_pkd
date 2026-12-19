@@ -1402,7 +1402,11 @@ with $Q_M$ the quantile function of $\log c$ of the pkdgrav3 hosts at mass $M$. 
 0.0005 to 0.9995, in windows of at least 300 hosts with a linear trend in mass removed. $\beta$ and $s^2$ are
 tabulated on the 22 centres of the 0.25-dex mass bins and are piecewise linear in $\log M$ between them. They are fitted
 jointly over all hosts, with a penalty $\lambda=300$ on their second differences across centres. Where a centre has a
-hat weight below 50 hosts, the values of the last well-populated centre are kept, and $s^2$ is clipped to $[0.05,1]$.
+hat weight below 50 hosts, the values of the last well-populated centre are kept. The residual variance is
+$s^2=1-\langle\bar z_c^2\mid M\rangle$, smoothed like $\beta$ and clipped to $[0.05,1]$, where $\bar z_c$ is the
+fitted mean. The painted $z_c$ then has unit variance at fixed mass, like the normal score it stands for. Using the
+residual variance of the penalised fit instead (job \code{job_cpns2.pbs}, results \code{results/cpns2}) leaves the
+painted variance 3\% short at $10^{12}$, and the painted rms of $\log c$ 2--4\% low above $10^{11.5}$.
 
 FastPM hosts are ranked among FastPM hosts at the mapped mass. A monotone bias of an environment variable between the
 codes therefore cancels (for example $\log(1+\delta)$ at $4R_{200b}$, which is $+0.3\sigma$ at low mass). The
@@ -1447,7 +1451,7 @@ $50\Mpch$ boxes by more than the painting noise, which sets a floor for any cali
 \end{itemize}
 
 \emph{Packaged calibration} (\code{calib/cpaint_L50N512.json}, 0.86\,MB, both seeds pooled, all 101 outputs, map
-\code{am}; job \code{job_cpns2.pbs}, results \code{results/cpns2}, 20 draws, 11 outputs $\times$ 4 bins). Columns:
+\code{am}; job \code{job_cpns3.pbs}, results \code{results/cpns3}, 20 draws, 11 outputs $\times$ 4 bins). Columns:
 \begin{itemize}
 \item split offset, plain mean over the 44 values / mean weighted by 1/(draw variance);
 \item $\langle z\rangle$, the mean predictive $z$;
@@ -1460,11 +1464,11 @@ The plain mean is dominated by $z=1.8$ and 2.8, where the true split above $10^{
 \begin{center}\small
 \fitwidth{\begin{tabular}{lcccc}
 painted set & split offset & $\langle z\rangle$ & $\chi^2_\mathrm{pred}$ & median offset \\\hline
-pkdgrav3 hosts, own model, seed 1 & $+0.085$ / $+0.060$ & $+0.63$ & 67.7 & $+0.006$ / 0.014 \\
-pkdgrav3 hosts, own model, seed 2 & $-0.012$ / $-0.031$ & $-0.28$ & 53.2 & $-0.001$ / 0.009 \\
-FastPM seed 1 (mapped mass) & $+0.087$ / $+0.061$ & $+0.61$ & 62.8 & $+0.005$ / 0.011 \\
-FastPM seed 2 & $+0.021$ / $+0.003$ & $+0.00$ & 42.3 & $-0.002$ / 0.007 \\
-FastPM seed 2, out of sample (fit on seed 1) & $+0.014$ / $-0.037$ & $-0.37$ & 95.5 & $-0.004$ / 0.012 \\\hline
+pkdgrav3 hosts, own model, seed 1 & $+0.084$ / $+0.058$ & $+0.61$ & 65.2 & $+0.006$ / 0.014 \\
+pkdgrav3 hosts, own model, seed 2 & $-0.012$ / $-0.032$ & $-0.30$ & 53.8 & $-0.001$ / 0.009 \\
+FastPM seed 1 (mapped mass) & $+0.085$ / $+0.060$ & $+0.60$ & 62.1 & $+0.005$ / 0.011 \\
+FastPM seed 2 & $+0.021$ / $+0.001$ & $-0.01$ & 42.7 & $-0.002$ / 0.007 \\
+FastPM seed 2, out of sample (fit on seed 1) & $+0.013$ / $-0.039$ & $-0.39$ & 95.1 & $-0.004$ / 0.012 \\\hline
 OLS v2, pkdgrav3 hosts, seed 1 & $+0.165$ / $+0.100$ & $+1.14$ & 118.6 & $-0.013$ / 0.038 \\
 OLS v2, pkdgrav3 hosts, seed 2 & $+0.082$ / $+0.020$ & $+0.38$ & 58.5 & $-0.019$ / 0.039 \\
 OLS v2, FastPM seed 1 & $+0.181$ / $+0.108$ & $+1.14$ & 143.1 & $+0.001$ / 0.019 \\
@@ -1473,30 +1477,31 @@ hinge basis, the five sets above & $+0.04$ to $+0.08$ / $+0.01$ to $+0.06$ & $+0
 \end{tabular}}
 \end{center}
 \begin{itemize}
-\item \textbf{FastPM overshoot.} Against OLS v2, the weighted overshoot falls from $+0.108$ to $+0.061$ (seed 1) and
-from $+0.085$ to $+0.003$ (seed 2). $\chi^2_\mathrm{pred}$ falls from 143 / 146 to 63 / 42.
+\item \textbf{FastPM overshoot.} Against OLS v2, the weighted overshoot falls from $+0.108$ to $+0.060$ (seed 1) and
+from $+0.085$ to $+0.001$ (seed 2). $\chi^2_\mathrm{pred}$ falls from 143 / 146 to 62 / 43.
 \item \textbf{Median and scatter of $\log c$.} The median is unbiased (mean $\le0.006$\,dex; rms over outputs and
-bins 0.007--0.014, OLS 0.016--0.039). The painted/true rms of $\log c$ is 1.00--1.01 below $10^{11.5}$ and 0.96--0.99
+bins 0.007--0.014, OLS 0.016--0.039). The painted/true rms of $\log c$ is 1.00--1.02 below $10^{11.5}$ and 0.97--1.02
 in $[10^{11.5},10^{13})$; OLS is 1.00--1.05 there.
-\item \textbf{FastPM reproduces the pkdgrav3 self-paint.} $\langle z\rangle$ FastPM minus self-paint is $-0.02$
-(seed 1) and $+0.28$ (seed 2), so the transfer between codes adds little.
+\item \textbf{FastPM reproduces the pkdgrav3 self-paint.} $\langle z\rangle$ FastPM minus self-paint is $-0.01$
+(seed 1) and $+0.29$ (seed 2), so the transfer between codes adds little.
 \item \textbf{The rest is box-to-box variance.} The pooled model lies between the two boxes (self-paint
-$\langle z\rangle=+0.63$, $-0.28$). Fitted on one box and applied to the other, $\chi^2_\mathrm{pred}$ is 95--130.
+$\langle z\rangle=+0.61$, $-0.30$). Fitted on one box and applied to the other, $\chi^2_\mathrm{pred}$ is 95--130.
 In seed 1 the largest offset is in $[10^{11},10^{11.5})$ at $z=0$, 0.05, 0.1. The true split there is $+0.66$,
-$+0.49$, $+0.31$. Self-paint gives $+0.76$, $+0.68$, $+0.61$ ($0.8$, $1.7$, $2.4\sigma$); FastPM gives $+0.77$,
-$+0.69$, $+0.66$ (up to $2.9\sigma$). The three outputs largely share their halos, so this is one fluctuation.
+$+0.49$, $+0.31$. Self-paint gives $+0.75$, $+0.68$, $+0.61$ ($0.8$, $1.6$, $2.4\sigma$); FastPM gives $+0.77$,
+$+0.69$, $+0.66$ (up to $2.8\sigma$). The three outputs largely share their halos, so this is one fluctuation.
 \item \textbf{The hinge basis} is biased high in all five sets, so the linear basis is kept.
-\item \textbf{Files and cost.} The written \code{.cpaint} files (one draw, seed 12345) give the same picture: split
-offset $+0.073$ / $-0.024$, bootstrap $\chi^2$ 42.4 / 32.0 for 44, median offset $+0.003$ / $-0.002$. Applying to all
-101 outputs takes 101\,s for seed 1 (in-run \code{pid}) and 208\,s for seed 2 (Python host rule) on one core; fitting
-101 outputs of both seeds takes 501\,s.
+\item \textbf{Files and cost.} The \code{.cpaint} files were written with the residual-variance version (job
+\code{job_cpns2.pbs}, one draw, seed 12345), which differs only in $s^2$, by $\le0.03$. They give the same picture:
+split offset $+0.073$ / $-0.024$, bootstrap $\chi^2$ 42.4 / 32.0 for 44, median offset $+0.003$ / $-0.002$.
+Applying to all 101 outputs takes 101\,s for seed 1 (in-run \code{pid}) and 208\,s for seed 2 (Python host rule) on
+one core. Fitting 101 outputs of both seeds takes 551\,s.
 \end{itemize}
 Against the brief's pass criteria:
 \begin{itemize}
 \item the median is met;
-\item the rms is met within 4\%;
-\item for seed 2 the split offset ($+0.003$) and $\chi^2$ (42) are met;
-\item for seed 1 both equal the model's own ceiling on that box ($+0.060$, 68).
+\item the rms is met within 3\%;
+\item for seed 2 the split offset ($+0.001$) and $\chi^2$ (43) are met;
+\item for seed 1 both equal the model's own ceiling on that box ($+0.058$, 65).
 \end{itemize}
 For L200N2048 the normal-score model needs only the mass map from FastPM twins. The $c\mid$environment part can be
 fitted on the pkdgrav3 production runs themselves (several seeds, each 64 times the volume of a test box) on the

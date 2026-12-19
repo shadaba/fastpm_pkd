@@ -1,0 +1,68 @@
+snap  20 z  2.823:  31470 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.970 / 0.793 (fit residual 0.952 / 0.732, <zbar^2> 0.030 / 0.207)
+snap  30 z  1.827:  36387 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.977 / 0.811 (fit residual 0.962 / 0.782, <zbar^2> 0.023 / 0.189)
+snap  40 z  1.239:  37048 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.955 / 0.840 (fit residual 0.945 / 0.798, <zbar^2> 0.045 / 0.160)
+snap  45 z  1.027:  36454 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.948 / 0.861 (fit residual 0.945 / 0.840, <zbar^2> 0.052 / 0.139)
+snap  52 z  0.794:  35412 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.930 / 0.880 (fit residual 0.925 / 0.851, <zbar^2> 0.070 / 0.120)
+snap  60 z  0.588:  34639 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.907 / 0.870 (fit residual 0.903 / 0.854, <zbar^2> 0.093 / 0.130)
+snap  70 z  0.384:  33536 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.889 / 0.862 (fit residual 0.890 / 0.833, <zbar^2> 0.111 / 0.138)
+snap  80 z  0.224:  32441 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.869 / 0.875 (fit residual 0.863 / 0.826, <zbar^2> 0.131 / 0.125)
+snap  90 z  0.100:  31576 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.856 / 0.883 (fit residual 0.850 / 0.827, <zbar^2> 0.144 / 0.117)
+snap  95 z  0.047:  31266 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.844 / 0.842 (fit residual 0.845 / 0.781, <zbar^2> 0.156 / 0.158)
+snap 100 z  0.000:  30944 hosts; normal-score model at 10^10.6 / 10^12.1: residual variance used 0.829 / 0.845 (fit residual 0.825 / 0.803, <zbar^2> 0.171 / 0.155)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint_fit.py:154: RuntimeWarning: divide by zero encountered in log10
+  lo_all, lk_all = np.log10(np.concatenate(mo)), np.log10(np.concatenate(mk))
+snap  52 mass diagnostics (55468 matched pairs): bin | n OTF/pkd hosts | mean log(Mpkd/Motf) binned by Motf, by Mpkd | map am, pairs
+  [10.00,10.25)   9414/ 14160 0.665 | +0.135  +0.177 | +0.110 +0.144
+  [10.25,10.50)   6566/  8497 0.773 | +0.105  +0.132 | +0.067 +0.106
+  [10.50,10.75)   4413/  5188 0.851 | +0.077  +0.097 | +0.047 +0.084
+  [10.75,11.00)   2791/  3156 0.884 | +0.055  +0.072 | +0.033 +0.060
+  [11.00,11.25)   1707/  1862 0.917 | +0.044  +0.055 | +0.027 +0.050
+  [11.25,11.50)   1043/  1077 0.968 | +0.038  +0.041 | +0.020 +0.044
+  [11.50,11.75)    586/   633 0.926 | +0.041  +0.047 | +0.027 +0.046
+  [11.75,12.00)    366/   369 0.992 | +0.041  +0.045 | +0.032 +0.048
+  [12.00,12.25)    210/   209 1.005 | +0.043  +0.052 | +0.034 +0.050
+  [12.25,12.50)    109/   128 0.852 | +0.047  +0.054 | +0.052 +0.048
+  [12.50,12.75)     62/    66 0.939 | +0.047  +0.051 | +0.055 +0.048
+  [12.75,13.00)     23/    30 0.767 | +0.060  +0.069 | +0.060 +0.048
+  [13.00,13.25)     17/    19 0.895 | +0.052  +0.067 | +0.059 +0.048
+  [13.25,13.50)     10/    11 0.909 | +nan  +nan | +0.059 +0.048
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint.py:193: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint_fit.py:154: RuntimeWarning: divide by zero encountered in log10
+  lo_all, lk_all = np.log10(np.concatenate(mo)), np.log10(np.concatenate(mk))
+snap 100 mass diagnostics (31735 matched pairs): bin | n OTF/pkd hosts | mean log(Mpkd/Motf) binned by Motf, by Mpkd | map am, pairs
+  [10.00,10.25)   6984/ 11997 0.582 | +0.167  +0.217 | +0.169 +0.169
+  [10.25,10.50)   4915/  7359 0.668 | +0.129  +0.164 | +0.115 +0.124
+  [10.50,10.75)   3386/  4640 0.730 | +0.097  +0.120 | +0.081 +0.100
+  [10.75,11.00)   2305/  2763 0.834 | +0.070  +0.085 | +0.055 +0.068
+  [11.00,11.25)   1434/  1721 0.833 | +0.049  +0.059 | +0.040 +0.055
+  [11.25,11.50)    907/   960 0.945 | +0.038  +0.043 | +0.030 +0.038
+  [11.50,11.75)    593/   624 0.950 | +0.027  +0.030 | +0.022 +0.030
+  [11.75,12.00)    336/   364 0.923 | +0.020  +0.025 | +0.018 +0.029
+  [12.00,12.25)    207/   215 0.963 | +0.016  +0.024 | +0.017 +0.024
+  [12.25,12.50)    121/   119 1.017 | +0.027  +0.026 | +0.025 +0.027
+  [12.50,12.75)     71/    80 0.887 | +0.025  +0.031 | +0.030 +0.031
+  [12.75,13.00)     48/    48 1.000 | +0.026  +0.025 | +0.019 +0.031
+  [13.00,13.25)     23/    22 1.045 | +0.027  +0.027 | +0.020 +0.031
+  [13.25,13.50)     12/    15 0.800 | +0.043  +0.030 | +0.047 +0.031
+wrote ns_lin_s1.json 95980 bytes
