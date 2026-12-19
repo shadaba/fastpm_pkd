@@ -1,0 +1,13 @@
+#!/bin/bash -l
+#PBS -N topo
+#PBS -l select=1:ncpus=8:mpiprocs=8:mem=4gb
+#PBS -l walltime=00:05:00
+#PBS -j oe
+# Node topology (NUMA domains, memory) and the rank placement of the 2048^3 run (round robin over NUMA domains).
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+hostname; lscpu | grep -E "^CPU\(s\)|Socket|NUMA|Core|Thread|Model name"
+numactl -H 2>/dev/null | grep -E "available|size|free"
+grep -E "MemTotal|MemFree|MemAvailable" /proc/meminfo
+cat /proc/sys/vm/overcommit_memory /proc/sys/vm/swappiness; swapon --show
+mpirun --version | head -1
+mpirun --map-by numa:PE=1 --bind-to core --report-bindings -np 8 hostname 2>&1 | head -12
