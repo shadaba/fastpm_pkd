@@ -1074,9 +1074,6 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
                                         finder->kdtree_thresh,
                                         stores, 2, finder->priv->boxsize, use_mask);
 
-    FastPMStore savebuff[1];
-    fastpm_store_init(savebuff, p->name, np_and_ghosts, COLUMN_MINID, FASTPM_MEMORY_STACK);
-
     ptrdiff_t i;
     /* kdcount will only modify the head of active particles.
      * thus inactive particles are never linked. */
@@ -1085,6 +1082,14 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
     }
     /* local find of p and the ghosts */
     kd_fof(finder->priv->root, linkinglength, head);
+
+    /* nothing below uses the tree: free it (index 8 bytes per particle and the nodes, 112 bytes each) before the
+     * merge allocates its own per-particle arrays, so the two never add up (stack order: the tree is on top) */
+    _free_kdtree(&finder->priv->tree, finder->priv->root);
+    finder->priv->root = NULL;
+
+    FastPMStore savebuff[1];
+    fastpm_store_init(savebuff, p->name, np_and_ghosts, COLUMN_MINID, FASTPM_MEMORY_STACK);
 
     _fof_global_merge (finder, p, pgd, savebuff->minid, head);
 
@@ -1116,8 +1121,6 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
 
     /* reduce the primary halo attrs */
     fastpm_fof_compute_halo_attrs(finder, halos, head, _convert_extended_halo_attrs, _add_extended_halo_attrs, _reduce_extended_halo_attrs);
-
-    _free_kdtree(&finder->priv->tree, finder->priv->root);
 
     /* restore mask */
     finder->p->mask = old_mask;

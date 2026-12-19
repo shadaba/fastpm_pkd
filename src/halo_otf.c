@@ -652,6 +652,34 @@ lagrange6(double t, double w[NLAG])
 
 /* ------------------------------------------------------------------ main */
 
+/* Peak resident memory of each stage, for the memory budget of large runs: the high-water mark of each process since
+ * the previous call (VmHWM), summed over ranks, and the resident memory now (VmRSS). The mark is reset through
+ * /proc/self/clear_refs (Linux >= 4.0). RSS counts shared pages (libraries, MPI shared memory) once per process.
+ * Collective; silent where /proc is missing (macOS). */
+static void
+otf_mem(MPI_Comm comm, int snap, const char * stage)
+{
+    double loc[2] = {-1, -1};   /* VmHWM, VmRSS in kB */
+    FILE * f = fopen("/proc/self/status", "r");
+    if(f) {
+        char line[256];
+        while(fgets(line, sizeof line, f)) {
+            if(!strncmp(line, "VmHWM:", 6)) loc[0] = atof(line + 6);
+            else if(!strncmp(line, "VmRSS:", 6)) loc[1] = atof(line + 6);
+        }
+        fclose(f);
+    }
+    double sum[2], mx, mn;
+    MPI_Allreduce(loc, sum, 2, MPI_DOUBLE, MPI_SUM, comm);
+    MPI_Allreduce(&loc[0], &mx, 1, MPI_DOUBLE, MPI_MAX, comm);
+    MPI_Allreduce(&loc[0], &mn, 1, MPI_DOUBLE, MPI_MIN, comm);
+    if(mn >= 0)
+        fastpm_info("halo_otf memory snap %d %-8s: peak %.3f GB (VmHWM summed over ranks), now %.3f GB, "
+                    "largest rank peak %.3f GB\n", snap, stage, sum[0] * 1024 / 1e9, sum[1] * 1024 / 1e9, mx * 1024 / 1e9);
+    f = fopen("/proc/self/clear_refs", "w");
+    if(f) { fputs("5", f); fclose(f); }
+}
+
 void
 halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMStore * p, int snap, double aout)
 {
@@ -668,6 +696,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     double t0 = MPI_Wtime(), tl = t0;
     double tim[8] = {0};
 #define LAP(k) do { double _t = MPI_Wtime(); tim[k] += _t - tl; tl = _t; } while(0)
+    otf_mem(comm, snap, "before");   /* since the previous output: forces, kicks, drifts, the .pkc of this one */
 
     /* ---------------- 1. FOF */
     FastPMStore halos[1];
@@ -675,8 +704,19 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     FastPMFOFFinder fof = { .periodic = 1, .nmin = P->nmin, .kdtree_thresh = P->kdtree_thresh };
     double ll = P->ll * L / P->nc;
     fastpm_fof_init(&fof, ll, p, fastpm->basepm);
-    ptrdiff_t * head = fastpm_fof_execute(&fof, ll, halos, NULL);
-    ptrdiff_t nh = halos->np, i, k;
+    ptrdiff_t i, k;
+    int32_t * head;   /* local halo slot of each particle, -1 for none */
+    {
+        /* 4 bytes instead of 8 per particle for the rest of halo_otf (34 GB at 2048^3, during the second FOF);
+         * only local particles are read below. fof_execute leaves its array on top of the memory stack. */
+        ptrdiff_t * head8 = fastpm_fof_execute(&fof, ll, halos, NULL);
+        if(halos->np >= INT32_MAX / 2) fastpm_raise(-1, "halo_otf: %td local groups\n", halos->np);
+        head = malloc(sizeof(int32_t) * (p->np + 1));
+        for(i = 0; i < p->np; i ++) head[i] = (int32_t) head8[i];
+        fastpm_memory_free(p->mem, head8);
+    }
+    otf_mem(comm, snap, "fof");
+    ptrdiff_t nh = halos->np;
     ptrdiff_t nh_fof = nh;   /* local slots >= nh_fof are split hosts */
     /* tracked cores (split with track_cores): owned count, owner ranges, and the local particles in them */
     int64_t nvown = 0, * voffsN = NULL, * vgid = NULL;
@@ -1113,6 +1153,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                     (long) (ntot - nsec_all), (long) nsec_all, P->split_ll, (long) ntot, MPI_Wtime() - tsplit);
     }
     LAP(0);
+    otf_mem(comm, snap, "split");
 
     /* ---------------- 2. merger links
      * Pairs (key of the particle's last halo, new halo) are counted and reduced at the owner of the old halo. An
@@ -1497,6 +1538,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
 #undef VFLAG
     free(voffsN); free(vancN);   /* not kept (no hprev) */
     LAP(1);
+    otf_mem(comm, snap, "links");
 
     /* ---------------- 3. lowest particle potential in each group (phi_min column) */
     if(p->potential) {
@@ -1531,7 +1573,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         }
         free(r);
     }
-    fastpm_memory_free(p->mem, head);
+    free(head);
     fastpm_fof_destroy(&fof);
     fastpm_store_destroy(halos);
     free(hg);
@@ -1544,6 +1586,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     }
     free(vpi); free(vgid); vpi = NULL; vgid = NULL;
     LAP(2);
+    otf_mem(comm, snap, "centre");
 
     /* ---------------- 4. SO properties */
     PM * pp = fastpm_create_pm(P->pp_grid, fastpm->config->NprocY, 1, L, comm);
@@ -1833,6 +1876,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                     "them split hosts); host rule %.2f s\n", (long) nsub, (long) ntot, (long) nss, MPI_Wtime() - th);
     }
     LAP(3);
+    otf_mem(comm, snap, "SO");
 
     /* pass 2: exact spheres (potential sums) and the core velocity (within 0.1 Rvir) */
     {
@@ -1939,6 +1983,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     free(stamp); free(ranks);
     free(cl->start);
     LAP(4);
+    otf_mem(comm, snap, "spheres");
 
     /* ---------------- 5. value-added fields */
     int G = P->pp_grid;
@@ -2453,6 +2498,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     }
     fastpm_free_pm(pp);
     LAP(5);
+    otf_mem(comm, snap, "fields");
 
     /* ---------------- 6. tables */
     char path[2048];
@@ -2666,6 +2712,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     }
     free(vals); free(b1); free(allowed); free(H); free(offs);
     LAP(6);
+    otf_mem(comm, snap, "write");
     fastpm_info("halo_otf snap %d (z = %.4f): %ld halos; time fof+ids %.2f links %.2f centre %.2f SO %.2f spheres %.2f "
                 "fields %.2f write %.2f total %.2f s\n", snap, zout, (long) ntot, tim[0], tim[1], tim[2], tim[3], tim[4],
                 tim[5], tim[6], MPI_Wtime() - t0);

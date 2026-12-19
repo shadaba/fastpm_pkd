@@ -1,0 +1,74 @@
+#!/bin/bash -l
+#PBS -N mem512
+#PBS -l select=1:ncpus=96:mpiprocs=96:mem=96gb
+#PBS -l walltime=03:00:00
+#PBS -j oe
+# Memory budget of halo_otf for the 2048^3 run on one node. 512^3 / 50 Mpc/h (seed 63048, matched pkdgrav3 ICs, 40
+# steps, B = 2, lean build with the leaner FOF: kd-tree freed before the merge, 4-byte group index), outputs z = 0.5
+# and 0, the production saving options (0.8% .pkc, potential, vahc on, tens off, split 0.1). Every stage reports
+# its peak resident memory (halo_otf memory lines: VmHWM summed over ranks); memmon samples PSS every second.
+#   m8_r32, m16_r32, m32_r32: fof_kdtree_thresh 8, 16, 32 with 32 ranks (memory and FOF time against leaf size)
+#   m32_r96: thresh 32 with 96 ranks (per-process overhead, for 192 ranks at 2048^3)
+set -u
+W=/storage/shadab/fastpm_dev/mem512
+T=/storage/shadab/fastpm_dev/tools
+BIN=/storage/shadab/fastpm_dev/bin/v15
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+source $SRC/env_pawna.sh
+mkdir -p $W
+LOC=/var/tmp/shadab_mem_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
+echo "mem512 node $(hostname) $LOC start $(date)" | tee -a $W/job.log
+v=lean
+rsync -a --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+      --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/build_$v/
+sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/build_$v/Makefile.local
+( cd $LOC/build_$v && make -j48 > build.log 2>&1 ) || { echo "build failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
+mkdir -p $BIN/$v && cp $LOC/build_$v/src/fastpm $LOC/build_$v/build.log $BIN/$v/
+rm -rf $LOC/build_*
+echo "built $(date)" | tee -a $W/job.log
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { echo "tables failed"; exit 1; }
+
+export OMP_NUM_THREADS=1
+run() {   # name thresh ranks np_alloc
+    local name=$1 th=$2 nr=$3 al=$4
+    $PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed 63048 --pk pk_z49.txt --no-sort --no-snapshot --pkc --steps 40 \
+        --B 2 --np-alloc $al --outputs 64,100 --extra lean_store=true --extra force_realspace_gradient=true \
+        --extra store_trim_slack=0 --extra halo_otf=\"$name/halos\" --outdir $name > $name.lua
+    cat tables.lua >> $name.lua      # first: it sets halo_otf_kmax_b1 = 0.1, overridden below
+    cat >> $name.lua <<LUA
+pkc_subsamples = {0.1, 0.2, 0.5, 99.2}
+pkc_write_percent = 0.8
+compute_potential = true
+pkc_pot_step = 100
+pkc_pot_maxz = 0.5
+halo_otf_split_ll = 0.1
+halo_otf_split_rfac = 1.0
+halo_otf_split_hyst = 0
+halo_otf_kmax_b1 = 0.3   -- production 0.1 is below the first k bin at L = 50
+fof_kdtree_thresh = $th
+LUA
+    mkdir -p $name/halos
+    local t0=$(date +%s.%N)
+    mpirun --map-by slot:PE=1 --bind-to core -np $nr $BIN/$v/fastpm $name.lua > $name.log 2>&1 &
+    local pid=$!
+    bash $T/memmon.sh $pid $name.mem.tsv 1 &
+    wait $pid; local rc=$?
+    local t1=$(date +%s.%N)
+    sleep 2
+    local peak=$(awk '!/^#/ && $3 > m {m = $3} END {printf "%.2f", m / 1e6}' $name.mem.tsv)
+    echo "$name thresh=$th ranks=$nr rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}') peak_pss_GB=$peak" | tee -a $W/summary.txt
+    grep -a "halo_otf memory\|halo_otf snap \|Load imbalance" $name.log | tail -24 >> $W/summary.txt
+    mkdir -p $W/$name
+    cp $name.lua $name.log $name.mem.tsv $W/$name/
+    cp -r $name/halos $W/$name/
+    rm -rf $name
+}
+run m8_r32 8 32 3.0
+run m16_r32 16 32 3.0
+run m32_r32 32 32 3.0
+run m32_r96 32 96 6.0
+cd / && rm -rf $LOC
+echo "mem512 done $(date)" | tee -a $W/job.log

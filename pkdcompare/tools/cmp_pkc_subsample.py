@@ -29,6 +29,21 @@ def hash_u(ids, seed):
     return (z >> np.uint64(11)).astype(np.float64) / 9007199254740992.0
 
 
+_COUNT = {}
+
+
+def count_below(n_total, seed, hi, chunk=1 << 26):
+    """number of IDs 0..n_total-1 with u < hi: what a complete subsample holds (once per run, in chunks: 2048^3
+    IDs are 69 GB as one array)"""
+    key = (n_total, seed, hi)
+    if key not in _COUNT:
+        c = 0
+        for s in range(0, n_total, chunk):
+            c += int((hash_u(np.arange(s, min(s + chunk, n_total), dtype=np.uint64), seed) < hi).sum())
+        _COUNT[key] = c
+    return _COUNT[key]
+
+
 def read_files(files, PKCFile):
     xs, vs, ids, info = [], [], [], {}
     for f in files:
@@ -91,8 +106,7 @@ def main():
         # completeness: every ID with u below the written edge is present (the lattice gives all IDs 0..N^3-1)
         n_total = next(iter(inf.values()))['n_total']
         hi = max(d['hi'] for d in inf.values())
-        allid = np.arange(n_total, dtype=np.uint64)
-        r['complete'] = bool(int((hash_u(allid, next(iter(inf.values()))['seed']) < hi).sum()) == len(idf))
+        r['complete'] = count_below(int(n_total), next(iter(inf.values()))['seed'], hi) == len(idf)
         if not r['complete']:
             bad += 1
         # matching against pkdgrav3's 1% file
