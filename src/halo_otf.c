@@ -41,6 +41,8 @@
 #define DEX 2.5                    /* bins span R_search * 10^-DEX .. R_search */
 #define NSPH 5                     /* rs, R200b, 0.5 Rvir, Rvir, 1.5 Rvir */
 #define NB2 64                     /* linear bins of the SO refinement */
+#define NSO 5                      /* SO thresholds: 200b, vir, 200c, 500c, 2500c */
+#define NHALF 64                   /* linear bins in r / Rvir for the half-mass radius */
 #define SHRINK_NMIN 10             /* shrinking sphere stops below max(this, Nfof / 100) members */
 #define NSTR 7                     /* scale strings */
 #define NRSTR 4                    /* n x R200b scale strings */
@@ -57,6 +59,11 @@ typedef struct {
     double phimin;
     double rsearch;
     double m200b, r200b, mvir, rvir, m200c, r200c, m500c, r500c, vmax, rvmax, rs;
+    double m2500c, r2500c;
+    /* within Rvir (pass 2), as Rockstar's _calc_additional_halo_props without unbinding: velocity dispersion about
+     * the mean velocity, offsets of the mean position / velocity from the centre / core velocity, angular momentum
+     * about the centre and core velocity (Msun/h Mpc/h km/s, physical), radius holding half the particles */
+    double vrms, xoff, voff, J[3], rhalf;
     int64_t flags;
     double vel[3];
     int64_t nsph[NSPH];
@@ -1549,7 +1556,8 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     double Oma = P->Om / a3 / (P->Om / a3 + 1 - P->Om);
     double xx = Oma - 1;
     double rhom = P->Om * RHO_CRIT;
-    double thr[4] = { 200 * rhom, (18 * M_PI * M_PI + 82 * xx - 39 * xx * xx) / Oma * rhom, 200 * rhom / Oma, 500 * rhom / Oma };
+    double thr[NSO] = { 200 * rhom, (18 * M_PI * M_PI + 82 * xx - 39 * xx * xx) / Oma * rhom, 200 * rhom / Oma, 500 * rhom / Oma,
+                        2500 * rhom / Oma };   /* flags bit t: radius t at the search edge */
     for(k = 0; k < nown; k ++) {
         double rguess = cbrt(3 * H[k].length * mp / (4 * M_PI * 200 * rhom));
         H[k].rsearch = 2.5 * rguess;
@@ -1690,9 +1698,9 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 cum[j] = acc;
                 dens[j] = cum[j] * mp / (4.0 / 3 * M_PI * rk[j] * rk[j] * rk[j]);
             }
-            double rad[4], mass[4];
+            double rad[NSO], mass[NSO];
             int t;
-            for(t = 0; t < 4; t ++) {
+            for(t = 0; t < NSO; t ++) {
                 rad[t] = 0; mass[t] = 0;
                 int jj = -1;
                 for(j = NB; j >= 0; j --) if(dens[j] >= thr[t] && cum[j] >= 2) { jj = j; break; }
@@ -1708,6 +1716,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             h->rvir = rad[1]; h->mvir = mass[1];
             h->r200c = rad[2]; h->m200c = mass[2];
             h->r500c = rad[3]; h->m500c = mass[3];
+            h->r2500c = rad[4]; h->m2500c = mass[4];
             h->vmax = 0; h->rvmax = 0;
             for(j = 1; j <= NB; j ++) {
                 if(rk[j] > h->rvir) break;
@@ -1725,17 +1734,17 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     /* pass 1b: refine each SO radius with NB2 linear bins over [0.8, 1.2] x the estimate; within the crossing bin
      * the enclosed count is taken linear in r^3, and M(r) = thr 4/3 pi r^3 solved exactly */
     {
-        typedef struct { int64_t slot; double c[3], r[4]; int32_t src, pad; } Q3;
-        typedef struct { int64_t slot; double cnt[4][NB2 + 1]; } A3;
+        typedef struct { int64_t slot; double c[3], r[NSO]; int32_t src, pad; } Q3;
+        typedef struct { int64_t slot; double cnt[NSO][NB2 + 1]; } A3;
         size_t nq = 0, cap = nown + 16;
         Q3 * s = malloc(sizeof(Q3) * cap);
         int * dest = malloc(sizeof(int) * cap);
         for(k = 0; k < NTask; k ++) stamp[k] = -1;
         for(k = 0; k < nown; k ++) {
             OTFHalo * h = &H[k];
-            double r4[4] = {h->r200b, h->rvir, h->r200c, h->r500c}, rmax = 0;
+            double r4[NSO] = {h->r200b, h->rvir, h->r200c, h->r500c, h->r2500c}, rmax = 0;
             int t;
-            for(t = 0; t < 4; t ++) if(r4[t] > rmax) rmax = r4[t];
+            for(t = 0; t < NSO; t ++) if(r4[t] > rmax) rmax = r4[t];
             if(rmax <= 0) continue;
             int nr = overlap_ranks(pp, h->cen, 1.2 * rmax, ranks, stamp, (int) k);
             int j;
@@ -1757,10 +1766,10 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             dest[a] = q[a].src;
             double rmax = 0;
             int t;
-            for(t = 0; t < 4; t ++) if(q[a].r[t] > rmax) rmax = q[a].r[t];
+            for(t = 0; t < NSO; t ++) if(q[a].r[t] > rmax) rmax = q[a].r[t];
             FOR_SPHERE(cl, p, L, q[a].c, 1.2 * rmax, {
                 double rr = sqrt(r2);
-                for(t = 0; t < 4; t ++) {
+                for(t = 0; t < NSO; t ++) {
                     double r0 = q[a].r[t];
                     if(r0 <= 0) continue;
                     double u = (rr / r0 - 0.8) / 0.4 * NB2;   /* edge e at r0 (0.8 + 0.4 e / NB2) */
@@ -1772,18 +1781,18 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         free(q);
         A3 * r = exchange(ans, dest, nr, sizeof(A3), &nq, comm);
         free(ans); free(dest);
-        double (*cnt)[4][NB2 + 1] = calloc(nown + 1, sizeof(double) * 4 * (NB2 + 1));
+        double (*cnt)[NSO][NB2 + 1] = calloc(nown + 1, sizeof(double) * NSO * (NB2 + 1));
         for(a = 0; a < nq; a ++) {
             int t, e;
-            for(t = 0; t < 4; t ++) for(e = 0; e <= NB2; e ++) cnt[r[a].slot][t][e] += r[a].cnt[t][e];
+            for(t = 0; t < NSO; t ++) for(e = 0; e <= NB2; e ++) cnt[r[a].slot][t][e] += r[a].cnt[t][e];
         }
         free(r);
         for(k = 0; k < nown; k ++) {
             OTFHalo * h = &H[k];
-            double * rp[4] = {&h->r200b, &h->rvir, &h->r200c, &h->r500c};
-            double * mpp[4] = {&h->m200b, &h->mvir, &h->m200c, &h->m500c};
+            double * rp[NSO] = {&h->r200b, &h->rvir, &h->r200c, &h->r500c, &h->r2500c};
+            double * mpp[NSO] = {&h->m200b, &h->mvir, &h->m200c, &h->m500c, &h->m2500c};
             int t, e;
-            for(t = 0; t < 4; t ++) {
+            for(t = 0; t < NSO; t ++) {
                 double r0 = *rp[t];
                 if(r0 <= 0 || (h->flags & (1 << t))) continue;
                 double cum[NB2 + 1], re[NB2 + 1], acc = 0;
@@ -1828,7 +1837,8 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     /* pass 2: exact spheres (potential sums) and the core velocity (within 0.1 Rvir) */
     {
         typedef struct { int64_t g; double c[3], r[NSPH + 1]; int32_t src, pad; } Q2;
-        typedef struct { int64_t g; int64_t n[NSPH + 1]; double phi[NSPH], v[3]; } A2;
+        /* m: within Rvir (sphere 3) sums of v (3), |v|^2, dx (3), dx x v (3), then a histogram of r / Rvir */
+        typedef struct { int64_t g; int64_t n[NSPH + 1]; double phi[NSPH], v[3], m[10 + NHALF]; } A2;
         size_t nq = 0, cap = nown + 16;
         Q2 * s = malloc(sizeof(Q2) * cap);
         int * dest = malloc(sizeof(int) * cap);
@@ -1868,18 +1878,29 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                     ans[a].n[NSPH] ++;
                     ans[a].v[0] += p->v[i][0]; ans[a].v[1] += p->v[i][1]; ans[a].v[2] += p->v[i][2];
                 }
+                if(r2 < r2s[3]) {   /* within Rvir */
+                    double * m = ans[a].m;
+                    double vx = p->v[i][0]; double vy = p->v[i][1]; double vz = p->v[i][2];   /* no commas: macro argument */
+                    m[0] += vx; m[1] += vy; m[2] += vz; m[3] += vx * vx + vy * vy + vz * vz;
+                    m[4] += dx[0]; m[5] += dx[1]; m[6] += dx[2];
+                    m[7] += dx[1] * vz - dx[2] * vy; m[8] += dx[2] * vx - dx[0] * vz; m[9] += dx[0] * vy - dx[1] * vx;
+                    int hb = (int) (sqrt(r2 / r2s[3]) * NHALF);
+                    m[10 + (hb < NHALF ? hb : NHALF - 1)] += 1;
+                }
             });
         }
         free(q);
         A2 * r = exchange(ans, dest, nr, sizeof(A2), &nq, comm);
         free(ans); free(dest);
         int64_t * nv = calloc(nown + 1, sizeof(int64_t));
+        double (*mv)[10 + NHALF] = calloc(nown + 1, sizeof(double) * (10 + NHALF));
         for(a = 0; a < nq; a ++) {
             OTFHalo * h = &H[r[a].g - myoff];
             int j;
             for(j = 0; j < NSPH; j ++) { h->nsph[j] += r[a].n[j]; h->phisph[j] += r[a].phi[j]; }
             nv[r[a].g - myoff] += r[a].n[NSPH];
             for(j = 0; j < 3; j ++) h->vel[j] += r[a].v[j];
+            for(j = 0; j < 10 + NHALF; j ++) mv[r[a].g - myoff][j] += r[a].m[j];
         }
         free(r);
         for(k = 0; k < nown; k ++) {
@@ -1887,8 +1908,33 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             int j;
             for(j = 0; j < NSPH; j ++) h->phisph[j] = h->nsph[j] > 0 ? h->phisph[j] / h->nsph[j] : NAN;
             for(j = 0; j < 3; j ++) h->vel[j] = nv[k] > 0 ? h->vel[j] / nv[k] : h->vfof[j];
+            /* within Rvir: Rockstar's vrms, Xoff, Voff, J, halfmass_radius (all particles, centre = h->cen,
+             * halo velocity = core velocity h->vel) */
+            const double * m = mv[k];
+            double n = (double) h->nsph[3];
+            h->vrms = h->xoff = h->voff = h->rhalf = 0;
+            h->J[0] = h->J[1] = h->J[2] = 0;
+            if(n > 0) {
+                double vm[3] = {m[0] / n, m[1] / n, m[2] / n}, xm[3] = {m[4] / n, m[5] / n, m[6] / n};
+                double var = m[3] / n - (vm[0] * vm[0] + vm[1] * vm[1] + vm[2] * vm[2]);
+                h->vrms = var > 0 ? sqrt(var) : 0;
+                h->xoff = sqrt(xm[0] * xm[0] + xm[1] * xm[1] + xm[2] * xm[2]);
+                double dv[3] = {vm[0] - h->vel[0], vm[1] - h->vel[1], vm[2] - h->vel[2]};
+                h->voff = sqrt(dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]);
+                /* sum dx x (v - vc) = sum dx x v - (sum dx) x vc; Rockstar: PARTICLE_MASS * SCALE_NOW * L */
+                const double * vc = h->vel;
+                h->J[0] = mp * aout * (m[7] - (m[5] * vc[2] - m[6] * vc[1]));
+                h->J[1] = mp * aout * (m[8] - (m[6] * vc[0] - m[4] * vc[2]));
+                h->J[2] = mp * aout * (m[9] - (m[4] * vc[1] - m[5] * vc[0]));
+                double half = 0.5 * n, cum = 0;
+                for(j = 0; j < NHALF; j ++) {
+                    double c = m[10 + j];
+                    if(cum + c >= half && c > 0) { h->rhalf = h->rvir * (j + (half - cum) / c) / NHALF; break; }
+                    cum += c;
+                }
+            }
         }
-        free(nv);
+        free(nv); free(mv);
     }
     free(stamp); free(ranks);
     free(cl->start);
@@ -2416,7 +2462,9 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             {"x_cm", 'f'}, {"y_cm", 'f'}, {"z_cm", 'f'}, {"vx_fof", 'f'}, {"vy_fof", 'f'}, {"vz_fof", 'f'},
             {"Mfof", 'f'}, {"M200b", 'f'}, {"R200b", 'f'}, {"Mvir", 'f'}, {"Rvir", 'f'}, {"M200c", 'f'}, {"R200c", 'f'},
             {"M500c", 'f'}, {"R500c", 'f'}, {"Vmax", 'f'}, {"Rvmax", 'f'}, {"rs", 'f'}, {"phi_min", 'f'},
-            {"prog_haloID", 'q'}, {"prog_nshared", 'q'}, {"n_prog", 'q'}, {"flags", 'q'}, {"pid", 'q'}, {"upid", 'q'} };
+            {"prog_haloID", 'q'}, {"prog_nshared", 'q'}, {"n_prog", 'q'}, {"flags", 'q'}, {"pid", 'q'}, {"upid", 'q'},
+            {"M2500c", 'f'}, {"R2500c", 'f'}, {"vrms", 'f'}, {"Xoff", 'f'}, {"Voff", 'f'}, {"Jx", 'f'}, {"Jy", 'f'}, {"Jz", 'f'},
+            {"Halfmass_Radius", 'f'} };
         int ncol = sizeof(cols) / sizeof(cols[0]);
         size_t rs = 0;
         int c;
@@ -2442,12 +2490,18 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             b = put_q(b, h->prog); b = put_q(b, h->prog_n); b = put_q(b, h->nprog); b = put_q(b, h->flags);
             b = put_q(b, h->pid >= 0 ? ((int64_t) snap << 32) | h->pid : -1);
             b = put_q(b, h->upid >= 0 ? ((int64_t) snap << 32) | h->upid : -1);
+            b = put_f(b, h->m2500c); b = put_f(b, h->r2500c * 1000);
+            b = put_f(b, h->vrms); b = put_f(b, h->xoff * 1000); b = put_f(b, h->voff);
+            b = put_f(b, h->J[0]); b = put_f(b, h->J[1]); b = put_f(b, h->J[2]);
+            b = put_f(b, h->rhalf * 1000);
         }
-        char header[1024];
+        char header[4096];
         snprintf(header, sizeof header,
             "# FastPM on-the-fly halos: FOF b = %g (>= %d particles), centre = shrinking sphere over members (from the FOF centre of mass to < max(%d, Nfof/100) members), phi_min = lowest particle potential in the group, "
             "spherical overdensity around it; a = %.6f, z = %.6f, particle mass %.6g Msun/h; positions Mpc/h (pkdgrav3 frame), "
-            "velocities km/s, masses Msun/h, radii kpc/h comoving; prog = main progenitor at the previous output; pid/upid = least/most massive halo whose Rvir holds the centre (Rockstar host rule), -1 for hosts\n#",
+            "velocities km/s, masses Msun/h, radii kpc/h comoving; prog = main progenitor at the previous output; pid/upid = least/most massive halo whose Rvir holds the centre (Rockstar host rule), -1 for hosts; "
+            "within Rvir as Rockstar but all particles (no unbinding): vrms about the mean velocity, Xoff (kpc/h) / Voff = offset of the mean position / velocity from the centre / core velocity (vx, vy, vz: within 0.1 Rvir), "
+            "J = m a sum dx x (v - v_core) in Msun/h Mpc/h km/s (physical), Halfmass_Radius (kpc/h) holding half the particles\n#",
             P->ll, P->nmin, SHRINK_NMIN, aout, zout, mp);
         size_t hl = strlen(header);
         for(c = 0; c < ncol; c ++) hl += snprintf(header + hl, sizeof header - hl, " %s", cols[c].name);
@@ -2574,8 +2628,10 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         hl = snprintf(header, sizeof header, "# Value added halo catalog. All quantities computed on %d^3 grid\n# haloID", G);
         for(j = 1; j < nc; j ++) hl += snprintf(header + hl, sizeof header - hl, " %s", cols[j].name);
         snprintf(header + hl, sizeof header - hl, "\n");
-        snprintf(path, sizeof path, "%s/out_%d.tens", P->prefix, snap);
-        write_table(path, header, cols, nc, rowt, nown, comm);
+        if(P->tens) {
+            snprintf(path, sizeof path, "%s/out_%d.tens", P->prefix, snap);
+            write_table(path, header, cols, nc, rowt, nown, comm);
+        }
 
         if(with_pot) {
             nc = 0;

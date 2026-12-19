@@ -16,10 +16,23 @@
 
 #include "snapcomp/snapcomp.h"
 
+extern "C" void fastpm_pkc_suffix(double percent, char* buf, size_t len) {
+    if (std::fabs(percent - std::round(percent)) < 1e-9) {
+        std::snprintf(buf, len, ".s%02d", int(std::lround(percent)));   // pkdgrav3's names (s01, s25)
+        return;
+    }
+    char num[32];
+    std::snprintf(num, sizeof num, "%.6g", percent);                    // 0.1 -> "0.1"
+    for (char* c = num; *c; ++c)
+        if (*c == '.') *c = 'p';                                        // -> "0p1"
+    std::snprintf(buf, len, ".s%s", num);
+}
+
 namespace {
 std::string file_name(const char* prefix, double percent, int rank) {
-    char suffix[64];
-    std::snprintf(suffix, sizeof suffix, ".s%02d.%d.pkc", int(std::lround(percent)), rank);
+    char sfx[32], suffix[64];
+    fastpm_pkc_suffix(percent, sfx, sizeof sfx);
+    std::snprintf(suffix, sizeof suffix, "%s.%d.pkc", sfx, rank);
     return std::string(prefix) + suffix;
 }
 } // namespace
@@ -73,7 +86,13 @@ extern "C" int fastpm_pkc_write(const FastPMPkcParams* par, int rank, int nranks
         if (h.info.size() > 3711) throw std::runtime_error("pkc: info text too long");
 
         snapcomp::SubsampleTable table(par->percents, par->n_subsamples, par->subsample_seed);
-        const int nsub = par->n_subsamples;
+        // only the leading nsub subsamples get files (n_write); the header keeps all of them
+        const int nsub = (par->n_write > 0 && par->n_write < par->n_subsamples) ? par->n_write : par->n_subsamples;
+        for (int k = 0; k < nsub; ++k)
+            for (int j = 0; j < k; ++j)
+                if (file_name(par->prefix, par->percents[k], rank) == file_name(par->prefix, par->percents[j], rank))
+                    throw std::runtime_error("pkc: subsamples " + std::to_string(j) + " and " + std::to_string(k) +
+                                             " would have the same file name (equal percents)");
         std::vector<std::unique_ptr<snapcomp::FileWriter>> writers(nsub);
         for (int k = 0; k < nsub; ++k) {
             snapcomp::Header hk = h;
@@ -147,6 +166,7 @@ extern "C" int fastpm_pkc_write(const FastPMPkcParams* par, int rank, int nranks
         for (auto& w : writers) w->close();
         st.nbytes = nbytes;
         st.nwritten = nwritten;
+        st.nseen = np;
         st.t_encode = t_enc;
         st.t_write = t_wr;
     } catch (const std::exception& e) {

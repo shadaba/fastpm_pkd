@@ -9,6 +9,12 @@
  *
  * Each MPI rank writes one file per subsample, <prefix>.s<pct>.<rank>.pkc; the caller writes <prefix>.done
  * once all ranks are done (as pkdgrav3 does). OpenMP threads encode blocks in parallel.
+ *
+ * File names: <pct> is the percent with two digits when it is a whole number (s01, s25: pkdgrav3's names), else
+ * the percent with the decimal point written as 'p' (0.1 -> s0p1, 99.2 -> s99p2). Readers identify a file by the
+ * header (subsample index and percents), not by its name. With n_write < n_subsamples only the leading n_write
+ * subsamples are written (e.g. percents {0.1, 0.2, 0.5, 99.2} and n_write = 3: 0.8% of the particles in three
+ * files); the header still lists every percent, so membership stays a function of the ID alone.
  */
 #ifndef FASTPM_PKCWRITE_H
 #define FASTPM_PKCWRITE_H
@@ -31,6 +37,7 @@ typedef struct {
     double vel_step_kms;      /* velocity quantum (km/s); pkdgrav3 default 2.44 */
     int n_subsamples;
     double percents[16];      /* must sum to 100 */
+    int n_write;              /* write only subsamples 0 .. n_write - 1; <= 0 or >= n_subsamples: all */
     uint64_t subsample_seed;
     uint32_t block_size;      /* particles per block; pkdgrav3 default 65536 */
     int zstd_level;           /* pkdgrav3 default 3 */
@@ -47,6 +54,7 @@ typedef struct {
 typedef struct {
     uint64_t nbytes;          /* bytes written by this rank */
     uint64_t nwritten;        /* particles written by this rank */
+    uint64_t nseen;           /* particles of this rank (written or not) */
     double t_encode, t_write; /* summed over threads, s */
     double t_wall;            /* wall time of the call, s */
 } FastPMPkcStats;
@@ -54,6 +62,9 @@ typedef struct {
 /* Write the np local particles (FastPM frame and IDs; x in Mpc/h, v peculiar km/s) of this rank.
  * x is double[np][3], or float[np][3] if x_is_float (FASTPM_POS_PRECISION=32 builds).
  * Returns 0 on success, nonzero on error (message in errbuf). */
+/* The ".s<pct>" part of the file name of a subsample percent (see above); buf of at least 32 bytes. */
+void fastpm_pkc_suffix(double percent, char * buf, size_t len);
+
 int fastpm_pkc_write(const FastPMPkcParams * par, int rank, int nranks,
                      size_t np, const void * x, int x_is_float, const float (*v)[3], const uint64_t * id,
                      const float * pot, FastPMPkcStats * stats, char * errbuf, size_t errlen);

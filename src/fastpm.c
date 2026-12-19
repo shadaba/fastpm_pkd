@@ -1445,6 +1445,18 @@ write_pkc_snapshot(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, doub
     int iout = 0, i;
     for(i = 1; i < nout; i ++)
         if(fabs(as[i] - aout) < fabs(as[iout] - aout)) iout = i;
+    /* every subsample at the outputs nearest the pkc_full_z redshifts (as the run manager's KEEP_FULL_Z) */
+    int full = 0;
+    if(HAS(prr->lua, pkc_full_z)) {
+        int f;
+        for(f = 0; f < CONF(prr->lua, n_pkc_full_z); f ++) {
+            double af = 1.0 / (1.0 + CONF(prr->lua, pkc_full_z)[f]);
+            int j = 0;
+            for(i = 1; i < nout; i ++)
+                if(fabs(as[i] - af) < fabs(as[j] - af)) j = i;
+            if(j == iout) full = 1;
+        }
+    }
     free(as);
     uint64_t step = iout;
     if(HAS(prr->lua, pkc_steps)) {
@@ -1475,6 +1487,20 @@ write_pkc_snapshot(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, doub
     if(par.n_subsamples < 1 || par.n_subsamples > 16)
         fastpm_raise(-1, "pkc_subsamples: 1 to 16 entries\n");
     for(i = 0; i < par.n_subsamples; i ++) par.percents[i] = CONF(prr->lua, pkc_subsamples)[i];
+    /* pkc_write_percent: only the leading subsamples that add up to it (e.g. 0.8 of {0.1, 0.2, 0.5, 99.2}) */
+    par.n_write = par.n_subsamples;
+    if(!full && CONF(prr->lua, pkc_write_percent) < 100 - 1e-9) {
+        double want = CONF(prr->lua, pkc_write_percent), cum = 0;
+        par.n_write = 0;
+        for(i = 0; i < par.n_subsamples; i ++) {
+            cum += par.percents[i];
+            if(fabs(cum - want) < 1e-6) { par.n_write = i + 1; break; }
+        }
+        if(par.n_write == 0)
+            fastpm_raise(-1, "pkc_write_percent = %g is not a sum of leading pkc_subsamples\n", want);
+    }
+    double pct_written = 0;
+    for(i = 0; i < par.n_write; i ++) pct_written += par.percents[i];
     par.subsample_seed = CONF(prr->lua, pkc_seed);
     par.block_size = CONF(prr->lua, pkc_block_size);
     par.zstd_level = CONF(prr->lua, pkc_level);
@@ -1526,15 +1552,24 @@ write_pkc_snapshot(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, doub
                              (const uint64_t *) cdm->id, pot, &st, err, sizeof err)) {
         fastpm_raise(-1, "pkc output %s failed: %s\n", prefix, err);
     }
-    uint64_t nb = st.nbytes, nw = st.nwritten;
+    uint64_t nb = st.nbytes, nw = st.nwritten, ns = st.nseen;
     double tw = st.t_wall;
     MPI_Allreduce(MPI_IN_PLACE, &nb, 1, MPI_UINT64_T, MPI_SUM, fastpm->comm);
     MPI_Allreduce(MPI_IN_PLACE, &nw, 1, MPI_UINT64_T, MPI_SUM, fastpm->comm);
+    MPI_Allreduce(MPI_IN_PLACE, &ns, 1, MPI_UINT64_T, MPI_SUM, fastpm->comm);
     MPI_Allreduce(MPI_IN_PLACE, &tw, 1, MPI_DOUBLE, MPI_MAX, fastpm->comm);
-    if(nw != par.n_total)
+    if(ns != par.n_total)
+        fastpm_raise(-1, "pkc output %s: %lu of %lu particles present\n", prefix, (unsigned long) ns, (unsigned long) par.n_total);
+    if(par.n_write == par.n_subsamples && nw != par.n_total)
         fastpm_raise(-1, "pkc output %s: wrote %lu of %lu particles\n", prefix, (unsigned long) nw, (unsigned long) par.n_total);
-    fastpm_info("pkc snapshot %s: %lu particles, %.1f MB (%.3f B/particle), slowest rank %.2f s, step %lu, z = %.4f\n",
-        prefix, (unsigned long) nw, nb / 1e6, (double) nb / nw, tw, (unsigned long) step, 1.0 / aout - 1.0);
+    {   /* a subset: the hash should select pct_written % of the IDs (binomial; > 6 sigma off means a bug) */
+        double mu = par.n_total * pct_written / 100.0, sig = sqrt(mu * (1 - pct_written / 100.0)) + 1;
+        if(fabs(nw - mu) > 6 * sig)
+            fastpm_raise(-1, "pkc output %s: wrote %lu particles, expected %.0f +- %.0f\n", prefix, (unsigned long) nw, mu, sig);
+    }
+    fastpm_info("pkc snapshot %s: %lu particles (%.4g%% in %d of %d subsamples), %.1f MB (%.3f B/particle), slowest rank %.2f s, step %lu, z = %.4f\n",
+        prefix, (unsigned long) nw, 100.0 * nw / par.n_total, par.n_write, par.n_subsamples, nb / 1e6, nw ? (double) nb / nw : 0.0, tw,
+        (unsigned long) step, 1.0 / aout - 1.0);
 
     /* <prefix>.done once every rank has closed its files (the Allreduce above), and snapnames.txt next to the
      * snapshots: one zero-padded step per output, in output order (as pkdgrav3) */
@@ -1543,7 +1578,8 @@ write_pkc_snapshot(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, doub
         snprintf(marker, sizeof marker, "%s.done", prefix);
         FILE * fm = fopen(marker, "w");
         if(!fm) fastpm_raise(-1, "cannot write %s\n", marker);
-        fprintf(fm, "{\"files\":%d,\"processes\":%d}\n", par.n_subsamples * NTask, NTask);
+        fprintf(fm, "{\"files\":%d,\"processes\":%d,\"subsamples_written\":%d,\"n_subsamples\":%d,\"percent_written\":%.10g}\n",
+                par.n_write * NTask, NTask, par.n_write, par.n_subsamples, pct_written);
         fclose(fm);
         const char * base = CONF(prr->lua, write_pkc);
         const char * slash = strrchr(base, '/');
@@ -1582,6 +1618,7 @@ run_halo_otf(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, double aou
     P.pp_grid = CONF(prr->lua, halo_otf_pp_grid) > 0 ? CONF(prr->lua, halo_otf_pp_grid) : (P.nc < 1024 ? P.nc : 1024);
     P.pot_maxz = CONF(prr->lua, halo_otf_pot_maxz);
     P.vahc = CONF(prr->lua, halo_otf_vahc);
+    P.tens = CONF(prr->lua, halo_otf_tens);
     if(P.vahc && HAS(prr->lua, halo_otf_vahc_redshifts)) {
         int j, hit = 0;
         for(j = 0; j < CONF(prr->lua, n_halo_otf_vahc_redshifts); j ++)

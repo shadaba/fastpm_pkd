@@ -185,6 +185,8 @@
             int lua_config_get_halo_otf_links(LuaConfig * lc);
             int lua_config_has_halo_otf_vahc(LuaConfig * lc);
             int lua_config_get_halo_otf_vahc(LuaConfig * lc);
+            int lua_config_has_halo_otf_tens(LuaConfig * lc);
+            int lua_config_get_halo_otf_tens(LuaConfig * lc);
             int lua_config_has_halo_otf_vahc_redshifts(LuaConfig * lc);
             double * lua_config_get_halo_otf_vahc_redshifts_full(LuaConfig * lc, int * size);
             double * lua_config_get_halo_otf_vahc_redshifts(LuaConfig * lc);
@@ -257,6 +259,14 @@
             int lua_config_get_n_pkc_subsamples(LuaConfig * lc);
             int lua_config_get_ndim_pkc_subsamples(LuaConfig * lc);
             int * lua_config_get_shape_pkc_subsamples(LuaConfig * lc);
+            int lua_config_has_pkc_write_percent(LuaConfig * lc);
+            double lua_config_get_pkc_write_percent(LuaConfig * lc);
+            int lua_config_has_pkc_full_z(LuaConfig * lc);
+            double * lua_config_get_pkc_full_z_full(LuaConfig * lc, int * size);
+            double * lua_config_get_pkc_full_z(LuaConfig * lc);
+            int lua_config_get_n_pkc_full_z(LuaConfig * lc);
+            int lua_config_get_ndim_pkc_full_z(LuaConfig * lc);
+            int * lua_config_get_shape_pkc_full_z(LuaConfig * lc);
             int lua_config_has_pkc_pos_step(LuaConfig * lc);
             double lua_config_get_pkc_pos_step(LuaConfig * lc);
             int lua_config_has_pkc_vel_step(LuaConfig * lc);

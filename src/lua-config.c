@@ -1008,11 +1008,11 @@
                 luaL_eval(lc->L, "ncdm_sphere_scheme");
                 const char * str = lua_tostring(lc->L, -1);
                 int val;
-                if (0 == strcmp("fibonacci", str)) {
-                    val = FASTPM_NCDM_SPHERE_FIBONACCI;
-                }
                 if (0 == strcmp("healpix", str)) {
                     val = FASTPM_NCDM_SPHERE_HEALPIX;
+                }
+                if (0 == strcmp("fibonacci", str)) {
+                    val = FASTPM_NCDM_SPHERE_FIBONACCI;
                 }
                 lua_pop(lc->L, 1);
                 return val;
@@ -1102,11 +1102,11 @@
                 luaL_eval(lc->L, "growth_mode");
                 const char * str = lua_tostring(lc->L, -1);
                 int val;
-                if (0 == strcmp("LCDM", str)) {
-                    val = FASTPM_GROWTH_MODE_LCDM;
-                }
                 if (0 == strcmp("ODE", str)) {
                     val = FASTPM_GROWTH_MODE_ODE;
+                }
+                if (0 == strcmp("LCDM", str)) {
+                    val = FASTPM_GROWTH_MODE_LCDM;
                 }
                 lua_pop(lc->L, 1);
                 return val;
@@ -1123,14 +1123,14 @@
                 luaL_eval(lc->L, "painter_type");
                 const char * str = lua_tostring(lc->L, -1);
                 int val;
-                if (0 == strcmp("cic", str)) {
-                    val = FASTPM_PAINTER_CIC;
-                }
                 if (0 == strcmp("lanczos", str)) {
                     val = FASTPM_PAINTER_LANCZOS;
                 }
                 if (0 == strcmp("linear", str)) {
                     val = FASTPM_PAINTER_LINEAR;
+                }
+                if (0 == strcmp("cic", str)) {
+                    val = FASTPM_PAINTER_CIC;
                 }
                 lua_pop(lc->L, 1);
                 return val;
@@ -1161,17 +1161,17 @@
                 luaL_eval(lc->L, "force_mode");
                 const char * str = lua_tostring(lc->L, -1);
                 int val;
-                if (0 == strcmp("cola", str)) {
-                    val = FASTPM_FORCE_COLA;
-                }
-                if (0 == strcmp("zola", str)) {
+                if (0 == strcmp("fastpm", str)) {
                     val = FASTPM_FORCE_FASTPM;
                 }
                 if (0 == strcmp("pm", str)) {
                     val = FASTPM_FORCE_PM;
                 }
-                if (0 == strcmp("fastpm", str)) {
+                if (0 == strcmp("zola", str)) {
                     val = FASTPM_FORCE_FASTPM;
+                }
+                if (0 == strcmp("cola", str)) {
+                    val = FASTPM_FORCE_COLA;
                 }
                 lua_pop(lc->L, 1);
                 return val;
@@ -1964,6 +1964,20 @@
             int lua_config_get_halo_otf_vahc(LuaConfig * lc)
             {
                 luaL_eval(lc->L, "halo_otf_vahc");
+                double val = lua_toboolean(lc->L, -1);
+                lua_pop(lc->L, 1);
+                return val;
+            }
+            int lua_config_has_halo_otf_tens(LuaConfig * lc)
+            {
+                luaL_eval(lc->L, "halo_otf_tens");
+                int isnil = lua_isnil(lc->L, -1);
+                lua_pop(lc->L, 1);
+                return !isnil;
+            }
+            int lua_config_get_halo_otf_tens(LuaConfig * lc)
+            {
+                luaL_eval(lc->L, "halo_otf_tens");
                 double val = lua_toboolean(lc->L, -1);
                 lua_pop(lc->L, 1);
                 return val;
@@ -2892,6 +2906,132 @@
             }
             return (int*)lua_config_cache_get(lc, "pkc_subsamples_shape");
         }
+            int lua_config_has_pkc_write_percent(LuaConfig * lc)
+            {
+                luaL_eval(lc->L, "pkc_write_percent");
+                int isnil = lua_isnil(lc->L, -1);
+                lua_pop(lc->L, 1);
+                return !isnil;
+            }
+            double lua_config_get_pkc_write_percent(LuaConfig * lc)
+            {
+                luaL_eval(lc->L, "pkc_write_percent");
+                double val = lua_tonumber(lc->L, -1);
+                lua_pop(lc->L, 1);
+                return val;
+            }
+            int lua_config_has_pkc_full_z(LuaConfig * lc)
+            {
+                luaL_eval(lc->L, "pkc_full_z");
+                int isnil = lua_isnil(lc->L, -1);
+                lua_pop(lc->L, 1);
+                return !isnil;
+            }
+
+        static int
+        fill_data_pkc_full_z(LuaConfig * lc, double * array, int ndim, int * shape, int * strides);
+
+        static int
+        fill_data_pkc_full_z(LuaConfig * lc, double * array, int ndim, int * shape, int * strides)
+        {
+            if(ndim < 0) {
+                return 1;
+            }
+            if(lua_istable(lc->L, -1)) {
+                int i;
+                int len = luaL_len(lc->L, -1);
+                if(shape[0] != len) return 1;
+                for(i = 0; i < len; i ++) {
+                    lua_pushinteger(lc->L, i + 1);
+                    lua_gettable(lc->L, -2);
+                    if(0 != fill_data_pkc_full_z(lc,
+                            array + strides[0] * i,
+                            ndim - 1,
+                            shape + 1,
+                            strides + 1)) {
+                        lua_pop(lc->L, 1);
+                        return 1;
+                    }
+                    lua_pop(lc->L, 1);
+                }
+            } else {
+                double x = lua_tonumber(lc->L, -1);
+                array[0] = x;
+            }
+            return 0;
+        }
+
+
+        double * lua_config_get_pkc_full_z_full(LuaConfig * lc, int * ndim, int * shape, int * strides, int * size)
+        {
+            double * cached = (double *) lua_config_cache_get(lc, "pkc_full_z");
+            if(cached) return cached;
+
+            luaL_eval(lc->L, "pkc_full_z");
+            if(lua_isnil(lc->L, -1)) {
+                lua_pop(lc->L, 1);
+                *size = 0;
+                return NULL;
+            };
+            fill_shape_and_strides(lc, ndim, shape, strides, size);
+            double * array = (double *) malloc(sizeof(double) * *size);
+            if(0 != fill_data_pkc_full_z(lc, array, *ndim, shape, strides)) {
+                free(array);
+                lua_pop(lc->L,1);
+                return NULL;
+            }
+            lua_pop(lc->L,1);
+            lua_config_cache_set(lc, "pkc_full_z_ndim", ndim);
+            lua_config_cache_set(lc, "pkc_full_z_shape", shape);
+            lua_config_cache_set(lc, "pkc_full_z_strides", strides);
+            lua_config_cache_set(lc, "pkc_full_z_size", size);
+            return array;
+        }
+        static void lua_config_cache_pkc_full_z(LuaConfig * lc)
+        {
+            double * array = NULL;
+            int * ndim = (int*) malloc(sizeof(int));
+            int * shape = (int*) malloc(sizeof(int) * 32);
+            int * strides = (int*) malloc(sizeof(int) * 32);
+            int * size = (int*) malloc(sizeof(int));
+
+            array = lua_config_get_pkc_full_z_full(lc, ndim, shape, strides, size);
+
+            lua_config_cache_set(lc, "pkc_full_z", array);
+            lua_config_cache_set(lc, "pkc_full_z_ndim", ndim);
+            lua_config_cache_set(lc, "pkc_full_z_shape", shape);
+            lua_config_cache_set(lc, "pkc_full_z_strides", strides);
+            lua_config_cache_set(lc, "pkc_full_z_size", size);
+        }
+        double * lua_config_get_pkc_full_z(LuaConfig * lc)
+        {
+            if(!lua_config_cache_get(lc, "pkc_full_z")) {
+                lua_config_cache_pkc_full_z(lc);
+            }
+            return (double* )lua_config_cache_get(lc, "pkc_full_z");
+        }
+
+        int lua_config_get_n_pkc_full_z(LuaConfig * lc)
+        {
+            if(!lua_config_cache_get(lc, "pkc_full_z")) {
+                lua_config_cache_pkc_full_z(lc);
+            }
+            return *(int*)lua_config_cache_get(lc, "pkc_full_z_shape");
+        }
+        int lua_config_get_ndim_pkc_full_z(LuaConfig * lc)
+        {
+            if(!lua_config_cache_get(lc, "pkc_full_z")) {
+                lua_config_cache_pkc_full_z(lc);
+            }
+            return *(int*)lua_config_cache_get(lc, "pkc_full_z_ndim");
+        }
+        int * lua_config_get_shape_pkc_full_z(LuaConfig * lc)
+        {
+            if(!lua_config_cache_get(lc, "pkc_full_z")) {
+                lua_config_cache_pkc_full_z(lc);
+            }
+            return (int*)lua_config_cache_get(lc, "pkc_full_z_shape");
+        }
             int lua_config_has_pkc_pos_step(LuaConfig * lc)
             {
                 luaL_eval(lc->L, "pkc_pos_step");
@@ -3742,29 +3882,29 @@
                 luaL_eval(lc->L, "kernel_type");
                 const char * str = lua_tostring(lc->L, -1);
                 int val;
-                if (0 == strcmp("eastwood", str)) {
-                    val = FASTPM_KERNEL_EASTWOOD;
-                }
                 if (0 == strcmp("3_2", str)) {
                     val = FASTPM_KERNEL_3_2;
-                }
-                if (0 == strcmp("1_4_DIFF0", str)) {
-                    val = FASTPM_KERNEL_1_4_DIFF0;
-                }
-                if (0 == strcmp("5_4", str)) {
-                    val = FASTPM_KERNEL_5_4;
                 }
                 if (0 == strcmp("naive", str)) {
                     val = FASTPM_KERNEL_NAIVE;
                 }
-                if (0 == strcmp("3_4", str)) {
-                    val = FASTPM_KERNEL_3_4;
+                if (0 == strcmp("1_4", str)) {
+                    val = FASTPM_KERNEL_1_4;
+                }
+                if (0 == strcmp("5_4", str)) {
+                    val = FASTPM_KERNEL_5_4;
+                }
+                if (0 == strcmp("1_4_DIFF0", str)) {
+                    val = FASTPM_KERNEL_1_4_DIFF0;
+                }
+                if (0 == strcmp("eastwood", str)) {
+                    val = FASTPM_KERNEL_EASTWOOD;
                 }
                 if (0 == strcmp("gadget", str)) {
                     val = FASTPM_KERNEL_GADGET;
                 }
-                if (0 == strcmp("1_4", str)) {
-                    val = FASTPM_KERNEL_1_4;
+                if (0 == strcmp("3_4", str)) {
+                    val = FASTPM_KERNEL_3_4;
                 }
                 lua_pop(lc->L, 1);
                 return val;
@@ -3781,8 +3921,8 @@
                 luaL_eval(lc->L, "force_softening_type");
                 const char * str = lua_tostring(lc->L, -1);
                 int val;
-                if (0 == strcmp("gaussian", str)) {
-                    val = FASTPM_SOFTENING_GAUSSIAN;
+                if (0 == strcmp("none", str)) {
+                    val = FASTPM_SOFTENING_NONE;
                 }
                 if (0 == strcmp("twothird", str)) {
                     val = FASTPM_SOFTENING_TWO_THIRD;
@@ -3793,8 +3933,8 @@
                 if (0 == strcmp("gaussian36", str)) {
                     val = FASTPM_SOFTENING_GAUSSIAN36;
                 }
-                if (0 == strcmp("none", str)) {
-                    val = FASTPM_SOFTENING_NONE;
+                if (0 == strcmp("gaussian", str)) {
+                    val = FASTPM_SOFTENING_GAUSSIAN;
                 }
                 lua_pop(lc->L, 1);
                 return val;

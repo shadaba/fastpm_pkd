@@ -3,8 +3,9 @@
 /*
  * Halo catalogues computed while the simulation runs (no particle output needed), at every output:
  *   out_<snap>.fofso  FOF groups (b = halo_otf_ll) with spherical-overdensity properties around the
- *                     potential minimum (M200b, Mvir, M200c, M500c, radii, Vmax, rs) and the main progenitor
- *                     at the previous output, found by shared particles
+ *                     shrinking-sphere centre (M200b, Mvir, M200c, M500c, M2500c, radii, Vmax, rs) and the main
+ *                     progenitor at the previous output, found by shared particles; within Rvir as Rockstar
+ *                     (all particles, no unbinding): vrms, Xoff, Voff, angular momentum J, half-mass radius
  *   out_<snap>.links  every (progenitor, descendant, shared particles) pair between this and the previous output
  *   out_<snap>.vahc, .tens, .vpot   the sahyadri value-added tables of vahc_fast.py (same columns, grids,
  *                     smoothing scales and binary format), from the density and the PM potential
@@ -24,6 +25,7 @@ typedef struct {
     int pp_grid;            /* grid of the value-added fields (sahyadri PP_GRID) */
     double pot_maxz;        /* .vpot only for z <= this (pkdgrav3 dCompPotMaxRedshift) */
     int vahc;               /* 0: skip .vahc/.tens/.vpot */
+    int tens;               /* 1: also write .tens (tidal tensor components; the production run manager may skip them) */
     /* tables of addvalue.AddValue for (pp_grid, boxsize), written by tools/otf_tables.py */
     int n_rg;  double * rgtab;          /* smoothing radii (Mpc/h) used for the n x R200b scales */
     double rg_norm, m_norm, om_def;     /* RG_2R200b_NORM, M_NORM, OM_DEF */
