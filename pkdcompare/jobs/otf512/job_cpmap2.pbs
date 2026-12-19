@@ -1,0 +1,25 @@
+#!/bin/bash -l
+#PBS -N cpmap2
+#PBS -l select=1:ncpus=4:mem=48gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Apply + test step of job_cpmap.pbs (the fits are done; the apply failed on the header).
+set -u
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+T=$F/tools
+A=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt
+cd $F/cpmap
+S2=$F/seed2s/sp10s2/halos
+SN=100,95,90,80,70,60,52,45,40,30,20
+for v in v0 v1 v2 v3 v4 v3n; do
+  c=$v; ns=""; [ $v = v3n ] && { c=v3; ns=--no-shift; }
+  $PYP $T/cpaint_apply.py --pp $PP --cal cal_$c.json --otf $S2 --snaps $SN --outdir cp_$v $ns > apply_$v.log 2>&1
+  $PYP $T/cpaint_test.py --pp $PP --otf $S2 --cpdir cp_$v --pkd $H/pkd512s2/r1 --aout $A --box 50 --snaps $SN > test_$v.log 2>&1
+done
+for v in v2 v3 v4; do
+  $PYP $T/cpaint_test.py --pp $PP --otf $S2 --cpdir cp_$v --pkd $H/pkd512s2/r1 --aout $A --box 50 --snaps $SN --bin map > test_${v}_binmap.log 2>&1
+done
+echo done > DONE2

@@ -2,8 +2,12 @@
 """Fit the concentration-painting calibration (cpaint.py) per output on pkdgrav3 Rockstar hosts.
 
 usage: cpaint_fit.py --pp POSTPROCESS --pkd DIR[,DIR...] --aout outputs_a.txt --box 50 --npart 512 --pp-grid 512
-                     [--snaps 0-100] --out calib.json
+                     [--snaps 0-100|a,b,..] [--shift OTF:PKD,...] [--map none|am|pairs] [--envrad]
+                     [--resid gauss|emp] --out calib.json
 Each DIR holds out_<snap>.trees (ctrees ASCII) and out_<snap>.vahc. Several DIRs (seeds) are pooled.
+--map (needs the FastPM twins of --shift): per output a map of FastPM host Mvir to pkdgrav3-equivalent Mvir, by
+abundance matching (am) or the median of matched pairs (pairs); applied before painting, and with --envrad the
+n R200b environment is taken at the radius of the mapped mass. The shift is computed after the map.
 """
 import argparse
 import os
@@ -25,6 +29,10 @@ ap.add_argument('--label', default='')
 ap.add_argument('--shift', default='',
                 help='OTFDIR:PKDDIR[,...]: FastPM runs with their pkdgrav3 twins; per output and mass bin the mean '
                      'log c offset of pkdgrav3 hosts against the model on FastPM hosts is stored and added on apply')
+ap.add_argument('--map', default='none', choices=['none', 'am', 'pairs'])
+ap.add_argument('--envrad', action='store_true')
+ap.add_argument('--resid', default='gauss', choices=['gauss', 'emp'])
+ap.add_argument('--diag', default='100,52', help='outputs with printed mass diagnostics')
 ap.add_argument('--out', required=True)
 a = ap.parse_args()
 sys.path.insert(0, a.pp)
@@ -33,13 +41,18 @@ import pandas as pd  # noqa: E402
 
 names = cpaint.rockstar_names(a.pp)
 aout = np.sort(np.loadtxt(a.aout))
-s0, s1 = (int(v) for v in a.snaps.split('-'))
-cal = {'version': cpaint.VERSION, 'box': a.box, 'npart': a.npart, 'pp_grid': a.pp_grid, 'mmin_fit': a.mmin,
+if '-' in a.snaps:
+    s0, s1 = (int(v) for v in a.snaps.split('-'))
+    SN = list(range(s0, s1 + 1))
+else:
+    SN = sorted(int(v) for v in a.snaps.split(','))
+DIAG = [int(v) for v in a.diag.split(',')]
+cal = {'version': cpaint.VERSION, 'resid': a.resid, 'envrad': bool(a.envrad), 'map': a.map, 'box': a.box, 'npart': a.npart, 'pp_grid': a.pp_grid, 'mmin_fit': a.mmin,
        'medges': [float(v) for v in cpaint.MEDGES], 'label': a.label,
        'sources': [os.path.join(*d.rstrip('/').split('/')[-2:]) for d in a.pkd.split(',')],
        'target': 'log10 c_NFW = log10(rvir / rs) of Rockstar hosts (pid = -1)', 'outputs': {}}
 fitted = []
-for s in range(s0, s1 + 1):
+for s in SN:
     F, Y, M = [], [], []
     for d in a.pkd.split(','):
         tf = os.path.join(d, 'out_%d.trees' % s)
@@ -66,20 +79,22 @@ for s in range(s0, s1 + 1):
     else:
         e['n'] = n
     cal['outputs'][str(s)] = e
-for s in range(s0, s1 + 1):
+for s in SN:
     e = cal['outputs'][str(s)]
     if 'full' not in e:
         if not fitted:
             raise SystemExit('no output has enough hosts')
         e['use'] = int(min(fitted, key=lambda t: abs(t - s)))
         print('snap %3d: %d hosts, uses output %d' % (s, e['n'], e['use']))
+if a.map != 'none' and not a.shift:
+    raise SystemExit('--map needs the FastPM twins (--shift OTF:PKD,...)')
 if a.shift:
     pairs = [p.split(':') for p in a.shift.split(',')]
     cal['shift_sources'] = [os.path.join(*o.rstrip('/').split('/')[-3:]) for o, _ in pairs]
-    for s in range(s0, s1 + 1):
+    for s in SN:
         if 'full' not in cal['outputs'][str(s)]:
             continue
-        LK, MK, MU, MO = [], [], [], []
+        TW = []
         for od, kd in pairs:
             ff = os.path.join(od, 'out_%d.fofso' % s)
             if not os.path.exists(ff):
@@ -88,11 +103,48 @@ if a.shift:
             v = pd.DataFrame(hti.read_records(os.path.join(od, 'out_%d.vahc' % s))).set_index('haloID')
             v = v.reindex(o['haloID'].astype(np.int64))
             h = cpaint.hosts(o, a.box)
-            _, mu, _ = cpaint.paint(cal, s, o['Mvir'].astype(float), v, o['haloID'], shift=False)
-            MU.append(mu[h]); MO.append(o['Mvir'].astype(float)[h])
             k = pd.read_csv(os.path.join(kd, 'out_%d.trees' % s), sep=r'\s+', comment='#', header=None, names=names,
-                            usecols=['pid', 'mvir', 'rvir', 'rs'], engine='c')
+                            usecols=['pid', 'x', 'y', 'z', 'mvir', 'rvir', 'rs'], engine='c')
             k = k[(k['pid'] == -1) & (k['rs'] > 0)]
+            TW.append((o[h], v[h], k))
+        if not TW:
+            continue
+        e = cal['outputs'][str(s)]
+        mo = [t[0]['Mvir'].astype(float) for t in TW]
+        mk = [t[2]['mvir'].values for t in TW]
+        IO, IK = [], []
+        for o, v, k in TW:
+            io, ik = cpaint.match(np.stack([o['x'], o['y'], o['z']], 1), o['Mvir'], o['Rvir'],
+                                  np.stack([k['x'], k['y'], k['z']], 1), k['mvir'].values, a.box)
+            IO.append(io); IK.append(ik)
+        if a.map == 'am':
+            e['mmap'] = {'kind': 'am', 'dm': cpaint.mass_map_am(mo, mk)}
+        elif a.map == 'pairs':
+            e['mmap'] = {'kind': 'pairs', 'dm': cpaint.mass_map_pairs(
+                np.concatenate([x[i] for x, i in zip(mo, IO)]), np.concatenate([x[i] for x, i in zip(mk, IK)]))}
+        if s in DIAG:     # what the mass bias is: both conditional means, the mass function ratio, the maps
+            po = np.log10(np.concatenate([x[i] for x, i in zip(mo, IO)]))
+            pk = np.log10(np.concatenate([x[i] for x, i in zip(mk, IK)]))
+            am = cpaint.mass_map_am(mo, mk)
+            pm = cpaint.mass_map_pairs(10**po, 10**pk)
+            lo_all, lk_all = np.log10(np.concatenate(mo)), np.log10(np.concatenate(mk))
+            print('snap %3d mass diagnostics (%d matched pairs): bin | n OTF/pkd hosts | mean log(Mpkd/Motf) '
+                  'binned by Motf, by Mpkd | map am, pairs' % (s, len(po)), flush=True)
+            for b0 in np.arange(10.0, 14.01, 0.25):
+                bo, bk = (po >= b0) & (po < b0 + 0.25), (pk >= b0) & (pk < b0 + 0.25)
+                no = ((lo_all >= b0) & (lo_all < b0 + 0.25)).sum()
+                nk = ((lk_all >= b0) & (lk_all < b0 + 0.25)).sum()
+                if no < 10 and nk < 10:
+                    continue
+                i = int(np.argmin(np.abs(cpaint.MKNOTS - (b0 + 0.125))))
+                print('  [%.2f,%.2f) %6d/%6d %.3f | %+.3f  %+.3f | %+.3f %+.3f' % (
+                    b0, b0 + 0.25, no, nk, no / max(nk, 1),
+                    (pk[bo] - po[bo]).mean() if bo.sum() > 10 else np.nan,
+                    (pk[bk] - po[bk]).mean() if bk.sum() > 10 else np.nan, am[i], pm[i]), flush=True)
+        LK, MK, MU, MO = [], [], [], []
+        for o, v, k in TW:
+            _, mu, _, mmap = cpaint.paint(cal, s, o['Mvir'].astype(float), v, o['haloID'], shift=False)
+            MU.append(mu); MO.append(mmap)
             LK.append(np.log10(k['rvir'].values / k['rs'].values)); MK.append(k['mvir'].values)
         if MU:
             sh = cpaint.mass_shift(np.concatenate(LK), np.concatenate(MK), np.concatenate(MU), np.concatenate(MO))

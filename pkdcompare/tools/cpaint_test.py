@@ -5,6 +5,9 @@ Per output and Mvir bin: n, median and rms of log10 c (pkdgrav3 true / FastPM pa
 b1(top c quartile) - b1(bottom quartile) +- bootstrap (pkdgrav3 true / painted).
 
 usage: cpaint_test.py --pp POSTPROCESS --otf HALODIR --pkd DIR --aout outputs_a.txt --box 50 [--snaps 100,52]
+With --cal C --draws N: paint N times here (draw seeds 1..N) instead of reading .cpaint files; the painted split is
+the mean over draws, its error the halo bootstrap of one draw; the draw-to-draw rms is printed. --self: paint the
+pkdgrav3 hosts themselves (their own mass and vahc, no map, no shift): the ceiling of the residual model.
 """
 import argparse
 import os
@@ -20,6 +23,12 @@ ap.add_argument('--pkd', required=True)
 ap.add_argument('--aout', required=True)
 ap.add_argument('--box', type=float, required=True)
 ap.add_argument('--snaps', default='100,90,80,70,60,52,45,40,30,20')
+ap.add_argument('--cpdir', help='directory of the out_<snap>.cpaint files (default --otf)')
+ap.add_argument('--cal')
+ap.add_argument('--draws', type=int, default=0)
+ap.add_argument('--resid', choices=['gauss', 'emp'])
+ap.add_argument('--self', action='store_true')
+ap.add_argument('--bin', default='own', choices=['own', 'map'], help='bin FastPM hosts by own Mvir or by Mvir_map')
 a = ap.parse_args()
 sys.path.insert(0, a.pp)
 import halo_table_io as hti  # noqa: E402
@@ -43,40 +52,60 @@ def split(c, b):
 
 
 tot = {'n': 0, 'chi2': 0.0}
+cal = cpaint.load(a.cal) if a.cal else None
 for s in [int(v) for v in a.snaps.split(',')]:
-    o = hti.read_records(os.path.join(a.otf, 'out_%d.fofso' % s))
-    cp = pd.DataFrame(hti.read_records(os.path.join(a.otf, 'out_%d.cpaint' % s))).set_index('haloID')
-    cp = cp.reindex(o['haloID'].astype(np.int64))
-    v = pd.DataFrame(hti.read_records(os.path.join(a.otf, 'out_%d.vahc' % s))).set_index('haloID')
-    v = v.reindex(o['haloID'].astype(np.int64))
-    mo = o['Mvir'].astype(float)
-    host = cpaint.hosts(o, L)
-    how = 'pid = -1' if 'pid' in o.dtype.names else 'outside bigger Rvir (python)'
     k = pd.read_csv(os.path.join(a.pkd, 'out_%d.trees' % s), sep=r'\s+', comment='#', header=None, names=names,
                     usecols=['ID', 'pid', 'mvir', 'rvir', 'rs'], engine='c')
     k = k[(k['pid'] == -1) & (k['rs'] > 0)].reset_index(drop=True)
     kv = pd.DataFrame(hti.read_records(os.path.join(a.pkd, 'out_%d.vahc' % s))).set_index('haloID').reindex(k['ID'].values)
     kc, kb, km = np.log10(k['rvir'].values / k['rs'].values), kv['b1'].values, k['mvir'].values
-    oc, ob = np.log10(cp['c_paint'].values), v['b1'].values
-    print('\n== snap %d (z = %.3f), FastPM hosts: %s; per Mvir bin: n pkd/OTF | median log c | rms log c | b1 split'
-          % (s, 1 / aout[s] - 1, how))
+    if a.self:
+        how, ids, mo, ob, host = 'pkdgrav3 hosts painted', k['ID'].values, km, kb, np.ones(len(k), bool)
+        mv_in, v_in, sh, mp = km, kv, False, False
+    else:
+        o = hti.read_records(os.path.join(a.otf, 'out_%d.fofso' % s))
+        v = pd.DataFrame(hti.read_records(os.path.join(a.otf, 'out_%d.vahc' % s))).set_index('haloID')
+        v = v.reindex(o['haloID'].astype(np.int64))
+        host = cpaint.hosts(o, L)
+        how = 'pid = -1' if 'pid' in o.dtype.names else 'outside bigger Rvir (python)'
+        ids, ob, mv_in, v_in, sh, mp = o['haloID'], v['b1'].values, o['Mvir'].astype(float), v, True, True
+    if cal is not None and a.draws > 0:
+        OC = []
+        for dseed in range(1, a.draws + 1):
+            c, _, _, mmap = cpaint.paint(cal, s, mv_in, v_in, ids, seed=dseed, shift=sh, mapmass=mp, resid=a.resid)
+            OC.append(np.log10(c))
+        if not a.self:
+            mo = mv_in if a.bin == 'own' else mmap
+    else:
+        cp = pd.DataFrame(hti.read_records(os.path.join(a.cpdir or a.otf, 'out_%d.cpaint' % s))).set_index('haloID')
+        cp = cp.reindex(o['haloID'].astype(np.int64))
+        OC = [np.log10(cp['c_paint'].values)]
+        mo = mv_in if a.bin == 'own' else cp['Mvir_map'].values.astype(float)
+    print('\n== snap %d (z = %.3f), %s, binned by %s Mvir, %d draw(s); per Mvir bin: n pkd/painted | median log c | '
+          'rms log c | b1 split pkd / painted (draw rms)' % (s, 1 / aout[s] - 1, how, a.bin, len(OC)))
     for lo, hi in BINS:
         mk = (km >= lo) & (km < hi) & np.isfinite(kc) & np.isfinite(kb)
-        mf = host & (mo >= lo) & (mo < hi) & np.isfinite(oc) & np.isfinite(ob)
+        mf = host & (mo >= lo) & (mo < hi) & np.isfinite(OC[0]) & np.isfinite(ob)
         if mk.sum() < 20 or mf.sum() < 20:
             continue
-        sk, sf = split(kc[mk], kb[mk]), split(oc[mf], ob[mf])
-        tot.setdefault('off', []).append(np.median(oc[mf]) - np.median(kc[mk]))
+        sk = split(kc[mk], kb[mk])
+        SF = [split(oc[mf], ob[mf]) for oc in OC]
+        med = np.mean([np.median(oc[mf]) for oc in OC])
+        tot.setdefault('off', []).append(med - np.median(kc[mk]))
         row = '  [%.1f,%.1f) %6d/%6d | %.3f/%.3f | %.3f/%.3f' % (
-            np.log10(lo), np.log10(hi), mk.sum(), mf.sum(), np.median(kc[mk]), np.median(oc[mf]),
-            np.std(kc[mk]), np.std(oc[mf]))
-        if sk and sf:
-            row += ' | %+.2f+-%.2f / %+.2f+-%.2f  (%+.1f sigma)' % (sk[0], sk[1], sf[0], sf[1],
-                                                                 (sf[0] - sk[0]) / np.hypot(sk[1], sf[1]))
+            np.log10(lo), np.log10(hi), mk.sum(), mf.sum(), np.median(kc[mk]), med,
+            np.std(kc[mk]), np.mean([np.std(oc[mf]) for oc in OC]))
+        if sk and SF[0]:
+            sf = (np.mean([x[0] for x in SF]), SF[0][1])
+            dr = np.std([x[0] for x in SF]) if len(SF) > 1 else np.nan
+            row += ' | %+.2f+-%.2f / %+.2f+-%.2f (%.2f)  (%+.1f sigma)' % (sk[0], sk[1], sf[0], sf[1], dr,
+                                                                       (sf[0] - sk[0]) / np.hypot(sk[1], sf[1]))
             tot['n'] += 1
             tot['chi2'] += ((sf[0] - sk[0]) / np.hypot(sk[1], sf[1]))**2
-        print(row)
+            tot.setdefault('d', []).append(sf[0] - sk[0])
+        print(row, flush=True)
 print('\nb1 split, all outputs and bins: chi2 %.1f for %d values (painted against pkdgrav3, bootstrap errors '
       'of both added in quadrature)' % (tot['chi2'], tot['n']))
+print('b1 split painted - pkdgrav3: mean %+.3f over %d values' % (np.mean(tot['d']), len(tot['d'])))
 print('median log c, painted - pkdgrav3, all outputs and bins: mean %+.3f, rms %.3f, max |.| %.3f' % (
     np.mean(tot['off']), np.sqrt(np.mean(np.square(tot['off']))), np.max(np.abs(tot['off']))))

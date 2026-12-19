@@ -1,0 +1,32 @@
+#!/bin/bash -l
+#PBS -N cpfinal
+#PBS -l select=1:ncpus=4:mem=48gb
+#PBS -l walltime=06:00:00
+#PBS -j oe
+# Final concentration-painting calibration (packaged as pkdcompare/calib/cpaint_L50N512.json): pkdgrav3 seeds
+# 63048 + 114160 pooled, all 101 outputs, abundance-matched FastPM -> pkdgrav3 mass map, empirical residuals,
+# mean shift; applied to both FastPM runs and tested (FastPM binned by own and by mapped mass).
+set -u
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+T=$F/tools
+A=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt
+W=$F/cpfinal
+mkdir -p $W && cd $W
+S1=$F/host512/sp10r/halos
+S2=$F/seed2s/sp10s2/halos
+SN=100,95,90,80,70,60,52,45,40,30,20
+$PYP $T/cpaint_fit.py --pp $PP --pkd $H/pkd512/r1,$H/pkd512s2/r1 --aout $A --box 50 --npart 512 --pp-grid 512 \
+    --label "L50N512 seeds 63048+114160" --shift $S1:$H/pkd512/r1,$S2:$H/pkd512s2/r1 --map am --resid emp \
+    --out cpaint_L50N512.json > fit.log 2>&1 || exit 1
+for r in s1:$S1:pkd512 s2:$S2:pkd512s2; do
+  IFS=: read n d k <<< "$r"
+  mkdir -p cp_$n
+  $PYP $T/cpaint_apply.py --pp $PP --cal cpaint_L50N512.json --otf $d --outdir cp_$n > apply_$n.log 2>&1
+  for b in own map; do
+    $PYP $T/cpaint_test.py --pp $PP --otf $d --cpdir cp_$n --pkd $H/$k/r1 --aout $A --box 50 --snaps $SN --bin $b > test_${n}_$b.log 2>&1
+  done
+done
+echo done > DONE

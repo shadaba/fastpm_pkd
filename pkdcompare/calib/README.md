@@ -11,12 +11,17 @@ matched-IC runs (notes, section "What FastPM can and cannot give").
 - `cpaint_L50N512.json`: calibration for L = 50 Mpc/h, N = 512³, vahc grid 512³.
   - Fitted on pkdgrav3 seeds 63048 and 114160, all 101 sahyadri outputs.
   - Outputs 0 to 2 have fewer than 1000 hosts and use output 3.
-  - Mean offset per output and mass bin is taken from the FastPM runs of both seeds (current halo_otf defaults:
-    split, host rule).
+  - FastPM -> pkdgrav3 mass map per output, by abundance matching of host Mvir functions of the FastPM runs of both
+    seeds (current halo_otf defaults: split, host rule) against their pkdgrav3 twins. The model is evaluated at the
+    mapped mass (+0.17 dex at 1e10, +0.08 at 10^10.6, +0.02 at 1e12, z = 0).
+  - Residuals drawn from their empirical quantiles (skewed, low-c tail), not a Gaussian.
+  - Mean offset per output and mass bin, from the same FastPM runs, after the map.
   - JSON per output:
     - `full`: mass + environment model, with `cols`, `w`, and `sigma` per 0.25-dex mass bin in `medges`.
     - `monly`: mass-only model, for halos without vahc.
     - `lo`/`hi`: feature clip ranges.
+    - `full.zq`: quantiles of residual / sigma at probabilities `UQ` (cpaint.py), per mass range <1e11, 1e11-1e12, >1e12.
+    - `mmap.dm`: log10 M_pkd - log10 M_FastPM on the 0.1-dex knots `MKNOTS` (cpaint.py).
     - `shift`: FastPM mean offset per mass bin.
     - `use`: if present, the output whose fit is used.
 
@@ -35,6 +40,8 @@ are:
 - `rs_paint` (kpc/h comoving, Rvir / c_paint)
 - `logc_mean`
 - `model` (1 = environment model, 0 = mass only)
+- `Mvir_map` (Mvir mapped to the pkdgrav3-equivalent mass; its host mass function matches pkdgrav3 to ~2% out of
+  sample)
 
 Each draw is fixed by (seed, output, haloID), so it does not depend on row order or rank count. Select hosts with
 `pid == -1`.

@@ -1,0 +1,43 @@
+#!/bin/bash -l
+#PBS -N cpmap
+#PBS -l select=1:ncpus=4:mem=48gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+# Concentration painting with a FastPM -> pkdgrav3 mass map, out of sample: calibration (and its map and shift)
+# from seed 63048 (pkdgrav3 + FastPM host512), applied to the seed-114160 FastPM split run, tested against
+# seed-114160 pkdgrav3. Variants:
+#  v0 gauss, no map (as before)        v1 empirical residuals, no map
+#  v2 emp + abundance-matched map      v3 emp + am map + environment at the mapped radius
+#  v4 emp + matched-pairs map + environment at the mapped radius
+set -u
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+T=$F/tools
+A=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt
+W=$F/cpmap
+mkdir -p $W && cd $W
+S2=$F/seed2s/sp10s2/halos
+S1=$F/host512/sp10r/halos
+SN=100,95,90,80,70,60,52,45,40,30,20
+run() {  # name, fit options
+  v=$1; shift
+  $PYP $T/cpaint_fit.py --pp $PP --pkd $H/pkd512/r1 --aout $A --box 50 --npart 512 --pp-grid 512 --snaps $SN \
+      --label "L50N512 seed 63048 $v" --shift $S1:$H/pkd512/r1 "$@" --out cal_$v.json > fit_$v.log 2>&1 || return
+  mkdir -p cp_$v
+  $PYP $T/cpaint_apply.py --pp $PP --cal cal_$v.json --otf $S2 --snaps $SN --outdir cp_$v > apply_$v.log 2>&1
+  $PYP $T/cpaint_test.py --pp $PP --otf $S2 --cpdir cp_$v --pkd $H/pkd512s2/r1 --aout $A --box 50 --snaps $SN > test_$v.log 2>&1
+}
+run v0 --resid gauss
+run v1 --resid emp
+run v2 --resid emp --map am
+run v3 --resid emp --map am --envrad
+run v4 --resid emp --map pairs --envrad
+for v in v2 v3 v4; do
+  $PYP $T/cpaint_test.py --pp $PP --otf $S2 --cpdir cp_$v --pkd $H/pkd512s2/r1 --aout $A --box 50 --snaps $SN --bin map > test_${v}_binmap.log 2>&1
+done
+mkdir -p cp_v3n
+$PYP $T/cpaint_apply.py --pp $PP --cal cal_v3.json --otf $S2 --snaps $SN --outdir cp_v3n --no-shift > apply_v3n.log 2>&1
+$PYP $T/cpaint_test.py --pp $PP --otf $S2 --cpdir cp_v3n --pkd $H/pkd512s2/r1 --aout $A --box 50 --snaps $SN > test_v3n.log 2>&1
+echo done > DONE

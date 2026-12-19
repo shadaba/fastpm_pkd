@@ -1,0 +1,431 @@
+snap   3 z  8.562:   2217 hosts, rms full 0.229 mass-only 0.260
+snap   4 z  7.791:   4364 hosts, rms full 0.225 mass-only 0.254
+snap   5 z  7.114:   7567 hosts, rms full 0.222 mass-only 0.249
+snap   6 z  6.546:  11397 hosts, rms full 0.222 mass-only 0.246
+snap   7 z  6.071:  15450 hosts, rms full 0.220 mass-only 0.241
+snap   8 z  5.626:  20342 hosts, rms full 0.218 mass-only 0.237
+snap   9 z  5.257:  25062 hosts, rms full 0.219 mass-only 0.236
+snap  10 z  4.909:  30091 hosts, rms full 0.219 mass-only 0.233
+snap  11 z  4.601:  34738 hosts, rms full 0.217 mass-only 0.228
+snap  12 z  4.330:  39042 hosts, rms full 0.219 mass-only 0.229
+snap  13 z  4.072:  43209 hosts, rms full 0.219 mass-only 0.226
+snap  14 z  3.844:  47147 hosts, rms full 0.220 mass-only 0.226
+snap  15 z  3.645:  50495 hosts, rms full 0.220 mass-only 0.225
+snap  16 z  3.454:  53672 hosts, rms full 0.220 mass-only 0.224
+snap  17 z  3.270:  56693 hosts, rms full 0.222 mass-only 0.226
+snap  18 z  3.110:  59264 hosts, rms full 0.222 mass-only 0.225
+snap  19 z  2.956:  61260 hosts, rms full 0.222 mass-only 0.225
+snap  20 z  2.823:  63187 hosts, rms full 0.224 mass-only 0.226
+snap  21 z  2.693:  65070 hosts, rms full 0.224 mass-only 0.226
+snap  22 z  2.569:  66568 hosts, rms full 0.226 mass-only 0.228
+snap  23 z  2.461:  67940 hosts, rms full 0.226 mass-only 0.228
+snap  24 z  2.344:  69170 hosts, rms full 0.227 mass-only 0.229
+snap  25 z  2.256:  69966 hosts, rms full 0.229 mass-only 0.230
+snap  26 z  2.158:  70729 hosts, rms full 0.229 mass-only 0.230
+snap  27 z  2.063:  71578 hosts, rms full 0.228 mass-only 0.229
+snap  28 z  1.982:  72246 hosts, rms full 0.228 mass-only 0.230
+snap  29 z  1.903:  72605 hosts, rms full 0.229 mass-only 0.230
+snap  30 z  1.827:  73126 hosts, rms full 0.230 mass-only 0.232
+snap  31 z  1.752:  73542 hosts, rms full 0.232 mass-only 0.233
+snap  32 z  1.690:  73780 hosts, rms full 0.233 mass-only 0.235
+snap  33 z  1.619:  73971 hosts, rms full 0.234 mass-only 0.236
+snap  34 z  1.559:  74095 hosts, rms full 0.234 mass-only 0.236
+snap  35 z  1.501:  74182 hosts, rms full 0.234 mass-only 0.236
+snap  36 z  1.445:  74144 hosts, rms full 0.235 mass-only 0.237
+snap  37 z  1.389:  74192 hosts, rms full 0.235 mass-only 0.237
+snap  38 z  1.335:  74129 hosts, rms full 0.235 mass-only 0.238
+snap  39 z  1.291:  74144 hosts, rms full 0.235 mass-only 0.238
+snap  40 z  1.239:  74170 hosts, rms full 0.236 mass-only 0.239
+snap  41 z  1.197:  73991 hosts, rms full 0.236 mass-only 0.239
+snap  42 z  1.155:  73904 hosts, rms full 0.237 mass-only 0.240
+snap  43 z  1.106:  73752 hosts, rms full 0.236 mass-only 0.240
+snap  44 z  1.067:  73496 hosts, rms full 0.237 mass-only 0.240
+snap  45 z  1.027:  73243 hosts, rms full 0.237 mass-only 0.241
+snap  46 z  0.997:  73016 hosts, rms full 0.238 mass-only 0.242
+snap  47 z  0.959:  72799 hosts, rms full 0.238 mass-only 0.243
+snap  48 z  0.922:  72516 hosts, rms full 0.238 mass-only 0.243
+snap  49 z  0.893:  72236 hosts, rms full 0.239 mass-only 0.244
+snap  50 z  0.857:  71981 hosts, rms full 0.238 mass-only 0.243
+snap  51 z  0.829:  71749 hosts, rms full 0.238 mass-only 0.243
+snap  52 z  0.794:  71412 hosts, rms full 0.238 mass-only 0.244
+snap  53 z  0.767:  71117 hosts, rms full 0.238 mass-only 0.245
+snap  54 z  0.740:  70908 hosts, rms full 0.240 mass-only 0.246
+snap  55 z  0.714:  70805 hosts, rms full 0.239 mass-only 0.246
+snap  56 z  0.681:  70533 hosts, rms full 0.239 mass-only 0.246
+snap  57 z  0.656:  70374 hosts, rms full 0.241 mass-only 0.248
+snap  58 z  0.631:  70217 hosts, rms full 0.241 mass-only 0.249
+snap  59 z  0.606:  69938 hosts, rms full 0.241 mass-only 0.250
+snap  60 z  0.588:  69736 hosts, rms full 0.240 mass-only 0.249
+snap  61 z  0.564:  69541 hosts, rms full 0.240 mass-only 0.249
+snap  62 z  0.540:  69306 hosts, rms full 0.241 mass-only 0.250
+snap  63 z  0.517:  69071 hosts, rms full 0.242 mass-only 0.251
+snap  64 z  0.499:  68864 hosts, rms full 0.242 mass-only 0.252
+snap  65 z  0.476:  68614 hosts, rms full 0.242 mass-only 0.252
+snap  66 z  0.460:  68451 hosts, rms full 0.242 mass-only 0.252
+snap  67 z  0.438:  68105 hosts, rms full 0.242 mass-only 0.253
+snap  68 z  0.421:  67920 hosts, rms full 0.242 mass-only 0.253
+snap  69 z  0.400:  67693 hosts, rms full 0.243 mass-only 0.254
+snap  70 z  0.384:  67541 hosts, rms full 0.243 mass-only 0.255
+snap  71 z  0.368:  67324 hosts, rms full 0.242 mass-only 0.254
+snap  72 z  0.347:  67063 hosts, rms full 0.243 mass-only 0.255
+snap  73 z  0.332:  66877 hosts, rms full 0.243 mass-only 0.255
+snap  74 z  0.317:  66704 hosts, rms full 0.243 mass-only 0.255
+snap  75 z  0.302:  66448 hosts, rms full 0.243 mass-only 0.256
+snap  76 z  0.287:  66257 hosts, rms full 0.243 mass-only 0.256
+snap  77 z  0.267:  65989 hosts, rms full 0.243 mass-only 0.257
+snap  78 z  0.253:  65808 hosts, rms full 0.244 mass-only 0.258
+snap  79 z  0.239:  65530 hosts, rms full 0.244 mass-only 0.259
+snap  80 z  0.224:  65362 hosts, rms full 0.245 mass-only 0.260
+snap  81 z  0.210:  65172 hosts, rms full 0.243 mass-only 0.258
+snap  82 z  0.201:  65066 hosts, rms full 0.244 mass-only 0.259
+snap  83 z  0.188:  64966 hosts, rms full 0.243 mass-only 0.258
+snap  84 z  0.174:  64805 hosts, rms full 0.242 mass-only 0.258
+snap  85 z  0.161:  64677 hosts, rms full 0.244 mass-only 0.260
+snap  86 z  0.147:  64516 hosts, rms full 0.244 mass-only 0.260
+snap  87 z  0.134:  64360 hosts, rms full 0.244 mass-only 0.260
+snap  88 z  0.126:  64263 hosts, rms full 0.244 mass-only 0.260
+snap  89 z  0.113:  64129 hosts, rms full 0.245 mass-only 0.261
+snap  90 z  0.100:  63977 hosts, rms full 0.245 mass-only 0.262
+snap  91 z  0.092:  63843 hosts, rms full 0.243 mass-only 0.261
+snap  92 z  0.079:  63714 hosts, rms full 0.244 mass-only 0.262
+snap  93 z  0.067:  63530 hosts, rms full 0.244 mass-only 0.262
+snap  94 z  0.059:  63441 hosts, rms full 0.244 mass-only 0.262
+snap  95 z  0.047:  63395 hosts, rms full 0.244 mass-only 0.264
+snap  96 z  0.039:  63321 hosts, rms full 0.243 mass-only 0.263
+snap  97 z  0.027:  63205 hosts, rms full 0.244 mass-only 0.264
+snap  98 z  0.019:  63108 hosts, rms full 0.244 mass-only 0.264
+snap  99 z  0.008:  62922 hosts, rms full 0.245 mass-only 0.265
+snap 100 z  0.000:  62830 hosts, rms full 0.245 mass-only 0.265
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap   0: 44 hosts, uses output 3
+snap   1: 247 hosts, uses output 3
+snap   2: 872 hosts, uses output 3
+snap   3: mean log c shift +0.024 at 10^10.6, +0.072 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap   4: mean log c shift +0.046 at 10^10.6, +0.021 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap   5: mean log c shift +0.011 at 10^10.6, -0.001 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap   6: mean log c shift +0.003 at 10^10.6, +0.030 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap   7: mean log c shift +0.044 at 10^10.6, +0.092 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap   8: mean log c shift +0.018 at 10^10.6, +0.033 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap   9: mean log c shift +0.022 at 10^10.6, +0.097 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  10: mean log c shift +0.043 at 10^10.6, +0.069 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  11: mean log c shift +0.012 at 10^10.6, +0.038 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  12: mean log c shift +0.029 at 10^10.6, +0.069 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  13: mean log c shift +0.019 at 10^10.6, -0.007 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  14: mean log c shift +0.010 at 10^10.6, +0.035 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  15: mean log c shift +0.018 at 10^10.6, +0.023 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  16: mean log c shift +0.009 at 10^10.6, +0.096 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  17: mean log c shift +0.016 at 10^10.6, +0.090 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  18: mean log c shift +0.020 at 10^10.6, +0.074 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  19: mean log c shift +0.010 at 10^10.6, +0.066 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  20: mean log c shift +0.016 at 10^10.6, +0.120 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  21: mean log c shift +0.013 at 10^10.6, +0.151 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  22: mean log c shift +0.009 at 10^10.6, +0.121 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  23: mean log c shift +0.016 at 10^10.6, +0.100 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  24: mean log c shift +0.011 at 10^10.6, +0.097 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  25: mean log c shift +0.009 at 10^10.6, +0.088 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  26: mean log c shift +0.014 at 10^10.6, +0.121 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  27: mean log c shift +0.011 at 10^10.6, +0.093 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  28: mean log c shift +0.014 at 10^10.6, +0.149 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  29: mean log c shift +0.013 at 10^10.6, +0.089 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  30: mean log c shift +0.013 at 10^10.6, +0.120 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  31: mean log c shift +0.016 at 10^10.6, +0.147 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  32: mean log c shift +0.016 at 10^10.6, +0.072 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  33: mean log c shift +0.017 at 10^10.6, +0.082 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  34: mean log c shift +0.014 at 10^10.6, +0.107 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  35: mean log c shift +0.014 at 10^10.6, +0.091 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  36: mean log c shift +0.016 at 10^10.6, +0.096 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  37: mean log c shift +0.016 at 10^10.6, +0.097 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  38: mean log c shift +0.015 at 10^10.6, +0.140 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  39: mean log c shift +0.017 at 10^10.6, +0.168 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  40: mean log c shift +0.013 at 10^10.6, +0.137 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  41: mean log c shift +0.011 at 10^10.6, +0.094 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  42: mean log c shift +0.012 at 10^10.6, +0.152 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  43: mean log c shift +0.012 at 10^10.6, +0.126 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  44: mean log c shift +0.013 at 10^10.6, +0.127 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  45: mean log c shift +0.012 at 10^10.6, +0.152 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  46: mean log c shift +0.013 at 10^10.6, +0.132 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  47: mean log c shift +0.013 at 10^10.6, +0.142 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  48: mean log c shift +0.011 at 10^10.6, +0.156 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  49: mean log c shift +0.013 at 10^10.6, +0.145 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  50: mean log c shift +0.012 at 10^10.6, +0.139 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  51: mean log c shift +0.013 at 10^10.6, +0.163 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint_fit.py:130: RuntimeWarning: divide by zero encountered in log10
+  lo_all, lk_all = np.log10(np.concatenate(mo)), np.log10(np.concatenate(mk))
+snap  52 mass diagnostics (110149 matched pairs): bin | n OTF/pkd hosts | mean log(Mpkd/Motf) binned by Motf, by Mpkd | map am, pairs
+  [10.00,10.25)  19280/ 28613 0.674 | +0.134  +0.177 | +0.108 +0.142
+  [10.25,10.50)  13204/ 17263 0.765 | +0.104  +0.131 | +0.063 +0.104
+  [10.50,10.75)   8816/ 10348 0.852 | +0.077  +0.097 | +0.045 +0.083
+  [10.75,11.00)   5598/  6266 0.893 | +0.057  +0.071 | +0.029 +0.061
+  [11.00,11.25)   3515/  3768 0.933 | +0.043  +0.054 | +0.023 +0.049
+  [11.25,11.50)   2100/  2195 0.957 | +0.037  +0.043 | +0.018 +0.044
+  [11.50,11.75)   1191/  1256 0.948 | +0.039  +0.044 | +0.023 +0.045
+  [11.75,12.00)    745/   754 0.988 | +0.041  +0.048 | +0.029 +0.046
+  [12.00,12.25)    410/   420 0.976 | +0.044  +0.052 | +0.033 +0.052
+  [12.25,12.50)    221/   248 0.891 | +0.049  +0.056 | +0.050 +0.052
+  [12.50,12.75)    130/   135 0.963 | +0.057  +0.052 | +0.050 +0.055
+  [12.75,13.00)     62/    73 0.849 | +0.058  +0.066 | +0.060 +0.056
+  [13.00,13.25)     34/    40 0.850 | +0.049  +0.077 | +0.067 +0.056
+  [13.25,13.50)     17/    23 0.739 | +0.052  +0.058 | +0.066 +0.056
+snap  52: mean log c shift +0.012 at 10^10.6, +0.162 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  53: mean log c shift +0.012 at 10^10.6, +0.141 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  54: mean log c shift +0.010 at 10^10.6, +0.114 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  55: mean log c shift +0.011 at 10^10.6, +0.103 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  56: mean log c shift +0.011 at 10^10.6, +0.117 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  57: mean log c shift +0.011 at 10^10.6, +0.141 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  58: mean log c shift +0.009 at 10^10.6, +0.167 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  59: mean log c shift +0.010 at 10^10.6, +0.180 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  60: mean log c shift +0.011 at 10^10.6, +0.158 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  61: mean log c shift +0.012 at 10^10.6, +0.160 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  62: mean log c shift +0.012 at 10^10.6, +0.160 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  63: mean log c shift +0.011 at 10^10.6, +0.147 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  64: mean log c shift +0.010 at 10^10.6, +0.126 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  65: mean log c shift +0.010 at 10^10.6, +0.143 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  66: mean log c shift +0.012 at 10^10.6, +0.133 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  67: mean log c shift +0.012 at 10^10.6, +0.139 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  68: mean log c shift +0.012 at 10^10.6, +0.144 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  69: mean log c shift +0.010 at 10^10.6, +0.135 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  70: mean log c shift +0.009 at 10^10.6, +0.137 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  71: mean log c shift +0.008 at 10^10.6, +0.154 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  72: mean log c shift +0.010 at 10^10.6, +0.143 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  73: mean log c shift +0.009 at 10^10.6, +0.134 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  74: mean log c shift +0.010 at 10^10.6, +0.132 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  75: mean log c shift +0.010 at 10^10.6, +0.115 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  76: mean log c shift +0.009 at 10^10.6, +0.115 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  77: mean log c shift +0.012 at 10^10.6, +0.150 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  78: mean log c shift +0.011 at 10^10.6, +0.129 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  79: mean log c shift +0.009 at 10^10.6, +0.119 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  80: mean log c shift +0.010 at 10^10.6, +0.121 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  81: mean log c shift +0.008 at 10^10.6, +0.129 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  82: mean log c shift +0.009 at 10^10.6, +0.120 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  83: mean log c shift +0.008 at 10^10.6, +0.101 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  84: mean log c shift +0.011 at 10^10.6, +0.114 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  85: mean log c shift +0.013 at 10^10.6, +0.097 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  86: mean log c shift +0.013 at 10^10.6, +0.098 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  87: mean log c shift +0.013 at 10^10.6, +0.103 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  88: mean log c shift +0.012 at 10^10.6, +0.103 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  89: mean log c shift +0.014 at 10^10.6, +0.093 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  90: mean log c shift +0.012 at 10^10.6, +0.095 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  91: mean log c shift +0.012 at 10^10.6, +0.095 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  92: mean log c shift +0.014 at 10^10.6, +0.108 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  93: mean log c shift +0.015 at 10^10.6, +0.110 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  94: mean log c shift +0.018 at 10^10.6, +0.118 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  95: mean log c shift +0.017 at 10^10.6, +0.121 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  96: mean log c shift +0.017 at 10^10.6, +0.105 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  97: mean log c shift +0.016 at 10^10.6, +0.105 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  98: mean log c shift +0.019 at 10^10.6, +0.100 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+snap  99: mean log c shift +0.018 at 10^10.6, +0.105 at 10^13
+/storage/shadab/fastpm_dev/tools/cpaint.py:179: RuntimeWarning: divide by zero encountered in divide
+  r = np.asarray(k_m, float)[j] / np.asarray(o_m, float)
+/storage/shadab/fastpm_dev/tools/cpaint_fit.py:130: RuntimeWarning: divide by zero encountered in log10
+  lo_all, lk_all = np.log10(np.concatenate(mo)), np.log10(np.concatenate(mk))
+snap 100 mass diagnostics (62556 matched pairs): bin | n OTF/pkd hosts | mean log(Mpkd/Motf) binned by Motf, by Mpkd | map am, pairs
+  [10.00,10.25)  14288/ 24388 0.586 | +0.168  +0.219 | +0.167 +0.171
+  [10.25,10.50)  10005/ 15026 0.666 | +0.128  +0.164 | +0.110 +0.123
+  [10.50,10.75)   6951/  9328 0.745 | +0.097  +0.120 | +0.078 +0.100
+  [10.75,11.00)   4631/  5575 0.831 | +0.071  +0.085 | +0.051 +0.069
+  [11.00,11.25)   3003/  3439 0.873 | +0.050  +0.060 | +0.038 +0.054
+  [11.25,11.50)   1874/  2050 0.914 | +0.037  +0.043 | +0.027 +0.038
+  [11.50,11.75)   1185/  1248 0.950 | +0.028  +0.032 | +0.020 +0.031
+  [11.75,12.00)    682/   732 0.932 | +0.021  +0.025 | +0.015 +0.026
+  [12.00,12.25)    420/   432 0.972 | +0.020  +0.024 | +0.015 +0.025
+  [12.25,12.50)    244/   241 1.012 | +0.024  +0.028 | +0.026 +0.028
+  [12.50,12.75)    150/   163 0.920 | +0.021  +0.030 | +0.026 +0.027
+  [12.75,13.00)     90/    91 0.989 | +0.024  +0.020 | +0.021 +0.027
+  [13.00,13.25)     52/    55 0.945 | +0.021  +0.030 | +0.026 +0.027
+  [13.25,13.50)     31/    30 1.033 | +0.038  +0.030 | +0.032 +0.027
+  [13.50,13.75)     16/    19 0.842 | +0.017  +0.034 | +0.006 +0.027
+snap 100: mean log c shift +0.019 at 10^10.6, +0.110 at 10^13
+wrote cpaint_L50N512.json 231651 bytes

@@ -1,0 +1,28 @@
+#!/bin/bash -l
+#PBS -N cpdraws
+#PBS -l select=1:ncpus=4:mem=48gb
+#PBS -l walltime=06:00:00
+#PBS -j oe
+# Residual model (Gaussian vs empirical quantiles) tested with 20 draws: pkdgrav3 self-paint (ceiling), final
+# calibration on both FastPM runs, out-of-sample calibration (seed 63048) on seed 114160.
+set -u
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+T=$F/tools
+A=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt
+S1=$F/host512/sp10r/halos
+S2=$F/seed2s/sp10s2/halos
+SN=100,95,90,80,70,60,52,45,40,30,20
+W=$F/cpdraws; mkdir -p $W; cd $W
+CF=$F/cpfinal/cpaint_L50N512.json
+t() { n=$1; shift; $PYP $T/cpaint_test.py --pp $PP --aout $A --box 50 --snaps $SN --draws 20 "$@" > $n.log 2>&1; }
+for r in gauss emp; do
+  t self_s1_$r --otf $S1 --pkd $H/pkd512/r1 --cal $CF --self --resid $r
+  t self_s2_$r --otf $S2 --pkd $H/pkd512s2/r1 --cal $CF --self --resid $r
+  t fin_s1_$r --otf $S1 --pkd $H/pkd512/r1 --cal $CF --bin map --resid $r
+  t fin_s2_$r --otf $S2 --pkd $H/pkd512s2/r1 --cal $CF --bin map --resid $r
+  t oos_s2_$r --otf $S2 --pkd $H/pkd512s2/r1 --cal $F/cpmap/cal_v2.json --bin map --resid $r
+done
+echo done > DONE

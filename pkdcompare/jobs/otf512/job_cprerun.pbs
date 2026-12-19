@@ -1,0 +1,38 @@
+#!/bin/bash -l
+#PBS -N cprerun
+#PBS -l select=1:ncpus=4:mem=48gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+# Apply + test again after the fix of the per-halo random draw (splitmix64): out-of-sample variants (cpmap),
+# final calibration on both runs (cpfinal), draw-seed and residual-model checks on seed 63048.
+set -u
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+T=$F/tools
+A=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt
+S1=$F/host512/sp10r/halos
+S2=$F/seed2s/sp10s2/halos
+SN=100,95,90,80,70,60,52,45,40,30,20
+at() {  # dir cal otf pkd name bin [apply options]
+  d=$1; c=$2; o=$3; k=$4; n=$5; b=$6; shift 6
+  mkdir -p $d/cp_$n
+  $PYP $T/cpaint_apply.py --pp $PP --cal $d/$c --otf $o --snaps $SN --outdir $d/cp_$n "$@" > $d/apply_$n.log 2>&1
+  $PYP $T/cpaint_test.py --pp $PP --otf $o --cpdir $d/cp_$n --pkd $H/$k/r1 --aout $A --box 50 --snaps $SN --bin $b > $d/test_${n}_$b.log 2>&1
+}
+M=$F/cpmap
+at $M cal_v0.json $S2 pkd512s2 v0 own
+at $M cal_v1.json $S2 pkd512s2 v1 own
+for v in v2 v3 v4; do at $M cal_$v.json $S2 pkd512s2 $v map; done
+at $M cal_v3.json $S2 pkd512s2 v3n own --no-shift
+C=$F/cpfinal
+for b in own map; do
+  at $C cpaint_L50N512.json $S1 pkd512 s1 $b
+  at $C cpaint_L50N512.json $S2 pkd512s2 s2 $b
+done
+at $C cpaint_L50N512.json $S1 pkd512 s1seed2 map --seed 2
+at $C cpaint_L50N512.json $S1 pkd512 s1seed3 map --seed 3
+at $C cpaint_L50N512.json $S1 pkd512 s1gauss map --resid gauss
+at $C cpaint_L50N512.json $S2 pkd512s2 s2gauss map --resid gauss
+echo done > $C/DONER

@@ -1,0 +1,27 @@
+#!/bin/bash -l
+#PBS -N cpdiag
+#PBS -l select=1:ncpus=4:mem=32gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Why does the final calibration overshoot the b1 split on seed 63048? Same calibration, apply variants on host512.
+set -u
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+F=/storage/shadab/fastpm_dev
+T=$F/tools
+A=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt
+cd $F/cpfinal
+S1=$F/host512/sp10r/halos
+SN=100,95,90,80,70,60,52,45,40,30,20
+dv() { n=$1; b=$2; shift 2
+  mkdir -p cpd_$n
+  $PYP $T/cpaint_apply.py --pp $PP --cal cpaint_L50N512.json --otf $S1 --snaps $SN --outdir cpd_$n "$@" > applyd_$n.log 2>&1
+  $PYP $T/cpaint_test.py --pp $PP --otf $S1 --cpdir cpd_$n --pkd $H/pkd512/r1 --aout $A --box 50 --snaps $SN --bin $b > testd_$n.log 2>&1
+}
+dv emp_seed2 map --seed 2
+dv emp_seed3 map --seed 3
+dv gauss_map map --resid gauss
+dv gauss_nomap own --resid gauss --no-map
+dv emp_nomap own --no-map
+echo done > DONED
