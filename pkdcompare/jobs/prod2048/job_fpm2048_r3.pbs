@@ -15,18 +15,21 @@
 # Layout: 128 MPI ranks (process grid 16 x 8), 64 per socket. Every mesh (IC 2048, force 4096, vahc 1024 and its
 # coarse grids) must divide by both factors of the process grid; 192 ranks (16 x 12) cannot run nc = 2048.
 # The node is exclusive (no other job can take memory).
-# Memory (811 GB per node, 755 GiB visible to PBS). The first attempt (2539699) swapped: each force began by
-# zero-filling the 4096^3 mesh (276 GB) and then decomposed the particles with a per-particle target array, an
-# index array and a copy of each column in turn (20 B per particle), about 895 GB with the particles (447 GB).
-# This build allocates the mesh after the decomposition, permutes in place and evaluates the target twice: the
-# decomposition needs 4 B per particle, the force the particles plus the mesh (~730-750 GB). Job rep2048 (512^3
-# on 2 ranks: the same load per rank) measures it phase by phase. FOF with leaf size 32 adds 26 B per particle.
-# If the first forces still exceed the node, rerun with POT=false (4 B per particle less, no .vpot and .pkc potential).
+# Memory (MemTotal 792e6 kB = 811 GB; about 777e6 kB usable by processes). The first attempt (2539699) swapped:
+# each force zero-filled the 4096^3 mesh (276 GB) before decomposing the particles, and the decomposition held a
+# per-particle target array, an index array and a copy of each column in turn (20 B per particle): ~895 GB.
+# This build (v18) allocates the mesh after the decomposition, and the decomposition packs the leaving particles
+# and moves the staying ones down in one sequential pass (send and receive buffers only). Measured per rank on
+# 2 ranks at 512^3 (job rep2048, the same load per rank): decomposition 476e6 kB at 2048^3, force 713e6 kB plus
+# the FFT transposes. Step 1 below measures the transpose buffer on this process grid exactly; FOF with leaf
+# size 32 adds 26 B per particle. If the run still swaps, the guard stops it: rerun with POT=false (4 B per
+# particle less, no .vpot and no .pkc potential).
 # Time: at 512^3 the in-run halos take 93% of the run (fields ~36 s per output whatever the redshift, FOF growing
 # to z = 0); at 2048^3 the estimate is 1-3 days, hence the queue maximum of 168 h (the job ends when it is done).
-# Before the run, the same binary repeats the 512^3 jobs mem512b (128 ranks) and mem512 (32 ranks) on this node:
-# the halo files must be the same bytes (this build only changes how exchanges are counted), and the timings are
-# those of an exclusive node.
+# Before the run: (1) fftmem runs the force's FFTs (4096^3, 128 ranks) and measures the memory the transposes take
+# beyond the mesh; the job stops if it exceeds 60 GB. (2) the same binary repeats the 512^3 jobs mem512b (128
+# ranks) and mem512 (32 ranks): the halo files must be the same bytes (this build changes how the memory is used,
+# not the results), and the timings are those of an exclusive node.
 # Disk: written to the node-local disk and drained to $R every 20 minutes (rate-limited, so the NFS client cannot
 # hold tens of GB of dirty pages when the force needs the memory). Job fpm2048post (job_fpm2048_r3_post.pbs, 32
 # cores on the same node, after this job ends) makes the Parquet tables and the comparisons from the local copy,
@@ -40,7 +43,7 @@ NR=128
 W=/storage/shadab/fastpm_dev/prod2048
 R=$W/r3
 T=/storage/shadab/fastpm_dev/tools
-BIN=/storage/shadab/fastpm_dev/bin/v17
+BIN=/storage/shadab/fastpm_dev/bin/v18
 SRC=/storage/shadab/fastpm_dev/fastpm_pkd
 PY=/storage/shadab/pkdgrav3_io/venv/bin/python
 PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
@@ -52,7 +55,7 @@ CAL=/storage/shadab/fastpm_dev/calib/cpaint_L200N2048.json
 source $SRC/env_pawna.sh
 mkdir -p $R
 rm -f $R/fastpm_rc                                # written at the end, read by fpm2048post
-rm -rf /var/tmp/shadab_fpm2048_2539699            # scratch of the attempt cancelled at 09:38 (swapping)
+rm -rf /var/tmp/shadab_fpm2048_2539699 /var/tmp/shadab_fpm2048_2539702   # scratch of the cancelled attempts
 LOC=/var/tmp/shadab_fpm2048_${PBS_JOBID%%.*}
 log() { echo "$* $(date)" | tee -a $W/job.log $R/summary.txt; }
 avail=$(df -B1 --output=avail /var/tmp | tail -1)
@@ -72,10 +75,23 @@ rsync -a --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src
 sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/build_$v/Makefile.local
 ( cd $LOC/build_$v && make -j64 > build.log 2>&1 ) || { log "build failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
 mkdir -p $BIN/$v && cp $LOC/build_$v/src/fastpm $LOC/build_$v/build.log $BIN/$v/
-( cd $LOC/build_$v && md5sum libfastpm/fof.c src/halo_otf.c src/fastpm.c src/pkcwrite.cxx libfastpm/solver.c ) > $R/source_md5.txt
+( cd $LOC/build_$v && md5sum libfastpm/fof.c src/halo_otf.c src/fastpm.c src/pkcwrite.cxx libfastpm/solver.c libfastpm/store.c ) > $R/source_md5.txt
 md5sum $BIN/$v/fastpm >> $R/source_md5.txt
+( cd $LOC/build_$v/tests && make -f $T/fftmem.mk FFTMEM_SRC=$T/fftmem.c fftmem > fftmem_build.log 2>&1 ) && cp $LOC/build_$v/tests/fftmem $LOC/ \
+    || { log "fftmem build failed"; tail -20 $LOC/build_$v/tests/fftmem_build.log; exit 1; }
 rm -rf $LOC/build_*
 log "built"
+
+# (1) memory of the force's FFTs beyond the mesh on this process grid (peak resident size per rank, reset before
+# each transform): at 2048^3 it comes on top of the particles and the mesh
+cd $LOC
+OMP_NUM_THREADS=1 mpirun --map-by numa:PE=1 --bind-to core -np $NR ./fftmem 4096 2 > fftmem.log 2>&1
+frc=$?
+cat fftmem.log >> $R/summary.txt
+fftgb=$(awk '/all ranks/ {g = $(NF-1); if(g > m) m = g} END {printf "%.1f", m}' fftmem.log)
+log "fftmem rc=$frc: FFT transposes take up to $fftgb GB beyond the 4096^3 mesh on $NR ranks"
+grep -q "peak reset works" fftmem.log || { log "fftmem: no valid measurement: stop"; exit 1; }
+if [ $frc -ne 0 ] || awk -v g=$fftgb 'BEGIN{exit !(g > 60)}'; then log "FFT memory above 60 GB: stop (rerun with POT=false)"; exit 1; fi
 
 # check of this binary at 512^3 (about 25 minutes): the halo files of jobs mem512b and mem512, byte for byte
 V=$W/val; mkdir -p $V $LOC/val && cd $LOC/val
@@ -136,16 +152,32 @@ LUA
 cp run.lua tables.lua $R/
 mkdir -p run/halos
 
-# run; memory sampled every 10 s; outputs drained to NFS every 20 minutes
+# run; memory of the processes (PSS) every 10 s, of the node every second; outputs drained to NFS every 20 minutes
 export OMP_NUM_THREADS=1
 t0=$(date +%s.%N)
 /usr/bin/time -v mpirun --map-by numa:PE=1 --bind-to core --report-bindings -np $NR $BIN/$v/fastpm run.lua > run.log 2> run.time &
 pid=$!
 bash $T/memmon.sh $pid mem.tsv 10 &
+# node memory (kB) every second, and a guard: a run that swaps takes many times longer (the first attempt spent
+# 867 s in one decomposition), so more than 40 GB swapped out by this run stops it (the node is exclusive)
+swap0=$(awk '/^SwapFree:/ {print $2}' /proc/meminfo)
+( echo "# t_s MemAvailable_kB SwapFree_kB AnonPages_kB pswpin pswpout (SwapFree at the start $swap0)"
+  while kill -0 $pid 2>/dev/null; do
+      m=$(awk '/^MemAvailable:/ {a=$2} /^SwapFree:/ {s=$2} /^AnonPages:/ {n=$2} END {print a, s, n}' /proc/meminfo)
+      w=$(awk '/^pswpin / {i=$2} /^pswpout / {o=$2} END {print i, o}' /proc/vmstat)
+      echo "$(date +%s) $m $w"
+      sf=$(echo $m | cut -d' ' -f2)
+      if [ $((swap0 - sf)) -gt 40000000 ]; then
+          echo "# swap guard: $(( (swap0 - sf) / 1000000 )) GB swapped out by this run: stopping it $(date)"
+          pkill -TERM -P $pid mpirun
+          break
+      fi
+      sleep 1
+  done ) > meminfo.tsv 2>&1 &
 ( while kill -0 $pid 2>/dev/null; do
       sleep 1200
       rsync -a --exclude '*.part' --bwlimit=30000 $LOC/run/ $R/run/
-      cp $LOC/run.log $LOC/mem.tsv $R/ 2>/dev/null
+      cp $LOC/run.log $LOC/mem.tsv $LOC/meminfo.tsv $R/ 2>/dev/null
       echo "drain $(date) $(du -sb $R/run | cut -f1) bytes on NFS, local disk avail $(df -B1 --output=avail /var/tmp | tail -1)"
   done ) > drain.log 2>&1 &
 dpid=$!
@@ -154,13 +186,15 @@ t1=$(date +%s.%N)
 kill $dpid 2>/dev/null; wait $dpid 2>/dev/null
 sleep 12
 peak=$(awk '!/^#/ && $3 > m {m = $3} END {printf "%.1f", m / 1e6}' mem.tsv)
-log "fastpm rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.0f", a-b}') peak_pss_GB=$peak"
+minav=$(awk '!/^#/ && (m == "" || $2 < m) {m = $2} END {printf "%.1f", m / 1e6}' meminfo.tsv)
+log "fastpm rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.0f", a-b}') peak_pss_GB=$peak min_MemAvailable_GB=$minav"
+grep "swap guard" meminfo.tsv | tee -a $R/summary.txt
 grep -a "halo_otf snap 100 \|halo_otf snap 52 \|halo_otf snap 0 " run.log >> $R/summary.txt
 grep -a "halo_otf memory snap 100 \|halo_otf memory snap 52 " run.log >> $R/summary.txt
 
 # small files now; the outputs stay on the node-local disk for job fpm2048post (same node, 32 cores, after this one):
 # Parquet tables and comparisons from the local copy, then the copy to NFS, its check, and the local copy removed
-cp run.log run.time mem.tsv drain.log $R/
+cp run.log run.time mem.tsv meminfo.tsv fftmem.log drain.log $R/
 echo "$rc $(hostname) $LOC" > $R/fastpm_rc
 [ "$rc" -ne 0 ] && { log "fastpm failed: outputs left in $LOC on $(hostname) for fpm2048post"; exit 1; }
 log "fpm2048r3 done"

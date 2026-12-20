@@ -430,51 +430,6 @@ void fastpm_store_permute(FastPMStore * p, int * ind)
     }
 }
 
-/* In place, for a permutation ind of 0 .. np-1 (every index exactly once): OUT[i] = IN[ind[i]], the result of
- * permute(), by following the cycles of ind (as libfastpm/permute.c). Scratch: a bitmap of np bits and one
- * element, instead of a copy of the column (12 bytes per particle for positions in the lean store). */
-static void
-permute_inplace(void * data, ptrdiff_t np, size_t elsize, const int * ind, unsigned char * done, char * temp)
-{
-    char * q = data;
-    ptrdiff_t i;
-    memset(done, 0, np / 8 + 1);
-    for(i = 0; i < np; i ++) {
-        if(done[i >> 3] & (1 << (i & 7))) continue;
-        memcpy(temp, q + i * elsize, elsize);
-        ptrdiff_t ii = i, j, n = 0;
-        for(j = ind[ii]; j != i; ii = j, j = ind[j]) {
-            if(j < 0 || j >= np || ++n > np) {
-                fastpm_raise(-1, "permute_inplace: the index array is not a permutation\n");
-            }
-            memcpy(q + ii * elsize, q + j * elsize, elsize);
-            done[ii >> 3] |= 1 << (ii & 7);
-        }
-        memcpy(q + ii * elsize, temp, elsize);
-        done[ii >> 3] |= 1 << (ii & 7);
-    }
-}
-
-/* fastpm_store_permute for a permutation (not for replication, as in fof.c): no column-sized copies */
-void fastpm_store_permute_inplace(FastPMStore * p, int * ind)
-{
-    size_t emax = 1;
-    int c;
-    for(c = 0; c < 32; c ++)
-        if(p->columns[c] && p->_column_info[c].elsize > emax) emax = p->_column_info[c].elsize;
-    unsigned char * done = malloc(p->np / 8 + 1);
-    char * temp = malloc(emax);
-    if(!done || !temp) {
-        fastpm_raise(-1, "No memory for permuting\n");
-    }
-    for(c = 0; c < 32; c ++) {
-        if(!p->columns[c]) continue;
-        permute_inplace(p->columns[c], p->np, p->_column_info[c].elsize, ind, done, temp);
-    }
-    free(temp);
-    free(done);
-}
-
 
 static FastPMStore *  _fastpm_store_sort_store;
 static int (*_fastpm_store_sort_cmp_func)(const int i1, const int i2, FastPMStore * p);
@@ -600,56 +555,38 @@ fastpm_store_decompose(FastPMStore * p,
         fastpm_raise(-1, "Particle buffer overrun detected np = %td > np_upper %td.\n", p->np, p->np_upper);
     }
 
-    /* do a bincount; offset by -1 because -1 is for self */
-    int * count = calloc(NTask + 1, sizeof(int));
-    int * offsets = calloc(NTask + 1, sizeof(int));
-    int * sendcount = count + 1;
-    int * recvcount = malloc(sizeof(int) * (NTask));
-    int * recvoffset = malloc(sizeof(int) * (NTask));
-    int * sendoffset = malloc(sizeof(int) * (NTask));
+    /* columns to move (all present columns; the packing plan has the same set, p->attributes) */
+    int cols[32], ncols = 0;
+    {
+        int c;
+        for(c = 0; c < 32; c ++) if(p->columns[c]) cols[ncols ++] = c;
+    }
 
-    int incomplete = 1;
+    int * sendcount = malloc(sizeof(int) * NTask);
+    int * sendoffset = malloc(sizeof(int) * NTask);
+    int * sendfill = malloc(sizeof(int) * NTask);
+    int * recvcount = malloc(sizeof(int) * NTask);
+    int * recvoffset = malloc(sizeof(int) * NTask);
+
     int iter = 0;
     /* terminate based on incomplete for throttling*/
     while(1) {
-        incomplete = 0;
-
+        int incomplete = 0;
         size_t Nsend_all = 0;
         ptrdiff_t i;
 
-        for(i = 0; i < NTask + 1; i ++) {
-            count[i] = 0;
-            offsets[i] = 0;
-        }
-        for(i = 0; i < NTask; i ++) {
-            sendoffset[i] = 0;
-            recvoffset[i] = 0;
-        }
+        for(i = 0; i < NTask; i ++) sendcount[i] = 0;
 
-        /* The destination of each particle is evaluated twice (count, then place; target_func depends only on
-         * the particle) instead of being stored: 4 bytes per particle less at the peak of the decomposition. */
+        /* Pass 1 counts the particles leaving for each rank; nothing moves before the counts are exchanged and
+         * checked against the space. Pass 2 evaluates the destinations again (target_func depends only on the
+         * particle; the throttling counts the same way): it packs each leaving particle into the send buffer
+         * (by rank, in store order) and moves each staying one down, in order. Store and send buffer are those
+         * of the former permutation (staying particles first, then the leaving ones by rank), without its index
+         * array and copies of the columns (20 bytes per particle at 2048^3: 172 GB), and in one sequential pass. */
         for(i = 0; i < p->np; i ++) {
-            sendcount[_decompose_target(p, i, target_func, data, ThisTask, &Nsend_all, Nsend_limit, &incomplete)] ++;
+            int t = _decompose_target(p, i, target_func, data, ThisTask, &Nsend_all, Nsend_limit, &incomplete);
+            if(t >= 0) sendcount[t] ++;
         }
-        cumsum(offsets, count, NTask + 1);
-
-        int * arg = fastpm_memory_alloc(p->mem, "PermArg", sizeof(int) * p->np, FASTPM_MEMORY_HEAP);
-        {
-            size_t Nsend_all2 = 0;
-            int incomplete2 = 0;
-            for(i = 0; i < p->np; i ++) {
-                int offset = offsets[_decompose_target(p, i, target_func, data, ThisTask, &Nsend_all2,
-                                                       Nsend_limit, &incomplete2) + 1] ++;
-                arg[offset] = i;
-            }
-        }
-
-        /* arg is a permutation: in place, without a copy of each column */
-        fastpm_store_permute_inplace(p, arg);
-
-        VALGRIND_CHECK_MEM_IS_DEFINED(p->x, sizeof(p->x[0]) * p->np);
-
-        fastpm_memory_free(p->mem, arg);
 
         MPI_Alltoall(sendcount, 1, MPI_INT, 
                      recvcount, 1, MPI_INT, 
@@ -668,9 +605,37 @@ fastpm_store_decompose(FastPMStore * p,
             goto fail_oom;
         }
 
+        void * send_buffer = fastpm_memory_alloc(p->mem, "SendBuf", elsize * Nsend, FASTPM_MEMORY_HEAP);
+
+        memcpy(sendfill, sendoffset, sizeof(int) * NTask);
+        {
+            size_t Nsend_all2 = 0;
+            int incomplete2 = 0;
+            ptrdiff_t k = 0;
+            for(i = 0; i < p->np; i ++) {
+                int t = _decompose_target(p, i, target_func, data, ThisTask, &Nsend_all2, Nsend_limit, &incomplete2);
+                if(t >= 0) {
+                    fastpm_packing_plan_pack(plan, p, i, (char*) send_buffer + (size_t) (sendfill[t] ++) * elsize);
+                    continue;
+                }
+                if(k != i) {
+                    int c;
+                    for(c = 0; c < ncols; c ++) {
+                        size_t el = p->_column_info[cols[c]].elsize;
+                        memcpy(p->columns[cols[c]] + k * el, p->columns[cols[c]] + i * el, el);
+                    }
+                }
+                k ++;
+            }
+            if((size_t) k + Nsend != (size_t) p->np) {
+                fastpm_raise(-1, "decompose: %td particles stay and %zu leave of %td\n", k, Nsend, p->np);
+            }
+        }
+
+        VALGRIND_CHECK_MEM_IS_DEFINED(p->x, sizeof(p->x[0]) * p->np);
+
         p->np -= Nsend;
 
-        void * send_buffer = fastpm_memory_alloc(p->mem, "SendBuf", elsize * Nsend, FASTPM_MEMORY_HEAP);
         void * recv_buffer = fastpm_memory_alloc(p->mem, "RecvBuf", elsize * Nrecv, FASTPM_MEMORY_HEAP);
 
         {
@@ -680,14 +645,6 @@ fastpm_store_decompose(FastPMStore * p,
             fastpm_info("Send buffer size : min=%g max=%g mean=%g, std=%g bytes", nmin, nmax, nmean, nstd);
             MPIU_stats(comm, elsize * Nrecv, "<>-s", &nmin, &nmax, &nmean, &nstd);
             fastpm_info("Recv buffer size : min=%g max=%g mean=%g, std=%g bytes", nmin, nmax, nmean, nstd);
-        }
-
-        int ipar = 0;
-        int j;
-        for(i = 0; i < NTask; i ++) {
-            for(j = sendoffset[i]; j < sendoffset[i] + sendcount[i]; j ++, ipar++) {
-                fastpm_packing_plan_pack(plan, p, j + p->np, (char*) send_buffer + ipar * elsize);
-            }
         }
 
         size_t Nsendsum;
@@ -707,7 +664,8 @@ fastpm_store_decompose(FastPMStore * p,
 
         MPI_Type_free(&PTYPE);
 
-        ipar = 0;
+        int ipar = 0;
+        int j;
         for(i = 0; i < NTask; i ++) {
             for(j = recvoffset[i]; j < recvoffset[i] + recvcount[i]; j++, ipar ++) {
                 fastpm_packing_plan_unpack(plan, p, j + p->np, (char*) recv_buffer + ipar * elsize);
@@ -725,18 +683,18 @@ fastpm_store_decompose(FastPMStore * p,
     }
     free(recvcount);
     free(recvoffset);
+    free(sendfill);
     free(sendoffset);
-    free(offsets);
-    free(count);
+    free(sendcount);
 
     return 0;
 
     fail_oom:
         free(recvcount);
         free(recvoffset);
+        free(sendfill);
         free(sendoffset);
-        free(offsets);
-        free(count);
+        free(sendcount);
     return -1;
 }
 

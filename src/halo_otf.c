@@ -460,7 +460,7 @@ cell_list_build(CellList * cl, FastPMStore * p, PM * pp, double L)
     for(i = 0; i < p->np; i ++) perm[fill[key[i]] ++] = i;
     free(fill);
     free(key);
-    fastpm_store_permute_inplace(p, perm);   /* a permutation: in place, no copy of the columns */
+    fastpm_store_permute(p, perm);
     free(perm);
 }
 

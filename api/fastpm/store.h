@@ -240,10 +240,6 @@ fastpm_store_decompose(FastPMStore * p, fastpm_store_target_func target_func, vo
 void
 fastpm_store_permute(FastPMStore * p, int * ind);
 
-/* the same for a permutation of 0 .. np-1, in place (no copy of the columns) */
-void
-fastpm_store_permute_inplace(FastPMStore * p, int * ind);
-
 int
 FastPMLocalSortByID(const int i1,
                     const int i2,
