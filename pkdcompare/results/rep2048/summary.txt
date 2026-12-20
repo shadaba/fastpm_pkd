@@ -1,0 +1,4 @@
+rep2048 node node1 /var/tmp/shadab_rep_2539701 start Sun Dec 20 09:44:16 IST 2026
+old rc=124 wall_s=1203 peak_pss_GB=13.56 (2 ranks; x64 = 868 GB at 2048^3) Sun Dec 20 10:06:29 IST 2026
+new rc=0 wall_s=3752 peak_pss_GB=13.23 (2 ranks; x64 = 847 GB at 2048^3) Sun Dec 20 10:48:58 IST 2026
+rep2048 done Sun Dec 20 10:48:59 IST 2026

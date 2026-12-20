@@ -1,0 +1,98 @@
+[ 0000000.0071 ]: 	halo_otf = "new/halos",
+[ 0000000.0071 ]: 	halo_otf_coarse = 4,
+[ 0000000.0071 ]: 	halo_otf_kmax_b1 = 0.299999999999999989,
+[ 0000000.0071 ]: 	halo_otf_link_fragments = true,
+[ 0000000.0071 ]: 	halo_otf_links = true,
+[ 0000000.0071 ]: 	halo_otf_ll = 0.200000000000000011,
+[ 0000000.0071 ]: 	halo_otf_m_norm = 64173000000000.0,
+[ 0000000.0071 ]: 	halo_otf_mmin = 405488306.05083000659942627,
+[ 0000000.0071 ]: 	halo_otf_ngap = 3,
+[ 0000000.0071 ]: 	halo_otf_nmin = 20,
+[ 0000000.0071 ]: 	halo_otf_om_def = 0.276000000000000023,
+[ 0000000.0071 ]: 	halo_otf_pot_maxz = 0.5,
+[ 0000000.0071 ]: 	halo_otf_pp_grid = 512,
+[ 0000000.0071 ]: 	halo_otf_rg_norm = 0.894000000000000017,
+[ 0000000.0071 ]: 	halo_otf_split_hyst = 0,
+[ 0000000.0071 ]: 	halo_otf_split_ll = 0.100000000000000006,
+[ 0000000.0071 ]: 	halo_otf_split_rfac = 1.0,
+[ 0000000.0071 ]: 	halo_otf_tens = false,
+[ 0000000.0071 ]: 	halo_otf_tiny = 0.000000000000001,
+[ 0000000.0071 ]: 	halo_otf_track_cores = true,
+[ 0000000.0071 ]: 	halo_otf_vahc = true,
+[ 0000000.0071 ]: 	halo_otf_isize = {
+[ 0000000.0071 ]: 	halo_otf_k2edges = {
+[ 0000000.0071 ]: 	halo_otf_ktab = {
+[ 0000000.0071 ]: 	halo_otf_rgtab = {
+[ 0000173.4646 ]: 2LPT ICs set at z=49: E=198.046 D1=0.0254095, D2=0.00064031, f1=0.99999, f2=2 [ pm2lpt.c:189 ]
+[ 0000177.0884 ]: ==== -> 001 [000 000 000] a_i = 0.0200 a_f = 0.0200 a_r = 0.0200 Action = FORCE(0) ==== [ fastpm.c:1870 ]
+[ 0000296.1562 ]: Decomposition iter 0,  exchange of 436754 particles; need 436754 [ store.c:697 ]
+[ 0000386.6765 ]: Force dispersion: std = 0 0 0 [ fastpm.c:2004 ]
+[ 0000409.6947 ]: writing power spectrum to new/powerspec_0.0200.txt [ fastpm.c:2037 ]
+[ 0000521.7014 ]: ==== -> 005 [002 001 002] a_i = 0.0200 a_f = 0.1180 a_r = 0.1180 Action = FORCE(0) ==== [ fastpm.c:1870 ]
+[ 0000640.8398 ]: Decomposition iter 0,  exchange of 1627763 particles; need 1627763 [ store.c:697 ]
+[ 0000736.1205 ]: Force dispersion: std = 0.0949389 0.0893134 0.0866768 [ fastpm.c:2004 ]
+[ 0000758.8767 ]: writing power spectrum to new/powerspec_0.1180.txt [ fastpm.c:2037 ]
+[ 0000889.3130 ]: ==== -> 010 [004 003 004] a_i = 0.1180 a_f = 0.2160 a_r = 0.2160 Action = FORCE(0) ==== [ fastpm.c:1870 ]
+[ 0001008.8444 ]: Decomposition iter 0,  exchange of 1699351 particles; need 1699351 [ store.c:697 ]
+[ 0001105.7505 ]: Force dispersion: std = 0.59093 0.556248 0.545917 [ fastpm.c:2004 ]
+[ 0001128.1732 ]: writing power spectrum to new/powerspec_0.2160.txt [ fastpm.c:2037 ]
+[ 0001231.6720 ]: ==== -> 015 [006 005 006] a_i = 0.2160 a_f = 0.3140 a_r = 0.3140 Action = FORCE(0) ==== [ fastpm.c:1870 ]
+[ 0001289.8945 ]: Decomposition iter 0,  exchange of 1693164 particles; need 1693164 [ store.c:697 ]
+[ 0001336.3649 ]: Force dispersion: std = 1.26506 1.19779 1.19373 [ fastpm.c:2004 ]
+[ 0001347.7145 ]: writing power spectrum to new/powerspec_0.3140.txt [ fastpm.c:2037 ]
+[ 0001416.3662 ]: ==== -> 020 [008 007 008] a_i = 0.3140 a_f = 0.4120 a_r = 0.4120 Action = FORCE(0) ==== [ fastpm.c:1870 ]
+[ 0001472.6477 ]: Decomposition iter 0,  exchange of 1611450 particles; need 1611450 [ store.c:697 ]
+[ 0001519.6455 ]: Force dispersion: std = 2.36461 2.26642 2.28897 [ fastpm.c:2004 ]
+[ 0001531.0898 ]: writing power spectrum to new/powerspec_0.4120.txt [ fastpm.c:2037 ]
+[ 0001601.5259 ]: ==== -> 025 [010 009 010] a_i = 0.4120 a_f = 0.5100 a_r = 0.5100 Action = FORCE(0) ==== [ fastpm.c:1870 ]
+[ 0001659.8142 ]: Decomposition iter 0,  exchange of 1593665 particles; need 1593665 [ store.c:697 ]
+[ 0001706.2981 ]: Force dispersion: std = 4.15572 3.9815 4.11269 [ fastpm.c:2004 ]
+[ 0001717.7047 ]: writing power spectrum to new/powerspec_0.5100.txt [ fastpm.c:2037 ]
+[ 0001787.6351 ]: ==== -> 030 [012 011 012] a_i = 0.5100 a_f = 0.6080 a_r = 0.6080 Action = FORCE(0) ==== [ fastpm.c:1870 ]
+[ 0001843.3572 ]: Decomposition iter 0,  exchange of 1347813 particles; need 1347813 [ store.c:697 ]
+[ 0001889.2872 ]: Force dispersion: std = 7.28187 6.9946 7.25563 [ fastpm.c:2004 ]
+[ 0001900.6948 ]: writing power spectrum to new/powerspec_0.6080.txt [ fastpm.c:2037 ]
+[ 0001971.5341 ]: ==== -> 035 [014 013 014] a_i = 0.6080 a_f = 0.7060 a_r = 0.7060 Action = FORCE(0) ==== [ fastpm.c:1870 ]
+[ 0002027.8495 ]: Decomposition iter 0,  exchange of 1109297 particles; need 1109297 [ store.c:697 ]
+[ 0002073.8524 ]: Force dispersion: std = 10.8707 10.4616 10.8752 [ fastpm.c:2004 ]
+[ 0002085.2843 ]: writing power spectrum to new/powerspec_0.7060.txt [ fastpm.c:2037 ]
+[ 0002155.4730 ]: ==== -> 040 [016 015 016] a_i = 0.7060 a_f = 0.8040 a_r = 0.8040 Action = FORCE(0) ==== [ fastpm.c:1870 ]
+[ 0002211.3759 ]: Decomposition iter 0,  exchange of 855366 particles; need 855366 [ store.c:697 ]
+[ 0002257.0481 ]: Force dispersion: std = 14.0343 13.5227 14.171 [ fastpm.c:2004 ]
+[ 0002268.3211 ]: writing power spectrum to new/powerspec_0.8040.txt [ fastpm.c:2037 ]
+[ 0002337.8647 ]: ==== -> 045 [018 017 018] a_i = 0.8040 a_f = 0.9020 a_r = 0.9020 Action = FORCE(0) ==== [ fastpm.c:1870 ]
+[ 0002393.3308 ]: Decomposition iter 0,  exchange of 715021 particles; need 715021 [ store.c:697 ]
+[ 0002438.9676 ]: Force dispersion: std = 19.5336 18.8193 19.5565 [ fastpm.c:2004 ]
+[ 0002450.3532 ]: writing power spectrum to new/powerspec_0.9020.txt [ fastpm.c:2037 ]
+[ 0002520.4168 ]: ==== -> 050 [020 019 020] a_i = 0.9020 a_f = 1.0000 a_r = 1.0000 Action = FORCE(0) ==== [ fastpm.c:1870 ]
+[ 0002576.9830 ]: Decomposition iter 0,  exchange of 616718 particles; need 616718 [ store.c:697 ]
+[ 0002625.6622 ]: Force dispersion: std = 24.3864 23.6576 24.4957 [ fastpm.c:2004 ]
+[ 0002636.9134 ]: writing power spectrum to new/powerspec_1.0000.txt [ fastpm.c:2037 ]
+[ 0002716.0430 ]: halo_otf memory snap 0 before  : peak 13.594 GB (VmHWM summed over ranks), now 7.072 GB, largest rank peak 6.819 GB [ halo_otf.c:689 ]
+[ 0002721.8411 ]: Decomposition iter 0,  exchange of 0 particles; need 0 [ store.c:697 ]
+[ 0002858.4417 ]: Decomposition iter 0,  exchange of 83824 particles; need 83824 [ store.c:697 ]
+[ 0002858.4824 ]: Decomposition iter 0,  exchange of 83824 particles; need 83824 [ store.c:697 ]
+[ 0002861.3164 ]: Decomposition iter 0,  exchange of 77692 particles; need 77692 [ store.c:697 ]
+[ 0002861.3528 ]: Decomposition iter 0,  exchange of 77692 particles; need 77692 [ store.c:697 ]
+[ 0002861.6317 ]: halo_otf memory snap 0 fof     : peak 10.750 GB (VmHWM summed over ranks), now 7.637 GB, largest rank peak 5.431 GB [ halo_otf.c:689 ]
+[ 0002931.8626 ]: Decomposition iter 0,  exchange of 75360 particles; need 75360 [ store.c:697 ]
+[ 0002931.9011 ]: Decomposition iter 0,  exchange of 75360 particles; need 75360 [ store.c:697 ]
+[ 0002933.1326 ]: Decomposition iter 0,  exchange of 67640 particles; need 67640 [ store.c:697 ]
+[ 0002933.1660 ]: Decomposition iter 0,  exchange of 67640 particles; need 67640 [ store.c:697 ]
+[ 0002979.3864 ]: halo_otf: 154948 FOF groups split off 22837 hosts (cores at b = 0.1, 177785 in all); split 117.72 s [ halo_otf.c:1165 ]
+[ 0002979.3865 ]: halo_otf memory snap 0 split   : peak 11.324 GB (VmHWM summed over ranks), now 7.771 GB, largest rank peak 5.723 GB [ halo_otf.c:689 ]
+[ 0002979.7500 ]: halo_otf memory snap 0 links   : peak 7.771 GB (VmHWM summed over ranks), now 7.771 GB, largest rank peak 3.929 GB [ halo_otf.c:689 ]
+[ 0002980.1462 ]: halo_otf memory snap 0 centre  : peak 7.771 GB (VmHWM summed over ranks), now 7.148 GB, largest rank peak 3.929 GB [ halo_otf.c:689 ]
+[ 0002984.6305 ]: Decomposition iter 0,  exchange of 0 particles; need 0 [ store.c:697 ]
+[ 0003101.6899 ]: halo_otf: 11496 of 177785 halos lie inside Rvir of a more massive halo (pid >= 0, flags bit 12; 9941 of them split hosts); host rule 0.05 s [ halo_otf.c:1888 ]
+[ 0003101.6900 ]: halo_otf memory snap 0 SO      : peak 8.529 GB (VmHWM summed over ranks), now 7.194 GB, largest rank peak 4.309 GB [ halo_otf.c:689 ]
+[ 0003104.6868 ]: halo_otf memory snap 0 spheres : peak 7.567 GB (VmHWM summed over ranks), now 7.197 GB, largest rank peak 3.824 GB [ halo_otf.c:689 ]
+[ 0003111.2678 ]: halo_otf: density grid 512^3 holds 1.34218e+08 of 1.34218e+08 particles [ halo_otf.c:2071 ]
+[ 0003731.2093 ]: halo_otf: 4 scales on a 256^3 grid (87051 stencil requests) [ halo_otf.c:2443 ]
+[ 0003735.9224 ]: halo_otf: 5 scales on a 128^3 grid (90553 stencil requests) [ halo_otf.c:2443 ]
+[ 0003738.4354 ]: halo_otf: 3 scales on a 64^3 grid (98100 stencil requests) [ halo_otf.c:2443 ]
+[ 0003738.4362 ]: halo_otf: fields: 21 of 33 scales on 512^3; kernels/filters 127.01 s, c2r 478.83 s, readout 5.44 s, coarse grids 22.76 s (rank 0) [ halo_otf.c:2446 ]
+[ 0003739.0485 ]: halo_otf memory snap 0 fields  : peak 11.125 GB (VmHWM summed over ranks), now 7.393 GB, largest rank peak 5.765 GB [ halo_otf.c:689 ]
+[ 0003740.4501 ]: halo_otf memory snap 0 write   : peak 7.393 GB (VmHWM summed over ranks), now 7.126 GB, largest rank peak 3.736 GB [ halo_otf.c:689 ]
+[ 0003740.4501 ]: halo_otf snap 0 (z = 0.0000): 177785 halos; time fof+ids 263.34 links 0.31 centre 0.45 SO 121.54 spheres 3.00 fields 634.36 write 1.40 total 1024.41 s [ halo_otf.c:2729 ]
+[ 0003740.4513 ]: halo_otf snap 0: largest exchange per rank 0.233 GB sent (line 2286), 0.230 GB received (line 1838) [ halo_otf.c:2738 ]
