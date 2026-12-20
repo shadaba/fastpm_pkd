@@ -1888,11 +1888,17 @@ decomposition, old build (mesh, target, index, column copy) & 13.6 & 868 \\
 decomposition, new build & 7.4 & 476 \\
 force (particles + mesh), plateau & 11.1 & 713 \\
 force, FFT transposes on 2 ranks & 13.2 & 847 \\
+FOF and split at $z=0$ & 10.5 & 672 \\
+links, centre at $z=0$ & 7.8 & 497 \\
+SO at $z=0$ (in-place cell list; the gather adds 103) & 8.7 & 559 \\
+fields at $z=0$ (vahc grid $8\times$ larger per rank than at $2048^3$) & 11.1 & ${\sim}490$ at $2048^3$ \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The old build's 868 is the swap of the first attempt, reproduced at $512^3$.
+The old build's 868 is the swap of the first attempt, reproduced at $512^3$. The
+$z=0$ output took 1024\,s on the 2 ranks: FOF and ids 263\,s, SO 122\,s, fields 634\,s. The fields grid is
+8 times larger per rank than at $2048^3$.
 
 The short spikes during each force come from the r2c and c2r FFTs. The force event is emitted while
 \code{delta_k} still holds the density, so the power spectrum is written mid-force and the 128\,s that follow
@@ -1944,7 +1950,29 @@ Checks:
   \item it repeats the two $512^3$ byte-identity checks;
   \item it logs the node memory every second and stops the run if it pushes more than 40\,GB to swap.
 \end{itemize}
-\todo{measured times and memory at $2048^3$}
+Both $512^3$ checks passed with this build: the halo files are the same bytes at 128 ranks (272\,s) and
+32 ranks (673\,s). The $2048^3$ run started at 10:42 on node3.
+
+First forces and first output ($z=11.98$):
+\begin{itemize}
+  \item IC 200\,s.
+  \item The first decomposition moves 118.6 million particles in 5.7\,s. In the first attempt, with swapping, it
+        took 145\,s.
+  \item A force step takes about 160\,s.
+  \item Memory peaks at the force's FFTs: 751\,(AnonPages) against the predicted 757, in $10^6$\,kB. The lowest
+        MemAvailable is $29\times10^6$\,kB. Nothing is swapped out.
+  \item At the first output the halo stages peak (VmHWM summed over the ranks, GB) at:
+        \begin{itemize}
+          \item FOF 678;
+          \item split 726 (a second FOF of all particles at $b=0.1$, on top of the group labels);
+          \item SO 600;
+          \item fields 500;
+          \item links, centre and write 462--497.
+        \end{itemize}
+  \item The output takes 190\,s: FOF and ids 84\,s, SO 14\,s, fields 91\,s. The 0.8\% \code{.pkc} subsample is
+        68.7 million particles (551\,MB) and takes 1.9\,s.
+\end{itemize}
+\todo{measured times and memory to $z=0$}
 
 %======================================================================
 \section{Operational notes}
