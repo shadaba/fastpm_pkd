@@ -1868,19 +1868,83 @@ With the particles (447\,GB) that makes $\approx895$\,GB. At $512^3$ the same ph
 i.e.\ 879\,GB scaled by 64): a direct scaling of the measured peak would have shown it. The ``79\,MB per
 process'' was not fixed: most of it scaled with the particles.
 
-\paragraph{Fix} (results unchanged: at $64^3$ all 43 output files, the power spectrum at every step and the
-halo files, are the same bytes as before, through 61 decompositions):
+\paragraph{Replica of the per-rank load (job rep2048).} $512^3$ in $50\Mpch$ on 2 ranks has the
+per-rank load of $2048^3$ on 128 ranks:
 \begin{itemize}
-  \item the force mesh is allocated after the decomposition;
-  \item \code{fastpm_store_permute_inplace} follows the cycles of the permutation with a bitmap of $N$ bits
-        (as \code{libfastpm/permute.c}); it is used by the decomposition and the cell list of halo\_otf.
-        \code{fastpm_store_permute} stays a gather, because \code{fof.c} uses it to replicate entries;
-  \item the destination rank is evaluated twice (count, then place) instead of being stored; the target functions
-        depend only on the particle.
+  \item the same particles per rank (67 million);
+  \item the same force-mesh cells per rank ($1024^3/2 = 4096^3/128$);
+  \item the same IC mesh per rank.
 \end{itemize}
-The decomposition now needs 4\,B per particle (the index array), and the force needs the particles plus the
-mesh.
-\todo{replica rep2048 results; measured times and memory at $2048^3$}
+The PSS of the 2 processes, sampled every second and multiplied by 64, predicts the run phase by phase (10 steps,
+one output at $z=0$). The numbers below are in $10^6$\,kB, the unit of MemTotal (792 on a node).
+
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+phase & 2 ranks & $\times 64$ \\
+\midrule
+particles alone (between forces, after the mesh is freed) & 6.9 & 440 \\
+decomposition, old build (mesh, target, index, column copy) & 13.6 & 868 \\
+decomposition, new build & 7.4 & 476 \\
+force (particles + mesh), plateau & 11.1 & 713 \\
+force, FFT transposes on 2 ranks & 13.2 & 847 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The old build's 868 is the swap of the first attempt, reproduced at $512^3$.
+
+The short spikes during each force come from the r2c and c2r FFTs. The force event is emitted while
+\code{delta_k} still holds the density, so the power spectrum is written mid-force and the 128\,s that follow
+are the softening, the c2r and the grad4 readout. PFFT's global transposes run in FFTW's in-place pairwise
+transpose, which mallocs one block during the transform: $1/P$ of the local mesh for $P$ ranks in the
+transposition. With 2 ranks that is half the mesh, about 1\,GB per rank, so the replica overstates it.
+\code{pkdcompare/tools/fftmem.c} measures it exactly on the production grid: it runs the force's
+\code{pm_r2c_inplace} and \code{pm_c2r} and reads the peak resident size per rank (VmHWM, reset with
+\code{clear_refs} before each transform), with nothing lost between samples. On 128 ranks ($16\times8$) at
+$4096^3$, in job 2539704 on node3:
+\begin{itemize}
+  \item r2c: 0.126 of the local mesh per rank, 266\,MB, 34.8\,GB in all;
+  \item c2r: 0.124 of the local mesh, 34.3\,GB in all;
+\end{itemize}
+that is the block of the 8-rank transposition. The force at $2048^3$ is then about
+$713 + 34 + {\sim}10$ (ghosts and MPI buffers of 128 ranks) $\approx 757\times10^6$\,kB. An idle node has
+$783\times10^6$\,kB available.
+
+\paragraph{Fix} (no change in the results):
+\begin{itemize}
+  \item The force mesh is allocated after the decomposition.
+  \item The decomposition counts the particles leaving for each rank, exchanges the counts and checks the space,
+        then packs each leaving particle into the send buffer (by rank, in store order) and moves each staying one
+        down, in one sequential pass.
+  \item The destination rank is evaluated in both passes instead of being stored; the target functions depend only
+        on the particle.
+  \item Store and send buffer come out as with the former permutation (staying particles first, then the leaving
+        ones by rank), so the results do not change. No index array or column copies are needed, and a failed
+        space check leaves the store untouched.
+\end{itemize}
+A first version permuted in place by following cycles (bitmap of $N$ bits). It used the same memory but was
+$5\times$ slower: 55\,s against 10\,s per decomposition in the replica, because following the cycles of a mostly
+shifted permutation is a chain of dependent cache misses. The decomposition runs at every force and in FOF and
+halo\_otf at every output, so that would have cost hours.
+
+Checks:
+\begin{itemize}
+  \item At $64^3$ (4 ranks, 1 thread) all 43 output files, the power spectra at every step and the halo files,
+        are the same bytes as before, through 61 decompositions moving 115\,121 particles.
+  \item With the send limit set to 500 particles, the throttled multi-round path runs: 57 extra rounds, up to 6 in
+        one decomposition. Old and new code then give the same 43 files.
+  \item The throttled outputs differ from the unthrottled ones in 42 files, so the test is sensitive to particle
+        order.
+\end{itemize}
+
+\paragraph{Second attempt (2539704, post job 2539705).} The job adds three safeguards:
+\begin{itemize}
+  \item it runs \code{fftmem} first and stops if the FFTs take more than 60\,GB beyond the mesh (they take 35);
+  \item it repeats the two $512^3$ byte-identity checks;
+  \item it logs the node memory every second and stops the run if it pushes more than 40\,GB to swap.
+\end{itemize}
+\todo{measured times and memory at $2048^3$}
 
 %======================================================================
 \section{Operational notes}
