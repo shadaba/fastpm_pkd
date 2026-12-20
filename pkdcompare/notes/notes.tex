@@ -1972,7 +1972,36 @@ First forces and first output ($z=11.98$):
   \item The output takes 190\,s: FOF and ids 84\,s, SO 14\,s, fields 91\,s. The 0.8\% \code{.pkc} subsample is
         68.7 million particles (551\,MB) and takes 1.9\,s.
 \end{itemize}
-\todo{measured times and memory to $z=0$}
+\paragraph{During the run (to $z=0.46$, 9.2\,h).} Memory, in $10^6$\,kB:
+\begin{itemize}
+  \item The baseline between outputs follows the halo count, not the number of outputs. Per output it was 452 at
+        $z=12$ ($1.2\times10^5$ halos), 474 by $z=2.8$ ($1.2\times10^7$ halos) and 479 at $z=0.46$
+        ($1.1\times10^7$ halos), about 1.8\,kB per halo. These are the earlier outputs' halo data kept for the
+        links.
+  \item The force peak rose with it, from 750.6 to 757, and has stayed between 756.7 and 759.0 since $z\approx3.6$
+        (forces 9 to 29). The lowest MemAvailable is 20--25 at every force.
+  \item The kernel moved 4.8\,GB of cold pages to swap, almost all in hours 4--5. Only 3.7\,GB came back in 9 hours,
+        and nothing has moved since hour 7. The 40\,GB guard was never close.
+  \item At $z=0.46$ the halo stages peak below the force (VmHWM summed over the ranks, GB): split 749, FOF 716,
+        SO 621, fields 539.
+\end{itemize}
+Times per output:
+
+\begin{center}
+\begin{tabular}{lrrrrr}
+\toprule
+$z$ & halos & FOF+ids & SO & fields & total (s) \\
+\midrule
+11.98 & $1.2\times10^5$ & 84 & 14 & 91 & 190 \\
+1.83 & $1.24\times10^7$ & 211 & 38 & 97 & 366 \\
+0.46 & $1.11\times10^7$ & 475 & 56 & 116 & 676 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A force step takes about 160\,s. The run should end after about 17\,h, about 3\,200 core-hours with the whole
+192-core node charged (pkdgrav3 r3: about 15\,000). FOF at all 101 outputs is most of the cost.
+\todo{final times, memory and the comparison with the r3 products}
 
 %======================================================================
 \section{Operational notes}
