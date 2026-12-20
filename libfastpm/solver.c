@@ -444,8 +444,6 @@ fastpm_do_force(FastPMSolver * fastpm, FastPMTransition * trans)
 
     FastPMPainter painter[1];
 
-    FastPMFloat * delta_k = pm_alloc(pm);
-
     FastPMForceEvent event[1];
 
     /* N is shotnoise of total CDM
@@ -457,7 +455,6 @@ fastpm_do_force(FastPMSolver * fastpm, FastPMTransition * trans)
 
     MPI_Allreduce(MPI_IN_PLACE, &N, 1, MPI_LONG, MPI_SUM, fastpm->comm);
 
-    event->delta_k = delta_k;
     event->a_f = trans->a.f;
     event->pm = pm;
     event->N = N; /* FIXME: pass in the shot noise instead? */
@@ -480,6 +477,11 @@ fastpm_do_force(FastPMSolver * fastpm, FastPMTransition * trans)
     ENTER(decompose);
     fastpm_decompose(fastpm, pm);
     LEAVE(decompose);
+
+    /* the force mesh only now: pm_alloc zero-fills it (all pages resident), and the decomposition has its own
+     * per-particle arrays (at 2048^3 on one node the two together did not fit) */
+    FastPMFloat * delta_k = pm_alloc(pm);
+    event->delta_k = delta_k;
 
     fastpm_emit_event(fastpm->event_handlers, FASTPM_EVENT_FORCE, FASTPM_EVENT_STAGE_BEFORE, (FastPMEvent*) event, fastpm);
 

@@ -15,11 +15,13 @@
 # Layout: 128 MPI ranks (process grid 16 x 8), 64 per socket. Every mesh (IC 2048, force 4096, vahc 1024 and its
 # coarse grids) must divide by both factors of the process grid; 192 ranks (16 x 12) cannot run nc = 2048.
 # The node is exclusive (no other job can take memory).
-# Memory (811 GB per node, 755 GiB visible to PBS): from jobs mem512 / mem512b (per-stage memory at 512^3, scaled to
-# 2048^3; pkdcompare/notes, section "The 2048^3 run with the r3 initial conditions"). Particles 52 B each
-# (8.6e9: 447 GB) plus about 10 GB per-process memory; the force adds the 4096^3 mesh (275 GB, predicted peak
-# ~740 GB), FOF with leaf size 32 adds 26 B per particle (~690 GB).
-# If the first forces exceed the node, rerun with POT=false (4 B per particle less, no .vpot and .pkc potential).
+# Memory (811 GB per node, 755 GiB visible to PBS). The first attempt (2539699) swapped: each force began by
+# zero-filling the 4096^3 mesh (276 GB) and then decomposed the particles with a per-particle target array, an
+# index array and a copy of each column in turn (20 B per particle), about 895 GB with the particles (447 GB).
+# This build allocates the mesh after the decomposition, permutes in place and evaluates the target twice: the
+# decomposition needs 4 B per particle, the force the particles plus the mesh (~730-750 GB). Job rep2048 (512^3
+# on 2 ranks: the same load per rank) measures it phase by phase. FOF with leaf size 32 adds 26 B per particle.
+# If the first forces still exceed the node, rerun with POT=false (4 B per particle less, no .vpot and .pkc potential).
 # Time: at 512^3 the in-run halos take 93% of the run (fields ~36 s per output whatever the redshift, FOF growing
 # to z = 0); at 2048^3 the estimate is 1-3 days, hence the queue maximum of 168 h (the job ends when it is done).
 # Before the run, the same binary repeats the 512^3 jobs mem512b (128 ranks) and mem512 (32 ranks) on this node:
@@ -38,7 +40,7 @@ NR=128
 W=/storage/shadab/fastpm_dev/prod2048
 R=$W/r3
 T=/storage/shadab/fastpm_dev/tools
-BIN=/storage/shadab/fastpm_dev/bin/v16
+BIN=/storage/shadab/fastpm_dev/bin/v17
 SRC=/storage/shadab/fastpm_dev/fastpm_pkd
 PY=/storage/shadab/pkdgrav3_io/venv/bin/python
 PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
@@ -50,7 +52,7 @@ CAL=/storage/shadab/fastpm_dev/calib/cpaint_L200N2048.json
 source $SRC/env_pawna.sh
 mkdir -p $R
 rm -f $R/fastpm_rc                                # written at the end, read by fpm2048post
-rm -rf /var/tmp/shadab_fpm2048_2539698            # scratch of the first submission (cancelled after 15 minutes)
+rm -rf /var/tmp/shadab_fpm2048_2539699            # scratch of the attempt cancelled at 09:38 (swapping)
 LOC=/var/tmp/shadab_fpm2048_${PBS_JOBID%%.*}
 log() { echo "$* $(date)" | tee -a $W/job.log $R/summary.txt; }
 avail=$(df -B1 --output=avail /var/tmp | tail -1)

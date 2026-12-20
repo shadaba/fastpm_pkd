@@ -1853,7 +1853,34 @@ Total 1--2.5 days, i.e.\ 5\,000--12\,000 core-hours with the whole node billed. 
 costs $\approx20\,500$ core-hours, so this is 2--4 times cheaper overall. The PM part alone is $\approx40$ times
 cheaper than the pkdgrav3 simulation: the in-run halo finding at 101 outputs sets the cost. The run will
 measure it: each output's time against the $512^3$ time at the same redshift gives the factor directly.
-\todo{measured times and memory at $2048^3$}
+
+\paragraph{First attempt: swapped (2539699, cancelled after 42 minutes).} The IC took 199\,s (noise 63\,s) and
+peaked at 513\,GB. Then each force began at 773--777\,GB of PSS. On node3 the free memory was 5\,GB, 125\,GB of swap
+was in use, and pages were swapped in at 1\,GB/s. The second decomposition took 867\,s instead of seconds.
+The memory model was wrong in two ways.
+\begin{itemize}
+  \item \code{fastpm_do_force} allocated the force mesh before the decomposition, and \code{pm_alloc}
+        zero-fills it: 276\,GB resident while the particles were decomposed.
+  \item The decomposition held a per-particle target array and an index array (8\,B per particle), and
+        \code{permute} copied each column in turn (12\,B per particle for positions).
+\end{itemize}
+With the particles (447\,GB) that makes $\approx895$\,GB. At $512^3$ the same phase was the run's peak (13.7\,GB,
+i.e.\ 879\,GB scaled by 64): a direct scaling of the measured peak would have shown it. The ``79\,MB per
+process'' was not fixed: most of it scaled with the particles.
+
+\paragraph{Fix} (results unchanged: at $64^3$ all 43 output files, the power spectrum at every step and the
+halo files, are the same bytes as before, through 61 decompositions):
+\begin{itemize}
+  \item the force mesh is allocated after the decomposition;
+  \item \code{fastpm_store_permute_inplace} follows the cycles of the permutation with a bitmap of $N$ bits
+        (as \code{libfastpm/permute.c}); it is used by the decomposition and the cell list of halo\_otf.
+        \code{fastpm_store_permute} stays a gather, because \code{fof.c} uses it to replicate entries;
+  \item the destination rank is evaluated twice (count, then place) instead of being stored; the target functions
+        depend only on the particle.
+\end{itemize}
+The decomposition now needs 4\,B per particle (the index array), and the force needs the particles plus the
+mesh.
+\todo{replica rep2048 results; measured times and memory at $2048^3$}
 
 %======================================================================
 \section{Operational notes}

@@ -1,0 +1,70 @@
+#!/bin/bash -l
+#PBS -N rep2048
+#PBS -l select=1:ncpus=8:mpiprocs=8:mem=64gb
+#PBS -l walltime=03:00:00
+#PBS -j oe
+# Per-rank replica of the 2048^3 run on 128 ranks: 512^3 / 50 Mpc/h on 2 ranks has the same particles per rank
+# (67 million), the same force mesh per rank (1024^3 / 2 = 4096^3 / 128 cells) and the same IC mesh per rank, so
+# the memory of the 2 ranks (PSS every second) times 64 predicts the 2048^3 run phase by phase (the vahc grid per
+# rank is 8 times larger here: an upper bound for the fields stage). 10 steps, one output at z = 0, the saving
+# options of job fpm2048r3.
+#   old: the binary of job 2539699 (bin/v16), which swapped at 2048^3; stopped after 20 minutes (two forces)
+#   new: this source (force mesh allocated after the decomposition, in-place permutation, no per-particle
+#        target array), built here
+set -u
+W=/storage/shadab/fastpm_dev/rep2048
+T=/storage/shadab/fastpm_dev/tools
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+OLD=/storage/shadab/fastpm_dev/bin/v16/lean/fastpm
+source $SRC/env_pawna.sh
+mkdir -p $W
+LOC=/var/tmp/shadab_rep_${PBS_JOBID%%.*}
+mkdir -p $LOC && cd $LOC
+cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt .
+log() { echo "$* $(date)" | tee -a $W/summary.txt; }
+log "rep2048 node $(hostname) $LOC start"
+rsync -a --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+      --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ build/
+sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' build/Makefile.local
+( cd build && make -j8 > build.log 2>&1 ) || { log "build failed"; tail -20 build/build.log; exit 1; }
+NEW=$LOC/build/src/fastpm
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { log "tables failed"; exit 1; }
+export OMP_NUM_THREADS=1
+mk() {   # name
+    $PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed 63048 --pk pk_z49.txt --no-sort --no-snapshot --pkc --steps 10 \
+        --B 2 --np-alloc 3.0 --outputs 100 --extra lean_store=true --extra force_realspace_gradient=true \
+        --extra store_trim_slack=0 --extra halo_otf=\"$1/halos\" --outdir $1 > $1.lua
+    cat tables.lua >> $1.lua
+    cat >> $1.lua <<LUA
+pkc_subsamples = {0.1, 0.2, 0.5, 99.2}
+pkc_write_percent = 0.8
+compute_potential = true
+pkc_pot_step = 100
+pkc_pot_maxz = 0.5
+halo_otf_split_ll = 0.1
+halo_otf_split_rfac = 1.0
+halo_otf_split_hyst = 0
+halo_otf_kmax_b1 = 0.3   -- production 0.1 is below the first k bin at L = 50
+fof_kdtree_thresh = 32
+LUA
+    mkdir -p $1/halos
+}
+run() {   # name binary time_limit_s
+    local t0=$(date +%s.%N)
+    timeout $3 mpirun --map-by slot:PE=1 --bind-to core -np 2 $2 $1.lua > $1.log 2>&1 &
+    local pid=$!
+    bash $T/memmon.sh $pid $1.mem.tsv 1 &
+    wait $pid; local rc=$?
+    sleep 2
+    local peak=$(awk '!/^#/ && $3 > m {m = $3} END {printf "%.2f", m / 1e6}' $1.mem.tsv)
+    log "$1 rc=$rc wall_s=$(awk -v a=$(date +%s.%N) -v b=$t0 'BEGIN{printf "%.0f", a-b}') peak_pss_GB=$peak (2 ranks; x64 = $(awk -v p=$peak 'BEGIN{printf "%.0f", p * 64}') GB at 2048^3)"
+    cp $1.lua $1.log $1.mem.tsv $W/
+}
+mk old; mk new
+run old $OLD 1200 &
+run new $NEW 10000 &
+wait
+cd / && rm -rf $LOC
+log "rep2048 done"
