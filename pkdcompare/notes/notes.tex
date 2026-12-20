@@ -1972,36 +1972,73 @@ First forces and first output ($z=11.98$):
   \item The output takes 190\,s: FOF and ids 84\,s, SO 14\,s, fields 91\,s. The 0.8\% \code{.pkc} subsample is
         68.7 million particles (551\,MB) and takes 1.9\,s.
 \end{itemize}
-\paragraph{During the run (to $z=0.46$, 9.2\,h).} Memory, in $10^6$\,kB:
-\begin{itemize}
-  \item The baseline between outputs follows the halo count, not the number of outputs. Per output it was 452 at
-        $z=12$ ($1.2\times10^5$ halos), 474 by $z=2.8$ ($1.2\times10^7$ halos) and 479 at $z=0.46$
-        ($1.1\times10^7$ halos), about 1.8\,kB per halo. These are the earlier outputs' halo data kept for the
-        links.
-  \item The force peak rose with it, from 750.6 to 757, and has stayed between 756.7 and 759.0 since $z\approx3.6$
-        (forces 9 to 29). The lowest MemAvailable is 20--25 at every force.
-  \item The kernel moved 4.8\,GB of cold pages to swap, almost all in hours 4--5. Only 3.7\,GB came back in 9 hours,
-        and nothing has moved since hour 7. The 40\,GB guard was never close.
-  \item At $z=0.46$ the halo stages peak below the force (VmHWM summed over the ranks, GB): split 749, FOF 716,
-        SO 621, fields 539.
-\end{itemize}
-Times per output:
+\paragraph{Result.} The run finished in 63\,942\,s (17\,h\,46\,min) with exit status 0, on one node with 128
+ranks: 41 force steps, 101 outputs, 10\,083\,070 halos at $z=0$ and $1.05\times10^9$ halo rows in all.
 
 \begin{center}
-\begin{tabular}{lrrrrr}
+\begin{tabular}{lrr}
 \toprule
-$z$ & halos & FOF+ids & SO & fields & total (s) \\
+part & time (s) & share \\
 \midrule
-11.98 & $1.2\times10^5$ & 84 & 14 & 91 & 190 \\
-1.83 & $1.24\times10^7$ & 211 & 38 & 97 & 366 \\
-0.46 & $1.11\times10^7$ & 475 & 56 & 116 & 676 \\
+IC (noise, 2LPT at $z=49$) & 198 & 0.3\% \\
+PM: 41 forces, kicks, drifts, decompositions, power spectra & 8\,488 & 13.3\% \\
+\code{.pkc} subsamples, 101 outputs (slowest rank) & 237 & 0.4\% \\
+in-run halos, 101 outputs & 55\,019 & 86.0\% \\
+\quad FOF, split at $b=0.1$ and particle IDs & 37\,653 & 58.9\% \\
+\quad vahc fields & 10\,423 & 16.3\% \\
+\quad SO & 4\,606 & 7.2\% \\
+\quad write, links, spheres, centre & 2\,335 & 3.7\% \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-A force step takes about 160\,s. The run should end after about 17\,h, about 3\,200 core-hours with the whole
-192-core node charged (pkdgrav3 r3: about 15\,000). FOF at all 101 outputs is most of the cost.
-\todo{final times, memory and the comparison with the r3 products}
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/prod2048_time_mem.pdf}
+\caption{The $2048^3$ r3 run on one node. (a) Time per output of the in-run halo finder, by stage: FOF grows
+from 84\,s at $z=12$ to 760--810\,s near $z=0$, while the fields take 91--117\,s at every output. (b) Node memory in
+each force window from the 1\,s log. Process memory (AnonPages) peaks at the force's FFTs at 769\,GB at first and
+776--777\,GB from $a\approx0.25$, when the halo data kept for the links stops growing. The memory not available
+at the tightest moment stays 21--31\,GB below MemTotal. Data: \code{results/prod2048}; script:
+\code{tools/plot_prod2048.py}.}
+\label{fig:prod2048}
+\end{figure}
+
+Memory (Fig.~\ref{fig:prod2048}):
+\begin{itemize}
+  \item The force peak is 750.6 to $758.0\times10^6$\,kB (769--776\,GB) of AnonPages. It rose with the halo data
+        kept for the links (about 1.8\,kB per halo) until the halo count levelled off near $1.2\times10^7$.
+  \item The lowest MemAvailable is $20.1\times10^6$\,kB.
+  \item The kernel moved 5.9\,GB of cold pages to swap, mostly in hours 4--5. Only 3.7\,GB came back in. The 40\,GB
+        guard was never close.
+  \item The halo stages peak below the force (VmHWM summed over the ranks, GB) at $z=0$: split 748, FOF 714,
+        SO 620, fields 537.
+\end{itemize}
+
+Cost:
+\begin{itemize}
+  \item 17.76\,h on a whole 192-core node is 3\,410 core-hours. pkdgrav3 r3 took about 15\,000 (192 cores,
+        about 80\,h in two jobs), so FastPM is $4.4\times$ cheaper. Against pkdgrav3 plus its halo chain
+        (Rockstar, consistent-trees, about 20\,500 core-hours) it is $6\times$ cheaper.
+  \item The N-body part alone (IC, 41 steps, subsamples: 2.5\,h, about 480 core-hours) is $\approx31\times$
+        cheaper than pkdgrav3.
+  \item FOF at all 101 outputs is 59\% of the run. That is where the $10\times$ target is lost.
+  \item The run left 64 of the node's 192 cores idle: the process grid must divide 2048, so 192 ranks are not
+        possible. 64 ranks with 3 threads each ($8\times8$ grid) would use them, as far as the FOF and fields code
+        is threaded.
+\end{itemize}
+
+Outputs on the node-local disk, 489\,GB:
+\begin{itemize}
+  \item fofso 210\,GB;
+  \item vahc 126\,GB;
+  \item links 45\,GB;
+  \item vpot 37\,GB (37 outputs, $z\le0.5$);
+  \item \code{.pkc} subsamples 70\,GB in 38\,784 files (68.7 million particles per output, 0.8\%).
+\end{itemize}
+Job 2539705 makes the Parquet tables, compares them and the subsamples with the r3 pkdgrav3 products, and copies
+everything to \code{/storage/shadab/fastpm_dev/prod2048/r3}.
+\todo{comparison with the r3 products (job 2539705)}
 
 %======================================================================
 \section{Operational notes}

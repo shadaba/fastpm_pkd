@@ -1,0 +1,7 @@
+fftmem: Nmesh 4096, 128 ranks, process grid 16 x 8, local mesh 2105344 kB per rank (275.952 GB in all), FFT precision 4 bytes, peak reset works
+ repeat 0
+  pm_r2c_inplace extra per rank: max     265728 kB, mean     265536 kB = 0.1261 of the local mesh (max 0.1262); all ranks 34.804 GB
+  pm_c2r         extra per rank: max     262716 kB, mean     261704 kB = 0.1243 of the local mesh (max 0.1248); all ranks 34.302 GB
+ repeat 1
+  pm_r2c_inplace extra per rank: max     262656 kB, mean     262464 kB = 0.1247 of the local mesh (max 0.1248); all ranks 34.402 GB
+  pm_c2r         extra per rank: max     262684 kB, mean     261696 kB = 0.1243 of the local mesh (max 0.1248); all ranks 34.301 GB
