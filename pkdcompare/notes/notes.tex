@@ -1817,7 +1817,43 @@ with 12 OpenMP threads differs in the last bits of member sums.
 Job \code{fpm2048post} (2539700: 32 cores, 600\,GB, the same node, after the run) makes the Parquet tables and the
 comparisons from the local copy, copies everything to NFS, checks the copy and removes the local one. The node is
 not held for the copy.
-\todo{times at $2048^3$; cost against pkdgrav3}
+
+\paragraph{Checks before the run, and clean times.} Both $512^3$ repeats wrote the same halo files byte for
+byte, so the new build is validated at 128 and 32 ranks. These are the first times on an exclusive node
+(\code{mem512} and \code{mem512b} shared theirs: \code{mem512b} took 655\,s instead of 278\,s). At $z=0$:
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+stage & 32 ranks & 128 ranks & speed-up\\
+\midrule
+FOF ($b=0.2$) & 41.0\,s & 22.6\,s & 1.8\\
+split FOF ($b=0.1$) & 33.0\,s & 20.7\,s & 1.6\\
+SO & 6.4\,s & 3.8\,s & 1.7\\
+vahc fields ($512^3$ grid) & 43.2\,s & 14.0\,s & 3.1\\
+whole run (2 outputs) & 687\,s & 278\,s & 2.5\\
+\bottomrule
+\end{tabular}
+\end{center}
+The FOF scales poorly at this size. With 128 ranks the pencils are $3.1\times6.3\Mpch$, so a massive cluster
+lies on one rank. At $2048^3$ the 128 pencils are $12.5\times25\Mpch$, as wide as the $4\times2$ layout at
+$512^3$, and each holds many clusters. The largest exchange is 19\,MB per rank at $512^3$ (128 ranks), which
+scales to $\approx1.2$\,GB at $2048^3$: close to the old 2\,GB stop, and no limit now.
+
+\paragraph{Expected time at $2048^3$} (128 ranks). Each part is scaled from the clean $512^3$ times.
+\begin{itemize}
+  \item FOF and split: per-rank work 16 times that of 32 ranks at $512^3$, times 1.2 for $\log N$. That is
+        $\approx19$--24\,min per output at $z=0$, and 17--21\,h over the 101 outputs, given the redshift profile of
+        \code{save512} (the sum over outputs is 53 times the $z=0$ value). Scaling the 128-rank time with $N$ instead
+        gives 49\,h, an upper bound.
+  \item vahc fields: 8 times the grid, $\approx2$\,min per output, $\approx3.5$\,h.
+  \item SO: $\approx2$\,h.
+  \item PM part (IC, 40 steps, 101 \code{.pkc}): $\approx3$\,h.
+\end{itemize}
+Total 1--2.5 days, i.e.\ 5\,000--12\,000 core-hours with the whole node billed. pkdgrav3 plus its halo chain
+costs $\approx20\,500$ core-hours, so this is 2--4 times cheaper overall. The PM part alone is $\approx40$ times
+cheaper than the pkdgrav3 simulation: the in-run halo finding at 101 outputs sets the cost. The run will
+measure it: each output's time against the $512^3$ time at the same redshift gives the factor directly.
+\todo{measured times and memory at $2048^3$}
 
 %======================================================================
 \section{Operational notes}
