@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <math.h>
 #include <float.h>
+#include <limits.h>
 #include <mpi.h>
 
 #include <fastpm/libfastpm.h>
@@ -96,9 +97,16 @@ static int cmp_pair(const void * a, const void * b) {
 
 /* ------------------------------------------------------------------ communication helpers */
 
-/* Send n records of el bytes to ranks dest[i]; returns the received records (malloc) and their count. */
+/* Largest exchange of this output on this rank (bytes sent, received) and the source line of each:
+ * reported per output, so a 2048^3 run shows how close any exchange comes to the memory budget. */
+static double exch_max[2];
+static int exch_line[2];
+
+/* Send n records of el bytes to ranks dest[i]; returns the received records (malloc) and their count.
+ * Counts are in records (a contiguous type of el bytes), as in libfastpm: a rank may send or receive more than 2 GB. */
+#define exchange(send, dest, n, el, nrecv, comm) exchange_at(send, dest, n, el, nrecv, comm, __LINE__)
 static void *
-exchange(const void * send, const int * dest, size_t n, size_t el, size_t * nrecv, MPI_Comm comm)
+exchange_at(const void * send, const int * dest, size_t n, size_t el, size_t * nrecv, MPI_Comm comm, int line)
 {
     int NTask, r;
     MPI_Comm_size(comm, &NTask);
@@ -115,13 +123,17 @@ exchange(const void * send, const int * dest, size_t n, size_t el, size_t * nrec
     MPI_Alltoall(sc, 1, MPI_INT, rc, 1, MPI_INT, comm);
     size_t ntot = 0;
     for(r = 0; r < NTask; r ++) ntot += rc[r];
-    double sb = 0, rb = 0;
-    for(r = 0; r < NTask; r ++) { sb += (double) sc[r] * el; rb += (double) rc[r] * el; }
-    if(sb > 2e9 || rb > 2e9) fastpm_raise(-1, "halo_otf exchange too large for int counts\n");
-    for(r = 0; r < NTask; r ++) { sc[r] *= el; rc[r] *= el; }
+    if(n >= INT_MAX || ntot >= INT_MAX)   /* displacements are int counts of records */
+        fastpm_raise(-1, "halo_otf exchange (line %d): %td records sent, %td received\n", line, n, ntot);
+    if(n * el > exch_max[0]) { exch_max[0] = n * el; exch_line[0] = line; }
+    if(ntot * el > exch_max[1]) { exch_max[1] = ntot * el; exch_line[1] = line; }
     for(r = 1; r < NTask; r ++) { sd[r] = sd[r - 1] + sc[r - 1]; rd[r] = rd[r - 1] + rc[r - 1]; }
+    MPI_Datatype rec;
+    MPI_Type_contiguous((int) el, MPI_BYTE, &rec);
+    MPI_Type_commit(&rec);
     char * rbuf = malloc(ntot * el + 1);
-    MPI_Alltoallv(buf, sc, sd, MPI_BYTE, rbuf, rc, rd, MPI_BYTE, comm);
+    MPI_Alltoallv(buf, sc, sd, rec, rbuf, rc, rd, rec, comm);
+    MPI_Type_free(&rec);
     free(buf); free(sc); free(rc); free(sd); free(rd); free(off);
     *nrecv = ntot;
     return rbuf;
@@ -697,6 +709,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     double tim[8] = {0};
 #define LAP(k) do { double _t = MPI_Wtime(); tim[k] += _t - tl; tl = _t; } while(0)
     otf_mem(comm, snap, "before");   /* since the previous output: forces, kicks, drifts, the .pkc of this one */
+    exch_max[0] = exch_max[1] = 0; exch_line[0] = exch_line[1] = 0;
 
     /* ---------------- 1. FOF */
     FastPMStore halos[1];
@@ -2716,5 +2729,14 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     fastpm_info("halo_otf snap %d (z = %.4f): %ld halos; time fof+ids %.2f links %.2f centre %.2f SO %.2f spheres %.2f "
                 "fields %.2f write %.2f total %.2f s\n", snap, zout, (long) ntot, tim[0], tim[1], tim[2], tim[3], tim[4],
                 tim[5], tim[6], MPI_Wtime() - t0);
+    {   /* the largest exchange over ranks, with its source line */
+        struct { double v; int i; } in[2], out[2];
+        int k2;
+        for(k2 = 0; k2 < 2; k2 ++) { in[k2].v = exch_max[k2]; in[k2].i = exch_line[k2]; }
+        MPI_Allreduce(in, out, 2, MPI_DOUBLE_INT, MPI_MAXLOC, comm);
+        /* MAXLOC returns the line of the first rank with the maximum: lines, not ranks, are what is needed */
+        fastpm_info("halo_otf snap %d: largest exchange per rank %.3f GB sent (line %d), %.3f GB received (line %d)\n",
+                snap, out[0].v / 1e9, out[0].i, out[1].v / 1e9, out[1].i);
+    }
 #undef LAP
 }

@@ -1,0 +1,28 @@
+node3
+CPU(s):                               192
+Model name:                           AMD EPYC 9654 96-Core Processor
+Thread(s) per core:                   1
+Core(s) per socket:                   96
+Socket(s):                            2
+NUMA node(s):                         2
+NUMA node0 CPU(s):                    0-95
+NUMA node1 CPU(s):                    96-191
+MemTotal:       792078792 kB
+MemFree:        735238384 kB
+MemAvailable:   754676500 kB
+0
+60
+/var/spool/pbs/mom_priv/jobs/2539697.pawna.SC: line 11: swapon: command not found
+mpirun (Open MPI) 5.0.1
+[node3:3262438] Rank 2 bound to package[0][core:2]
+[node3:3262438] Rank 0 bound to package[0][core:0]
+[node3:3262438] Rank 6 bound to package[1][core:98]
+[node3:3262438] Rank 5 bound to package[1][core:97]
+[node3:3262438] Rank 1 bound to package[0][core:1]
+[node3:3262438] Rank 3 bound to package[0][core:3]
+node3
+node3
+[node3:3262438] Rank 4 bound to package[1][core:96]
+node3
+node3
+node3

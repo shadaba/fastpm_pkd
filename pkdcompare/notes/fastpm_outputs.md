@@ -126,7 +126,33 @@ vmax = 0) and on converted catalogues. The converter agrees exactly, and planted
 
 ## Sizes and cost
 
-To be filled from the 512^3 tests (`results/save512/`).
+Measured at 512^3 / 50 Mpc/h with all 101 outputs (job `save512`, 32 ranks; `results/save512/save512/`). The
+2048^3 column multiplies by 64 (particles and halos); job `fpm2048r3` will measure it.
+
+| Output | 512^3 | per item | 2048^3 (x64) |
+|---|---|---|---|
+| `.pkc` subsamples (3 files per rank and output) | 1.08 GB, 9,696 files | 9.2-10.9 B per particle | ~69 GB |
+| in-run `fofso` | 3.26 GB | | ~209 GB |
+| in-run `links` | 0.71 GB | | ~45 GB |
+| in-run `vahc` | 1.96 GB | | ~125 GB |
+| in-run `vpot` (37 outputs at z <= 0.5) | 0.58 GB | | ~37 GB |
+| in-run `tens` (only with `halo_otf_tens = true`) | 2.87 GB | | ~184 GB |
+| Parquet `basic` | 1.20 GB | 74 B per halo entry | ~77 GB |
+| Parquet `extended` | 2.80 GB | 172 B | ~179 GB |
+| Parquet `vahc` | 1.81 GB | 111 B | ~116 GB |
+| Parquet `tens` (toggle) | 2.44 GB | 150 B | ~156 GB |
+
+For comparison, the production r3 Parquet tables, subhalos included, take 50.0 GB (`basic`), 128.2 GB (`extended`)
+and 88.7 GB (`vahc`), plus 116.0 GB of `tens`.
+
+Cost at 512^3:
+- FastPM: 8,481 s on 32 cores (75 core-hours). 7,916 s of it (93%) is in-run halo finding:
+  - vahc fields 4,097 s, about 36 s per output at any redshift;
+  - FOF and split 3,275 s, from 4 s at z = 12 to 62 s at z = 0;
+  - SO 428 s.
+- The PM part (IC, 40 steps, 101 `.pkc` writes): 565 s.
+- Conversion to Parquet: 37 s, 4.1 GB.
+- The line-by-line consistent-trees reference test, for validation only: 14 min, 56 GB.
 
 ## Proposed sandbox change (not made; needs approval)
 

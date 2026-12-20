@@ -2,12 +2,13 @@
 #PBS -N fpm2048r3
 #PBS -l select=1:ncpus=128:mpiprocs=128:mem=750gb
 #PBS -l place=excl
-#PBS -l walltime=72:00:00
+#PBS -l walltime=168:00:00
 #PBS -j oe
 # FastPM L200N2048 with the r3 initial conditions (pkdgrav3 iSeed 63048, CLASS P(k) at z = 49, 2LPT at z = 49), one
 # pawna node, all 101 production outputs, the saving policy of 2026-12-20 (approved by the user for one run,
 # 2026-12-20): .pkc subsamples 0.1 / 0.2 / 0.5% at every output, in-run halos (FOF b = 0.2 split at b = 0.1, SO,
-# links, vahc on the 1024^3 production grid), then Parquet tables in the production schema with calibrated masses.
+# links, vahc on the 1024^3 production grid); Parquet tables in the production schema with calibrated masses follow
+# in job fpm2048post.
 # Uses: a check of the whole chain at production size against the r3 pkdgrav3 + Rockstar products, and FastPM twins
 # of the r3 halos for the mass calibration.
 #
@@ -19,7 +20,15 @@
 # (8.6e9: 447 GB) plus about 10 GB per-process memory; the force adds the 4096^3 mesh (275 GB, predicted peak
 # ~740 GB), FOF with leaf size 32 adds 26 B per particle (~690 GB).
 # If the first forces exceed the node, rerun with POT=false (4 B per particle less, no .vpot and .pkc potential).
-# Disk: written to the node-local disk, drained to $R every 20 minutes, verified, then the local copy is removed.
+# Time: at 512^3 the in-run halos take 93% of the run (fields ~36 s per output whatever the redshift, FOF growing
+# to z = 0); at 2048^3 the estimate is 1-3 days, hence the queue maximum of 168 h (the job ends when it is done).
+# Before the run, the same binary repeats the 512^3 jobs mem512b (128 ranks) and mem512 (32 ranks) on this node:
+# the halo files must be the same bytes (this build only changes how exchanges are counted), and the timings are
+# those of an exclusive node.
+# Disk: written to the node-local disk and drained to $R every 20 minutes (rate-limited, so the NFS client cannot
+# hold tens of GB of dirty pages when the force needs the memory). Job fpm2048post (job_fpm2048_r3_post.pbs, 32
+# cores on the same node, after this job ends) makes the Parquet tables and the comparisons from the local copy,
+# copies everything to $R, checks the copy and removes the local one: the node is not held for the copy.
 # The production pkdgrav3 / Rockstar products (r3) and the shared inputs are read only.
 set -u
 B=2                      # pm_nc_factor
@@ -40,12 +49,16 @@ PKD_PK=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/comp
 CAL=/storage/shadab/fastpm_dev/calib/cpaint_L200N2048.json
 source $SRC/env_pawna.sh
 mkdir -p $R
+rm -f $R/fastpm_rc                                # written at the end, read by fpm2048post
+rm -rf /var/tmp/shadab_fpm2048_2539698            # scratch of the first submission (cancelled after 15 minutes)
 LOC=/var/tmp/shadab_fpm2048_${PBS_JOBID%%.*}
 log() { echo "$* $(date)" | tee -a $W/job.log $R/summary.txt; }
 avail=$(df -B1 --output=avail /var/tmp | tail -1)
 log "fpm2048r3 node $(hostname) $LOC B=$B POT=$POT TH=$TH ranks=$NR local_disk_avail=$avail start"
 free -g >> $R/summary.txt
 lscpu | grep -E "^CPU\(s\)|NUMA node" >> $R/summary.txt
+{ rsync --version | head -1; for k in dirty_ratio dirty_background_ratio dirty_bytes dirty_background_bytes overcommit_memory; do
+      echo "vm.$k = $(cat /proc/sys/vm/$k)"; done; echo "swap:"; cat /proc/swaps; echo "/var/tmp:"; ls /var/tmp; } >> $R/summary.txt 2>&1
 if [ "$avail" -lt 800000000000 ]; then log "less than 800 GB on the node-local disk: stop"; exit 1; fi
 mkdir -p $LOC && cd $LOC
 awk '!/^#/ {print $1, $2}' $S/class_pk_z49.dat > pk_z49.txt
@@ -58,8 +71,47 @@ sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISIO
 ( cd $LOC/build_$v && make -j64 > build.log 2>&1 ) || { log "build failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
 mkdir -p $BIN/$v && cp $LOC/build_$v/src/fastpm $LOC/build_$v/build.log $BIN/$v/
 ( cd $LOC/build_$v && md5sum libfastpm/fof.c src/halo_otf.c src/fastpm.c src/pkcwrite.cxx libfastpm/solver.c ) > $R/source_md5.txt
+md5sum $BIN/$v/fastpm >> $R/source_md5.txt
 rm -rf $LOC/build_*
 log "built"
+
+# check of this binary at 512^3 (about 25 minutes): the halo files of jobs mem512b and mem512, byte for byte
+V=$W/val; mkdir -p $V $LOC/val && cd $LOC/val
+cp $LOC/pk_z49.txt .
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { log "512^3 tables failed"; exit 1; }
+export OMP_NUM_THREADS=1
+val() {   # name ranks np_alloc reference_halos
+    local name=$1 nr=$2 al=$3 ref=$4
+    $PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed 63048 --pk pk_z49.txt --no-sort --no-snapshot --pkc --steps 40 \
+        --B 2 --np-alloc $al --outputs 64,100 --extra lean_store=true --extra force_realspace_gradient=true \
+        --extra store_trim_slack=0 --extra halo_otf=\"$name/halos\" --outdir $name > $name.lua
+    cat tables.lua >> $name.lua
+    cat >> $name.lua <<LUA
+pkc_subsamples = {0.1, 0.2, 0.5, 99.2}
+pkc_write_percent = 0.8
+compute_potential = true
+pkc_pot_step = 100
+pkc_pot_maxz = 0.5
+halo_otf_split_ll = 0.1
+halo_otf_split_rfac = 1.0
+halo_otf_split_hyst = 0
+halo_otf_kmax_b1 = 0.3   -- production 0.1 is below the first k bin at L = 50
+fof_kdtree_thresh = 32
+LUA
+    mkdir -p $name/halos
+    local t0=$(date +%s.%N)
+    mpirun --map-by numa:PE=1 --bind-to core -np $nr $BIN/$v/fastpm $name.lua > $name.log 2>&1
+    local rc=$? t1=$(date +%s.%N) nd=0 f
+    for f in $ref/*; do cmp -s $f $name/halos/$(basename $f) || nd=$((nd + 1)); done
+    [ "$(ls $name/halos | wc -l)" -eq "$(ls $ref | wc -l)" ] || nd=$((nd + 1000))
+    log "512^3 check $name ranks=$nr rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}') files_differing=$nd"
+    grep -a "halo_otf snap \|largest exchange" $name.log >> $R/summary.txt
+    mkdir -p $V/$name && cp $name.lua $name.log $V/$name/
+    [ $rc -eq 0 ] && [ $nd -eq 0 ]
+}
+val m32_r128 128 6.0 /storage/shadab/fastpm_dev/mem512b/m32_r128/halos || { log "512^3 check failed: stop"; exit 1; }
+val m32_r32 32 3.0 /storage/shadab/fastpm_dev/mem512/m32_r32/halos || { log "512^3 check failed: stop"; exit 1; }
+cd $LOC && rm -rf $LOC/val
 
 # configuration
 SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 1024 200 2048 0.3137721 > tables.lua || { log "tables failed"; exit 1; }
@@ -85,12 +137,12 @@ mkdir -p run/halos
 # run; memory sampled every 10 s; outputs drained to NFS every 20 minutes
 export OMP_NUM_THREADS=1
 t0=$(date +%s.%N)
-/usr/bin/time -v mpirun --map-by numa:PE=1 --bind-to core -np $NR $BIN/$v/fastpm run.lua > run.log 2> run.time &
+/usr/bin/time -v mpirun --map-by numa:PE=1 --bind-to core --report-bindings -np $NR $BIN/$v/fastpm run.lua > run.log 2> run.time &
 pid=$!
 bash $T/memmon.sh $pid mem.tsv 10 &
 ( while kill -0 $pid 2>/dev/null; do
       sleep 1200
-      rsync -a $LOC/run/ $R/run/
+      rsync -a --exclude '*.part' --bwlimit=30000 $LOC/run/ $R/run/
       cp $LOC/run.log $LOC/mem.tsv $R/ 2>/dev/null
       echo "drain $(date) $(du -sb $R/run | cut -f1) bytes on NFS, local disk avail $(df -B1 --output=avail /var/tmp | tail -1)"
   done ) > drain.log 2>&1 &
@@ -104,37 +156,9 @@ log "fastpm rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.0f", a-b}') p
 grep -a "halo_otf snap 100 \|halo_otf snap 52 \|halo_otf snap 0 " run.log >> $R/summary.txt
 grep -a "halo_otf memory snap 100 \|halo_otf memory snap 52 " run.log >> $R/summary.txt
 
-# final drain and check: nothing left to copy, same bytes
-rsync -a $LOC/run/ $R/run/
+# small files now; the outputs stay on the node-local disk for job fpm2048post (same node, 32 cores, after this one):
+# Parquet tables and comparisons from the local copy, then the copy to NFS, its check, and the local copy removed
 cp run.log run.time mem.tsv drain.log $R/
-left=$(rsync -a --dry-run --out-format='%n' $LOC/run/ $R/run/ | grep -v '/$' | wc -l)
-bl=$(du -sb --apparent-size $LOC/run | cut -f1); br=$(du -sb --apparent-size $R/run | cut -f1)
-log "copied: $br of $bl bytes, $left files left to copy"
-for e in fofso links vahc vpot tens cpaint; do
-    echo "$e $(ls run/halos/ | grep -c "\.$e$") files $(du -cb --apparent-size run/halos/*.$e 2>/dev/null | tail -1 | cut -f1) bytes"
-done >> $R/summary.txt
-echo "pkc $(ls run/ | grep -c '\.pkc$') files $(du -cb --apparent-size run/*.pkc | tail -1 | cut -f1) bytes" >> $R/summary.txt
-[ "$rc" -ne 0 ] && { log "fastpm failed: local copy kept in $LOC on $(hostname)"; exit 1; }
-
-# Parquet tables (production schema, calibrated masses), on the node-local disk when it has room
-PQ=$LOC/pq
-[ "$(df -B1 --output=avail /var/tmp | tail -1)" -lt 500000000000 ] && PQ=$R/pq
-/usr/bin/time -v $PYP $T/otf_to_parquet.py --otf run/halos --out $PQ --pp $PP --cal $CAL --box 200 --npart 2048 \
-    --nproc 32 > $R/convert.log 2>&1
-log "convert rc=$?"
-[ "$PQ" != "$R/pq" ] && rsync -a $PQ/ $R/pq/
-for t in basic extended vahc; do
-    echo "$t $(ls $R/pq/ | grep -c "_$t.parquet$") files $(du -cb --apparent-size $R/pq/out_*_$t.parquet | tail -1 | cut -f1) bytes"
-done >> $R/summary.txt
-
-# against the r3 pkdgrav3 products: hosts per mass bin (Rockstar + consistent-trees Parquet) and particles (s01)
-$PYP $T/cmp_otf_parquet.py --fpm $R/pq --pkd $PKD_PQ --pp $PP --snaps 100,90,70,52,40,30,20 --out $R/cmp > $R/cmp.log 2>&1
-log "cmp rc=$?"
-$PYP $T/cmp_pkc_subsample.py --fpm run --pkd $PKD_PK --pp $PP --steps 124,525,726,928,1167,1524,1928,2126 \
-    --out $R/pkc_cmp.json > $R/pkc_cmp.log 2>&1
-log "pkc_cmp rc=$?"
-
-# remove the node-local copy only when NFS holds everything
-left=$(rsync -a --dry-run --out-format='%n' $LOC/run/ $R/run/ | grep -v '/$' | wc -l)
-if [ "$left" -eq 0 ]; then cd / && rm -rf $LOC; log "local copy removed"; else log "$left files differ: local copy kept in $LOC"; fi
+echo "$rc $(hostname) $LOC" > $R/fastpm_rc
+[ "$rc" -ne 0 ] && { log "fastpm failed: outputs left in $LOC on $(hostname) for fpm2048post"; exit 1; }
 log "fpm2048r3 done"

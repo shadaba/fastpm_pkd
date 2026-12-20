@@ -1,0 +1,63 @@
+#!/bin/bash -l
+#PBS -N fpm2048post
+#PBS -l select=1:ncpus=32:mem=600gb
+#PBS -l walltime=24:00:00
+#PBS -j oe
+# After job fpm2048r3 (any exit status), on its node: from the node-local outputs, the Parquet tables (production
+# schema, calibrated masses: about 430 GB of memory at 2048^3) and the comparison with the r3 pkdgrav3 products;
+# then everything is copied to NFS, the copy is checked, and the node-local copy is removed only when complete.
+# Submit with: qsub -v MAIN=<id> -W depend=afterany:<id> -l select=1:ncpus=32:mem=600gb:host=<node of fpm2048r3>
+# The production pkdgrav3 / Rockstar products (r3) and the shared inputs are read only.
+set -u
+MAIN=${MAIN:?job id of fpm2048r3}
+W=/storage/shadab/fastpm_dev/prod2048
+R=$W/r3
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process                    # production code, read only
+PKD_PQ=/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet   # read only
+PKD_PK=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/compressed # read only
+CAL=/storage/shadab/fastpm_dev/calib/cpaint_L200N2048.json
+LOC=/var/tmp/shadab_fpm2048_$MAIN
+log() { echo "$* $(date)" | tee -a $W/job.log $R/summary.txt; }
+[ -d $LOC ] || { log "fpm2048post: $LOC is not on $(hostname)"; exit 1; }
+cd $LOC
+rc=$(awk '{print $1}' $R/fastpm_rc 2>/dev/null || echo missing)
+log "fpm2048post node $(hostname) fastpm rc=$rc local $(du -sb $LOC | cut -f1) bytes"
+if [ "$rc" = 0 ]; then
+    for e in fofso links vahc vpot tens cpaint; do
+        echo "$e $(ls run/halos/ | grep -c "\.$e$") files $(du -cb --apparent-size run/halos/*.$e 2>/dev/null | tail -1 | cut -f1) bytes"
+    done >> $R/summary.txt
+    echo "pkc $(ls run/ | grep -c '\.pkc$') files $(du -cb --apparent-size run/*.pkc | tail -1 | cut -f1) bytes" >> $R/summary.txt
+    # copy the run outputs to NFS while the tables are made (both only read run/)
+    rsync -a $LOC/run/ $R/run/ > rsync_run.log 2>&1 &
+    cpid=$!
+    /usr/bin/time -v $PYP $T/otf_to_parquet.py --otf run/halos --out $LOC/pq --pp $PP --cal $CAL --box 200 --npart 2048 \
+        --nproc 32 > $R/convert.log 2>&1
+    log "convert rc=$?"
+    for t in basic extended vahc; do
+        echo "$t $(ls pq/ | grep -c "_$t.parquet$") files $(du -cb --apparent-size pq/out_*_$t.parquet | tail -1 | cut -f1) bytes"
+    done >> $R/summary.txt
+    rsync -a $LOC/pq/ $R/pq/ > rsync_pq.log 2>&1 &
+    ppid=$!
+    # against the r3 pkdgrav3 products: hosts per mass bin (Rockstar + consistent-trees Parquet), particles (s01)
+    $PYP $T/cmp_otf_parquet.py --fpm $LOC/pq --pkd $PKD_PQ --pp $PP --snaps 100,90,70,52,40,30,20 --out $R/cmp \
+        > $R/cmp.log 2>&1
+    log "cmp rc=$?"
+    $PYP $T/cmp_pkc_subsample.py --fpm run --pkd $PKD_PK --pp $PP --steps 124,525,726,928,1167,1524,1928,2126 \
+        --out $R/pkc_cmp.json > $R/pkc_cmp.log 2>&1
+    log "pkc_cmp rc=$?"
+    wait $cpid $ppid
+fi
+# copy (again: completes what the background copies or the drain of fpm2048r3 left), check, remove the local copy
+left=0
+for d in run pq; do
+    [ -d $LOC/$d ] || continue
+    rsync -a $LOC/$d/ $R/$d/
+    n=$(rsync -a --dry-run --out-format='%n' $LOC/$d/ $R/$d/ | grep -v '/$' | wc -l)
+    echo "$d: local $(du -sb --apparent-size $LOC/$d | cut -f1) bytes, NFS $(du -sb --apparent-size $R/$d | cut -f1) bytes, $n files differ" >> $R/summary.txt
+    left=$((left + n))
+done
+cp $LOC/*.log $R/post_logs/ 2>/dev/null || { mkdir -p $R/post_logs && cp $LOC/*.log $R/post_logs/ 2>/dev/null; }
+if [ "$left" -eq 0 ]; then cd / && rm -rf $LOC; log "fpm2048post: local copy removed"; else log "fpm2048post: $left files differ, local copy kept in $LOC"; fi
+log "fpm2048post done"

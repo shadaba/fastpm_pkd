@@ -1709,7 +1709,24 @@ per $\log_{10}M_\mathrm{vir}$ bin, matched ICs, \code{results/save512/conv_sp10r
 \paragraph{Cost and size} at $512^3/50\Mpch$ (16.3 million halo entries): conversion 41\,s and 8\,GB
 (6.7\,GB after compacting the tree arrays); Parquet 1.1 (\code{basic}) + 2.1 (\code{extended}) + 1.5
 (\code{vahc}) + 2.4\,GB (\code{tens}), i.e.\ 68, 129, 94 and 150 bytes per halo entry.
-\todo{particle files and new halo columns at $512^3$ (job \code{save512}); $2048^3$ projection}
+
+\paragraph{The production saving options at $512^3/50\Mpch$} (job \code{save512}, 32 ranks, all 101 outputs;
+\code{results/save512/save512/}). Every check passed.
+\begin{itemize}
+  \item \code{.pkc} subsamples: 1\,074\,100 particles per output (0.8003\%; at $z=0$ the 0.1, 0.2 and 0.5\% files
+        hold 134\,152, 268\,541 and 671\,407). All of them lie in pkdgrav3's \code{s01} hash range, and each file
+        is complete (\code{tools/cmp_pkc_subsample.py}, all 101 steps). 9\,696 files
+        (32 ranks $\times$ 3 $\times$ 101), 1.08\,GB, 9.2--10.9 bytes per particle.
+  \item In-run halo files, 6.5\,GB without \code{tens}: \code{fofso} 3.26, \code{links} 0.71, \code{vahc} 1.96,
+        \code{vpot} 0.58\,GB (the 37 outputs at $z\le0.5$). \code{tens} (2.87\,GB) was on here, to test the toggle.
+  \item Parquet: 1.20 (\code{basic}) + 2.80 (\code{extended}, now with the potential columns) + 1.81\,GB
+        (\code{vahc}), plus 2.44\,GB \code{tens}. Per halo entry: 74, 172 and 111 bytes.
+  \item Conversion: 37\,s and 4.1\,GB. The line-by-line reference test agrees on all 32 history columns for all
+        16.3 million entries (14\,min, 56\,GB).
+\end{itemize}
+At $2048^3$ ($\times64$ halos and particles): \code{.pkc} $\approx69$\,GB, in-run halo files $\approx420$\,GB,
+Parquet $\approx370$\,GB without \code{tens}. Production r3 without \code{tens}, subhalos included: 267\,GB.
+Times: Section~\ref{sec:r3run}.
 
 \subsection{The $2048^3$ run with the r3 initial conditions}\label{sec:r3run}
 Requested by the user on 2026-12-20 (one run, one pawna node, at most 768\,GB): FastPM with the r3 ICs
@@ -1741,10 +1758,12 @@ run & force & FOF & split FOF & SO & fields & FOF time [s] & peak PSS [GB]\\
 leaf 8, 32 ranks  & \multicolumn{1}{c}{mesh} & 58\,B & 33\,B & 16\,B & 3.2\,GB & 65.4 & 16.79\\
 leaf 16, 32 ranks & \multicolumn{1}{c}{mesh} & 37\,B & 24\,B & 16\,B & 3.2\,GB & 67.6 & 13.95\\
 leaf 32, 32 ranks & \multicolumn{1}{c}{mesh} & 26\,B & 24\,B & 20\,B & 3.2\,GB & 80.0 & 13.73\\
-leaf 32, 128 ranks & & & & & & & \\
+leaf 32, 128 ranks & \multicolumn{1}{c}{mesh} & \multicolumn{4}{c}{below the force (PSS 12.0--12.9\,GB)} & 76.9$^*$ & 16.18\\
 \bottomrule
 \end{tabular}}
 \end{center}
+$^*$Not clean: \code{mem512b} shared its node with \code{save512}. At 128 ranks the VmHWM sums mostly count shared
+pages (128 times), so per-stage values are given from PSS only.
 With leaf size 8 the tree itself (index, nodes and \code{head}: 58\,B) sets the FOF peak; at leaf size 32 the
 merge sets it (26\,B), and the FOF takes 22\% longer. The peak of the whole run is then the force. ``mesh'': the
 force adds $0.95$--$1.0$ times the $1024^3$ mesh (4.3\,GB) to the 9.5\,GB between stages (PSS).
@@ -1753,9 +1772,52 @@ force adds $0.95$--$1.0$ times the $1024^3$ mesh (4.3\,GB) to the 9.5\,GB betwee
 (\code{pm_unbalanced}). 192 ranks give $16\times12$ and the IC mesh $2048$ is not divisible by 12; no factorisation
 of 192 avoids the factor 3 (the $96$-rank test in \code{mem512}, $12\times8$, stopped at the same check). The run
 therefore uses 128 ranks ($16\times8$, 64 per socket with \code{--map-by numa}) on an exclusive node; the other
-64 cores stay idle. The FFTs then use 2/3 of the node, and the pencil imbalance is smaller (max own + ghost particles
-$\approx1.8$ times the mean at $z=0$ instead of 2.1).
-\todo{per-process memory at 128 ranks (\code{mem512b}); $2048^3$ budget; job status}
+64 cores stay idle. The pencils are also wider than with 192 ranks: own + ghost particles reach $\approx1.8$ times
+the mean at $z=0$ (interpolated between the measured $16\times12$, 2.09, and $12\times8$, 1.63;
+Section~\ref{sec:pencil}). \code{np_alloc_factor} 3 is only address space in the lean store and covers both.
+
+\paragraph{Per-process memory.} The same $512^3$ run with 128 ranks (\code{mem512b}): PSS between halo stages
+12.0--12.9\,GB and during forces 15.2--16.1\,GB, against 10.1 and 13.0--13.2\,GB with 32 ranks. That is
+$\approx29$\,MB per additional process during a force, ghosts of the thinner pencils included. All halo stages
+stay below the force.
+
+\paragraph{Budget at $2048^3$} (128 ranks, $B=2$, potential on, leaf 32). Particles: $8.59\times10^9\times52$\,B
+$=447$\,GB; with $\approx10$--15\,GB of per-process memory, $\approx460$\,GB between stages. Peaks of each stage:
+\begin{itemize}
+  \item force: $+275$\,GB (the $4096^3$ mesh), $\approx737$\,GB;
+  \item FOF: $+26$\,B per particle, $\approx685$\,GB;
+  \item SO: $\approx635$\,GB;
+  \item fields: $+\approx26$\,GB (the $1024^3$ grid), $\approx490$\,GB.
+\end{itemize}
+The node has 811\,GB (755\,GiB for PBS). The job asks for 750\,GiB and the whole node. If the force does not
+fit, the fallback is no potential: 4\,B per particle less, and no \code{.vpot} or \code{.pkc} potentials.
+
+\paragraph{Exchanges.} The \code{exchange} of halo\_otf counted bytes in an \code{int}. At $2048^3$ (67 million
+particles per rank), any exchange above 2\,GB per rank would have stopped the run. It now counts records (a
+contiguous type of the record size, as libfastpm does), so the limit is $2^{31}$ records, and each output logs
+the largest exchange per rank with its source line. Other values that exceed 32 bits only at $2048^3$ are
+covered:
+\begin{itemize}
+  \item the \code{hprev} index has 28 bits, i.e.\ $2.7\times10^8$ halos per output (about 12 million expected),
+        and is guarded;
+  \item grid indices are \code{ptrdiff_t};
+  \item the \code{.pkc} cell keys are 64-bit ($2048^3$ cells).
+\end{itemize}
+At $64^3$ the new build writes the same halo files as the old one, byte for byte, with 4 ranks and 1 thread. A run
+with 12 OpenMP threads differs in the last bits of member sums.
+
+\paragraph{Job.} \code{fpm2048r3} (PBS 2539699, node3, exclusive, 168\,h limit), started 2026-12-20 08:56 IST.
+\begin{itemize}
+  \item Before the run, it repeats \code{mem512b} and \code{mem512} with the new binary: the halo files must be
+        the same bytes, and the times are those of an exclusive node.
+  \item It records the dirty-page limits and the swap of the node.
+  \item Outputs go to the node-local disk and are drained to NFS every 20 minutes at $\le30$\,MB/s, so the NFS
+        client cannot hold tens of GB of dirty pages while the force needs the memory.
+\end{itemize}
+Job \code{fpm2048post} (2539700: 32 cores, 600\,GB, the same node, after the run) makes the Parquet tables and the
+comparisons from the local copy, copies everything to NFS, checks the copy and removes the local one. The node is
+not held for the copy.
+\todo{times at $2048^3$; cost against pkdgrav3}
 
 %======================================================================
 \section{Operational notes}

@@ -1,0 +1,16 @@
+fastpm rc=0 wall_s=8481.4 Sun Dec 20 03:29:31 IST 2026
+[ 0002462.6735 ]: pkc snapshot run/snap.01029: 1074100 particles (0.8003% in 3 of 4 subsamples), 9.9 MB (9.218 B/particle), slowest rank 0.16 s, step 1029, z = 1.0274 [ fastpm.c:1570 ]
+[ 0003047.1775 ]: halo_otf snap 52 (z = 0.7941): 180590 halos; time fof+ids 30.16 links 0.42 centre 0.04 SO 3.53 spheres 0.23 fields 36.54 write 0.30 total 71.22 s [ halo_otf.c:2669 ]
+[ 0008367.3735 ]: pkc snapshot run/snap.02126: 1074100 particles (0.8003% in 3 of 4 subsamples), 11.7 MB (10.887 B/particle), slowest rank 0.25 s, step 2126, z = 0.0000 [ fastpm.c:1570 ]
+[ 0008480.0020 ]: halo_otf snap 100 (z = 0.0000): 155924 halos; time fof+ids 61.63 links 0.88 centre 0.05 SO 6.21 spheres 0.43 fields 43.08 write 0.33 total 112.62 s [ halo_otf.c:2669 ]
+9376993746	run/halos
+fofso 101 files 3262509775 bytes
+links 101 files 706065133 bytes
+vahc 101 files 1957508809 bytes
+vpot 37 files 579860350 bytes
+tens 101 files 2871029199 bytes
+pkc 9696 files 1083595981 bytes
+basic 101 files 1204280495 bytes
+extended 101 files 2798780571 bytes
+vahc 101 files 1806880844 bytes
+tens 101 files 2443051269 bytes
