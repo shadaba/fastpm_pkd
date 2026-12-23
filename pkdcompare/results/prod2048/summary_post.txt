@@ -1,0 +1,97 @@
+fpm2048r3 node node3 /var/tmp/shadab_fpm2048_2539704 B=2 POT=true TH=32 ranks=128 local_disk_avail=1533842042880 start Sun Dec 20 10:21:52 IST 2026
+               total        used        free      shared  buff/cache   available
+Mem:             755           4         750           0           0         747
+Swap:            238           0         238
+CPU(s):                               192
+NUMA node(s):                         2
+NUMA node0 CPU(s):                    0-95
+NUMA node1 CPU(s):                    96-191
+rsync  version 3.2.7  protocol version 31
+vm.dirty_ratio = 20
+vm.dirty_background_ratio = 10
+vm.dirty_bytes = 0
+vm.dirty_background_bytes = 0
+vm.overcommit_memory = 0
+swap:
+Filename				Type		Size		Used		Priority
+/dev/sda3                               partition	124999676	316		-3
+/dev/sda2                               partition	124999676	315876		-2
+/var/tmp:
+pbs.2539704.pawna
+pbs_boot_check
+shadab_rockstar_2539048
+shadab_rockstar_2539052
+shadab_rockstar_2539056
+sort29b8NK
+sort7DQnZo
+sortEwgIFp
+sortlfNL2V
+systemd-private-4c3dc61fd5144c118f8d2ca91267f11d-ModemManager.service-gINagN
+systemd-private-4c3dc61fd5144c118f8d2ca91267f11d-colord.service-dW6fqm
+systemd-private-4c3dc61fd5144c118f8d2ca91267f11d-ntp.service-WLRH52
+systemd-private-4c3dc61fd5144c118f8d2ca91267f11d-power-profiles-daemon.service-sCGUOV
+systemd-private-4c3dc61fd5144c118f8d2ca91267f11d-switcheroo-control.service-l75ufK
+systemd-private-4c3dc61fd5144c118f8d2ca91267f11d-systemd-logind.service-SFL2zJ
+systemd-private-4c3dc61fd5144c118f8d2ca91267f11d-systemd-oomd.service-qXTn6X
+systemd-private-4c3dc61fd5144c118f8d2ca91267f11d-systemd-resolved.service-bCBimD
+systemd-private-4c3dc61fd5144c118f8d2ca91267f11d-upower.service-Dcf2TD
+built Sun Dec 20 10:22:59 IST 2026
+fftmem: Nmesh 4096, 128 ranks, process grid 16 x 8, local mesh 2105344 kB per rank (275.952 GB in all), FFT precision 4 bytes, peak reset works
+ repeat 0
+  pm_r2c_inplace extra per rank: max     265728 kB, mean     265536 kB = 0.1261 of the local mesh (max 0.1262); all ranks 34.804 GB
+  pm_c2r         extra per rank: max     262716 kB, mean     261704 kB = 0.1243 of the local mesh (max 0.1248); all ranks 34.302 GB
+ repeat 1
+  pm_r2c_inplace extra per rank: max     262656 kB, mean     262464 kB = 0.1247 of the local mesh (max 0.1248); all ranks 34.402 GB
+  pm_c2r         extra per rank: max     262684 kB, mean     261696 kB = 0.1243 of the local mesh (max 0.1248); all ranks 34.301 GB
+fftmem rc=0: FFT transposes take up to 34.8 GB beyond the 4096^3 mesh on 128 ranks Sun Dec 20 10:26:01 IST 2026
+512^3 check m32_r128 ranks=128 rc=0 wall_s=272.0 files_differing=0 Sun Dec 20 10:30:46 IST 2026
+[ 0000142.5075 ]: halo_otf snap 0 (z = 0.4992): 172735 halos; time fof+ids 32.37 links 0.00 centre 0.03 SO 2.62 spheres 0.29 fields 13.87 write 0.35 total 49.53 s [ halo_otf.c:2729 ]
+[ 0000142.5075 ]: halo_otf snap 0: largest exchange per rank 0.009 GB sent (line 1093), 0.008 GB received (line 1838) [ halo_otf.c:2738 ]
+[ 0000270.7156 ]: halo_otf snap 1 (z = 0.0000): 156029 halos; time fof+ids 42.85 links 0.28 centre 0.02 SO 3.58 spheres 0.31 fields 14.25 write 0.36 total 61.66 s [ halo_otf.c:2729 ]
+[ 0000270.7156 ]: halo_otf snap 1: largest exchange per rank 0.019 GB sent (line 1093), 0.011 GB received (line 1838) [ halo_otf.c:2738 ]
+512^3 check m32_r32 ranks=32 rc=0 wall_s=672.6 files_differing=0 Sun Dec 20 10:41:59 IST 2026
+[ 0000379.3763 ]: halo_otf snap 0 (z = 0.4992): 172740 halos; time fof+ids 50.26 links 0.01 centre 0.04 SO 5.27 spheres 0.50 fields 43.08 write 0.30 total 99.47 s [ halo_otf.c:2729 ]
+[ 0000379.3763 ]: halo_otf snap 0: largest exchange per rank 0.030 GB sent (line 2286), 0.024 GB received (line 1838) [ halo_otf.c:2738 ]
+[ 0000671.5568 ]: halo_otf snap 1 (z = 0.0000): 155950 halos; time fof+ids 73.58 links 0.59 centre 0.05 SO 5.79 spheres 0.44 fields 43.26 write 0.31 total 124.03 s [ halo_otf.c:2729 ]
+[ 0000671.5568 ]: halo_otf snap 1: largest exchange per rank 0.030 GB sent (line 2286), 0.026 GB received (line 1838) [ halo_otf.c:2738 ]
+fastpm rc=0 wall_s=63942 peak_pss_GB=734.9 min_MemAvailable_GB=20.1 Mon Dec 21 04:29:17 IST 2026
+[ 0000893.1457 ]: halo_otf snap 0 (z = 11.9805): 115480 halos; time fof+ids 84.48 links 0.11 centre 0.43 SO 14.47 spheres 0.01 fields 90.84 write 0.15 total 190.50 s [ halo_otf.c:2729 ]
+[ 0023069.8623 ]: halo_otf snap 52 (z = 0.7941): 11684965 halos; time fof+ids 363.84 links 5.99 centre 0.82 SO 47.44 spheres 3.67 fields 98.78 write 13.76 total 534.31 s [ halo_otf.c:2729 ]
+[ 0063924.3025 ]: halo_otf snap 100 (z = 0.0000): 10083070 halos; time fof+ids 761.34 links 9.72 centre 0.98 SO 70.36 spheres 7.08 fields 116.21 write 15.59 total 981.35 s [ halo_otf.c:2729 ]
+[ 0022535.5540 ]: halo_otf memory snap 52 before  : peak 478.463 GB (VmHWM summed over ranks), now 478.463 GB, largest rank peak 5.354 GB [ halo_otf.c:689 ]
+[ 0022749.8644 ]: halo_otf memory snap 52 fof     : peak 716.214 GB (VmHWM summed over ranks), now 515.265 GB, largest rank peak 8.004 GB [ halo_otf.c:689 ]
+[ 0022899.3967 ]: halo_otf memory snap 52 split   : peak 748.975 GB (VmHWM summed over ranks), now 521.017 GB, largest rank peak 8.372 GB [ halo_otf.c:689 ]
+[ 0022905.4930 ]: halo_otf memory snap 52 links   : peak 576.312 GB (VmHWM summed over ranks), now 522.970 GB, largest rank peak 6.578 GB [ halo_otf.c:689 ]
+[ 0022906.3310 ]: halo_otf memory snap 52 centre  : peak 522.971 GB (VmHWM summed over ranks), now 484.127 GB, largest rank peak 5.819 GB [ halo_otf.c:689 ]
+[ 0022953.6507 ]: halo_otf memory snap 52 SO      : peak 621.565 GB (VmHWM summed over ranks), now 486.257 GB, largest rank peak 6.955 GB [ halo_otf.c:689 ]
+[ 0022957.4129 ]: halo_otf memory snap 52 spheres : peak 510.473 GB (VmHWM summed over ranks), now 486.445 GB, largest rank peak 5.665 GB [ halo_otf.c:689 ]
+[ 0023056.1309 ]: halo_otf memory snap 52 fields  : peak 533.546 GB (VmHWM summed over ranks), now 493.121 GB, largest rank peak 5.805 GB [ halo_otf.c:689 ]
+[ 0023069.8623 ]: halo_otf memory snap 52 write   : peak 493.268 GB (VmHWM summed over ranks), now 478.887 GB, largest rank peak 5.498 GB [ halo_otf.c:689 ]
+[ 0062942.9529 ]: halo_otf memory snap 100 before  : peak 478.494 GB (VmHWM summed over ranks), now 478.494 GB, largest rank peak 5.870 GB [ halo_otf.c:689 ]
+[ 0063276.6148 ]: halo_otf memory snap 100 fof     : peak 714.386 GB (VmHWM summed over ranks), now 514.952 GB, largest rank peak 8.786 GB [ halo_otf.c:689 ]
+[ 0063704.2892 ]: halo_otf memory snap 100 split   : peak 747.660 GB (VmHWM summed over ranks), now 519.249 GB, largest rank peak 9.264 GB [ halo_otf.c:689 ]
+[ 0063714.2668 ]: halo_otf memory snap 100 links   : peak 592.090 GB (VmHWM summed over ranks), now 520.270 GB, largest rank peak 7.417 GB [ halo_otf.c:689 ]
+[ 0063715.1349 ]: halo_otf memory snap 100 centre  : peak 520.287 GB (VmHWM summed over ranks), now 482.599 GB, largest rank peak 6.364 GB [ halo_otf.c:689 ]
+[ 0063785.3534 ]: halo_otf memory snap 100 SO      : peak 619.984 GB (VmHWM summed over ranks), now 482.832 GB, largest rank peak 7.634 GB [ halo_otf.c:689 ]
+[ 0063792.5400 ]: halo_otf memory snap 100 spheres : peak 503.427 GB (VmHWM summed over ranks), now 483.049 GB, largest rank peak 6.148 GB [ halo_otf.c:689 ]
+[ 0063908.6678 ]: halo_otf memory snap 100 fields  : peak 537.202 GB (VmHWM summed over ranks), now 491.945 GB, largest rank peak 6.478 GB [ halo_otf.c:689 ]
+[ 0063924.3024 ]: halo_otf memory snap 100 write   : peak 492.029 GB (VmHWM summed over ranks), now 478.565 GB, largest rank peak 6.014 GB [ halo_otf.c:689 ]
+fpm2048r3 done Mon Dec 21 04:29:20 IST 2026
+fpm2048post node node3 fastpm rc=0 local 488860732949 bytes Mon Dec 21 04:29:24 IST 2026
+fofso 101 files 209967803178 bytes
+links 101 files 45378836657 bytes
+vahc 101 files 125980684545 bytes
+vpot 37 files 37446355405 bytes
+tens 0 files 0 bytes
+cpaint 0 files 0 bytes
+pkc 38784 files 70072034000 bytes
+convert rc=0 Mon Dec 21 05:59:45 IST 2026
+basic 101 files 61475723908 bytes
+extended 101 files 150234280062 bytes
+vahc 101 files 69991212929 bytes
+cmp rc=0 Mon Dec 21 06:02:12 IST 2026
+pkc_cmp rc=0 Mon Dec 21 06:17:46 IST 2026
+run: local 488850077773 bytes, NFS 488857020493 bytes, 0 files differ
+pq: local 281701250449 bytes, NFS 281701242257 bytes, 0 files differ
+fpm2048post: local copy removed Mon Dec 21 06:19:59 IST 2026
+fpm2048post done Mon Dec 21 06:19:59 IST 2026

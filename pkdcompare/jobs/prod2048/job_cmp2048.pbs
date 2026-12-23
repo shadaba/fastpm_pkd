@@ -1,0 +1,39 @@
+#!/bin/bash -l
+#PBS -N cmp2048
+#PBS -l select=1:ncpus=96:mem=400gb
+#PBS -l walltime=12:00:00
+#PBS -j oe
+# The r3 comparison at 2048^3: FastPM (prod2048/r3: run/ .pkc subsamples, pq/ Parquet tables) against the
+# pkdgrav3 production r3 products (read only). Up to three tools at once, outputs in prod2048/r3/cmp2048/:
+#  MATTER=1 (default): cmp_pkc_subsample.py at 8 steps, velocities corrected (pkc_cmp_v2.*), and pk_pkc.py:
+#            matter P(k), r(k), particle velocities at 9 steps, Ng = 1024 (pk.*);
+#  HALO=1 (default):   halo_cmp_pq.py: halos at 10 outputs, Ng = 512 (halo.*).
+# qsub -v MATTER=1,HALO=0 ... runs only the matter part. Memory: about 3 x 35 + 10 GB (matter), 5 x 25 GB (halo).
+set -u
+R=/storage/shadab/fastpm_dev/prod2048/r3
+O=$R/cmp2048
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process                    # production code, read only
+PKD_PQ=/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet   # read only
+PKD_PK=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/compressed # read only
+STEPS=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/output_steps.txt
+MATTER=${MATTER:-1}
+HALO=${HALO:-1}
+mkdir -p $O
+cd $O
+echo "cmp2048 on $(hostname) $(date) MATTER=$MATTER HALO=$HALO" | tee -a $O/job.log
+md5sum $T/meshpk.py $T/pk_pkc.py $T/halo_cmp_pq.py $T/cmp_pkc_subsample.py >> $O/job.log
+run() { local name=$1; shift; /usr/bin/time -v "$@" > $O/$name.log 2>&1; echo "$name rc=$? $(grep -E 'Elapsed|Maximum resident' $O/$name.log | tr -s ' ' | tr '\n' ' ') $(date)" | tee -a $O/job.log; }
+if [ "$MATTER" = 1 ]; then
+    run pkc_cmp_v2 $PYP $T/cmp_pkc_subsample.py --fpm $R/run --pkd $PKD_PK --pp $PP \
+        --steps 124,525,726,928,1167,1524,1928,2126 --out $O/pkc_cmp_v2.json &
+    run pk $PYP $T/pk_pkc.py --pp $PP --fpm $R/run --pkd $PKD_PK --steps 124,324,525,726,928,1167,1524,1928,2126 \
+        --ng 1024 --nproc 3 --workers 16 --out $O/pk &
+fi
+if [ "$HALO" = 1 ]; then
+    run halo $PYP $T/halo_cmp_pq.py --pp $PP --fpm-pq $R/pq --pkd-pq $PKD_PQ --fpm-pkc $R/run --pkd-pkc $PKD_PK \
+        --steps $STEPS --snaps 100,90,80,70,60,52,40,30,20,10 --ng 512 --nproc 5 --workers 8 --out $O/halo &
+fi
+wait
+echo "cmp2048 done $(date)" | tee -a $O/job.log

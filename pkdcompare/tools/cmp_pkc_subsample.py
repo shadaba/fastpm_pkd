@@ -51,7 +51,10 @@ def read_files(files, PKCFile):
         h = F.header
         x, v, i = F.read()
         xs.append(x)
-        vs.append(v * h['vel_to_kms'])
+        # read() gives V * vel_step, which is already peculiar km/s in both codes: the writer encodes
+        # v_writer * vel_to_kms / vel_step (snapcomp.cxx), so vel_to_kms (pkdgrav3: a L 100 / sqrt(8 pi / 3);
+        # FastPM: 1) must not be applied again
+        vs.append(v)
         ids.append(i.astype(np.uint64))
         k = h['subsample']
         e = np.cumsum(h['percents']) / 100.0

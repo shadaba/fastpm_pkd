@@ -1,0 +1,36 @@
+#!/bin/bash -l
+#PBS -N cmp2048t
+#PBS -l select=1:ncpus=32:mem=200gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Test of the r3 comparison tools (pk_pkc.py, halo_cmp_pq.py) at z = 0 on coarse meshes:
+#  - self test: FastPM against itself (its step-2126 subsample files linked under pkdgrav3's s01 names, its
+#    Parquet tables as the "pkdgrav3" tables): ratios and r must be 1, every host matched;
+#  - the real comparison at output 100 (pkdgrav3 r3 products, read only).
+# Outputs (small text / JSON) in /storage/shadab/fastpm_dev/prod2048/r3/cmp2048/test_*.
+set -u
+R=/storage/shadab/fastpm_dev/prod2048/r3
+O=$R/cmp2048
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process                    # production code, read only
+PKD_PQ=/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet   # read only
+PKD_PK=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/compressed # read only
+STEPS=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/output_steps.txt
+LOC=/var/tmp/shadab_cmp2048_${PBS_JOBID%%.*}
+mkdir -p $O $LOC/self
+cd $LOC
+echo "cmp2048t on $(hostname) $(date)" | tee $O/test.log
+i=0
+for f in $R/run/snap.02126.s*.pkc; do ln -s $f $LOC/self/snap.02126.s01.$i.pkc; i=$((i + 1)); done
+echo "self: $i files linked" | tee -a $O/test.log
+run() { local name=$1; shift; /usr/bin/time -v "$@" > $O/$name.log 2>&1; echo "$name rc=$? $(grep -E 'Elapsed|Maximum resident' $O/$name.log | tr -s ' ' | tr '\n' ' ') $(date)" | tee -a $O/test.log; }
+#run test_pk_self $PYP $T/pk_pkc.py --pp $PP --fpm $R/run --pkd $LOC/self --steps 2126 --ng 512 --workers 16 --out $O/test_pk_self
+#run test_pk $PYP $T/pk_pkc.py --pp $PP --fpm $R/run --pkd $PKD_PK --steps 2126 --ng 512 --workers 16 --out $O/test_pk
+run test_halo_self $PYP $T/halo_cmp_pq.py --pp $PP --fpm-pq $R/pq --pkd-pq $R/pq --fpm-pkc $R/run --pkd-pkc $LOC/self \
+    --steps $STEPS --snaps 100 --ng 256 --workers 16 --out $O/test_halo_self
+run test_halo $PYP $T/halo_cmp_pq.py --pp $PP --fpm-pq $R/pq --pkd-pq $PKD_PQ --fpm-pkc $R/run --pkd-pkc $PKD_PK \
+    --steps $STEPS --snaps 100 --ng 256 --workers 16 --out $O/test_halo
+cd /
+rm -rf $LOC
+echo "cmp2048t done $(date)" | tee -a $O/test.log
