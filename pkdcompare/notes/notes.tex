@@ -3440,9 +3440,10 @@ at $z=0$, k34x15 against x15:
   \item Holds. Matter, seed 63048, against p15: $P_F/P_\mathrm{pkd}$ at $k=0.1$, 0.3 and $1\,h$/Mpc is the same
         to 0.001 at all ten outputs ($z=0$: 0.998, 0.993 and 0.926 for both), and so is $r(k)$. At $k=2$--8 the
         \code{3_4} force changes $P_F$ by at most 1\%: at $k/k_\mathrm{Ny}\le0.13$ of the $1024^3$ mesh the two
-        kernels hardly differ. Seed 114160 has no baseline run. Its ratios at $k\ge2$ are lower than seed 63048's
-        at the same $z$ (0.94 against 0.97 at $k=2$, $z=4.91$). That realization is further evolved: it holds the
-        overdensity that needs \code{np_alloc_factor = 8}, and its rms velocity is 18\% higher at $z=4.91$.
+        kernels hardly differ. Seed 114160 has no baseline run. At $z\ge1.2$ its ratios at $k\ge2$ are lower than
+        seed 63048's (at $k=2$: 0.94 against 0.97 at $z=4.91$, 0.81 against 0.94 at $z=2.82$); from $z=0.79$ on they
+        agree to 0.04. Probably that realization is further evolved at high $z$: it holds the overdensity that needs
+        \code{np_alloc_factor = 8}, and its rms velocity is 18\% higher at $z=4.91$. This is not tested.
   \item Holds. Seed 63048 with the \code{.pkc} outputs: wall 2\,009\,s against 2\,035\,s for p15 ($-1.3\%$), peak
         memory per rank 652 against 658\,MB.
 \end{enumerate}
