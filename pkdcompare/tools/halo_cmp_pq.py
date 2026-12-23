@@ -76,6 +76,22 @@ def read_tab(d, snap, fastpm):
         raise RuntimeError('%s: rows are not those of basic' % p('vahc'))
     for c in LAM:
         T[c] = v.column(c).to_numpy()
+    if fastpm and A.fmass:
+        # another FastPM host mass (e.g. cam_mass.py --save-mass): Mvir replaced row by row, Rvir scaled with it;
+        # concentrations keep the tables' rs (c follows Rvir)
+        m = np.load(os.path.join(A.fmass, 'out_%d_Mcam.npy' % snap)).astype(np.float64)
+        if len(m) != nrow:
+            raise RuntimeError('--fmass out_%d: %d rows, basic %d' % (snap, len(m), nrow))
+        old = T['Mvir'].astype(np.float64)
+        ok = old > 0
+        T['Rvir'] = np.where(ok, T['Rvir'] * np.cbrt(np.where(ok, m / np.where(ok, old, 1), 1)), T['Rvir'])
+        T['Mvir'] = np.where(ok, m, T['Mvir'])
+        hp = os.path.join(A.fmass, 'out_%d_host.npy' % snap)
+        if os.path.exists(hp):                     # hosts of another host rule (cam_mass.py --host-rule)
+            h = np.load(hp)
+            if len(h) != nrow:
+                raise RuntimeError('%s: %d rows, basic %d' % (hp, len(h), nrow))
+            T['pid'] = np.where(h, -1, np.where(T['pid'] == -1, -2, T['pid']))   # -2: a host made a subhalo
     sub = (T['pid'] != -1) & (T['Mvir'] > 0)
     S = dict(pos=np.stack([T['x'][sub], T['y'][sub], T['z'][sub]], 1).astype(np.float64),
              Mvir=T['Mvir'][sub].astype(np.float64), Rvir=T['Rvir'][sub].astype(np.float64))
@@ -546,6 +562,8 @@ def main():
     ap.add_argument('--fpm-pkc', required=True)
     ap.add_argument('--pkd-pkc', required=True)
     ap.add_argument('--steps', required=True, help='output_steps.txt of the pkdgrav3 run (output = data line - 1)')
+    ap.add_argument('--fmass', help='directory of out_<snap>_Mcam.npy: FastPM Mvir per basic row (cam_mass.py); '
+                                    'out_<snap>_host.npy there, if present, gives the hosts')
     ap.add_argument('--snaps', default='100,90,70,52,40,30,20')
     ap.add_argument('--box', type=float, default=200.0)
     ap.add_argument('--ng', type=int, default=512)

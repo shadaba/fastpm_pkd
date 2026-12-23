@@ -1,0 +1,5 @@
+cam on node2 Wed Dec 23 12:04:31 IST 2026 snaps 100,90,80,70,60,52,40,30,20,10 envs b1 nbins 8 host rule cal x 1.10
+3be715b31c6d05e046e7719fc61a764e  /storage/shadab/fastpm_dev/tools/cam_mass.py
+c685ad07e95b66207c26411aa777a788  /storage/shadab/fastpm_dev/tools/cpaint.py
+rc 1 	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:13.13 	Maximum resident set size (kbytes): 6895716 
+done Wed Dec 23 12:05:45 IST 2026

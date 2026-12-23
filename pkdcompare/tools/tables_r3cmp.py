@@ -7,7 +7,13 @@ Writes notes/tab_r3cmp.tex (input by notes.tex) with the tables
   props       median FastPM / pkdgrav3 ratio of halo properties per mass bin (cmp.json of cmp_otf_parquet.py);
   match       matched hosts: fractions, mass and c agreement, offsets (halo.json);
   bias        large-scale bias ratio per Mvir bin and for abundance-matched samples (halo.json);
-  split       secondary bias: mean b1 top minus bottom quartile of c and of alpha (halo.json).
+  split       secondary bias: mean b1 top minus bottom quartile of c and of alpha (halo.json);
+  cam         mean b1 ratio for environment-conditional mass maps and host rules (cam/<tag>/cam.json);
+  camk        bias ratio in two k bands for FastPM mass variants (cam/cmp2048_<tag>/halo.json);
+  camsplit    c and alpha splits for those variants;
+  twin        L50N512 twins, maps fitted on the other seed (cam/twin_8/twin.json);
+  twinhost    L50N512 twins, host rule at f x calibrated Rvir (cam/twin_host/twin.json).
+The last five go to notes/tab_r3cam.tex (sec:r3cam).
 usage: python3 tables_r3cmp.py [results/prod2048] [notes/tab_r3cmp.tex]
 """
 import json
@@ -233,6 +239,232 @@ def split(H, snaps=(100, 52, 30)):
         r'catalogue & ' + bins + r' \\\midrule'] + out[:-1] + [r'\bottomrule\end{tabular}}', r'\end{table}'])
 
 
+# ---------------------------------------------------------------- environment-conditional mass maps (sec:r3cam)
+CAMV = [(r'$b_1$ map', os.path.join(RES, 'cam', 'cmp2048_camb1', 'halo.json')),
+        (r'$\delta_R$ map, $R=4\Mpch$', os.path.join(RES, 'cam', 'cmp2048_camf4', 'halo.json')),
+        (r'host rule at $1.25R_\mathrm{vir}$, mass only', os.path.join(RES, 'cam', 'cmp2048_h125am', 'halo.json'))]
+CAM_MB = [(10.5, 11.0), (11.0, 11.5), (11.5, 12.0), (12.0, 12.5), (12.5, 13.0)]
+
+
+def _row(rows, lo):
+    for x in rows:
+        if abs(x['lo'] - lo) < 1e-6 and 'bratio' in x:
+            return x
+    return None
+
+
+def _halves(ch):
+    """inverse-variance mean of the two out-of-sample halves, per mass bin"""
+    a, b = (ch[k]['cam'] for k in ch if k != 'all')
+    out = []
+    for x, y in zip(a, b):
+        if 'bratio' not in x or 'bratio' not in y:
+            out.append(dict(lo=x['lo']))
+            continue
+        w1, w2 = x['berr'] ** -2, y['berr'] ** -2
+        out.append(dict(lo=x['lo'], bratio=(w1 * x['bratio'] + w2 * y['bratio']) / (w1 + w2),
+                        berr=(w1 + w2) ** -0.5))
+    return out
+
+
+def cam_env(C, snaps=(100, 52, 20)):
+    """mean per-halo b1 F/P per mass bin for the mass maps of cam_mass.py (C: TAG -> cam.json)"""
+    T = C['test2']
+    var = [(r'mass only, L50 twin map (tables)', lambda s: s['envs']['b1']['checks']['all']['tables']),
+           (r'mass only, fitted on r3', lambda s: s['envs']['b1']['checks']['all']['am']),
+           (r'$\delta$ at $4R_\mathrm{200b}$', lambda s: s['envs']['e4']['checks']['all']['cam']),
+           (r'$\delta$ at $8R_\mathrm{200b}$', lambda s: s['envs']['e8']['checks']['all']['cam']),
+           (r'$\delta_R$, $R=2\Mpch$', lambda s: s['envs']['f2']['checks']['all']['cam']),
+           (r'$\delta_R$, $R=4\Mpch$', lambda s: s['envs']['f4']['checks']['all']['cam']),
+           (r'$\delta_R$, $R=8\Mpch$', lambda s: s['envs']['f8']['checks']['all']['cam']),
+           (r'$b_1$ ($k<0.1$)', lambda s: s['envs']['b1']['checks']['all']['cam']),
+           (r'$b_1$, out of sample (halves)', lambda s: _halves(s['envs']['b1']['checks']))]
+    hr = [(r'host rule at $R_\mathrm{vir}$, mass only', 'hostcal'),
+          (r'host rule at $1.25R_\mathrm{vir}$, mass only', 'hostcal125')]
+    out = []
+    for snap in snaps:
+        st = [x for x in T['snaps'] if x['snap'] == snap][0]
+        z = {100: 0.0, 52: 0.794, 20: 2.823}.get(snap)
+        out.append(r'\multicolumn{%d}{l}{$z=%.2f$ (output %d; error of the mass-only row: %s)} \\\midrule'
+                   % (1 + len(CAM_MB), z, snap, ', '.join(f3(_row(var[1][1](st), lo)['berr'], '%.3f')
+                                                          if _row(var[1][1](st), lo) else '--' for lo, _ in CAM_MB)))
+        for lab, f in var:
+            rows = f(st)
+            out.append(lab + ' & ' + ' & '.join(f3(_row(rows, lo)['bratio']) if _row(rows, lo) else '--'
+                                               for lo, _ in CAM_MB) + r' \\')
+        for lab, tag in hr:
+            if tag in C:
+                sh = [x for x in C[tag]['snaps'] if x['snap'] == snap][0]
+                rows = sh['envs']['b1']['checks']['all']['am']
+                n = sh['host_rule']
+                out.append(lab + r' (%.1f\%% fewer hosts)' % (100 * (1 - n['hosts_rule'] / n['hosts_table'])) + ' & '
+                           + ' & '.join(f3(_row(rows, lo)['bratio']) if _row(rows, lo) else '--' for lo, _ in CAM_MB)
+                           + r' \\')
+        out.append(r'\midrule')
+    bins = ' & '.join(r'$[%g,%g)$' % b for b in CAM_MB)
+    return '\n'.join([
+        r'\begin{table}[ht]\centering\small',
+        r'\caption{Mean per-halo $b_1$ of FastPM hosts over that of pkdgrav3 hosts in bins of FastPM\textquotesingle s'
+        r' mapped mass, for host mass maps conditional on an environment variable (\code{tools/cam_mass.py}: abundance'
+        r' matching in 8 quantile bins of the variable). $\delta$ at $nR_\mathrm{200b}$ from the vahc tables;'
+        r' $\delta_R$ in a Gaussian of $R$ from each code\textquotesingle s particles; $b_1$ the per-halo'
+        r' large-scale bias ($k<0.1\,h$/Mpc). Out of sample: fitted on one half of the box, checked on the other.'
+        r' Host rule: FastPM hosts re-selected with the calibrated $R_\mathrm{vir}$ (times 1.25), then a'
+        r' mass-only map. All but the first row are fitted on r3 itself.}\label{tab:r3cam}',
+        r'\fitwidth{\begin{tabular}{l' + 'c' * len(CAM_MB) + r'}\toprule',
+        r'FastPM mass & ' + bins + r' \\\midrule'] + out[:-1] + [r'\bottomrule\end{tabular}}', r'\end{table}'])
+
+
+KB = [(0.0, 0.1), (0.1, 0.3), (0.3, 1.0)]
+
+
+def _kband(s, c, lo, hi):
+    k, n = np.asarray(s['k']), np.asarray(s['nmodes'])
+    bF = np.asarray(c['spec']['P_Fm']) / np.asarray(s['matter']['FF'])
+    bP = np.asarray(c['spec']['P_Pm']) / np.asarray(s['matter']['PP'])
+    m = (k >= lo) & (k < hi)
+    return (bF[m] * n[m]).sum() / (bP[m] * n[m]).sum()
+
+
+def cam_k(HV, snaps=(100, 52, 20), nmb=4):
+    """bias ratio from the halo-matter cross power in two k bands for FastPM mass variants (HV: [(label, halo.json)])"""
+    out = []
+    for snap in snaps:
+        first = True
+        S = [[x for x in H['snaps'] if x['snap'] == snap][0] for _, H in HV]
+        for i in range(nmb):
+            cells = []
+            for lo, hi in KB:
+                cells += [f3(_kband(s, s['clustering'][i], lo, hi)) for s in S]
+            c = S[0]['clustering'][i]
+            out.append(' & '.join([('%.2f' % S[0]['z']) if first else '', '%.1f' % c['lo']] + cells) + r' \\')
+            first = False
+        out.append(r'\midrule')
+    labs = [l for l, _ in HV]
+    return '\n'.join([
+        r'\begin{table}[ht]\centering\small',
+        r'\caption{Bias ratio $b_F/b_P$ with $b=P_{hm}/P_{mm}$ of each code, mode-weighted over three $k$ bands'
+        r' ($h$/Mpc), per 0.5-dex bin of mapped mass, for the FastPM mass variants: ' +
+        '; '.join('(%s) %s' % (chr(97 + j), l) for j, l in enumerate(labs)) + r'.}\label{tab:r3camk}',
+        r'\fitwidth{\begin{tabular}{ll' + 'c' * (len(HV) * len(KB)) + r'}\toprule',
+        r' & & ' + ' & '.join(r'\multicolumn{%d}{c}{$%s$}' % (len(HV), t)
+                              for t in ('k<0.1', r'0.1\le k<0.3', r'0.3\le k<1'))
+        + r' \\',
+        r'$z$ & $\log M$ & ' + ' & '.join('(%s)' % chr(97 + j) for _ in KB for j in range(len(HV)))
+        + r' \\\midrule'] + out[:-1] + [r'\bottomrule\end{tabular}}', r'\end{table}'])
+
+
+def cam_split(HV, snaps=(100, 52)):
+    """c and alpha splits (mean b1 top minus bottom quartile) for the FastPM mass variants and pkdgrav3"""
+    out = []
+    for snap in snaps:
+        S = [[x for x in H['snaps'] if x['snap'] == snap][0] for _, H in HV]
+        sec0 = S[0]['secondary']
+        out.append(r'\multicolumn{%d}{l}{$z=%.2f$ (output %d)} \\\midrule' % (1 + len(sec0['bins']), S[0]['z'], snap))
+        for key, lab in (('c', 'c'), ('alpha', r'\alpha')):
+            out.append(r'$%s$, pkdgrav3 & ' % lab + ' & '.join(r'$%+.3f\pm%.3f$' % (x['d'], x['err'])
+                                                         for x in sec0['P_' + key]) + r' \\')
+            for (l, _), s in zip(HV, S):
+                out.append(r'$%s$, %s & ' % (lab, l) + ' & '.join('$%+.3f$' % x['d'] for x in s['secondary']['F_' + key])
+                           + r' \\')
+        out.append(r'\midrule')
+    bins = ' & '.join(r'$[%g,%g)$' % tuple(b) for b in HV[0][1]['ABB'])
+    return '\n'.join([
+        r'\begin{table}[ht]\centering\small',
+        r'\caption{Secondary bias (mean $b_1$ of the top minus the bottom quartile of painted $c$ or of $\alpha$) for'
+        r' the FastPM mass variants of Table~\ref{tab:r3camk}; FastPM errors as pkdgrav3\textquotesingle s.}'
+        r'\label{tab:r3camsplit}',
+        r'\fitwidth{\begin{tabular}{l' + 'c' * len(HV[0][1]['ABB']) + r'}\toprule',
+        r'split, catalogue & ' + bins + r' \\\midrule'] + out[:-1] + [r'\bottomrule\end{tabular}}', r'\end{table}'])
+
+
+def cam_twin(T):
+    """L50N512 twins: mass maps fitted on one seed, applied to the other (cam_twin.py)"""
+    lab = dict(am='mass only', cam=r'$b_1$ map', cam_in=r'$b_1$ map, in sample')
+    out = []
+    for t, tl in (('seed 2 (fit on 1)', 'seed 2, maps from seed 1'), ('seed 1 (fit on 2)', 'seed 1, maps from seed 2')):
+        for v in ('am', 'cam', 'cam_in'):
+            cells = []
+            for s in T['snaps'] + [None]:
+                ss = T['snaps'] if s is None else [s]
+                r = np.array([[x['bratio'], x['berr']] for q in ss for x in q['envs']['b1'][t][v][1:4]])
+                w = r[:, 1] ** -2
+                cells.append(r'$%.3f\pm%.3f$' % ((r[:, 0] * w).sum() / w.sum(), w.sum() ** -0.5))
+            out.append('%s, %s & ' % (tl, lab[v]) + ' & '.join(cells) + r' \\')
+        out.append(r'\midrule')
+    zs = {100: 0.0, 52: 0.79, 20: 2.82}
+    return '\n'.join([
+        r'\begin{table}[ht]\centering\small',
+        r'\caption{L50N512 twins (seeds 63048 and 114160): mean per-halo $b_1$ ratio FastPM/pkdgrav3 over'
+        r' $10^{10.5}$--$10^{12}$ (inverse-variance mean of three 0.5-dex bins), with maps fitted on the other seed'
+        r' (\code{tools/cam_twin.py}, 8 bins of $b_1$).}\label{tab:r3twin}',
+        r'\fitwidth{\begin{tabular}{lcccc}\toprule',
+        r'seed, FastPM mass & ' + ' & '.join('$z=%.2f$' % zs[s['snap']] for s in T['snaps']) + r' & all \\\midrule']
+        + out[:-1] + [r'\bottomrule\end{tabular}}', r'\end{table}'])
+
+
+def twin_host(T):
+    """L50N512 twins, host rule at f x calibrated Rvir with maps from the other seed (cam_twin.py --host-rfac)"""
+    fs = sorted({float(f) for s in T['snaps'] for f in s['rule']})
+    zs = {100: 0.0, 52: 0.79, 20: 2.82}
+    out = []
+    for f in fs:
+        cells = []
+        for s in T['snaps']:
+            r = s['rule'].get(str(f)) or s['rule'].get('%g' % f) or s['rule'].get(repr(f))
+            for t in ('seed 2 (fit on 1)', 'seed 1 (fit on 2)'):
+                x = np.array([[q['bratio'], q['berr']] for q in r[t]['check'][1:4] if 'bratio' in q])
+                w = x[:, 1] ** -2
+                cells.append('%.3f' % ((x[:, 0] * w).sum() / w.sum()))
+        out.append('%.2f & ' % f + ' & '.join(cells) + r' \\')
+    head = ' & '.join(r'\multicolumn{2}{c}{$z=%.2f$}' % zs[s['snap']] for s in T['snaps'])
+    return '\n'.join([
+        r'\begin{table}[ht]\centering\small',
+        r'\caption{L50N512 twins, host rule at $f$ times the calibrated $R_\mathrm{vir}$, with the mass map fitted on'
+        r' the other seed under the same rule (\code{cam_twin.py --host-rfac}): mean per-halo $b_1$ ratio FastPM/pkdgrav3'
+        r' over $10^{10.5}$--$10^{12}$ (inverse-variance mean of three 0.5-dex bins; error about 0.02) for seed'
+        r' 114160 (maps from seed 63048) and seed 63048 (maps from seed 114160).}\label{tab:r3twinhost}',
+        r'\fitwidth{\begin{tabular}{l' + 'cc' * len(T['snaps']) + r'}\toprule',
+        r' & ' + head + r' \\',
+        r'$f$ & ' + ' & '.join(['seed 2', 'seed 1'] * len(T['snaps'])) + r' \\\midrule']
+        + out + [r'\bottomrule\end{tabular}}', r'\end{table}'])
+
+
+HOSTF = [(1.0, 'camb1cal'), (1.1, 'h110am'), (1.15, 'h115am'), (1.2, 'h120am'), (1.25, 'h125camb1')]
+HOSTF_MB = [(10.0, 10.5), (10.5, 11.0), (11.0, 11.5), (11.5, 12.0), (12.0, 12.5), (12.5, 13.0)]
+
+
+def host_f(cd):
+    """r3: the host-rule factor f at which mean b1 F/P = 1, per output and mass bin (linear between the scanned f)"""
+    J = {f: {s['snap']: s for s in json.load(open(os.path.join(cd, t, 'cam.json')))['snaps']} for f, t in HOSTF}
+    fs = np.array([f for f, _ in HOSTF])
+    rows = []
+    for snap in sorted(J[fs[0]], reverse=True):
+        cells = []
+        for i, _ in enumerate(HOSTF_MB):
+            r = np.array([J[f][snap]['envs']['b1']['checks']['all']['am'][i].get('bratio', np.nan) for f in fs])
+            if not np.all(np.isfinite(r)):
+                cells.append('--')
+            elif r[0] < 1:
+                cells.append(r'$<1$ (%.2f)' % r[0])
+            elif r[-1] > 1:
+                cells.append(r'$>1.25$ (%.2f)' % r[-1])
+            else:
+                j = int(np.where(r < 1)[0][0])
+                cells.append('%.2f' % (fs[j - 1] + (1 - r[j - 1]) * (fs[j] - fs[j - 1]) / (r[j] - r[j - 1])))
+        rows.append('%d & ' % snap + ' & '.join(cells) + r' \\')
+    bins = ' & '.join(r'$[%g,%g)$' % b for b in HOSTF_MB)
+    return '\n'.join([
+        r'\begin{table}[ht]\centering\small',
+        r'\caption{r3: host-rule factor $f$ (hosts re-selected at $f$ times the calibrated $R_\mathrm{vir}$, then a'
+        r' mass-only map) at which the mean per-halo $b_1$ ratio FastPM/pkdgrav3 is 1, interpolated linearly over the'
+        r' scanned $f=1$, 1.1, 1.15, 1.2, 1.25. Outside that range the ratio at the end is given. Outputs 100, 90,'
+        r' 80, 70, 60, 52, 40, 30, 20 and 10 are at $z=0$, 0.10, 0.22, 0.38, 0.59, 0.79, 1.24, 1.83, 2.82 and'
+        r' 4.91.}\label{tab:r3hostf}',
+        r'\fitwidth{\begin{tabular}{l' + 'c' * len(HOSTF_MB) + r'}\toprule',
+        r'output & ' + bins + r' \\\midrule'] + rows + [r'\bottomrule\end{tabular}}', r'\end{table}'])
+
+
 def main():
     parts = []
     pk = os.path.join(RES, 'cmp2048', 'pk.json')
@@ -247,6 +479,29 @@ def main():
         parts.append(props(json.load(open(cj))))
     if H:
         parts += [match(H), bias(H), decomp(H), split(H)]
+    cd = os.path.join(RES, 'cam')
+    C = {t: json.load(open(os.path.join(cd, t, 'cam.json'))) for t in ('test2', 'hostcal', 'hostcal125')
+         if os.path.exists(os.path.join(cd, t, 'cam.json'))}
+    cparts = []
+    if 'test2' in C:
+        cparts.append(cam_env(C))
+    HV = [(l, json.load(open(p))) for l, p in CAMV if os.path.exists(p)] if H else []
+    if H and len(HV) == len(CAMV):
+        HV = [('mass only', H)] + HV
+        cparts += [cam_k(HV), cam_split(HV)]
+    tw = os.path.join(cd, 'twin_8', 'twin.json')
+    if os.path.exists(tw):
+        cparts.append(cam_twin(json.load(open(tw))))
+    if all(os.path.exists(os.path.join(cd, t, 'cam.json')) for _, t in HOSTF):
+        cparts.append(host_f(cd))
+    th = os.path.join(cd, 'twin_host', 'twin.json')
+    if os.path.exists(th):
+        cparts.append(twin_host(json.load(open(th))))
+    if cparts:
+        co = os.path.join(os.path.dirname(OUT), 'tab_r3cam.tex')
+        open(co, 'w').write('% generated by tools/tables_r3cmp.py from results/prod2048/cam -- do not edit\n'
+                            + '\n\n'.join(cparts) + '\n')
+        print('wrote', co, len(cparts), 'tables')
     open(OUT, 'w').write('% generated by tools/tables_r3cmp.py from results/prod2048 -- do not edit\n'
                          + '\n\n'.join(parts) + '\n')
     print('wrote', OUT, len(parts), 'tables')

@@ -1,0 +1,24 @@
+#!/bin/bash -l
+#PBS -N cam_twin
+#PBS -l select=1:ncpus=4:mem=16gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# Out-of-sample test of the environment-conditional host mass map on the L50N512 twins (tools/cam_twin.py):
+# fitted on seed 63048 and applied to seed 114160, and the other way. Env: SNAPS (100,52,20), ENVS (b1,e4), NBINS (4).
+set -u
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+T=/storage/shadab/fastpm_dev/tools
+# HOST_RFAC (e.g. 1.0:1.1:1.25): the host-rule test instead, written to twin_host.
+HOST_RFAC=$(echo ${HOST_RFAC:-} | tr ':' ',')
+W=/storage/shadab/fastpm_dev/prod2048/r3/cam/twin_${NBINS:-4}
+[ -n "$HOST_RFAC" ] && W=/storage/shadab/fastpm_dev/prod2048/r3/cam/twin_host
+mkdir -p $W && cd $W
+echo "cam_twin on $(hostname) $(date)" >> job.log
+md5sum $T/cam_twin.py $T/cam_mass.py $T/cpaint.py >> job.log
+/usr/bin/time -v $PYP $T/cam_twin.py \
+    --fpm1 /storage/shadab/fastpm_dev/host512/sp10r/halos --pkd1 /storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1 \
+    --fpm2 /storage/shadab/fastpm_dev/seed2s/sp10s2/halos --pkd2 /storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512s2/r1 \
+    --snaps $(echo ${SNAPS:-100,52,20} | tr ':' ',') --env $(echo ${ENVS:-b1,e4} | tr ':' ',') --nbins ${NBINS:-4} \
+    ${HOST_RFAC:+--host-rfac $HOST_RFAC} --out twin > twin.log 2> twin.time
+echo "rc $(grep -c 'Exit status: 0' twin.time) $(grep -E 'Elapsed|Maximum resident' twin.time | tr -s ' ' | tr '\n' ' ')" >> job.log
+echo "done $(date)" >> job.log

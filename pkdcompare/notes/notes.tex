@@ -1611,11 +1611,49 @@ is needed: each OpenMP thread encodes a contiguous slice of its rank's particles
 appending blocks to the shared per-subsample file (as pkdgrav3). Rank 0 writes the \code{.done} marker after
 all ranks have closed their files, and appends the step to \code{snapnames.txt}. The info JSON carries the
 groups the FITS stage reads (\code{sim}, \code{box} with \code{particle_mass_msunh}, \code{n_grid},
-\code{softening_kpch}=0) plus FastPM numerics. The header \code{time} field holds the scale factor.
+\code{softening_kpch}=0) plus FastPM numerics. The header follows pkdgrav3's conventions (since 2026-12-23,
+below).
 
 \paragraph{Checks.} $64^3$ on the laptop with 2 and 4 ranks: decoded with the Sahyadri \code{pkcreader.py},
 IDs identical to the bigfile snapshot (after the ID conversion), positions within $0.977$\,kpc/h and
 velocities within $1.22$\,km/s, i.e.\ half a quantum. $256^3$ on pawna: all $16\,777\,216$ IDs present once.
+
+\paragraph{One reader for both codes (2026-12-23).} \code{tools/pkc_format_check.py} reads one output of each code
+with the same \code{pkcreader} calls and compares everything it returns. It was run on the r3 files at $z=12$,
+0.79 and 0.
+\begin{itemize}
+  \item \textbf{Data.} \code{PkcSnapshot.read()} returns the same arrays in the same units for both codes:
+        \begin{itemize}
+          \item positions: float32, Mpc$/h$ in $[0,L)$;
+          \item velocities: float32, peculiar km/s;
+          \item IDs: uint64, $i_x+N(i_y+Ni_z)$.
+        \end{itemize}
+        The velocity is the stored integer times \code{vel_step}, whatever \code{vel_to_kms} says. FastPM's 0.8\%
+        needs \code{partial=True}, which the sandbox reader has had since commit \code{3a1fa2d}.
+  \item \textbf{Header.} The layout is the same, and so are the box, particle number, lattice, cosmology (binary
+        block and info), redshift, step and quanta. Four items differed:
+        \begin{itemize}
+          \item \code{time}: FastPM wrote $a$, pkdgrav3 its code time;
+          \item \code{vel_to_kms}: FastPM wrote 1, pkdgrav3 $aL\,100/\sqrt{8\pi/3}$;
+          \item the cosmology pivot: FastPM wrote 0, pkdgrav3 0.05;
+          \item the info JSON: FastPM's \code{box.n_grid} held the force mesh, and the derived cosmology keys
+                (\code{H_z_kms_mpc}, \code{age_gyr}, \ldots) were missing.
+        \end{itemize}
+        No sandbox reader uses \code{time} or \code{vel_to_kms} for \code{.pkc}, so the decoded data were never
+        affected; only metadata differed.
+  \item \textbf{Fix.} The writer now fills these items as pkdgrav3 does. \code{tools/pkc_meta.py} holds the
+        formulas; they reproduce all 101 r3 pkdgrav3 headers, time to $8\times10^{-16}$ and the rest to $10^{-9}$.
+        The writer divides the km/s velocities by the new \code{vel_to_kms} before encoding. So the decoded values
+        are unchanged: at $64^3$, old and new writer give the same IDs and differ by at most one quantum, as two
+        runs of the same writer do.
+  \item \textbf{The r3 files.} The headers of all 38\,784 were patched in place in 15.6\,min, by the job
+        \code{jobs/prod2048/job_pkcpatch.pbs}. The original headers are kept in \code{r3/pkc_hdr_backup}, and the decoded data are
+        unchanged. Two differences are left, both by design: the subsample layout (percents, writers, blocks), and
+        \code{tf_file}, which is empty because FastPM reads $P(k)$.
+  \item \textbf{Open (sandbox, needs approval).} Two sandbox callers open snapshots without \code{partial=True}:
+        \code{readers.SnapshotReader} and \code{pkcreader.read_snapshot()}. They refuse FastPM's 0.8\% outputs,
+        and production's published 1\%.
+\end{itemize}
 
 \paragraph{Cost at $256^3$} (40 steps, $B=2$, 101 outputs, 4 ranks $\times$ 8 threads, node-local disk;
 \code{jobs/sweep256/job_io.pbs}):
@@ -2242,11 +2280,149 @@ bootstrap resamples of the halos.}
         mass-only map can remove it.
 \end{itemize}
 
-Possible fixes, none started:
+Possible fixes, both tried in Section~\ref{sec:r3cam}:
 \begin{itemize}
   \item a mass map conditional on local density: $\delta$ at $4R_\mathrm{200b}$ is in both codes' vahc tables, and
         this run is the training set;
   \item unbinding, or a tighter host rule, in FastPM's host finder.
+\end{itemize}
+
+\subsection{Environment-dependent mass maps and the host rule}\label{sec:r3cam}
+Two ways to remove the bias excess of Section~\ref{sec:r3cmp} were tried on r3:
+\begin{itemize}
+  \item a host mass map conditional on environment;
+  \item Rockstar's host rule applied with larger radii.
+\end{itemize}
+Each was checked on halo clustering at all $k$, with the comparison of Section~\ref{sec:r3cmp}, and out of sample on
+the L50N512 twins.
+
+\paragraph{Method.} \code{tools/cam_mass.py} does conditional abundance matching:
+\begin{itemize}
+  \item it bins an environment variable $e$ in 8 quantile bins of pkdgrav3 hosts above $10^{10.3}$;
+  \item in each bin it abundance-matches FastPM's own $M_\mathrm{vir}$ to pkdgrav3's, as the mass-only map does;
+  \item between bins it interpolates linearly in $e$.
+\end{itemize}
+The mass function is kept (counts within 2\%). Three kinds of variable were tried:
+\begin{itemize}
+  \item $\delta$ at 2, 4 or $8R_\mathrm{200b}$, from the vahc tables;
+  \item $\delta_R$ in a Gaussian of $R=1$, 2, 4 or $8\Mpch$, from each code's particles (FastPM's 0.8\% and the
+        same IDs in pkdgrav3);
+  \item the per-halo $b_1$ ($k<0.1\,h$/Mpc).
+\end{itemize}
+The host rule (\code{--host-rule cal}) re-selects FastPM's hosts with Rockstar's rule. It uses the calibrated
+$R_\mathrm{vir}$ times a factor $f$, in place of FastPM's own $R_\mathrm{vir}$, which is 1.5--10\% smaller. A
+mass-only map is then refitted on r3.
+\begin{itemize}
+  \item pkdgrav3's tables follow this rule. A halo is a subhalo if its centre lies inside the $R_\mathrm{vir}$ of a
+        halo with a larger $V_\mathrm{max}$. This holds for every one of its subhalos, and its hosts essentially never
+        sit inside a bigger halo (15 of 8.6 million at $z=0$).
+  \item Recomputing FastPM's rule with its own radii reproduces the tables' hosts (20 differences in 8.7 million).
+\end{itemize}
+\code{halo_cmp_pq.py --fmass} repeats the comparison of Section~\ref{sec:r3cmp} with the new masses and hosts.
+
+\input{tab_r3cam}
+
+\paragraph{Mean per-halo $b_1$} (Table~\ref{tab:r3cam}).
+\begin{itemize}
+  \item \textbf{Local density} ($\delta$ at 4 or $8R_\mathrm{200b}$) fails. At $z=0$ the excess stays (1.03--1.07
+        above $10^{11}$); at $z\ge0.8$ the map overshoots (0.94--0.99).
+  \item \textbf{$\delta_R$ at a fixed comoving scale} is right at $z=0$ (0.98--1.01 for $R\ge4\Mpch$). It is 2--4\%
+        low at $z=0.79$, and at $10^{10.5}$--$10^{11}$ at $z=2.82$.
+  \item \textbf{The per-halo $b_1$} brings every bin within 1.5\% at all three outputs. It does so also when the map
+        is fitted on one half of the box and checked on the other.
+  \item \textbf{The host rule at $R_\mathrm{vir}$} removes 0.5--0.9\% of hosts and 10--20\% of the excess. At
+        $1.25R_\mathrm{vir}$ it removes 4--8\% of hosts. That is right at $z=0.79$ and 1--3\% high at $z=2.82$, but
+        3--7\% low at $z=0$ below $10^{11.5}$.
+\end{itemize}
+
+\paragraph{Environment maps act only on the scales of their variable} (Table~\ref{tab:r3camk}).
+\begin{itemize}
+  \item A halo's $b_1$ is its projection onto the box's own modes at $k<0.1$. Abundance matching in bins of $b_1$
+        therefore tunes the hosts' cross power with exactly those modes.
+  \item The mean-$b_1$ check uses the same modes, so it passes by construction. So does the half-box check, because
+        the two halves share the modes.
+  \item At other $k$ the bias ratio does not move. At $z=0.79$ and $10^{10.5}$--$10^{11}$ it goes from 1.125 to
+        1.121 at $0.1\le k<0.3$, and from 1.297 to 1.290 at $0.6\le k<1$. Even the $k<0.1$ band falls only from
+        1.105 to 1.063, because its last bin reaches $k=0.11$.
+  \item The L50 transfer (Table~\ref{tab:r3twin}) is no evidence either. A map that lowers the mass of high-$b_1$
+        halos lowers the mean $b_1$ in any box. Averaged over the two directions the ratio went from 1.088 to 1.016,
+        but per seed it is still 4\% off (1.059 and 0.974), because the training excess differs between the seeds
+        (1.109 against 1.068).
+\end{itemize}
+The $b_1$ map is therefore rejected. The $\delta_R$ map with $R=4\Mpch$ does the same at its own scale. That field is
+dominated by modes at $0.1\le k<0.3$:
+\begin{itemize}
+  \item at $0.1\le k<0.3$ it fixes the bias at every output (0.998--1.014);
+  \item at $k<0.1$ it overshoots at $z\ge0.8$ (0.96--0.99);
+  \item at $k\ge0.3$ most of the excess stays (1.02--1.10 at $0.3\le k<0.6$, up to 1.22 at $0.6\le k<1$).
+\end{itemize}
+An environment map moves the bias only on the scales its variable samples, while the excess grows with $k$. Local
+density on halo scales fails even the mean-$b_1$ check.
+
+\paragraph{The excess is in the host population} (Tables~\ref{tab:r3camk} and~\ref{tab:r3camsplit}).
+\begin{itemize}
+  \item With the host rule at $1.25R_\mathrm{vir}$, the bias ratio at $z=0.79$ is flat in $k$ and close to 1:
+        \begin{itemize}
+          \item $10^{10.5}$--$10^{11}$: 0.997, 0.980, 0.965 and 0.950 from $k<0.1$ to $0.6\le k<1$, against 1.105
+                to 1.297 with the mass-only map;
+          \item $10^{11}$--$10^{11.5}$: 0.998 to 0.985;
+          \item auto-power ratio: 1.00--1.03.
+        \end{itemize}
+  \item The $c$ split matches too: $+0.471$, $+0.382$ and $+0.297$, against pkdgrav3's $+0.465$, $+0.401$ and
+        $+0.308$.
+  \item So FastPM's extra hosts sit at 1--1.25$R_\mathrm{vir}$ of bigger halos. Their bias is higher on small scales,
+        which is why the excess grew to $+20$--30\% at $k\approx1$.
+  \item The factor needed rises with redshift. At $z=0$, 1.25 overcorrects below $10^{11.5}$ (0.93 at $k<0.1$, 0.76
+        at $0.6\le k<1$). At $z=2.82$ it leaves 3\% at $10^{10.5}$--$10^{11}$.
+\end{itemize}
+
+\paragraph{Out of sample on the L50 twins.} \code{cam_twin.py --host-rfac} applies the rule at $f$ times the
+calibrated $R_\mathrm{vir}$. All maps are fitted on the other seed, and nothing of the test seed's pkdgrav3 run is
+used. Because the rule does not condition on the box's modes, the mean $b_1$ is a fair check here. Per seed and
+0.5-dex bin over $10^{10.5}$--$10^{12}$ (errors 0.04--0.09):
+\begin{itemize}
+  \item $z=0$: $f=1$ gives 0.996--1.081 and $f=1.1$ gives 0.947--1.014; $f=1.25$ overcorrects (0.875--0.964);
+  \item $z=0.79$: $f=1$ gives 1.040--1.132; $f=1.2$--1.3 gives 0.906--1.040;
+  \item $z=2.82$: $f=1$ gives 1.027--1.079; $f=1.25$--1.3 gives 0.972--1.040.
+\end{itemize}
+This is the trend r3 shows. FastPM's steps are fixed in $a$, so at high $z$ there are fewer steps per halo dynamical
+time. Infall near big halos is then followed less well, and more of the infalling halos stay separate hosts.
+
+\paragraph{One factor does not fit all} (Table~\ref{tab:r3hostf}). The scan $f=1$, 1.1, 1.15, 1.2, 1.25 on r3 at all ten
+outputs gives the factor at which the mean $b_1$ matches:
+\begin{itemize}
+  \item $z\le0.1$: 1.02--1.04 at $10^{10.5}$--$10^{11}$ and 1.14--1.25 above $10^{11}$. The $10^{10}$--$10^{10.5}$
+        bin is already low (0.95) without any change.
+  \item $0.2\le z\le1.8$: $f=1.25$ leaves at most 3\%, and some bins would take more.
+  \item $z=2.82$: the hosts below $10^{11.5}$ want more than 1.25; those above want less than 1.05.
+  \item $z=4.91$: the ratio is already 0.95--0.98.
+\end{itemize}
+So the factor depends on mass as well as redshift. A table of $f$ per output and mass would fit r3 by construction.
+But it would have about as many parameters as bins, and the L50 test checks only its redshift trend.
+
+\paragraph{Verdict.}
+\begin{itemize}
+  \item No environment-dependent mass map removes the excess. Local density fails outright. The per-halo $b_1$ and
+        $\delta_R$ only tune the modes they are built from; the excess grows with $k$, so no single scale fixes it.
+  \item The excess is a population of FastPM hosts just outside bigger halos (1--1.25$R_\mathrm{vir}$). In pkdgrav3
+        most of FastPM's extra hosts are inside a host's $R_\mathrm{vir}$, are subhalos, or have no counterpart
+        (Section~\ref{sec:r3cmp}). Removing them fixes the bias at all $k$, and the $c$ split, at $z=0.79$. The
+        rule's redshift trend holds out of sample on the L50 twins.
+  \item This looks like a difference in dynamics rather than in halo finding (not tested). A halo outside a bigger
+        halo's $R_\mathrm{vir}$ is usually bound on its own, so unbinding may not remove it. The rise of $f$ with $z$
+        suggests the time steps. Steps fixed in $a$ give fewer steps per halo dynamical time at high $z$, so infall
+        may lag.
+  \item The host rule with the calibrated $R_\mathrm{vir}$ ($f=1$) should be used in any case. The tables give the
+        calibrated $R_\mathrm{vir}$, yet 0.5--0.9\% of their hosts lie inside a bigger halo's calibrated
+        $R_\mathrm{vir}$, which Rockstar never allows. The fix removes 10--20\% of the excess, and the mass map has to
+        be refitted under the same rule.
+\end{itemize}
+Next steps, not started:
+\begin{itemize}
+  \item a step-schedule test at L50N512: more steps at high $z$ at the same total, and 60 steps;
+  \item the calibrated-$R_\mathrm{vir}$ host rule in \code{otf_to_parquet.py}, with the mass map refitted;
+  \item if a calibrated correction is wanted, a table of $f$ per output and mass fitted on r3 and checked on a
+        second L200 seed.
 \end{itemize}
 
 %======================================================================
@@ -2334,6 +2510,12 @@ Possible fixes, none started:
     The $c$ and $\alpha$ splits of bias are right. Hosts are 2--6\% more biased at $z=0$ (up to 10\% at
     $10^{10.5}$--$10^{11}$ near $z\approx1$--3), from extra FastPM hosts in dense regions. Velocity-unit bug
     in \code{cmp_pkc_subsample.py} fixed.
+  \item[2026-12-23] \code{.pkc} headers in pkdgrav3's conventions (code time, \code{vel_to_kms}, pivot, info
+    keys) in the writer, and patched into the 38\,784 r3 files. The same \code{pkcreader} calls give the same arrays
+    and units for both codes (Section~\ref{sec:format}). Environment-dependent mass maps and the host rule tested
+    (Section~\ref{sec:r3cam}). No map removes the bias excess: each moves only the scales of its variable. The
+    excess is FastPM hosts at 1--1.25$R_\mathrm{vir}$ of bigger halos; removing them fixes all $k$ at $z=0.79$,
+    but the factor needed depends on $z$ and mass. L50 twins: the trend holds out of sample.
 \end{description}
 
 \end{document}

@@ -1,0 +1,7 @@
+cmp2048 on node2 Wed Dec 23 12:00:40 IST 2026 MATTER=0 HALO=1 FMASS=/storage/shadab/fastpm_dev/prod2048/r3/cam/camf4/mass_f4
+c5ee635518185a37298491d1394dbc61  /storage/shadab/fastpm_dev/tools/meshpk.py
+8db97c40b870ed6f8f215ab7332152cc  /storage/shadab/fastpm_dev/tools/pk_pkc.py
+0aa0a2db5834b7d9022bf45cf3e82478  /storage/shadab/fastpm_dev/tools/halo_cmp_pq.py
+594c84b1a4b52f76ccd720d3e39d5818  /storage/shadab/fastpm_dev/tools/cmp_pkc_subsample.py
+halo rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 13:50.61 	Maximum resident set size (kbytes): 25604332  Wed Dec 23 12:14:31 IST 2026
+cmp2048 done Wed Dec 23 12:14:31 IST 2026

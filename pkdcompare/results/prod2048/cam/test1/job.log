@@ -1,0 +1,5 @@
+cam on node2 Wed Dec 23 11:15:28 IST 2026 snaps 100,52,20 envs 2 4 8 nbins 8
+env 2 rc 1 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:44.53 	Maximum resident set size (kbytes): 6281720 
+env 4 rc 1 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:45.47 	Maximum resident set size (kbytes): 6141264 
+env 8 rc 1 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:45.87 	Maximum resident set size (kbytes): 6036132 
+done Wed Dec 23 11:16:14 IST 2026

@@ -1,0 +1,35 @@
+#!/bin/bash -l
+#PBS -N cam2048
+#PBS -l select=1:ncpus=24:mem=160gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+# Host mass map conditional on environment (tools/cam_mass.py) for the FastPM 2048^3 r3 run against pkdgrav3 r3:
+# fitted on the whole box and on halves (checked on the other half).
+# Env: SNAPS (default 100,52,20), ENVS (default e4,e8,f1,f2,f4,f8,b1), NBINS (8), TAG (test), SAVE_ENV (unset: no
+# masses saved; else the environment whose map is written to mass_<env>/ for halo_cmp_pq.py --fmass),
+# HOST_RULE (table | own | cal, default table), HOST_RFAC (1.0; with cal, Rvir is multiplied by it),
+# SAVE_VARIANT (cam | am: the conditional or the mass-only map is saved).
+set -u
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+T=/storage/shadab/fastpm_dev/tools
+R=/storage/shadab/fastpm_dev/prod2048/r3
+PKD=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3
+PK=/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet
+SNAPS=$(echo ${SNAPS:-100,52,20} | tr ':' ',')          # lists may use ':' (qsub -v splits at commas)
+ENVS=$(echo ${ENVS:-e4,e8,f1,f2,f4,f8,b1} | tr ':' ',')
+NBINS=${NBINS:-8}
+TAG=${TAG:-test}
+W=$R/cam/$TAG
+mkdir -p $W && cd $W
+HOST_RULE=${HOST_RULE:-table}
+HOST_RFAC=${HOST_RFAC:-1.0}
+echo "cam on $(hostname) $(date) snaps $SNAPS envs $ENVS nbins $NBINS host rule $HOST_RULE x $HOST_RFAC" >> job.log
+md5sum $T/cam_mass.py $T/cpaint.py >> job.log
+NP=$(echo $SNAPS | tr ',' '\n' | wc -l)
+SAVE=""
+[ -n "${SAVE_ENV:-}" ] && SAVE="--save-mass $W/mass_$SAVE_ENV --save-env $SAVE_ENV --save-variant ${SAVE_VARIANT:-cam}"
+/usr/bin/time -v $PYP $T/cam_mass.py --fpm $R/pq --pkd $PK --snaps $SNAPS --env $ENVS --nbins $NBINS --half \
+    --fpm-pkc $R/run --pkd-pkc $PKD/compressed --steps $PKD/output_steps.txt --ng 512 --workers 8 \
+    --host-rule $HOST_RULE --host-rfac $HOST_RFAC --nproc $NP $SAVE --out cam > cam.log 2> cam.time
+echo "rc $(grep -c 'Exit status: 0' cam.time) $(grep -E 'Elapsed|Maximum resident' cam.time | tr -s ' ' | tr '\n' ' ')" >> job.log
+echo "done $(date)" >> job.log
