@@ -17,10 +17,14 @@
 #   13 GB, s40_s63048), 32 GB requested.
 #   Halo finder variants (bin/v19, notes sec:soexcl): BIN=<fastpm>, EXCL=1 (halo_otf_so_excl = true), ROUT=<x>
 #   (halo_otf_split_rout); the particles are those of the same schedule with v18.
+#   Force kernel (notes sec:k34): FKERN=3_4 (force_kernel_type; the ICs keep kernel_type 1_4_DIFF0). PKC=1: also the
+#   production particle outputs at the ten outputs (0.1 + 0.2 + 0.5 % subsamples, pkdgrav3 step numbers of the twin's
+#   p.par) into $W/$NAME/pkc for pk_pkc.py. Every run now also keeps the in-run mesh spectra of each step ($W/$NAME/pk).
 set -u
 NAME=${NAME:?}; SEED=${SEED:?}; STEPS=${STEPS:?}
 SCHEME=${SCHEME:-lin}; NLIN=${NLIN:-0}; ASW=${ASW:-0.1}; NPALLOC=${NPALLOC:-3.0}; BFAC=${BFAC:-2}
-EXCL=${EXCL:-0}; ROUT=${ROUT:-1.0}
+EXCL=${EXCL:-0}; ROUT=${ROUT:-1.0}; FKERN=${FKERN:-}; PKC=${PKC:-0}
+PKDPAR=/storage/shadab/fastpm_dev/ref/L50N512_s$SEED/p.par
 W=/storage/shadab/fastpm_dev/steps512
 T=/storage/shadab/fastpm_dev/tools
 BIN=${BIN:-/storage/shadab/fastpm_dev/bin/v18/lean/fastpm}
@@ -37,11 +41,12 @@ for d in /var/tmp/shadab_steps_2539793 /var/tmp/shadab_steps_2539794 /var/tmp/sh
          /var/tmp/shadab_steps_2539796 /var/tmp/shadab_steps_2539797; do [ -d $d ] && rm -rf $d; done   # stopped jobs
 trap 'cd / && rm -rf $LOC' EXIT
 mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
-log "node $(hostname) $LOC seed $SEED steps $STEPS scheme $SCHEME nlin $NLIN a_switch $ASW np_alloc $NPALLOC B $BFAC so_excl $EXCL split_rout $ROUT bin $BIN start"
+log "node $(hostname) $LOC seed $SEED steps $STEPS scheme $SCHEME nlin $NLIN a_switch $ASW np_alloc $NPALLOC B $BFAC so_excl $EXCL split_rout $ROUT force_kernel ${FKERN:-same} pkc $PKC bin $BIN start"
+PKCARG=""; [ "$PKC" = 1 ] && PKCARG="--pkc --psteps $PKDPAR"
 md5sum $BIN $T/make_fastpm_lua.py >> $W/$NAME/summary.txt
 SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { log "tables failed"; exit 1; }
 $PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed $SEED --pk pk_z49.txt --no-sort --no-snapshot --steps $STEPS \
-    --scheme $SCHEME --nlin $NLIN --a-switch $ASW --B $BFAC --np-alloc $NPALLOC --outputs $OUTS \
+    --scheme $SCHEME --nlin $NLIN --a-switch $ASW --B $BFAC --np-alloc $NPALLOC --outputs $OUTS $PKCARG \
     --extra lean_store=true --extra force_realspace_gradient=true --extra store_trim_slack=0 \
     --extra halo_otf=\"run/halos\" --outdir run > run.lua || { log "lua failed"; exit 1; }
 cat tables.lua >> run.lua
@@ -54,7 +59,9 @@ fof_kdtree_thresh = 32
 LUA
 [ "$EXCL" = 1 ] && echo "halo_otf_so_excl = true" >> run.lua
 [ "$ROUT" != 1.0 ] && echo "halo_otf_split_rout = $ROUT" >> run.lua
-grep "^time_step" run.lua >> $W/$NAME/summary.txt
+[ -n "$FKERN" ] && echo "force_kernel_type = \"$FKERN\"" >> run.lua
+[ "$PKC" = 1 ] && printf 'pkc_subsamples = {0.1, 0.2, 0.5, 99.2}\npkc_write_percent = 0.8\n' >> run.lua
+grep -E "^time_step|^kernel_type|^force_kernel_type|^pkc_steps|^pkc_sub|^pkc_write" run.lua >> $W/$NAME/summary.txt
 mkdir -p run/halos
 export OMP_NUM_THREADS=1
 t0=$(date +%s.%N)
@@ -65,6 +72,10 @@ log "fastpm rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}') $
 grep -a "halo_otf snap " run.log | sed 's/^.*halo_otf/  halo_otf/' >> $W/$NAME/summary.txt
 cp run.lua run.log run.time $W/$NAME/
 cp -r run/halos $W/$NAME/
+mkdir -p $W/$NAME/pk && cp run/powerspec_*.txt $W/$NAME/pk/
+if [ "$PKC" = 1 ]; then
+    mkdir -p $W/$NAME/pkc && cp run/snap.* run/snapnames.txt $W/$NAME/pkc/ && log "pkc copied: $(ls $W/$NAME/pkc | wc -l) files, $(du -sm $W/$NAME/pkc | cut -f1) MB"
+fi
 echo "$OUTS" | tr ',' '\n' > $W/$NAME/halos/outputs.txt     # line i = sahyadri output of run-local out_<i-1>
 if [ "$NAME" = "s40_s63048" ]; then
     SAHYADRI_LIBDIR=$PP $PYP - $PP $W/$NAME/halos/out_9 /storage/shadab/fastpm_dev/mem512/m32_r32/halos/out_1 <<'PYEOF' >> $W/$NAME/summary.txt 2>&1

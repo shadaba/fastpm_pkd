@@ -1,0 +1,33 @@
+#!/bin/bash -l
+#PBS -N pkmatter
+#PBS -l select=1:ncpus=8:mem=16gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# Matter power of the force-kernel test (notes sec:k34): tools/pk_pkc.py, FastPM's 0.8 % subsamples (job_steps512.pbs
+# with PKC=1: steps512/<NAME>/pkc) against the same IDs in the pkdgrav3 twin's 1 % files (read only), meshpk.py
+# estimators, Ng = 512 at L = 50 (k_Nyq = 32 h/Mpc), at the ten outputs of the steps512 runs.
+#   qsub -v RUNS=p15_s63048:k34x15_s63048:k34x15_s114160 job_pkmatter.pbs      -> steps512/pk_<NAME>.{json,txt,log}
+set -u
+W=/storage/shadab/fastpm_dev/steps512
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+S=/storage/shadab/fastpm_dev/pipe/sims/fastpm_cmp                       # pkdgrav3 L50N512 twins
+RUNS=${RUNS:-p15_s63048:k34x15_s63048:k34x15_s114160}
+STEPS=324,525,726,928,1167,1324,1524,1728,1928,2126
+cd $W
+echo "pkmatter $RUNS on $(hostname) $(date)" | tee -a job.log
+md5sum $T/pk_pkc.py $T/meshpk.py >> job.log
+RC=0
+for n in $(echo $RUNS | tr ':' ' '); do
+    case $n in
+        *_s63048) K=$S/pkd512/r1/compressed;;
+        *_s114160) K=$S/pkd512s2/r1/compressed;;
+        *) echo "pkmatter: no twin for $n" | tee -a job.log; RC=1; continue;;
+    esac
+    /usr/bin/time -v $PYP $T/pk_pkc.py --pp $PP --fpm $W/$n/pkc --pkd $K --steps $STEPS --ng 512 --nproc 2 --workers 2 \
+        --out $W/pk_$n > $W/pk_$n.log 2>&1
+    r=$?; [ $r -ne 0 ] && RC=1
+    echo "pkmatter $n rc=$r $(grep -E 'Elapsed|Maximum resident' $W/pk_$n.log | tr -s ' ' | tr '\n' ' ') $(date)" | tee -a job.log
+done
+exit $RC
