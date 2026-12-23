@@ -1,0 +1,13 @@
+/private/tmp/claude-502/s/761686426039/scratchpad/pk512test/x15_s63048/halos: Rockstar hosts 114047; in-run halos 140571 (hosts by the rule 134755)
+bin 10.0: Rockstar hosts 19275; unmatched 2124 (0.110), b1 1.25
+   near absorbed 0.000; light 0.009 (b1 1.98); offset 0.026 (b1 1.78); absent 0.030 (b1 1.37)
+   far  absorbed 0.000; light 0.002 (b1 0.96); offset 0.042 (b1 0.73); absent 0.002 (b1 0.81)
+bin 10.5: Rockstar hosts 7385; unmatched 523 (0.071), b1 1.18
+   near absorbed 0.001; light 0.003 (b1 1.25); offset 0.019 (b1 1.57); absent 0.020 (b1 1.35)
+   far  absorbed 0.000; light 0.001; offset 0.027 (b1 0.79); absent 0.000
+bin 11.0: Rockstar hosts 2667; unmatched 133 (0.050), b1 1.05
+   near absorbed 0.000; light 0.001; offset 0.026 (b1 1.49); absent 0.008 (b1 1.74)
+   far  absorbed 0.000; light 0.000; offset 0.014 (b1 -0.21); absent 0.000
+bin 11.5: Rockstar hosts 982; unmatched 36 (0.037), b1 1.75
+   near absorbed 0.000; light 0.006; offset 0.016 (b1 1.54); absent 0.000
+   far  absorbed 0.000; light 0.000; offset 0.014 (b1 1.50); absent 0.000

@@ -3260,6 +3260,48 @@ are chained to the runs:
   \item both seeds: \code{steptest_rsym} and \code{pk512_rsym} (2539898--9).
 \end{itemize}
 
+\paragraph{Results, seed 63048.} The runs took 2\,001, 2\,002 and 2\,038\,s (y15, y20, x20), with 655--659\,MB peak
+per rank, the same as x15. y20 equals y15 and x20 equals x15 in everything below, so \code{split_rout = 2} adds
+nothing. At $z=0$, x15 $\to$ y15 (\code{results/steps512}: \code{revmatch_*}, \code{otfrock_*},
+\code{steptest_rsym63}, \code{pk512_rsym63}, \code{noneclass_*}):
+\begin{center}
+\fitwidth{\begin{tabular}{lcccc}\toprule
+ & $10^{10}$ & $10^{10.5}$ & $10^{11}$ & $10^{11.5}$ \\\midrule
+near hosts' counterparts, median dlm & $-0.015\to0.000$ & $-0.005\to+0.001$ & $+0.003\to+0.010$ & $+0.005\to+0.008$ \\
+\quad mean dlm & $-0.067\to-0.052$ & $-0.070\to-0.062$ & $-0.062\to-0.054$ & $-0.065\to-0.059$ \\
+\quad dlm $<-0.1$ (number) & $974\to898$ & $358\to353$ & $119\to118$ & -- \\
+$b_1$ ratio, in-run hosts (rule \code{otf}) & $0.912\to0.913$ & $0.923\to0.917$ & $0.964\to0.968$ & $0.963\to0.951$ \\
+\quad Rockstar on the same particles & 0.942 & 0.952 & 0.986 & 0.990 \\
+\quad Rockstar without its unmatched hosts & 0.904 & 0.934 & 0.983 & 0.959 \\\bottomrule
+\end{tabular}}
+\end{center}
+\begin{itemize}
+  \item \textbf{The masses move to Rockstar's.} \code{split_rsym} brings the median offset of the near hosts'
+        counterparts to zero. The mass offset against Rockstar of matched near hosts (\code{otf_rock_diag.py},
+        class A) goes from $-0.030$, $-0.026$, $-0.033$ to $-0.012$, $-0.016$, $-0.021$\,dex at $10^{10}$, $10^{10.5}$,
+        $10^{11}$ ($z=0$). It goes to within 0.005 at $z=0.79$, and from $-0.04$ to $\pm0.01$ at $z=2.82$, where y20
+        overshoots ($+0.04$ at $10^{10}$). The tail stays: two thirds of the counterparts below $-0.1$\,dex remain,
+        and they still own 0.2\,dex fewer particles than Rockstar's mass.
+  \item \textbf{The clustering does not move.} At every output and in every bin, the $b_1$ ratios of y15, y20 and x20
+        agree with x15 within 0.01. Their host auto power at $0.1\le k<0.3$ agrees within 0.01 too.
+  \item \textbf{What does set the gap: hosts the in-run finder misses} (\code{tools/rock_none_class.py}). 11\% of
+        Rockstar's $10^{10}$ hosts have no counterpart, and their $b_1$ is 1.25 times the bin mean. The near ones
+        (6.5\% of the bin, $b_1$ 1.4--2.0 times the mean) are of three kinds: 3.0\% have no in-run halo within
+        1.5\,$R_\mathrm{vir}$; 2.6\% have one only beyond 0.5\,$R_\mathrm{vir}$; 0.9\% have only much lighter ones.
+        These fractions are the same for s40, x15 and y15, so \code{so_excl} and the outskirt rules change masses,
+        not detection. Without the unmatched hosts, Rockstar's $b_1$ ratio at $10^{10}$ is 0.904, the in-run value. At
+        $10^{10.5}$ and $10^{11}$ half or more of the gap is from hosts found in a lower bin (4--6\% of the bin, $b_1$
+        1.5--1.9 times the mean).
+  \item \textbf{Working explanation, to be tested.} At $10^{10}$, $R_\mathrm{vir}=44\,h^{-1}$kpc, 0.9 PM cells at
+        $B=2$ ($10^{11}$: 1.9 cells), so FastPM's small halos are puffy. Near a bigger halo, their $b=0.1$ core may
+        fall below the 20 particles the split needs, or lie off their centre. Rockstar still finds them in phase
+        space. This would also explain why $B=3$ lifts these bins. The test is \code{yn10}: y15 with
+        \code{halo_otf_nmin = 10} (the smallest group and the smallest core a split host can have; option
+        \code{NMIN} of \code{job_steps512.pbs}; run 2539900, analyses 2539901--3).
+\end{itemize}
+\code{split_rsym} stays an option: it makes the masses of near hosts agree with Rockstar's at no cost, but alone it
+does not change the clustering.
+
 \subsection{Production cost of the candidate settings ($2048^3$, $L=200\Mpch$)}\label{sec:cost}
 Only the r3 run is measured (Section~\ref{sec:r3run}). The other settings are scaled from it with these inputs:
 \begin{itemize}
@@ -3582,6 +3624,11 @@ unset by default. The matter deficit at $k\ge1$ (0.93 at $k=1$, $z=0$) is that o
     0.02--0.04 in $b_1$ and halves dm, but needs two nodes at $2048^3$ (Section~\ref{sec:soexcl}). \code{3_4} fails
     its first criterion (dm $-0.03$\,dex, $b_1$ within 0.012) and is not adopted (Section~\ref{sec:k34}). Build v20
     passed its check (v19 and v20 identical with the option off); the \code{split_rsym} runs started at 02:50.
+  \item[2026-12-24, 04:00] \code{split_rsym} on seed 63048: the near hosts' masses agree with Rockstar's (median
+    offset 0), but $b_1$ and the host power are unchanged within 0.01. The gap to Rockstar on the same particles comes
+    from near hosts the in-run finder misses (6.5\% of the $10^{10}$ bin) or puts in a lower bin; the same for every
+    finder variant (Section~\ref{sec:rsym}). Seed 114160 of y15, y20 and x20 running; \code{yn10}
+    (\code{halo_otf_nmin = 10}) queued.
 \end{description}
 
 \end{document}
