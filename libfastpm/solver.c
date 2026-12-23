@@ -432,6 +432,13 @@ _force_event_on_delta_k(void * data, FastPMFloat * delta_k)
     LEAVE(event);
 }
 
+/* Kernel of the PM force: force_kernel_type if given, else kernel_type, which also sets the 2LPT ICs. */
+static FastPMKernelType
+_force_kernel(FastPMSolver * fastpm)
+{
+    return fastpm->config->USE_FORCE_KERNEL ? fastpm->config->FORCE_KERNEL_TYPE : fastpm->config->KERNEL_TYPE;
+}
+
 static void
 fastpm_do_force(FastPMSolver * fastpm, FastPMTransition * trans)
 {
@@ -459,7 +466,7 @@ fastpm_do_force(FastPMSolver * fastpm, FastPMTransition * trans)
     event->pm = pm;
     event->N = N; /* FIXME: pass in the shot noise instead? */
     event->painter = painter;
-    event->kernel = fastpm->config->KERNEL_TYPE;
+    event->kernel = _force_kernel(fastpm);
 
     /* find the time stamp of the next force calculation. This will
      * be useful for interpolating potentials of the structured mesh */
@@ -491,7 +498,7 @@ fastpm_do_force(FastPMSolver * fastpm, FastPMTransition * trans)
         }
         struct force_event_data fed = {fastpm, event, pm};
         ENTER(force);
-        fastpm_solver_compute_force_realspace(fastpm, pm, painter, fastpm->config->SOFTENING_TYPE, fastpm->config->KERNEL_TYPE,
+        fastpm_solver_compute_force_realspace(fastpm, pm, painter, fastpm->config->SOFTENING_TYPE, _force_kernel(fastpm),
                 delta_k, trans->a.f, _force_event_on_delta_k, &fed);
         LEAVE(force);
         pm_free(pm, delta_k);
@@ -499,7 +506,7 @@ fastpm_do_force(FastPMSolver * fastpm, FastPMTransition * trans)
     }
 
     ENTER(force);
-    fastpm_solver_compute_force(fastpm, pm, painter, fastpm->config->SOFTENING_TYPE, fastpm->config->KERNEL_TYPE, delta_k, trans->a.f);
+    fastpm_solver_compute_force(fastpm, pm, painter, fastpm->config->SOFTENING_TYPE, _force_kernel(fastpm), delta_k, trans->a.f);
     LEAVE(force);
 
     if(p->pgdc) {

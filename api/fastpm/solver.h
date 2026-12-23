@@ -65,7 +65,9 @@ typedef struct {
     FastPMPainterType PAINTER_TYPE;
     int painter_support;
     FastPMForceType FORCE_TYPE;
-    FastPMKernelType KERNEL_TYPE;
+    FastPMKernelType KERNEL_TYPE;       /* kernel of the 2LPT ICs; also of the PM force unless USE_FORCE_KERNEL */
+    int USE_FORCE_KERNEL;               /* 1: the PM force uses FORCE_KERNEL_TYPE (the ICs keep KERNEL_TYPE) */
+    FastPMKernelType FORCE_KERNEL_TYPE;
     FastPMSofteningType SOFTENING_TYPE;
 
     int NprocY;  /* Use 0 for auto */

@@ -541,8 +541,8 @@ fastpm_solver_compute_force(FastPMSolver * fastpm,
  * accelerations are read out with the 4-point difference gradient
  * (fastpm_readout_local_grad4). This replaces the extra canvas field and the
  * three c2r of the default path. Only kernels with gradorder 1 and no
- * deconvolution (1_4, 1_4_DIFF0) are supported; on return delta_k holds the
- * real-space potential.
+ * deconvolution (1_4, 1_4_DIFF0, 3_4, 5_4) are supported; on return delta_k holds
+ * the real-space potential.
  */
 void
 fastpm_solver_compute_force_realspace(FastPMSolver * fastpm,
@@ -558,7 +558,7 @@ fastpm_solver_compute_force_realspace(FastPMSolver * fastpm,
     int potorder, gradorder, difforder, deconvolveorder;
     fastpm_kernel_type_get_orders(kernel, &potorder, &gradorder, &difforder, &deconvolveorder);
     if(gradorder != 1 || deconvolveorder != 0) {
-        fastpm_raise(-1, "force_realspace_gradient needs a kernel with the 4-point gradient and no deconvolution (1_4 or 1_4_DIFF0)\n");
+        fastpm_raise(-1, "force_realspace_gradient needs a force kernel with the 4-point gradient and no deconvolution (1_4, 1_4_DIFF0, 3_4 or 5_4)\n");
     }
     if(fastpm->cosmology->ncdm_linearresponse) {
         fastpm_raise(-1, "force_realspace_gradient does not support ncdm linear response\n");

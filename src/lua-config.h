@@ -361,6 +361,8 @@
             int lua_config_get_za(LuaConfig * lc);
             int lua_config_has_kernel_type(LuaConfig * lc);
             int lua_config_get_kernel_type(LuaConfig * lc);
+            int lua_config_has_force_kernel_type(LuaConfig * lc);
+            int lua_config_get_force_kernel_type(LuaConfig * lc);
             int lua_config_has_force_softening_type(LuaConfig * lc);
             int lua_config_get_force_softening_type(LuaConfig * lc);
             int lua_config_has_constraints(LuaConfig * lc);

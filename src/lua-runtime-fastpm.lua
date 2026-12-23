@@ -235,7 +235,7 @@ schema.declare{name='write_snapshot',      type='string'}
 schema.declare{name='write_nonlineark',      type='string'}
 schema.declare{name='write_runpb_snapshot', type='string'}
 schema.declare{name='particle_fraction',    type='number', default=1.0, help='Fraction of particles to save in the snapshot (sub-sampling)'}
-schema.declare{name='force_realspace_gradient', type='boolean', default=false, help='Force with one mesh field: potential in place, 4-point difference gradient in real space at the particles (same as the 1_4 kernel up to rounding). Needs kernel_type 1_4 or 1_4_DIFF0; not with pgdc or ncdm linear response.'}
+schema.declare{name='force_realspace_gradient', type='boolean', default=false, help='Force with one mesh field: potential in place, 4-point difference gradient in real space at the particles (same as the 1_4 kernel up to rounding). Needs a force kernel (force_kernel_type, else kernel_type) 1_4, 1_4_DIFF0 or 3_4; not with pgdc or ncdm linear response.'}
 schema.declare{name='store_trim_slack', type='number', default=-1, help='If >= 0: after each domain decomposition return the memory of the particle slots above np * (1 + store_trim_slack) to the system. The store is an anonymous mmap, so unused slots cost address space only; with every rank on one node the resident particle memory follows the total particle number, and np_alloc_factor can cover the worst rank without costing memory. Negative: never release.'}
 schema.declare{name='lean_store',       type='boolean', default=false, help='Do not store the per-particle mask and random number (5 bytes); not with write_fof, write_rfof, lc_write_usmesh or particle_fraction < 1. With a build using -DFASTPM_POS_PRECISION=32 positions are float: 44 bytes per particle slot.'}
 schema.declare{name='write_pkc',        type='string', help='Prefix of compressed snapshots in pkdgrav3 snapcomp (.pkc) format, e.g. "out/snap": files <prefix>.<step>.s<pct>.<rank>.pkc, pkdgrav3 frame and IDs; <dir>/snapnames.txt lists the steps. Needs no sort_snapshot.'}
@@ -354,6 +354,18 @@ schema.kernel_type.choices = {
     ['3_4'] = 'FASTPM_KERNEL_3_4',  -- legacy fastpm
     ['gadget'] = 'FASTPM_KERNEL_GADGET', -- GADGET long range without exp smoothing.
     ['5_4'] = 'FASTPM_KERNEL_5_4',  -- very bad do not use
+    ['eastwood'] = 'FASTPM_KERNEL_EASTWOOD',
+    ['naive'] = 'FASTPM_KERNEL_NAIVE',
+    ['3_2'] = 'FASTPM_KERNEL_3_2',
+}
+schema.declare{name='force_kernel_type',       type='enum', required=false, help='Kernel of the PM force alone, if given; kernel_type then sets only the 2LPT ICs (keep 1_4_DIFF0 there for ICs matched to pkdgrav3). '
+    .. '3_4 = finite-difference Laplacian Green function (1/k_eff^2, k_eff = 2 sin(k h/2)/h) with the 4-point gradient: more force near the mesh scale, more low mass halos; same cost as 1_4.'}
+schema.force_kernel_type.choices = {
+    ['1_4'] = 'FASTPM_KERNEL_1_4',
+    ['1_4_DIFF0'] = 'FASTPM_KERNEL_1_4_DIFF0',
+    ['3_4'] = 'FASTPM_KERNEL_3_4',
+    ['gadget'] = 'FASTPM_KERNEL_GADGET',
+    ['5_4'] = 'FASTPM_KERNEL_5_4',
     ['eastwood'] = 'FASTPM_KERNEL_EASTWOOD',
     ['naive'] = 'FASTPM_KERNEL_NAIVE',
     ['3_2'] = 'FASTPM_KERNEL_3_2',

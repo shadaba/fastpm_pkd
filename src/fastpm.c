@@ -197,6 +197,8 @@ int main(int argc, char ** argv) {
         .USE_SHIFT = CONF(prr->lua, shift),
         .FORCE_TYPE = CONF(prr->lua, force_mode),
         .KERNEL_TYPE = CONF(prr->lua, kernel_type),
+        .USE_FORCE_KERNEL = HAS(prr->lua, force_kernel_type),
+        .FORCE_KERNEL_TYPE = HAS(prr->lua, force_kernel_type) ? CONF(prr->lua, force_kernel_type) : CONF(prr->lua, kernel_type),
         .SOFTENING_TYPE = CONF(prr->lua, force_softening_type),
         .PAINTER_TYPE = CONF(prr->lua, painter_type),
         .painter_support = CONF(prr->lua, painter_support),
@@ -1560,7 +1562,7 @@ write_pkc_snapshot(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, doub
         "\"sigma8\":%.10g,\"n_s\":%.10g,\"pivot\":0.05,\"redshift\":%.10g,\"scale_factor\":%.10g,\"E_z\":%.10g,\"growth_D\":%.10g,\"growth_f\":%.10g,"
         "\"H_z_kms_mpc\":%.10g,\"Omega_m_z\":%.10g,\"Omega_DE_z\":%.10g,\"age_gyr\":%.10g,\"hubble_time_gyr\":%.10g,\"comoving_distance_mpch\":%.10g,"
         "\"omega_b\":%.10g,\"omega_cdm\":%.10g,\"class\":false,\"class_file\":\"\",\"tf_file\":\"\"},"
-        "\"numerics\":{\"code\":\"fastpm\",\"pm_nc_factor\":%.6g,\"n_time_steps\":%d,\"force_mode\":%d,\"kernel_type\":%d,\"np_alloc_factor\":%.6g},"
+        "\"numerics\":{\"code\":\"fastpm\",\"pm_nc_factor\":%.6g,\"n_time_steps\":%d,\"force_mode\":%d,\"kernel_type\":%d,\"force_kernel_type\":%d,\"np_alloc_factor\":%.6g},"
         "\"steps\":{\"step\":%lu,\"output_index\":%d,\"n_outputs\":%d}}",
         LIBFASTPM_VERSION, par.pos_step_kpch, par.vel_step_kms, par.pot_step_kms2, prefix,
         CONF(prr->lua, pkc_sim_name), LIBFASTPM_VERSION, LIBFASTPM_VERSION, NTask,
@@ -1574,7 +1576,7 @@ write_pkc_snapshot(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, doub
         100.0 * par.h * Ez, par.omega_m / (aout * aout * aout) / (Ez * Ez), par.omega_l / (Ez * Ez), t_h0 * th_gyr, th_gyr,
         chi, par.omega_b * par.h * par.h, (par.omega_m - par.omega_b) * par.h * par.h,
         CONF(prr->lua, pm_nc_factor)[0], CONF(prr->lua, n_time_step) - 1,
-        (int) fastpm->config->FORCE_TYPE, (int) fastpm->config->KERNEL_TYPE, CONF(prr->lua, np_alloc_factor),
+        (int) fastpm->config->FORCE_TYPE, (int) fastpm->config->KERNEL_TYPE, (int) fastpm->config->FORCE_KERNEL_TYPE, CONF(prr->lua, np_alloc_factor),
         (unsigned long) step, iout, nout);
     par.info = info;
 
