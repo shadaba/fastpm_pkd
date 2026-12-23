@@ -40,6 +40,7 @@ typedef struct {
     double split_hyst;        /* > 0: a core mostly in a split host at the previous output stays one beyond split_hyst x that radius */
     int track_cores;          /* split: rejected cores (subhalos) are tracked internally, so a host that re-emerges finds its progenitor */
     double split_rout;        /* split: outskirts join a split host within split_rout x its estimated Rvir (1: as before) */
+    int split_rsym;           /* split outskirts: the main core's radius from its own core particles, as a split host's */
     int so_excl;              /* SO step: particles of other halos of this output are not counted (needs hprev) */
     double coarse_c;          /* > 0: a scale R uses a grid of >= coarse_c L / R cells (tricubic readout); 0: all on pp_grid */
 } HaloOTFParams;

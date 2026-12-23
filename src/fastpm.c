@@ -1686,6 +1686,7 @@ run_halo_otf(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, double aou
     P.split_hyst = CONF(prr->lua, halo_otf_split_hyst);
     P.track_cores = CONF(prr->lua, halo_otf_track_cores);
     P.split_rout = CONF(prr->lua, halo_otf_split_rout);
+    P.split_rsym = CONF(prr->lua, halo_otf_split_rsym);
     P.so_excl = CONF(prr->lua, halo_otf_so_excl);
     if(P.so_excl && !CONF(prr->lua, halo_otf_links))
         fastpm_raise(-1, "halo_otf_so_excl needs halo_otf_links (the halo of each particle)\n");

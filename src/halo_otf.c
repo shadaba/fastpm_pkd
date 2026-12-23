@@ -1003,6 +1003,9 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                     KRec * e = &kl[nkl ++];
                     e->parent = rc[c].parent; e->newid = c == a ? -1 : myoff2 + j;
                     memcpy(e->x, rc[c].x, sizeof e->x); e->r = rad[c];
+                    /* split_rsym: the main core in units of the radius of its own core particles, as a split
+                     * host (rad[a], from the group's particles outside the other cores, still decides the split) */
+                    if(c == a && P->split_rsym) e->r = rfac * cbrt(3 * rc[a].n * mp / (4 * M_PI * rho200));
                 }
                 for(c = a; c < b; c ++) if(acc[c]) j ++;
                 a = b;
@@ -1073,7 +1076,9 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
          * not in a core goes to the split host whose sphere (radius as above, times split_rout) contains it, the
          * nearest in units of the radius, unless the main core is nearer in the same units. A host then holds its
          * bound outskirts, not only its b = split_ll core, so its membership (and its merger links) does not follow
-         * the core's noise. The radius is that of the core's own particles, about 0.7-0.8 of the host's Rvir. */
+         * the core's noise. The radius is that of the core's own particles, about 0.7-0.8 of the host's Rvir. The
+         * main core's is that of the group's particles outside the other cores (about 1.05-1.1 of its Rvir), or
+         * with split_rsym that of its own core particles, so that both sides are measured in comparable units. */
         typedef struct { int64_t g; int32_t src, idx; } KQ;
         typedef struct { int64_t newid; double x[3], r; int32_t idx; } KA;
         KA * ka = NULL;
