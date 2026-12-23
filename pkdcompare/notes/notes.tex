@@ -2036,9 +2036,218 @@ Outputs on the node-local disk, 489\,GB:
   \item vpot 37\,GB (37 outputs, $z\le0.5$);
   \item \code{.pkc} subsamples 70\,GB in 38\,784 files (68.7 million particles per output, 0.8\%).
 \end{itemize}
-Job 2539705 makes the Parquet tables, compares them and the subsamples with the r3 pkdgrav3 products, and copies
-everything to \code{/storage/shadab/fastpm_dev/prod2048/r3}.
-\todo{comparison with the r3 products (job 2539705)}
+Job 2539705 made the Parquet tables (1.05 billion halos, 282\,GB), ran the first checks against the r3 pkdgrav3
+products, and copied everything to \code{/storage/shadab/fastpm_dev/prod2048/r3}. The full comparison is in
+Section~\ref{sec:r3cmp}.
+
+\subsection{FastPM against pkdgrav3 r3}\label{sec:r3cmp}
+The FastPM $2048^3$ r3 run is compared with the archived pkdgrav3 r3 products from the same initial conditions:
+\begin{itemize}
+  \item pkdgrav3's 1\% particle subsample (\code{snap.<step>.s01.0.pkc});
+  \item pkdgrav3's Rockstar host tables (Parquet: basic, extended, vahc).
+\end{itemize}
+Hosts are rows with \code{pid}$=-1$ and $M_\mathrm{vir}>0$. Mass bins use the tables' $M_\mathrm{vir}$: Rockstar's
+for pkdgrav3, and for FastPM the calibrated mass (the mass map of the L50N512 twins, so out of sample here).
+
+Tools:
+\begin{itemize}
+  \item \code{tools/cmp_pkc_subsample.py}: membership and particle-by-particle positions;
+  \item \code{tools/pk_pkc.py}: matter power and cross-correlation;
+  \item \code{tools/halo_cmp_pq.py}: halo statistics;
+  \item \code{tools/meshpk.py}: the mesh estimators behind both. CIC on the mesh with the window divided out.
+        Poisson noise with the CIC shape of Jing (2005) is removed. For the cross power of the same particles in
+        the two codes, the noise is multiplied by $\langle j_0(k|\Delta x|)\rangle$.
+\end{itemize}
+
+Each tool was first run with FastPM against itself: FastPM's own subsample and tables were put in place of
+pkdgrav3's. Every ratio came out 1.000 and every cross-correlation 1.0000.
+
+Jobs (\code{jobs/prod2048/job_cmp2048.pbs}, node2):
+\begin{itemize}
+  \item 2539762, matter: $1024^3$ mesh, 9 outputs. 13.8\,min and 37\,GB for the power, 22.3\,min for the
+        particle check.
+  \item 2539764, halos: $512^3$ mesh, 10 outputs. 13.0\,min and 25\,GB.
+\end{itemize}
+The results are in \code{results/prod2048/cmp2048}. The script \code{tools/plot_r3cmp.py} draws the
+figures, and \code{tools/tables_r3cmp.py} writes Tables~\ref{tab:r3matter}--\ref{tab:r3split}.
+
+\input{tab_r3cmp}
+
+\paragraph{Particles.}
+\begin{itemize}
+  \item \textbf{Membership.} At all 8 outputs checked, every FastPM subsample particle (68.7 million, 0.8001\%) is
+        in pkdgrav3's 1\% file. The shared ID hash works.
+  \item \textbf{Positions.} The rms position difference grows from 3.8\,kpc$/h$ at $z=12$ to 382\,kpc$/h$ at
+        $z=0$. The 99th percentile at $z=0$ is 1.55\,Mpc$/h$.
+  \item \textbf{Fair sample.} The pkdgrav3 power of the same IDs equals that of its whole 1\% file to
+        0.9995--1.0000 at $z\le2$.
+  \item \textbf{Velocities.} The first check (\code{pkc_cmp_v1}) had a units bug: it multiplied pkdgrav3's
+        velocities by \code{vel_to_kms} a second time. The reader already returns peculiar km/s in both codes,
+        because the writer encodes $v\,\cdot$\code{vel_to_kms}/\code{vel_step}. Only the velocity columns were
+        wrong, and \code{pkc_cmp_v2} replaces them. At $z=12$ the rms $|v|$ is 184.3 against 184.4\,km/s, with
+        correlation 0.99976. At $z=0$ FastPM's rms $|v|$ is 4\% lower and the correlation is 0.815: these are
+        motions inside halos.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/r3cmp_matter.pdf}
+\caption{Matter, FastPM over pkdgrav3, for the same 0.8\% of the particles ($1024^3$ CIC, Poisson noise removed).
+(a) Power ratio; (b) $1-r(k)$. The grey band is $\pm1\%$. Data: \code{results/prod2048/cmp2048/pk.json}.}
+\label{fig:r3matter}
+\end{figure}
+
+\paragraph{Matter} (Table~\ref{tab:r3matter}, Fig.~\ref{fig:r3matter}).
+\begin{itemize}
+  \item At every $z$ the power ratio is 0.999 at $k=0.1\,h$/Mpc and at least 0.993 up to $k=0.3$. The
+        cross-correlation is at least 0.9993 up to $k=1$.
+  \item At $z=0$ the ratio is 0.940, 0.861, 0.649 and 0.540 at $k=1$, 2, 5 and 8, against 0.937, 0.854 and
+        0.704 predicted by the 40-step sweep (Section~\ref{sec:sweep}).
+  \item The prediction holds up to $k=2$. At $k=5$ the full box is worse than the $25\Mpch$ sweep box: the ratio
+        is 0.649 against 0.704, and $r(5)=0.952$ against 0.986. The small box lacks the large-scale flows that
+        move the particles.
+  \item At fixed $k$ the deficit is largest near $z=0.8$ (0.618 at $k=5$) and recovers a little by $z=0$.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/r3cmp_hmf.pdf}
+\caption{Host counts, FastPM over pkdgrav3, in 0.1\,dex bins. High-mass bins are merged until pkdgrav3 has 400
+hosts; the bands are Poisson. (a) The calibrated $M_\mathrm{vir}$ of the FastPM tables; (b) FastPM's own
+$M_\mathrm{vir}$.}
+\label{fig:r3hmf}
+\end{figure}
+
+\paragraph{Mass function} (Table~\ref{tab:r3hmf}, Fig.~\ref{fig:r3hmf}).
+\begin{itemize}
+  \item \textbf{Calibrated masses.} Counts agree within 1--2\% from $10^{10}$ to $10^{13}M_\odot/h$ at every
+        output, and within the Poisson errors above. The mass map was fitted on the $50\Mpch$ twins, so it
+        transfers to the $200\Mpch$ box and to a new seed.
+  \item \textbf{Remaining wiggles.} Single 0.1\,dex bins at $10^{12}$--$10^{13}$ are off by up to 10\% at
+        $z\ge0.8$ (Fig.~\ref{fig:r3hmf}a). The L50 twins have few halos there, so the map is noisy. A map fitted on
+        this run would remove the wiggles.
+  \item \textbf{FastPM's own masses.} Without the map, counts fall to 0.62 at $10^{10}$--$10^{10.5}$, 0.95--0.98
+        at $10^{12}$ and 0.90--0.93 above $10^{13}$ at $z=0$. At $z=4.9$ they are 0.2--0.6.
+\end{itemize}
+
+\paragraph{Other halo properties} (Table~\ref{tab:r3props}). These columns are FastPM's own values; none is calibrated.
+\begin{itemize}
+  \item Quantities set by the inner profile are low at low mass: $V_\mathrm{max}$ 0.69--0.91, $v_\mathrm{rms}$
+        0.64--0.90 and $M_\mathrm{500c}$ 0.28--0.74 at $z=0$. The force-mesh cell is 48.8\,kpc$/h$, which is
+        $0.75R_\mathrm{vir}$ at $10^{10.5}$.
+  \item $M_\mathrm{peak}$ agrees within 5\%.
+  \item Spin, centre offset, velocity offset and half-mass radius are 1.1--2.8 times pkdgrav3's: PM halos are
+        puffier and their centres noisier.
+\end{itemize}
+
+\paragraph{Halo by halo} (Table~\ref{tab:r3match}). A pkdgrav3 host counts as matched if a FastPM host lies within
+$0.5R_\mathrm{vir}$ and their masses are within a factor of 2.
+\begin{itemize}
+  \item \textbf{Matched fraction} at $z=0$: 68\% at $10^{10.5}$--$10^{11}$, 86\% at $10^{11}$--$10^{11.5}$ and
+        at least 93\% above. Within $1R_\mathrm{vir}$: 88\%, 94\% and at least 96\%.
+  \item \textbf{Centre offsets} fall from $0.30R_\mathrm{vir}$ at $10^{10.5}$ to $0.07R_\mathrm{vir}$ at
+        $10^{14}$.
+  \item \textbf{Calibrated masses of pairs.} Median offsets are $-0.02$ to 0\,dex, with half-widths of 0.040\,dex
+        at $10^{10.5}$ and 0.018\,dex at $10^{14}$ ($z=0$). At $z=2.8$ the half-widths are 0.06--0.08\,dex.
+  \item \textbf{Painted $c$} is unbiased (median offset at most 0.02\,dex), with a 0.18--0.29\,dex half-width. It
+        hardly ranks pairs (Spearman 0.04--0.23), as expected: it comes from mass and environment, not from the
+        halo's own profile.
+  \item \textbf{FastPM's own $c$} is low by 0.79\,dex at $10^{10.5}$ and by 0.22\,dex at $10^{14}$.
+  \item \textbf{Per-halo $b_1$} ranks pairs perfectly: Spearman 1.000. $\alpha$ is close: 0.978--0.998.
+  \item \textbf{Halo velocities} differ by $|\Delta v|/|v|=0.04$ at $10^{10.5}$ and 0.40 at $10^{14}$. The two
+        codes define the core velocity differently: FastPM averages within $0.1R_\mathrm{vir}$, Rockstar uses its
+        core particles.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/r3cmp_bias.pdf}
+\caption{Hosts in calibrated $M_\mathrm{vir}$ bins. (a) Halo bias ratio from the halo--matter cross power,
+$k<0.1\,h$/Mpc; the grey band is $\pm2\%$. (b) Fraction of pkdgrav3 hosts with a FastPM host within
+$0.5R_\mathrm{vir}$ and a mass within a factor 2. (c) Half-width (16--84\%) of $\log_{10}M_F/M_P$ for matched pairs.}
+\label{fig:r3bias}
+\end{figure}
+
+\paragraph{Clustering} (Tables~\ref{tab:r3bias} and \ref{tab:r3decomp}, Fig.~\ref{fig:r3bias}).
+\begin{itemize}
+  \item \textbf{The excess.} FastPM hosts are more biased than pkdgrav3 hosts of the same calibrated mass:
+        \begin{itemize}
+          \item by 2--6\% at $z=0$ ($b_F/b_P=1.016$--1.057 from $10^{10.5}$ to $10^{14}$);
+          \item by up to 10--11\% at $10^{10.5}$--$10^{11}$ at $z=0.8$--2.8, falling with mass to 1.00 near
+                $10^{12.5}$--$10^{13}$;
+          \item at $z=4.9$ the ratio is 0.97--1.00.
+        \end{itemize}
+        The halo auto power follows $b^2$: the $P_{hh}$ ratio is 1.04--1.10 at $z=0$ and up to 1.20 at $z=0.8$.
+  \item \textbf{Velocities are not the cause.} The redshift-space monopole and quadrupole ratios follow $b$, so
+        halo velocities on large scales agree.
+  \item \textbf{Not the field or the estimator.} Matched pairs have the same mean per-halo $b_1$ in both codes,
+        to 0.0003.
+  \item \textbf{Not the mass function.} Selecting the $N$ most massive FastPM hosts, with $N$ pkdgrav3's count,
+        gives the same ratio (Table~\ref{tab:r3bias}, abundance matched).
+  \item \textbf{Not nested hosts.} Hosts inside a larger host's calibrated $R_\mathrm{vir}$ are 0.5--1\% of the
+        bin. Dropping them changes the ratio by less than 0.015.
+  \item \textbf{Where it is: the hosts without a counterpart} (Table~\ref{tab:r3decomp}).
+        \begin{itemize}
+          \item FastPM has more of them than pkdgrav3: at $10^{11}$--$10^{11.5}$, 17\% against 14\% at $z=0$,
+                and 13\% against 7\% at $z=0.8$.
+          \item In both codes they sit in dense regions: their mean $b_1$ is 2--3 times that of matched hosts.
+          \item With pkdgrav3's unmatched fraction, FastPM's excess shrinks by 60--90\% at $z\ge0.8$ and by
+                50--77\% at $10^{11}$--$10^{12.5}$ at $z=0$.
+          \item At $z=0.8$, $10^{11.5}$--$10^{12}$, FastPM's extra hosts are of four kinds: inside the
+                $R_\mathrm{vir}$ of a pkdgrav3 host (31\%); at a pkdgrav3 host with less than half the mass (22\%);
+                pkdgrav3 subhalos (8\%); and 39\% with no pkdgrav3 halo within $0.5R_\mathrm{vir}$.
+        \end{itemize}
+  \item \textbf{The rest: masses that depend on local density.} Matched FastPM hosts binned by FastPM mass are
+        1.5--4\% more biased. The pairs' mass offset rises with local density: by 0.06--0.14\,dex per dex of
+        $1+\delta$ at $4R_\mathrm{200b}$. The densest quartile is 0.02--0.04\,dex heavier than the others. It does
+        not depend on the large-scale $b_1$ (slope $+0.0005$ per unit $b_1$).
+  \item \textbf{Reading.} In dense regions, FastPM's FOF+SO hosts take more mass than Rockstar's. FastPM does not
+        unbind, and its PM-softened halos overlap their neighbours. The calibrated mass is a function of mass
+        alone, so it fixes how many hosts there are but not which halos they are.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/r3cmp_split.pdf}
+\caption{Secondary bias: mean per-halo $b_1$ of the top minus the bottom quartile in each mass bin. (a) Split by
+$c$ at $z=0$; (b) split by $c$ at $z=0.79$; (c) split by tidal anisotropy $\alpha$ at $z=0$. Errors from 200
+bootstrap resamples of the halos.}
+\label{fig:r3split}
+\end{figure}
+
+\paragraph{Secondary bias} (Table~\ref{tab:r3split}, Fig.~\ref{fig:r3split}).
+\begin{itemize}
+  \item \textbf{Painted $c$ reproduces pkdgrav3's $c$ split.} At $z=0$, from $10^{10.5}$ upwards: $+0.663$
+        against $+0.665$, $+0.650$ against $+0.589$, $+0.612$ against $+0.550$, $+0.36$ against $+0.28$, and
+        $-0.07$ against $0.00$. At $z=0.79$ every bin agrees within $1\sigma$. The sign change of the split near
+        $z\approx2$ appears in both codes.
+  \item \textbf{FastPM's own $c$ gives the wrong sign} at every mass ($-0.05$ to $-0.49$ at $z=0$). The tables
+        therefore carry the painted $r_s$.
+  \item \textbf{The $\alpha$ split agrees} within the errors at every output (e.g.\ $+1.82$ against $+1.90$ at
+        $10^{10.5}$, and $+2.47$ against $+2.45$ at $10^{13}$--$10^{14}$, at $z=0$).
+  \item \textbf{Halo by halo, painting overshoots.} Among matched pairs, painted $c$ splits by $+0.45$ against
+        pkdgrav3's $+0.25$. pkdgrav3 hosts without a FastPM match split by $+1.0$ to $+1.6$. So in pkdgrav3 part of
+        the $c$--bias link sits in those hosts, while painting spreads it over all hosts. That is right for
+        clustering of the whole population, not for single halos.
+\end{itemize}
+
+\paragraph{Verdict.}
+\begin{itemize}
+  \item \textbf{Matter:} as the sweep predicted, up to $k=2\,h$/Mpc. At $k\ge5$ it is a few per cent worse than
+        the small-box prediction.
+  \item \textbf{Halo abundance:} within 2\% at all masses and outputs with the out-of-sample mass map.
+  \item \textbf{Assembly-bias signals:} right with the painted $c$ and with $\alpha$.
+  \item \textbf{The open issue is halo bias at fixed mass:} $+2$--6\% at $z=0$ and up to $+10\%$ at
+        $10^{10.5}$--$10^{11}$ near $z\approx1$--3. It comes from which halos are hosts in dense regions, so no
+        mass-only map can remove it.
+\end{itemize}
+
+Possible fixes, none started:
+\begin{itemize}
+  \item a mass map conditional on local density: $\delta$ at $4R_\mathrm{200b}$ is in both codes' vahc tables, and
+        this run is the training set;
+  \item unbinding, or a tighter host rule, in FastPM's host finder.
+\end{itemize}
 
 %======================================================================
 \section{Operational notes}
@@ -2120,6 +2329,11 @@ everything to \code{/storage/shadab/fastpm_dev/prod2048/r3}.
     model fitted on the pkdgrav3 production runs L200N2048 r3, r4, r5 (all 101 outputs, archived Parquet tables,
     ranks within each box, mass map from the L50N512 twins); in-sample, leave-one-box-out and L50 cross-setting
     tests (Section~\ref{sec:paint}, "Production calibration").
+  \item[2026-12-23] FastPM $2048^3$ r3 against pkdgrav3 r3 (Section~\ref{sec:r3cmp}; jobs 2539762, 2539764).
+    Matter as the 40-step sweep predicted up to $k=2$. Calibrated mass function within 2\% at all outputs.
+    The $c$ and $\alpha$ splits of bias are right. Hosts are 2--6\% more biased at $z=0$ (up to 10\% at
+    $10^{10.5}$--$10^{11}$ near $z\approx1$--3), from extra FastPM hosts in dense regions. Velocity-unit bug
+    in \code{cmp_pkc_subsample.py} fixed.
 \end{description}
 
 \end{document}

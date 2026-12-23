@@ -1,0 +1,15 @@
+cmp2048 on node2 Wed Dec 23 09:44:30 IST 2026 MATTER=1 HALO=0
+c5ee635518185a37298491d1394dbc61  /storage/shadab/fastpm_dev/tools/meshpk.py
+8db97c40b870ed6f8f215ab7332152cc  /storage/shadab/fastpm_dev/tools/pk_pkc.py
+9c6db7793f0ac622bfe555225340abd1  /storage/shadab/fastpm_dev/tools/halo_cmp_pq.py
+594c84b1a4b52f76ccd720d3e39d5818  /storage/shadab/fastpm_dev/tools/cmp_pkc_subsample.py
+cmp2048 on node2 Wed Dec 23 09:53:06 IST 2026 MATTER=0 HALO=1
+c5ee635518185a37298491d1394dbc61  /storage/shadab/fastpm_dev/tools/meshpk.py
+8db97c40b870ed6f8f215ab7332152cc  /storage/shadab/fastpm_dev/tools/pk_pkc.py
+024518d8e836d9a84b75c278ea818127  /storage/shadab/fastpm_dev/tools/halo_cmp_pq.py
+594c84b1a4b52f76ccd720d3e39d5818  /storage/shadab/fastpm_dev/tools/cmp_pkc_subsample.py
+pk rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 13:47.67 	Maximum resident set size (kbytes): 37109788  Wed Dec 23 09:58:18 IST 2026
+halo rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 12:58.11 	Maximum resident set size (kbytes): 24627676  Wed Dec 23 10:06:04 IST 2026
+cmp2048 done Wed Dec 23 10:06:04 IST 2026
+pkc_cmp_v2 rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 22:18.12 	Maximum resident set size (kbytes): 38146812  Wed Dec 23 10:06:49 IST 2026
+cmp2048 done Wed Dec 23 10:06:49 IST 2026

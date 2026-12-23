@@ -58,7 +58,7 @@ def matter(P):
     plt.close(fig)
 
 
-def merged(e, nf, npk, nmin=30):
+def merged(e, nf, npk, nmin=400):
     """merge 0.1 dex bins from the high-mass end until pkdgrav3 has >= nmin hosts; returns centre, ratio, error"""
     out = []
     i = len(npk) - 1
@@ -111,7 +111,8 @@ def bias(H):
             b.append(cl['summary']['bratio_0.1'])
         a1.plot(x, b, color=c, marker='o', ms=4, label='z = %.2f' % r['z'])
         mx = [0.5 * (m['lo'] + m['hi']) for m in r['match'] if m and m['n_P'] >= 200]
-        a2.plot(mx, [m['matched'] for m in r['match'] if m and m['n_P'] >= 200], color=c, marker='o', ms=4)
+        a2.plot(mx, [m['matched'] for m in r['match'] if m and m['n_P'] >= 200], color=c, marker='o', ms=4,
+                label='z = %.2f' % r['z'])
         a3.plot(mx, [m['Mvir'][1] for m in r['match'] if m and m['n_P'] >= 200 and m['Mvir']], color=c, marker='o',
                 ms=4)
     a1.axhspan(0.98, 1.02, color=GRID, lw=0, zorder=0)
@@ -122,7 +123,7 @@ def bias(H):
     a2.set_title('(b) pkdgrav3 hosts matched', loc='left', fontsize=9)
     a3.set(xlabel=r'$\log_{10} M_\mathrm{vir}$ (pkdgrav3)', ylabel=r'half-width of $\log_{10} M_F/M_P$', ylim=(0, None))
     a3.set_title('(c) mass scatter, pairs', loc='left', fontsize=9)
-    a1.legend(loc='upper left', fontsize=7)
+    a2.legend(loc='lower right', fontsize=7)
     fig.savefig(os.path.join(OUT, 'r3cmp_bias.pdf'))
     plt.close(fig)
 
