@@ -14,7 +14,9 @@
  *      mesh scale, so its minimum is a poor centre for small groups); the lowest potential is kept as phi_min.
  *   4. Particles are decomposed onto the pencils of the value-added grid; each halo is sent to the ranks its
  *      search sphere overlaps, which return radial counts (pass 1: SO radii, Vmax, rs) and, for the final
- *      radii, exact sphere counts, potential sums and the core velocity (pass 2).
+ *      radii, exact sphere counts, potential sums and the core velocity (pass 2). With halo_otf_so_excl the
+ *      SO quantities count no particle of another halo of this output (hprev), as Rockstar's SO masses count
+ *      only the halo's own FOF hierarchy; the .vpot sphere sums keep every particle.
  *   5. Value-added fields as vahc_fast.py: CIC density and potential-weighted grids (pkdgrav3 frame), CIC
  *      deconvolution, Gaussian kernels from sampled real-space Gaussians, tidal tensor s_i s_j / s^2 and
  *      Hessian -s_i s_j with s = sin(2 pi m / G), values at the halo's nearest grid point, b1 from the binned
@@ -93,6 +95,19 @@ static int cmp_core(const void * a_, const void * b_) {
 static int cmp_pair(const void * a, const void * b) {
     uint64_t u = ((const Pair *) a)->key, v = ((const Pair *) b)->key;
     return u < v ? -1 : u > v;
+}
+/* so_excl: (particle ID, tracked core index) of a tracked core's particle, or a query (ID, rank << 32 | local index) */
+typedef struct { uint64_t id; int64_t v; } VKey;
+static int cmp_vkey(const void * a, const void * b) {
+    uint64_t x = ((const VKey *) a)->id, y = ((const VKey *) b)->id;
+    return x < y ? -1 : x > y;
+}
+/* so_excl: a particle with hprev key k belongs to a halo of this output (slot cur) other than the one with key g1.
+ * Bit 28 marks the particles of tracked cores, which keep their halo's key through the SO step. */
+static inline int
+other_halo(uint32_t k, uint32_t cur, uint32_t g1)
+{
+    return k != 0 && (k >> 30) == cur && (k & ~(1u << 28)) != g1;
 }
 
 /* ------------------------------------------------------------------ communication helpers */
@@ -1055,9 +1070,10 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             if(head2[i] >= 0 && cvg[head2[i]] >= 0) { vpi[nvp] = i; vgid[nvp ++] = cvg[head2[i]]; }
         free(cvg);
         /* outskirts: every local copy of a group that split asks its owner for the kept cores; a member particle
-         * not in a core goes to the split host whose sphere (radius as above) contains it, the nearest in units of
-         * the radius, unless the main core is nearer in the same units. A host then holds its bound outskirts, not
-         * only its b = split_ll core, so its membership (and its merger links) does not follow the core's noise. */
+         * not in a core goes to the split host whose sphere (radius as above, times split_rout) contains it, the
+         * nearest in units of the radius, unless the main core is nearer in the same units. A host then holds its
+         * bound outskirts, not only its b = split_ll core, so its membership (and its merger links) does not follow
+         * the core's noise. The radius is that of the core's own particles, about 0.7-0.8 of the host's Rvir. */
         typedef struct { int64_t g; int32_t src, idx; } KQ;
         typedef struct { int64_t newid; double x[3], r; int32_t idx; } KA;
         KA * ka = NULL;
@@ -1112,6 +1128,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         for(i = 0; i < nc2; i ++) hg2[nh + i] = cg[i];
         for(a = 0; a < nka; a ++) hg2[nh + nc2 + a] = ka[a].newid;
         int64_t * kcnt = calloc(nka + 1, sizeof(int64_t));
+        double rout2 = P->split_rout * P->split_rout;   /* 1 unless split_rout is set: as before */
         for(i = 0; i < p->np; i ++) {
             if(head2[i] >= 0 && cg[head2[i]] >= 0) { head[i] = nh + head2[i]; continue; }
             ptrdiff_t h0 = head[i];
@@ -1125,7 +1142,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 double u = d2 / (ka[t].r * ka[t].r);
                 if(u < best) { best = u; bt = t; }
             }
-            if(bt >= 0 && ka[bt].newid >= 0 && best < 1) { head[i] = nh + nc2 + bt; kcnt[bt] ++; }
+            if(bt >= 0 && ka[bt].newid >= 0 && best < rout2) { head[i] = nh + nc2 + bt; kcnt[bt] ++; }
         }
         /* move the outskirts' counts from the parents to the split hosts (same owner) */
         {
@@ -1590,9 +1607,27 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     fastpm_fof_destroy(&fof);
     fastpm_store_destroy(halos);
     free(hg);
-    /* particles of tracked cores now carry the core's key (after the centre step, which selects a group's members
-     * by hprev): the next output links through the core */
-    if(p->hprev && nvp > 0) {
+    /* particles of tracked cores now carry the core's key, so the next output links through the core; the centre step
+     * below selects a group's members by hprev, so it leaves them out. With so_excl the SO step must know the halo of
+     * each particle: they keep their halo's key, marked with bit 28 (centre as before), and take the core's key after
+     * the SO step, found by particle ID (the value-added decomposition moves the particles). */
+    VKey * vk = NULL;   /* so_excl: (ID, tracked core) of the marked particles at rank ID % NTask, sorted by ID */
+    size_t nvk = 0;
+    int64_t nmark = 0;
+    if(p->hprev && P->so_excl) {
+        VKey * s = malloc(sizeof(VKey) * (nvp + 1));
+        int * dest = malloc(sizeof(int) * (nvp + 1));
+        size_t t;
+        for(t = 0; t < nvp; t ++) {
+            s[t].id = p->id[vpi[t]]; s[t].v = vgid[t];
+            dest[t] = (int) (s[t].id % (uint64_t) NTask);
+            p->hprev[vpi[t]] |= 1u << 28;
+        }
+        nmark = (int64_t) nvp;
+        vk = exchange(s, dest, nvp, sizeof(VKey), &nvk, comm);
+        free(s); free(dest);
+        qsort(vk, nvk, sizeof(VKey), cmp_vkey);
+    } else if(p->hprev && nvp > 0) {
         size_t t;
         for(t = 0; t < nvp; t ++)
             p->hprev[vpi[t]] = ((uint32_t) (snap & 3) << 30) | (1u << 28) | (uint32_t) (vgid[t] + 1);
@@ -1699,9 +1734,14 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     }
     for(k = 0; k < NTask; k ++) stamp[k] = -1;
 
+    /* so_excl: passes 1, 1b and 2 (except its .vpot sphere sums) skip the particles of other halos of this output */
+    const int excl = P->so_excl && p->hprev != NULL;
+    const uint32_t cur = (uint32_t) (snap & 3);
+#define OWN_KEY(h) (((uint32_t) (snap & 3) << 30) | ((uint32_t) (((h)->flags >> 9) & 1) << 29) | (uint32_t) ((h)->g + 1))
+
     /* pass 1: radial counts */
     {
-        typedef struct { int64_t g; double c[3], R; int32_t src, pad; } Q1;
+        typedef struct { int64_t g; double c[3], R; int32_t src; uint32_t g1; } Q1;
         typedef struct { int64_t g; double cnt[NB + 1]; } A1;
         size_t nq = 0, cap = nown + 16;
         Q1 * s = malloc(sizeof(Q1) * cap);
@@ -1712,6 +1752,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             for(j = 0; j < nr; j ++) {
                 if(nq == cap) { cap *= 2; s = realloc(s, sizeof(Q1) * cap); dest = realloc(dest, sizeof(int) * cap); }
                 s[nq].g = H[k].g; memcpy(s[nq].c, H[k].cen, sizeof(double) * 3); s[nq].R = H[k].rsearch;
+                s[nq].g1 = OWN_KEY(&H[k]);
                 s[nq].src = ThisTask; dest[nq ++] = ranks[j];
             }
         }
@@ -1728,6 +1769,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             dest[a] = q[a].src;
             double R = q[a].R, lr0 = log10(R) - DEX;
             FOR_SPHERE(cl, p, L, q[a].c, R, {
+                if(excl && other_halo(p->hprev[i], cur, q[a].g1)) continue;
                 double lr = 0.5 * log10(r2 > 0 ? r2 : 1e-300);
                 int bin = lr < lr0 ? 0 : (int) floor((lr - lr0) / DEX * NB) + 1;
                 if(bin > NB) bin = NB;
@@ -1790,7 +1832,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     /* pass 1b: refine each SO radius with NB2 linear bins over [0.8, 1.2] x the estimate; within the crossing bin
      * the enclosed count is taken linear in r^3, and M(r) = thr 4/3 pi r^3 solved exactly */
     {
-        typedef struct { int64_t slot; double c[3], r[NSO]; int32_t src, pad; } Q3;
+        typedef struct { int64_t slot; double c[3], r[NSO]; int32_t src; uint32_t g1; } Q3;
         typedef struct { int64_t slot; double cnt[NSO][NB2 + 1]; } A3;
         size_t nq = 0, cap = nown + 16;
         Q3 * s = malloc(sizeof(Q3) * cap);
@@ -1807,6 +1849,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             for(j = 0; j < nr; j ++) {
                 if(nq == cap) { cap *= 2; s = realloc(s, sizeof(Q3) * cap); dest = realloc(dest, sizeof(int) * cap); }
                 s[nq].slot = k; memcpy(s[nq].c, h->cen, sizeof(double) * 3); memcpy(s[nq].r, r4, sizeof(r4));
+                s[nq].g1 = OWN_KEY(h);
                 s[nq].src = ThisTask; dest[nq ++] = ranks[j];
             }
         }
@@ -1824,6 +1867,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             int t;
             for(t = 0; t < NSO; t ++) if(q[a].r[t] > rmax) rmax = q[a].r[t];
             FOR_SPHERE(cl, p, L, q[a].c, 1.2 * rmax, {
+                if(excl && other_halo(p->hprev[i], cur, q[a].g1)) continue;
                 double rr = sqrt(r2);
                 for(t = 0; t < NSO; t ++) {
                     double r0 = q[a].r[t];
@@ -1893,9 +1937,10 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
 
     /* pass 2: exact spheres (potential sums) and the core velocity (within 0.1 Rvir) */
     {
-        typedef struct { int64_t g; double c[3], r[NSPH + 1]; int32_t src, pad; } Q2;
-        /* m: within Rvir (sphere 3) sums of v (3), |v|^2, dx (3), dx x v (3), then a histogram of r / Rvir */
-        typedef struct { int64_t g; int64_t n[NSPH + 1]; double phi[NSPH], v[3], m[10 + NHALF]; } A2;
+        typedef struct { int64_t g; double c[3], r[NSPH + 1]; int32_t src; uint32_t g1; } Q2;
+        /* m: within Rvir (sphere 3) sums of v (3), |v|^2, dx (3), dx x v (3), then a histogram of r / Rvir, over nm
+         * particles (n[3] unless so_excl) */
+        typedef struct { int64_t g; int64_t n[NSPH + 1], nm; double phi[NSPH], v[3], m[10 + NHALF]; } A2;
         size_t nq = 0, cap = nown + 16;
         Q2 * s = malloc(sizeof(Q2) * cap);
         int * dest = malloc(sizeof(int) * cap);
@@ -1911,6 +1956,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             for(j = 0; j < nr; j ++) {
                 if(nq == cap) { cap *= 2; s = realloc(s, sizeof(Q2) * cap); dest = realloc(dest, sizeof(int) * cap); }
                 s[nq].g = h->g; memcpy(s[nq].c, h->cen, sizeof(double) * 3); memcpy(s[nq].r, r, sizeof(r));
+                s[nq].g1 = OWN_KEY(h);
                 s[nq].src = ThisTask; dest[nq ++] = ranks[j];
             }
         }
@@ -1931,11 +1977,13 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 double phi = p->potential ? p->potential[i] * C_KMS * C_KMS : 0;
                 for(j = 0; j < NSPH; j ++)
                     if(r2 < r2s[j]) { ans[a].n[j] ++; ans[a].phi[j] += phi; }
+                if(excl && other_halo(p->hprev[i], cur, q[a].g1)) continue;   /* below: this halo's particles */
                 if(r2 < r2s[NSPH]) {
                     ans[a].n[NSPH] ++;
                     ans[a].v[0] += p->v[i][0]; ans[a].v[1] += p->v[i][1]; ans[a].v[2] += p->v[i][2];
                 }
                 if(r2 < r2s[3]) {   /* within Rvir */
+                    ans[a].nm ++;
                     double * m = ans[a].m;
                     double vx = p->v[i][0]; double vy = p->v[i][1]; double vz = p->v[i][2];   /* no commas: macro argument */
                     m[0] += vx; m[1] += vy; m[2] += vz; m[3] += vx * vx + vy * vy + vz * vz;
@@ -1950,25 +1998,44 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         A2 * r = exchange(ans, dest, nr, sizeof(A2), &nq, comm);
         free(ans); free(dest);
         int64_t * nv = calloc(nown + 1, sizeof(int64_t));
+        int64_t * nmv = calloc(nown + 1, sizeof(int64_t));
         double (*mv)[10 + NHALF] = calloc(nown + 1, sizeof(double) * (10 + NHALF));
         for(a = 0; a < nq; a ++) {
             OTFHalo * h = &H[r[a].g - myoff];
             int j;
             for(j = 0; j < NSPH; j ++) { h->nsph[j] += r[a].n[j]; h->phisph[j] += r[a].phi[j]; }
             nv[r[a].g - myoff] += r[a].n[NSPH];
+            nmv[r[a].g - myoff] += r[a].nm;
             for(j = 0; j < 3; j ++) h->vel[j] += r[a].v[j];
             for(j = 0; j < 10 + NHALF; j ++) mv[r[a].g - myoff][j] += r[a].m[j];
         }
         free(r);
+        if(excl) {   /* how many particles within Rvir the old rule (every particle) would add: split hosts, others */
+            double st[8] = {0};   /* per kind: halos, with > 1.25x, with > 2x, foreign particles / own particles */
+            for(k = 0; k < nown; k ++) {
+                int kd = (H[k].flags >> 9) & 1;
+                if(nmv[k] <= 0) continue;
+                double f = (double) H[k].nsph[3] / nmv[k];
+                st[4 * kd] += 1; st[4 * kd + 1] += f > 1.25; st[4 * kd + 2] += f > 2; st[4 * kd + 3] += f - 1;
+            }
+            MPI_Allreduce(MPI_IN_PLACE, st, 8, MPI_DOUBLE, MPI_SUM, comm);
+            int64_t nm_all = nmark;
+            MPI_Allreduce(MPI_IN_PLACE, &nm_all, 1, MPI_INT64_T, MPI_SUM, comm);
+            fastpm_info("halo_otf so_excl: particles of other halos within Rvir, as a fraction of the halo's own: "
+                        "main hosts %.0f, > 1.25x %.0f, > 2x %.0f, mean %.4f; split hosts %.0f, > 1.25x %.0f, > 2x %.0f, "
+                        "mean %.4f; %ld particles of tracked cores counted for their halo\n",
+                        st[0], st[1], st[2], st[0] > 0 ? st[3] / st[0] : 0, st[4], st[5], st[6],
+                        st[4] > 0 ? st[7] / st[4] : 0, (long) nm_all);
+        }
         for(k = 0; k < nown; k ++) {
             OTFHalo * h = &H[k];
             int j;
             for(j = 0; j < NSPH; j ++) h->phisph[j] = h->nsph[j] > 0 ? h->phisph[j] / h->nsph[j] : NAN;
             for(j = 0; j < 3; j ++) h->vel[j] = nv[k] > 0 ? h->vel[j] / nv[k] : h->vfof[j];
-            /* within Rvir: Rockstar's vrms, Xoff, Voff, J, halfmass_radius (all particles, centre = h->cen,
-             * halo velocity = core velocity h->vel) */
+            /* within Rvir: Rockstar's vrms, Xoff, Voff, J, halfmass_radius (all particles, or with so_excl the
+             * halo's, centre = h->cen, halo velocity = core velocity h->vel) */
             const double * m = mv[k];
-            double n = (double) h->nsph[3];
+            double n = (double) nmv[k];
             h->vrms = h->xoff = h->voff = h->rhalf = 0;
             h->J[0] = h->J[1] = h->J[2] = 0;
             if(n > 0) {
@@ -1991,10 +2058,50 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 }
             }
         }
-        free(nv); free(mv);
+        free(nv); free(nmv); free(mv);
     }
     free(stamp); free(ranks);
     free(cl->start);
+    if(excl) {   /* the marked particles of tracked cores take their core's key, found by particle ID */
+        size_t nm = 0, t;
+#define MARKED(k) ((k) != 0 && ((k) >> 30) == cur && (((k) >> 28) & 1))
+        for(i = 0; i < p->np; i ++) if(MARKED(p->hprev[i])) nm ++;
+        VKey * s = malloc(sizeof(VKey) * (nm + 1));
+        int * dest = malloc(sizeof(int) * (nm + 1));
+        nm = 0;
+        for(i = 0; i < p->np; i ++) {
+            if(!MARKED(p->hprev[i])) continue;
+            s[nm].id = p->id[i]; s[nm].v = ((int64_t) ThisTask << 32) | (int64_t) i;
+            dest[nm ++] = (int) (p->id[i] % (uint64_t) NTask);
+        }
+#undef MARKED
+        int64_t chk[2] = {nmark, (int64_t) nm};
+        MPI_Allreduce(MPI_IN_PLACE, chk, 2, MPI_INT64_T, MPI_SUM, comm);
+        if(chk[0] != chk[1])
+            fastpm_raise(-1, "halo_otf so_excl: %ld particles of tracked cores marked, %ld found after the SO step\n",
+                         (long) chk[0], (long) chk[1]);
+        size_t nr;
+        VKey * q = exchange(s, dest, nm, sizeof(VKey), &nr, comm);
+        free(s);
+        dest = realloc(dest, sizeof(int) * (nr + 1));
+        for(t = 0; t < nr; t ++) {
+            VKey key = { q[t].id, 0 };
+            VKey * f = bsearch(&key, vk, nvk, sizeof(VKey), cmp_vkey);
+            if(!f) fastpm_raise(-1, "halo_otf so_excl: particle %lu of a tracked core is not in the table\n",
+                                (unsigned long) q[t].id);
+            dest[t] = (int) (q[t].v >> 32);
+            q[t].id = (uint64_t) (q[t].v & 0xffffffffLL);   /* answer: local index at the requester, tracked core */
+            q[t].v = f->v;
+        }
+        size_t nb;
+        VKey * back = exchange(q, dest, nr, sizeof(VKey), &nb, comm);
+        free(q); free(dest);
+        for(t = 0; t < nb; t ++)
+            p->hprev[back[t].id] = (cur << 30) | (1u << 28) | (uint32_t) (back[t].v + 1);
+        free(back);
+    }
+    free(vk);
+#undef OWN_KEY
     LAP(4);
     otf_mem(comm, snap, "spheres");
 
