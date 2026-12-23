@@ -2790,13 +2790,43 @@ $-0.02$ to 0.00 at $0.38\le z\le2.8$. At $z=0$ it gives $-0.05$, where Rockstar 
 (the low-mass deficit, which $B=3$ reduces). The standard error of each number is about 0.04; the columns share
 particles and most hosts, so their differences are more precise. Section~\ref{sec:r3cap} tests the cap on r3.
 
+\paragraph{With the cap, the schedules agree} (job \code{otfrock} with \code{RUN=<schedule>}, 11\,s each;
+\code{results/steps512/cap\_*}, \code{cap10\_*}). The same test on each seed-63048 run (only the mass variants;
+Rockstar exists for s40 only). Mean $b_1$ ratio minus 1 over $10^{10.5}$--$10^{12}$:
+\begin{center}
+\fitwidth{\begin{tabular}{lcccccccccccc}\toprule
+ & \multicolumn{6}{c}{in-run $M_\mathrm{vir}$} & \multicolumn{6}{c}{$\min(M_\mathrm{vir},1.25M_\mathrm{FOF})$} \\
+$z$ & 2.82 & 1.83 & 1.24 & 0.79 & 0.38 & 0 & 2.82 & 1.83 & 1.24 & 0.79 & 0.38 & 0 \\\midrule
+s40 & $+0.038$ & $+0.066$ & $+0.052$ & $+0.076$ & $+0.067$ & $+0.031$ & $-0.024$ & $-0.009$ & $-0.016$ & $-0.003$ & $-0.018$ & $-0.047$ \\
+s60 & $+0.045$ & $+0.042$ & $+0.051$ & $+0.049$ & $+0.044$ & $+0.034$ & $-0.001$ & $-0.010$ & $-0.017$ & $-0.016$ & $-0.019$ & $-0.046$ \\
+s100 & $+0.028$ & $+0.043$ & $+0.042$ & $+0.037$ & $+0.025$ & $+0.010$ & $-0.012$ & $-0.016$ & $-0.026$ & $-0.032$ & $-0.029$ & $-0.051$ \\
+e40 & $+0.022$ & $+0.048$ & $+0.057$ & $+0.042$ & $+0.071$ & $+0.057$ & $-0.022$ & $-0.009$ & $-0.021$ & $-0.026$ & $-0.019$ & $-0.023$ \\
+s40, $B=3$ & $+0.031$ & $+0.054$ & $+0.045$ & $+0.065$ & $+0.067$ & $+0.050$ & $-0.043$ & $-0.012$ & $-0.019$ & $-0.017$ & $-0.010$ & $-0.025$ \\\bottomrule
+\end{tabular}}
+\end{center}
+\begin{itemize}
+  \item Without the cap, more steps lower the excess (as in Table~\ref{tab:steps512cal}). With it, every schedule is
+        at $-0.03$ to 0.00 for $0.38\le z\le2.82$; 100 steps are no better than 40. Most of the step dependence
+        came through the inflated hosts.
+  \item At $z=0$ every schedule with $B=2$ but e40 gives about $-0.05$. That is the low-mass deficit: per bin,
+        $10^{10}$ and $10^{10.5}$ are at 0.89--0.91. $B=3$ and e40 give $-0.02$.
+  \item At $z=4.91$ the steps still matter. Per bin ($10^{10}$ to $10^{11.5}$, cap), s40 gives 0.80--0.94, s60
+        0.88--0.95 and s100 0.94--1.00. e40, whose early steps are longer, gives 0.78--0.92. The $10^{11}$ and $10^{11.5}$ bins hold
+        only about 500 and 60 halos.
+\end{itemize}
+The schedules share ICs and seed, so their differences are measured to about 0.01--0.02. The values themselves
+carry the single-seed error of about 0.04.
+
 \paragraph{Conclusion.}
 \begin{itemize}
-  \item The excess at $z\lesssim1$ comes from the in-run halo finder's SO masses, not from the dynamics. A cap of
-        the own mass at $1.25M_\mathrm{FOF}$ removes it.
-  \item At $z\ge1.2$ part of it is in the particles: Rockstar on FastPM shows $+0.02$ to $+0.05$, and more steps
-        reduce it (60 steps give most of the gain).
-  \item The mesh ($B=3$) is not the cause; it fixes the lowest mass bin instead.
+  \item The excess comes from the in-run halo finder's SO masses, not from the dynamics or the mesh. Capping the
+        own mass at $1.25M_\mathrm{FOF}$ removes it at $0.38\le z\le2.8$, with any of the schedules tested.
+  \item With the cap, the number of steps matters only at $z\gtrsim3$: at $z=4.91$, 100 steps bring the bins
+        to 0.94--1.00. More early steps cost little; 40 linear steps are enough below $z\approx3$.
+  \item What remains at $z\approx0$ is the low-mass deficit (5--10\% in $b_1$ at $10^{10}$--$10^{11}$). It is
+        force resolution: Rockstar on the same particles shows it too, and $B=3$ halves it.
+  \item Rockstar on FastPM gives $+0.02$ to $+0.05$ at $z\ge1.2$ where the capped in-run hosts give $-0.01$ to
+        $-0.02$. Both are within the single-seed error of 0.04.
 \end{itemize}
 
 \FloatBarrier
@@ -2823,9 +2853,135 @@ $K=1.25$, 7\% of the hosts are capped (637\,842 at $z=0$), and 0.8\% more hosts 
         $z=0$ and $+0.055\to+0.033$ at $z=2.82$. That bin's deficit at low $z$ is resolution (Section~\ref{sec:steps512},
         $B=3$).
   \item \textbf{$z=4.91$} stays at $-0.035$ to $-0.064$ with any $K$. That is the early time stepping: 6 of the 40
-        steps have been taken by then, and 100 steps bring it to $-0.03$--$+0.06$ at $512^3$.
+        steps have been taken by then. At $512^3$ with the cap, 100 steps bring the bins to 0.94--1.00 against
+        0.80--0.94 with 40 (Section~\ref{sec:steps512}).
 \end{itemize}
-\todo{r3 cap: spectra (pkbins cap125) and halo\_cmp\_pq (cmp2048\_cap125)}
+\paragraph{Per bin, with an independent estimator} (\code{halo_cmp_pq.py} with the capped masses and hosts,
+\code{--fmass}, job cmp2048 \code{OUTDIR=cmp2048_cap125}, 12.5\,min; \code{results/prod2048/cmp2048_cap125}). The
+large-scale bias ratio $b_F/b_P$ ($k<0.1$, from the cross with the matter) per bin, $K=1.25$:
+\begin{center}
+\fitwidth{\begin{tabular}{lccccccc}\toprule
+$z$ & $10^{10.5}$ & $10^{11}$ & $10^{11.5}$ & $10^{12}$ & $10^{12.5}$ & $10^{13}$ & mean $10^{10.5}$--$10^{12}$: old, rule, cap \\\midrule
+0 & 0.958 & 0.986 & 1.004 & 1.006 & 0.996 & 1.007 & $+0.043$, $+0.038$, $-0.017$ \\
+0.38 & 0.978 & 1.008 & 1.008 & 0.997 & 0.993 & 1.015 & $+0.067$, $+0.055$, $-0.002$ \\
+0.79 & 1.014 & 1.008 & 1.015 & 0.987 & 0.979 & 1.016 & $+0.090$, $+0.077$, $+0.012$ \\
+1.24 & 1.018 & 1.012 & 1.005 & 1.010 & 0.961 & 1.002 & $+0.087$, $+0.077$, $+0.012$ \\
+1.83 & 1.021 & 1.017 & 0.986 & 0.989 & 0.988 & 0.976 & $+0.077$, $+0.069$, $+0.008$ \\
+2.82 & 1.000 & 0.979 & 0.972 & 0.951 & 0.962 & 0.943 & $+0.060$, $+0.046$, $-0.016$ \\
+4.91 & 0.939 & 0.944 & 0.936 & 0.987 & -- & -- & $-0.022$, $-0.028$, $-0.060$ \\\bottomrule
+\end{tabular}}
+\end{center}
+The counts are those of pkdgrav3 to 1\% below $10^{13}$ (in-sample abundance matching). The per-halo $b_1$
+means behind Table~\ref{tab:r3cap} give the same numbers to 0.01 below $10^{12.5}$. Their standard errors are 0.009, 0.014, 0.023, 0.035,
+0.05 and 0.07 from $10^{10.5}$ to $10^{13}$ at $z=0$; conservative, since the two codes share the field.
+\begin{itemize}
+  \item \textbf{$10^{11}$--$10^{13.5}$ agree within the errors at $0\le z\le1.8$}: 0.96--1.02 per bin, and the
+        mean over $10^{10.5}$--$10^{12}$ is within 0.017 of 1 at every output from $z=0$ to 2.82 (old tables:
+        $+0.04$ to $+0.09$).
+  \item \textbf{Low mass at low $z$: a deficit the inflation had hidden.} At $z\le0.1$, $10^{10.5}$--$10^{11}$ is
+        0.958 ($\pm0.009$) and $10^{10}$--$10^{10.5}$ 0.934. Without the cap the first was 1.007: the inflated
+        hosts made up for it. Rockstar on FastPM's $512^3$ particles shows the same deficit at $z=0$ (0.95 at
+        $10^{10.5}$), so it is in the particles. It is the force resolution: $B=3$ halves it at $512^3$, but it cannot
+        run at $2048^3$ on one node.
+  \item \textbf{$z=2.82$}: the bins above $10^{11.5}$ are 0.94--0.97 with the cap and 0.97--1.04 without
+        (standard errors 0.025 at $10^{11.5}$ to 0.2 at $10^{13}$). At $z=4.91$ every bin is about 0.94, with or without the cap: there FastPM
+        has taken 6 of its 40 steps, and the $512^3$ test (100 steps) puts the cure in the early steps.
+\end{itemize}
+\paragraph{Spectra with the cap} (job pkbins, 55\,min; Tables~\ref{tab:r3pkvar001}--\ref{tab:r3pkvar061},
+Fig.~\ref{fig:r3pkcap}). The job ran with \code{TAG=cap125} and \code{FMASS}; results are in
+\code{results/prod2048/pkbins/cap125}. Auto power ratio FastPM/pkdgrav3 (Poisson noise removed), $K=1.25$, ranges over the bins and outputs named:
+\begin{center}
+\fitwidth{\begin{tabular}{llccccc}\toprule
+$k$ band & bins & $z\le0.1$ & $0.2\le z\le0.6$ & $0.8\le z\le1.2$ & $z=1.83$ & $z=2.82$ \\\midrule
+$k<0.1$ & $10^{10}$--$10^{11}$ & 0.87--0.93 & 0.90--0.99 & 0.99--1.03 & 1.04--1.05 & 1.00--1.06 \\
+ & $10^{11}$--$10^{12.5}$ & 0.98--1.01 & 0.99--1.02 & 0.98--1.02 & 0.97--1.03 & 0.90--0.96 \\
+$0.1\le k<0.3$ & $10^{10}$--$10^{11}$ & 0.86--0.93 & 0.90--0.99 & 0.99--1.03 & 1.03--1.05 & 1.00--1.05 \\
+ & $10^{11}$--$10^{12.5}$ & 0.96--1.01 & 1.00--1.02 & 0.97--1.03 & 0.97--1.02 & 0.88--0.95 \\
+$0.6\le k<1$ & $10^{10}$--$10^{11}$ & 0.85--0.91 & 0.89--0.98 & 0.98--1.02 & 1.02--1.04 & 0.98--1.05 \\
+ & $10^{11}$--$10^{12.5}$ & 0.95--0.98 & 0.97--1.00 & 0.97--1.02 & 0.92--0.99 & 0.79--0.91 \\\bottomrule
+\end{tabular}}
+\end{center}
+Without the cap, $10^{11}$--$10^{12.5}$ were at 1.06--1.15 ($k<0.1$) and 1.06--1.19 ($0.6\le k<1$) for
+$0\le z\le1.83$, and at 0.95--1.09 and 1.05--1.14 at $z=2.82$ (Table~\ref{tab:r3pkvar001}). With it:
+\begin{itemize}
+  \item \textbf{$10^{11}$--$10^{12.5}$ agree to 3--4\% in power at $k<0.3$ for $0\le z\le1.8$.} At
+        $0.6\le k<1$ they are at 0.95--1.02 for $z\le1.2$ and 0.92--0.99 at $z=1.83$. The jackknife errors are
+        0.005--0.02.
+  \item \textbf{The rise with $k$ is gone.} It came from the inflated hosts next to bigger halos.
+  \item \textbf{The bins still differ only by a bias factor}: $d_{ij}=0.994$--1.014 at $k<0.1$ for every pair below
+        $10^{13}$ at $z\le1.83$, and $r_{FP}=0.988$--0.999, as without the cap.
+  \item \textbf{Two departures are left.} At $z\lesssim0.6$ the bins below $10^{11}$ are 1--15\% low (the
+        resolution deficit). At $z=2.82$ the bins above $10^{11}$ are 4--12\% low at $k<0.3$ and 9--21\% low at
+        $0.6\le k<1$; the $10^{12.5}$ bin (963 hosts) is lower still. Without the cap these bins were close to 1 at
+        $z=2.82$ (0.95--1.09 at $k<0.1$), so here the cap removes too much.
+\end{itemize}
+\paragraph{Which halos the cap changes.} Almost only split hosts: with the cap restricted to them
+(\code{--cap-split}, \code{flags_fastpm} bit 9) the $b_1$ ratios are the same to 0.0002 at every output, and
+637\,735 of the 637\,842 capped hosts at $z=0$ are split hosts (568\,220 of 569\,644 at $z=2.82$). A host that was not split
+has its whole $b=0.2$ group as $M_\mathrm{FOF}$, which exceeds its SO mass. A split host has only its $b=0.1$ core
+and the outskirts given to it. So the cap acts on one population: split hosts whose sphere holds more than
+$1.25$ times their own particles. At low redshift most of them are small cores next to a bigger halo, inflated
+5--16 times (Section~\ref{sec:steps512}). At $z\approx3$ the deficit at high mass suggests that some split hosts
+are massive members of close pairs, whose own particles undercount them. Capping them removes close pairs
+from the high-mass bins and with them small-scale power. Caps at $K=2$ and 3 test this.
+
+\paragraph{Gentler caps} (jobs cam and pkbins with \code{MASS_CAP=2} and 3, spectra at four outputs, 15\,min
+each; \code{results/prod2048/\{cam,pkbins\}/cap200}, \code{cap300}; the baseline \code{hcnocapam} is the same
+tables with in-sample abundance matching and no cap, within 0.015 of the tables' own masses). Auto power ratio,
+noise removed, for two bins (errors 0.003--0.025):
+\begin{center}
+\fitwidth{\begin{tabular}{llcccccccc}\toprule
+ & & \multicolumn{4}{c}{$k<0.1$} & \multicolumn{4}{c}{$0.6\le k<1$} \\
+$z$ & bin & no cap & $K=1.25$ & $K=2$ & $K=3$ & no cap & $K=1.25$ & $K=2$ & $K=3$ \\\midrule
+0 & $10^{10.5}$ & 1.025 & 0.928 & 0.953 & 0.973 & 1.085 & 0.890 & 0.935 & 0.972 \\
+ & $10^{11.5}$ & 1.096 & 1.011 & 1.058 & 1.067 & 1.122 & 0.976 & 1.048 & 1.071 \\
+0.79 & $10^{10.5}$ & 1.175 & 1.027 & 1.055 & 1.079 & 1.251 & 1.002 & 1.051 & 1.090 \\
+ & $10^{11.5}$ & 1.138 & 1.024 & 1.071 & 1.096 & 1.141 & 0.974 & 1.042 & 1.095 \\
+1.83 & $10^{10.5}$ & 1.199 & 1.039 & 1.074 & 1.106 & 1.230 & 1.019 & 1.070 & 1.109 \\
+ & $10^{11.5}$ & 1.088 & 0.973 & 1.016 & 1.044 & 1.144 & 0.968 & 1.024 & 1.071 \\
+2.82 & $10^{10.5}$ & 1.167 & 0.998 & 1.038 & 1.083 & 1.218 & 0.978 & 1.037 & 1.088 \\
+ & $10^{11.5}$ & 1.010 & 0.939 & 0.946 & 0.959 & 1.046 & 0.838 & 0.893 & 0.932 \\
+\bottomrule\end{tabular}}
+\end{center}
+\begin{itemize}
+  \item At $0.8\le z\le1.8$, $K=1.25$ is best: all bins from $10^{10.5}$ to $10^{12.5}$ are within 3\%. $K=2$
+        and 3 bring the excess back, by 2--7\% and 4--12\%.
+  \item At $z=0$ a larger $K$ helps the low-mass bins (at $10^{10}$: 0.87, 0.92 and 0.97 for $K=1.25$, 2 and 3 at
+        $k<0.1$) but puts $10^{11.5}$--$10^{12.5}$ 4--7\% high.
+  \item At $z=2.82$ no $K$ works for both ends. The bins above $10^{11.5}$ stay 4--8\% low at $k<0.1$ even with
+        $K=3$, while $10^{10.5}$ needs $K\approx1.25$.
+  \item The large-scale $b_1$ (Table~\ref{tab:r3cap}) gives the same ranking: the mean over
+        $10^{10.5}$--$10^{12}$ is within 0.017 of 1 for $K=1.25$, and up to $+0.031$ and $+0.045$ for $K=2$ and 3.
+\end{itemize}
+The cap changes only split hosts. Their right mass lies between their own particles and their SO mass, depending
+on the configuration: a small core inflated by a bigger neighbour wants the first; a massive member of a close
+pair at high redshift wants more than its core and outskirts. A cap on the tables cannot tell the two apart; the
+assignment of particles in the run can.
+
+\paragraph{Verdict.} With $K=1.25$, FastPM's host auto spectra in mass bins match pkdgrav3's for
+$10^{11}$--$10^{12.5}$ at $0\le z\le1.8$: within 3--4\% at $k<0.3$; at $0.6\le k<1$ within 5\% for $z\le1.2$ and
+8\% at $z=1.83$. Without the cap the same bins were 6--19\% high.
+Cross spectra follow the autos ($d_{ij}\approx1$). What remains:
+\begin{itemize}
+  \item $10^{10}$--$10^{11}$ (120--1200 particles) at $z\lesssim0.6$: 1--15\% low in power. This is force
+        resolution, the same with Rockstar; $B=3$ halves it but does not fit one node at $2048^3$.
+  \item $z\gtrsim2.5$ above $10^{11.5}$: with the cap 6--12\% low at $k<0.3$ and 16--21\% at $0.6\le k<1$ (35\%
+        for the 963 hosts above $10^{12.5}$). This is the split hosts' masses (above). At $z=4.91$ everything is low
+        with any cap (early steps).
+\end{itemize}
+The cap on the tables is an interim fix. The proper one is in \code{halo_otf}: each particle counted in at most
+one host's SO mass, with the split hosts' membership decided by where the particle sits relative to both halos,
+not by the core alone.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/r3pk_cap_auto.pdf}
+\caption{r3 with FastPM's own mass capped at $1.25M_\mathrm{FOF}$ (host rule and in-sample abundance matching
+redone): host auto power ratio FastPM/pkdgrav3 (Poisson noise removed) against $k$, one panel per mass bin, one
+line per output. Thin dashed: the tables \code{pq_hc} without the cap (Fig.~\ref{fig:r3pkhc}). Shaded:
+octant-jackknife error. Grey band: $\pm2\%$.}
+\label{fig:r3pkcap}
+\end{figure}
 
 \input{tab_r3cap}
 
@@ -2923,6 +3079,13 @@ $K=1.25$, 7\% of the hosts are capped (637\,842 at $z=0$), and 0.8\% more hosts 
     (Section~\ref{sec:r3cam}). No map removes the bias excess: each moves only the scales of its variable. The
     excess is FastPM hosts at 1--1.25$R_\mathrm{vir}$ of bigger halos; removing them fixes all $k$ at $z=0.79$,
     but the factor needed depends on $z$ and mass. L50 twins: the trend holds out of sample.
+  \item[2026-12-23] Host spectra in mass bins (Section~\ref{sec:r3pk}). Host rule at the calibrated radius in the
+    tables (r3 \code{pq_hc}): removes 15--25\% of the excess. L50N512 steps and $B=3$: neither removes it.
+    Rockstar on the same FastPM particles: the excess at $z\lesssim1$ comes from \code{halo_otf}'s SO masses of
+    split hosts next to bigger halos, inflated 5--16 times. A cap at $1.25M_\mathrm{FOF}$ (split hosts only, in
+    effect) brings $10^{11}$--$10^{12.5}$ to 3--4\% at $k<0.3$ for $0\le z\le1.8$ on r3, and with it 40 steps
+    suffice below $z\approx3$. Left: resolution deficit below $10^{11}$ at $z\lesssim0.6$, and massive split hosts
+    at $z\gtrsim2.5$ (no single $K$ fits).
 \end{description}
 
 \end{document}

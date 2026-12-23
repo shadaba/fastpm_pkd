@@ -1,0 +1,5 @@
+pkbins hcnocapam on node2 Wed Dec 23 18:44:42 IST 2026 FPM_PQ=/storage/shadab/fastpm_dev/prod2048/r3/pq_hc FMASS=/storage/shadab/fastpm_dev/prod2048/r3/cam/hcnocapam/mass_e4 SNAPS=100,90,80,70,60,52,40,30,20,10
+abb1ab0bebbd8ff9777c9c1ce315ed0f  /storage/shadab/fastpm_dev/tools/halo_pk_bins.py
+c5ee635518185a37298491d1394dbc61  /storage/shadab/fastpm_dev/tools/meshpk.py
+8db97c40b870ed6f8f215ab7332152cc  /storage/shadab/fastpm_dev/tools/pk_pkc.py
+pkbins rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 51:04.72 	Maximum resident set size (kbytes): 19552456  Wed Dec 23 19:35:46 IST 2026

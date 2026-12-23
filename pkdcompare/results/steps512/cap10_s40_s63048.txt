@@ -1,0 +1,13 @@
+# in-run hosts (rule cal) against Rockstar on the same FastPM particles; b1 ratios to pkdgrav3 + Rockstar
+output 10: hosts {'P': 126170, 'rock': 110982, 'otf': 121249, 'A': 62637, 'B': 364, 'C': 58248}
+  rock     10.0 0.990+-0.031  10.5 1.029+-0.051  11.0 0.848+-0.073  11.5 0.887+-0.208  12.0   -  
+  rockbnd  10.0 0.983+-0.031  10.5 1.027+-0.051  11.0 0.851+-0.073  11.5 0.852+-0.206  12.0   -  
+  otf      10.0 0.930+-0.030  10.5 0.990+-0.050  11.0 0.902+-0.074  11.5 0.898+-0.216  12.0   -  
+  otf_A    10.0 0.892+-0.029  10.5 0.919+-0.048  11.0 0.824+-0.072  11.5 0.815+-0.197  12.0   -  
+  otf_fof  10.0 0.969+-0.030  10.5 1.000+-0.050  11.0 0.934+-0.076  11.5 1.109+-0.230  12.0   -  
+  otf_cap1 10.0 0.912+-0.030  10.5 0.934+-0.048  11.0 0.876+-0.074  11.5 0.804+-0.207  12.0   -  
+  otf_cap1.25 10.0 0.914+-0.030  10.5 0.944+-0.049  11.0 0.863+-0.074  11.5 0.804+-0.207  12.0   -  
+  bin 10.0: n 11771; b1 all 0.930; A f 0.873 b1 0.900 d/R inf near 0.015; B f 0.012 b1 0.952 d/R inf near 0.109; C f 0.114 b1 1.153 d/R inf near 0.057; split host frac A/B/C 0.031/0.116/0.085; median log Mvir/Mfof A/B/C -0.147/-0.196/-0.262; dlogM(A) own-Rockstar: all -0.003, near +0.054 (484), far -0.008 (8937)
+  bin 10.5: n 2797; b1 all 0.990; A f 0.809 b1 0.980 d/R inf near 0.031; B f 0.036 b1 0.905 d/R inf near 0.069; C f 0.154 b1 1.064 d/R inf near 0.088; split host frac A/B/C 0.079/0.157/0.169; median log Mvir/Mfof A/B/C -0.143/-0.119/-0.179; dlogM(A) own-Rockstar: all +0.016, near +0.068 (130), far +0.012 (1968)
+  bin 11.0: n 518; b1 all 0.902; A f 0.780 b1 0.880 d/R inf near 0.017; B f 0.039 b1 1.178 d/R inf near 0.100; C f 0.181 b1 0.935 d/R inf near 0.106; split host frac A/B/C 0.074/0.150/0.202; median log Mvir/Mfof A/B/C -0.128/-0.168/-0.175; dlogM(A) own-Rockstar: all +0.038, near - (17), far +0.037 (378)
+  bin 11.5: n 62; b1 all 0.898; A f 0.710 b1 0.959 d/R inf near 0.000; B f 0.048 b1 - d/R - near -; C f 0.242 b1 - d/R - near -; split host frac A/B/C 0.045/-/-; median log Mvir/Mfof A/B/C -0.139/-/-; dlogM(A) own-Rockstar: all +0.025, near - (2), far +0.021 (37)

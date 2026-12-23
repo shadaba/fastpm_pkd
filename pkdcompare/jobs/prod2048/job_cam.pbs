@@ -10,6 +10,7 @@
 # HOST_RULE (table | own | cal, default table), HOST_RFAC (1.0; with cal, Rvir is multiplied by it),
 # SAVE_VARIANT (cam | am: the conditional or the mass-only map is saved), FPM_PQ (FastPM tables, default r3/pq),
 # MASS_CAP (own mass min(Mvir_fastpm, MASS_CAP Mfof); needs HOST_RULE=cal and CAL, the tables' calibration),
+# CAP_SPLIT (1: the cap applies to split hosts only),
 # HALF (1: also fit on half boxes, the default; 0: whole box only), NPROC (processes, default one per output),
 # WORKERS (threads per process, default 8).
 set -u
@@ -29,6 +30,7 @@ HOST_RFAC=${HOST_RFAC:-1.0}
 FPM_PQ=${FPM_PQ:-$R/pq}
 CAP=""
 [ -n "${MASS_CAP:-}" ] && CAP="--mass-cap $MASS_CAP --cal $CAL"
+[ -n "${MASS_CAP:-}" ] && [ "${CAP_SPLIT:-0}" = 1 ] && CAP="$CAP --cap-split"
 HALFOPT=""
 [ "${HALF:-1}" = 1 ] && HALFOPT="--half"
 echo "cam on $(hostname) $(date) snaps $SNAPS envs $ENVS nbins $NBINS host rule $HOST_RULE x $HOST_RFAC fpm $FPM_PQ $CAP $HALFOPT" >> job.log

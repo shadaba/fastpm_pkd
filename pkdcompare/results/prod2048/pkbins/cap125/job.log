@@ -1,0 +1,10 @@
+pkbins cap125 on node2 Wed Dec 23 18:27:44 IST 2026 FPM_PQ=/storage/shadab/fastpm_dev/prod2048/r3/pq_hc FMASS=/storage/shadab/fastpm_dev/prod2048/r3/cam/cap125/mass_e4 SNAPS=100,90,80,70,60,52,40,30,20,10
+abb1ab0bebbd8ff9777c9c1ce315ed0f  /storage/shadab/fastpm_dev/tools/halo_pk_bins.py
+c5ee635518185a37298491d1394dbc61  /storage/shadab/fastpm_dev/tools/meshpk.py
+8db97c40b870ed6f8f215ab7332152cc  /storage/shadab/fastpm_dev/tools/pk_pkc.py
+pkbins rc=1 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.11 	Maximum resident set size (kbytes): 1348732  Wed Dec 23 18:27:45 IST 2026
+pkbins cap125 on node2 Wed Dec 23 18:30:24 IST 2026 FPM_PQ=/storage/shadab/fastpm_dev/prod2048/r3/pq_hc FMASS=/storage/shadab/fastpm_dev/prod2048/r3/cam/cap125/mass_e4 SNAPS=100,90,80,70,60,52,40,30,20,10
+abb1ab0bebbd8ff9777c9c1ce315ed0f  /storage/shadab/fastpm_dev/tools/halo_pk_bins.py
+c5ee635518185a37298491d1394dbc61  /storage/shadab/fastpm_dev/tools/meshpk.py
+8db97c40b870ed6f8f215ab7332152cc  /storage/shadab/fastpm_dev/tools/pk_pkc.py
+pkbins rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 54:47.60 	Maximum resident set size (kbytes): 19640072  Wed Dec 23 19:25:12 IST 2026

@@ -38,6 +38,7 @@ calibrated mass and radius of the host rule are the calibration's map of the cap
 every particle in the sphere, so a small core just outside a bigger halo collects its neighbour's particles
 (notes sec:steps512: median log Mvir/Mfof +0.5 to +1.2 for the in-run hosts that Rockstar does not find); Rockstar
 counts only the halo's own particles (STRICT_SO_MASSES = 0). The cap emulates that from the tables.
+--cap-split: the cap applies to split hosts only (flags_fastpm bit 9).
 """
 import argparse
 import json
@@ -77,7 +78,7 @@ def host_rule(x, m, r_kpc, rfac=1.0, workers=8, box=None):
     return sub
 
 
-def read(d, snap, fastpm, rule='table', rfac=1.0, workers=8, cap=None, cal=None):
+def read(d, snap, fastpm, rule='table', rfac=1.0, workers=8, cap=None, cal=None, cap_split=False):
     """hosts of one output: dict of arrays (lm, lm_own, x, b1, e at 2/4/8 R200b) and the host rows.
     FastPM hosts by rule: 'table' = pid of the tables (the OTF host rule with FastPM's own Rvir); 'own' = the same
     rule recomputed here with Mvir_fastpm, Rvir_fastpm (a check of host_rule); 'cal' = with the calibrated Mvir,
@@ -91,10 +92,11 @@ def read(d, snap, fastpm, rule='table', rfac=1.0, workers=8, cap=None, cal=None)
     b = pq.read_table(os.path.join(d, 'out_%d_basic.parquet' % snap), columns=cols)
     g = {c: b.column(c).to_numpy() for c in cols}
     if fastpm and cap:               # Mfof is in the extended table: same rows in the same order (no id column)
-        e = pq.read_table(os.path.join(d, 'out_%d_extended.parquet' % snap), columns=['Mfof'])
+        e = pq.read_table(os.path.join(d, 'out_%d_extended.parquet' % snap), columns=['Mfof', 'flags_fastpm'])
         if e.num_rows != b.num_rows:
             raise RuntimeError('%s out_%d: basic and extended row counts differ' % (d, snap))
         g['Mfof'] = e.column('Mfof').to_numpy()
+        g['split'] = ((e.column('flags_fastpm').to_numpy().astype(np.int64) >> 9) & 1).astype(bool)
         del e
     v = pq.read_table(os.path.join(d, 'out_%d_vahc.parquet' % snap), columns=['haloID'] + cpaint.VAHC_COLS)
     if v.num_rows != b.num_rows or not np.array_equal(v.column('haloID').to_numpy(), g['id']):
@@ -107,6 +109,8 @@ def read(d, snap, fastpm, rule='table', rfac=1.0, workers=8, cap=None, cal=None)
         if cap:                                        # own mass capped at cap x own particles; calibrated again
             mo = g['Mvir_fastpm'].astype(np.float64)
             mk = np.where(mo > 0, np.minimum(mo, cap * g['Mfof'].astype(np.float64)), 0.0)
+            if cap_split:                              # split hosts only (flags_fastpm bit 9)
+                mk = np.where(g['split'], mk, np.where(mo > 0, mo, 0.0))
             pos = mk > 0
             mc = np.zeros(len(mk))
             mc[pos] = cpaint.map_mass(cpaint.model_for(cal, snap), mk[pos])[0]
@@ -130,7 +134,7 @@ def read(d, snap, fastpm, rule='table', rfac=1.0, workers=8, cap=None, cal=None)
             info = dict(rule=rule, rfac=rfac, hosts_table=int(host.sum()), hosts_rule=int(new.sum()),
                         table_not_rule=int((host & ~new).sum()), rule_not_table=int((new & ~host).sum()))
             if cap:
-                info.update(cap=cap, capped=capped)
+                info.update(cap=cap, cap_split=bool(cap_split), capped=capped)
             host = new
     rows = np.where(host)[0]
     vh = {c: v.column(c).to_numpy()[rows].astype(np.float64) for c in cpaint.VAHC_COLS}
@@ -241,7 +245,8 @@ def check(lmF, F, P, selF, selP, key):
 def one(job):
     snap, A = job
     t0 = time.time()
-    F, P = read(A.fpm, snap, True, A.host_rule, A.host_rfac, A.workers, A.mass_cap, A.cal_json), read(A.pkd, snap, False)
+    F, P = (read(A.fpm, snap, True, A.host_rule, A.host_rfac, A.workers, A.mass_cap, A.cal_json, A.cap_split),
+            read(A.pkd, snap, False))
     keys = A.env.split(',')
     radii = sorted({float(k[1:]) for k in keys if k.startswith('f')})
     out = dict(snap=snap, nF=len(F['lm']), nP=len(P['lm']), envs={}, host_rule=F['rule'])
@@ -321,6 +326,7 @@ def main():
     ap.add_argument('--host-rfac', type=float, default=1.0, help='with --host-rule cal: Rvir multiplied by this')
     ap.add_argument('--mass-cap', type=float, help='own mass min(Mvir_fastpm, K Mfof) (needs --host-rule cal, --cal)')
     ap.add_argument('--cal', help='calibration JSON of the tables (its mass map), for --mass-cap')
+    ap.add_argument('--cap-split', action='store_true', help='with --mass-cap: cap the split hosts only (flags bit 9)')
     ap.add_argument('--pp', default='/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process',
                     help='sahyadri post-process directory (pkcreader)')
     ap.add_argument('--fpm-pkc')

@@ -1,0 +1,13 @@
+# in-run hosts (rule cal) against Rockstar on the same FastPM particles; b1 ratios to pkdgrav3 + Rockstar
+output 10: hosts {'P': 126170, 'rock': 110982, 'otf': 125175, 'A': 63091, 'B': 187, 'C': 61897}
+  rock     10.0 0.990+-0.031  10.5 1.029+-0.051  11.0 0.848+-0.073  11.5 0.887+-0.208  12.0   -  
+  rockbnd  10.0 0.983+-0.031  10.5 1.027+-0.051  11.0 0.851+-0.073  11.5 0.852+-0.206  12.0   -  
+  otf      10.0 0.957+-0.030  10.5 0.993+-0.050  11.0 0.985+-0.077  11.5 1.053+-0.232  12.0   -  
+  otf_A    10.0 0.885+-0.029  10.5 0.956+-0.048  11.0 0.866+-0.073  11.5 0.819+-0.193  12.0   -  
+  otf_fof  10.0 0.979+-0.030  10.5 1.003+-0.050  11.0 0.991+-0.077  11.5 0.962+-0.220  12.0   -  
+  otf_cap1 10.0 0.932+-0.030  10.5 0.981+-0.049  11.0 0.967+-0.077  11.5 0.984+-0.222  12.0   -  
+  otf_cap1.25 10.0 0.936+-0.030  10.5 0.980+-0.049  11.0 0.965+-0.077  11.5 1.004+-0.227  12.0   -  
+  bin 10.0: n 11787; b1 all 0.957; A f 0.854 b1 0.905 d/R inf near 0.025; B f 0.007 b1 0.586 d/R inf near 0.087; C f 0.139 b1 1.296 d/R inf near 0.151; split host frac A/B/C 0.055/0.150/0.217; median log Mvir/Mfof A/B/C -0.099/-0.100/-0.153; dlogM(A) own-Rockstar: all +0.097, near +0.146 (585), far +0.092 (8679)
+  bin 10.5: n 2798; b1 all 0.993; A f 0.854 b1 0.960 d/R inf near 0.030; B f 0.012 b1 1.148 d/R inf near 0.030; C f 0.134 b1 1.184 d/R inf near 0.152; split host frac A/B/C 0.078/0.121/0.261; median log Mvir/Mfof A/B/C -0.057/-0.060/-0.077; dlogM(A) own-Rockstar: all +0.180, near +0.203 (157), far +0.177 (2071)
+  bin 11.0: n 527; b1 all 0.985; A f 0.750 b1 0.967 d/R inf near 0.018; B f 0.004 b1 - d/R - near -; C f 0.247 b1 1.027 d/R inf near 0.069; split host frac A/B/C 0.061/-/0.146; median log Mvir/Mfof A/B/C -0.030/-/-0.046; dlogM(A) own-Rockstar: all +0.239, near - (15), far +0.238 (362)
+  bin 11.5: n 65; b1 all 1.053; A f 0.738 b1 1.030 d/R inf near 0.021; B f 0.000 b1 - d/R - near -; C f 0.262 b1 - d/R - near -; split host frac A/B/C 0.062/-/-; median log Mvir/Mfof A/B/C -0.023/-/-; dlogM(A) own-Rockstar: all +0.253, near - (2), far +0.254 (41)

@@ -1,0 +1,79 @@
+# in-run hosts (rule cal) against Rockstar on the same FastPM particles; b1 ratios to pkdgrav3 + Rockstar
+output 20: hosts {'P': 176342, 'rock': 156528, 'otf': 176192, 'A': 92544, 'B': 645, 'C': 83003}
+  rock     10.0 1.070+-0.029  10.5 1.066+-0.042  11.0 1.025+-0.064  11.5 1.060+-0.110  12.0 0.931+-0.131
+  rockbnd  10.0 1.064+-0.029  10.5 1.040+-0.042  11.0 1.019+-0.064  11.5 1.038+-0.109  12.0 0.923+-0.128
+  otf      10.0 1.017+-0.029  10.5 1.060+-0.042  11.0 1.036+-0.065  11.5 1.038+-0.109  12.0 0.938+-0.131
+  otf_A    10.0 0.921+-0.027  10.5 0.993+-0.041  11.0 1.003+-0.063  11.5 1.030+-0.109  12.0 0.858+-0.122
+  otf_fof  10.0 0.981+-0.028  10.5 0.985+-0.040  11.0 1.008+-0.064  11.5 1.012+-0.106  12.0 0.991+-0.132
+  otf_cap1 10.0 0.970+-0.028  10.5 0.967+-0.040  11.0 1.007+-0.064  11.5 0.981+-0.106  12.0 0.942+-0.130
+  otf_cap1.25 10.0 0.984+-0.028  10.5 0.971+-0.040  11.0 1.002+-0.063  11.5 1.025+-0.108  12.0 0.911+-0.128
+  bin 10.0: n 21877; b1 all 1.017; A f 0.865 b1 0.959 d/R inf near 0.061; B f 0.015 b1 1.120 d/R inf near 0.224; C f 0.120 b1 1.421 d/R inf near 0.260; split host frac A/B/C 0.102/0.258/0.318; median log Mvir/Mfof A/B/C -0.131/-0.139/-0.147; dlogM(A) own-Rockstar: all +0.026, near +0.096 (2257), far +0.014 (14453)
+  bin 10.5: n 6901; b1 all 1.060; A f 0.870 b1 1.024 d/R inf near 0.066; B f 0.019 b1 0.999 d/R inf near 0.201; C f 0.111 b1 1.357 d/R 2.70 near 0.359; split host frac A/B/C 0.142/0.269/0.467; median log Mvir/Mfof A/B/C -0.079/-0.057/-0.021; dlogM(A) own-Rockstar: all +0.061, near +0.127 (766), far +0.050 (4585)
+  bin 11.0: n 2006; b1 all 1.036; A f 0.885 b1 1.015 d/R inf near 0.043; B f 0.019 b1 1.456 d/R inf near 0.077; C f 0.095 b1 1.149 d/R inf near 0.277; split host frac A/B/C 0.104/0.103/0.398; median log Mvir/Mfof A/B/C -0.052/-0.045/-0.015; dlogM(A) own-Rockstar: all +0.099, near +0.166 (163), far +0.090 (1435)
+  bin 11.5: n 494; b1 all 1.038; A f 0.836 b1 1.017 d/R inf near 0.034; B f 0.030 b1 - d/R - near -; C f 0.134 b1 1.198 d/R inf near 0.273; split host frac A/B/C 0.085/-/0.379; median log Mvir/Mfof A/B/C -0.040/-/-0.007; dlogM(A) own-Rockstar: all +0.116, near +0.187 (25), far +0.110 (354)
+  bin 12.0: n 100; b1 all 0.938; A f 0.810 b1 0.877 d/R inf near 0.012; B f 0.000 b1 - d/R - near -; C f 0.190 b1 - d/R - near -; split host frac A/B/C 0.062/-/-; median log Mvir/Mfof A/B/C -0.031/-/-; dlogM(A) own-Rockstar: all +0.130, near - (3), far +0.134 (76)
+output 30: hosts {'P': 172805, 'rock': 150634, 'otf': 182806, 'A': 92424, 'B': 824, 'C': 89558}
+  rock     10.0 1.081+-0.030  10.5 1.050+-0.042  11.0 1.075+-0.061  11.5 1.034+-0.094  12.0 1.065+-0.153
+  rockbnd  10.0 1.066+-0.030  10.5 1.034+-0.042  11.0 1.079+-0.061  11.5 0.974+-0.091  12.0 1.077+-0.154
+  otf      10.0 1.030+-0.029  10.5 1.055+-0.042  11.0 1.066+-0.060  11.5 1.007+-0.091  12.0 1.025+-0.148
+  otf_A    10.0 0.917+-0.027  10.5 1.015+-0.041  11.0 1.024+-0.059  11.5 0.984+-0.091  12.0 1.002+-0.146
+  otf_fof  10.0 1.011+-0.029  10.5 1.004+-0.041  11.0 0.981+-0.058  11.5 1.018+-0.092  12.0 1.014+-0.147
+  otf_cap1 10.0 0.979+-0.028  10.5 0.985+-0.041  11.0 0.984+-0.058  11.5 0.986+-0.091  12.0 0.935+-0.138
+  otf_cap1.25 10.0 0.984+-0.028  10.5 0.988+-0.041  11.0 0.997+-0.058  11.5 0.985+-0.091  12.0 0.995+-0.145
+  bin 10.0: n 24279; b1 all 1.030; A f 0.868 b1 0.959 d/R inf near 0.083; B f 0.019 b1 1.033 d/R inf near 0.325; C f 0.114 b1 1.565 d/R 2.33 near 0.338; split host frac A/B/C 0.126/0.342/0.374; median log Mvir/Mfof A/B/C -0.119/-0.098/-0.116; dlogM(A) own-Rockstar: all +0.015, near +0.092 (3221), far -0.001 (14985)
+  bin 10.5: n 8218; b1 all 1.055; A f 0.882 b1 1.020 d/R inf near 0.081; B f 0.018 b1 0.645 d/R inf near 0.276; C f 0.100 b1 1.440 d/R 1.49 near 0.507; split host frac A/B/C 0.145/0.303/0.576; median log Mvir/Mfof A/B/C -0.068/-0.049/+0.357; dlogM(A) own-Rockstar: all +0.031, near +0.104 (1101), far +0.016 (5220)
+  bin 11.0: n 2789; b1 all 1.066; A f 0.919 b1 1.040 d/R inf near 0.059; B f 0.015 b1 0.977 d/R inf near 0.209; C f 0.065 b1 1.442 d/R 1.86 near 0.451; split host frac A/B/C 0.122/0.302/0.544; median log Mvir/Mfof A/B/C -0.040/-0.014/+0.105; dlogM(A) own-Rockstar: all +0.050, near +0.106 (299), far +0.042 (1991)
+  bin 11.5: n 803; b1 all 1.007; A f 0.914 b1 1.002 d/R inf near 0.046; B f 0.015 b1 - d/R - near -; C f 0.071 b1 1.160 d/R inf near 0.386; split host frac A/B/C 0.098/-/0.491; median log Mvir/Mfof A/B/C -0.024/-/+0.010; dlogM(A) own-Rockstar: all +0.069, near +0.122 (63), far +0.063 (599)
+  bin 12.0: n 223; b1 all 1.025; A f 0.874 b1 0.986 d/R inf near 0.015; B f 0.036 b1 - d/R - near -; C f 0.090 b1 1.608 d/R 2.70 near 0.300; split host frac A/B/C 0.056/-/0.500; median log Mvir/Mfof A/B/C -0.018/-/+0.028; dlogM(A) own-Rockstar: all +0.072, near - (11), far +0.069 (166)
+output 40: hosts {'P': 159639, 'rock': 135471, 'otf': 176649, 'A': 85739, 'B': 777, 'C': 90133}
+  rock     10.0 1.054+-0.029  10.5 1.028+-0.042  11.0 1.063+-0.064  11.5 1.002+-0.083  12.0 1.117+-0.164
+  rockbnd  10.0 1.039+-0.029  10.5 1.019+-0.042  11.0 1.017+-0.062  11.5 0.997+-0.082  12.0 1.116+-0.164
+  otf      10.0 1.014+-0.028  10.5 1.087+-0.043  11.0 1.057+-0.064  11.5 1.010+-0.083  12.0 1.073+-0.161
+  otf_A    10.0 0.882+-0.026  10.5 0.972+-0.040  11.0 0.970+-0.061  11.5 0.985+-0.082  12.0 0.973+-0.151
+  otf_fof  10.0 1.028+-0.029  10.5 0.954+-0.040  11.0 0.990+-0.061  11.5 1.000+-0.083  12.0 1.036+-0.156
+  otf_cap1 10.0 0.979+-0.028  10.5 0.982+-0.041  11.0 0.978+-0.061  11.5 0.965+-0.081  12.0 0.987+-0.152
+  otf_cap1.25 10.0 0.987+-0.028  10.5 0.990+-0.041  11.0 0.987+-0.061  11.5 0.973+-0.081  12.0 0.987+-0.152
+  bin 10.0: n 24158; b1 all 1.014; A f 0.860 b1 0.916 d/R inf near 0.088; B f 0.016 b1 0.855 d/R 2.71 near 0.377; C f 0.124 b1 1.716 d/R 1.80 near 0.407; split host frac A/B/C 0.128/0.405/0.424; median log Mvir/Mfof A/B/C -0.118/-0.092/-0.086; dlogM(A) own-Rockstar: all +0.012, near +0.085 (3418), far -0.005 (14376)
+  bin 10.5: n 8589; b1 all 1.087; A f 0.871 b1 0.979 d/R inf near 0.090; B f 0.018 b1 1.055 d/R inf near 0.363; C f 0.110 b1 1.943 d/R 1.33 near 0.591; split host frac A/B/C 0.147/0.401/0.655; median log Mvir/Mfof A/B/C -0.064/-0.056/+0.594; dlogM(A) own-Rockstar: all +0.021, near +0.098 (1240), far +0.004 (5191)
+  bin 11.0: n 2960; b1 all 1.057; A f 0.923 b1 0.992 d/R inf near 0.073; B f 0.018 b1 1.796 d/R inf near 0.264; C f 0.059 b1 1.843 d/R 1.36 near 0.549; split host frac A/B/C 0.141/0.340/0.623; median log Mvir/Mfof A/B/C -0.034/-0.022/+0.429; dlogM(A) own-Rockstar: all +0.033, near +0.095 (409), far +0.021 (1961)
+  bin 11.5: n 981; b1 all 1.010; A f 0.938 b1 0.999 d/R inf near 0.059; B f 0.010 b1 - d/R - near -; C f 0.052 b1 1.267 d/R 1.68 near 0.451; split host frac A/B/C 0.113/-/0.608; median log Mvir/Mfof A/B/C -0.022/-/+0.131; dlogM(A) own-Rockstar: all +0.046, near +0.100 (95), far +0.039 (731)
+  bin 12.0: n 283; b1 all 1.073; A f 0.943 b1 0.985 d/R inf near 0.071; B f 0.014 b1 - d/R - near -; C f 0.042 b1 - d/R - near -; split host frac A/B/C 0.127/-/-; median log Mvir/Mfof A/B/C -0.019/-/-; dlogM(A) own-Rockstar: all +0.053, near +0.128 (27), far +0.045 (211)
+output 52: hosts {'P': 145436, 'rock': 118241, 'otf': 164714, 'A': 76978, 'B': 525, 'C': 87211}
+  rock     10.0 0.992+-0.028  10.5 1.031+-0.043  11.0 1.046+-0.065  11.5 1.009+-0.088  12.0 1.084+-0.147
+  rockbnd  10.0 0.975+-0.028  10.5 1.022+-0.043  11.0 1.026+-0.064  11.5 1.006+-0.088  12.0 1.039+-0.145
+  otf      10.0 0.975+-0.028  10.5 1.049+-0.043  11.0 1.066+-0.066  11.5 1.033+-0.089  12.0 1.014+-0.142
+  otf_A    10.0 0.821+-0.026  10.5 0.933+-0.041  11.0 0.987+-0.063  11.5 1.000+-0.087  12.0 0.995+-0.142
+  otf_fof  10.0 1.009+-0.029  10.5 0.977+-0.042  11.0 0.995+-0.063  11.5 0.957+-0.085  12.0 1.008+-0.141
+  otf_cap1 10.0 0.945+-0.028  10.5 0.959+-0.041  11.0 1.002+-0.063  11.5 0.961+-0.085  12.0 0.968+-0.139
+  otf_cap1.25 10.0 0.956+-0.028  10.5 0.957+-0.041  11.0 1.027+-0.064  11.5 0.967+-0.086  12.0 0.992+-0.140
+  bin 10.0: n 22602; b1 all 0.975; A f 0.850 b1 0.850 d/R inf near 0.091; B f 0.012 b1 0.993 d/R 2.43 near 0.429; C f 0.137 b1 1.747 d/R 1.70 near 0.425; split host frac A/B/C 0.127/0.439/0.428; median log Mvir/Mfof A/B/C -0.116/-0.066/-0.095; dlogM(A) own-Rockstar: all +0.019, near +0.088 (3158), far +0.004 (13323)
+  bin 10.5: n 8357; b1 all 1.049; A f 0.873 b1 0.955 d/R inf near 0.088; B f 0.014 b1 0.885 d/R inf near 0.310; C f 0.113 b1 1.789 d/R 1.32 near 0.607; split host frac A/B/C 0.136/0.345/0.667; median log Mvir/Mfof A/B/C -0.063/-0.048/+0.616; dlogM(A) own-Rockstar: all +0.027, near +0.100 (1190), far +0.012 (5033)
+  bin 11.0: n 2934; b1 all 1.066; A f 0.927 b1 1.005 d/R inf near 0.068; B f 0.011 b1 1.275 d/R inf near 0.250; C f 0.062 b1 1.939 d/R 1.38 near 0.580; split host frac A/B/C 0.126/0.375/0.669; median log Mvir/Mfof A/B/C -0.032/-0.026/+0.450; dlogM(A) own-Rockstar: all +0.031, near +0.090 (393), far +0.021 (1984)
+  bin 11.5: n 981; b1 all 1.033; A f 0.949 b1 1.015 d/R inf near 0.067; B f 0.009 b1 - d/R - near -; C f 0.042 b1 1.480 d/R 1.48 near 0.512; split host frac A/B/C 0.128/-/0.610; median log Mvir/Mfof A/B/C -0.017/-/+0.356; dlogM(A) own-Rockstar: all +0.045, near +0.101 (118), far +0.035 (692)
+  bin 12.0: n 349; b1 all 1.014; A f 0.943 b1 1.000 d/R inf near 0.067; B f 0.020 b1 - d/R - near -; C f 0.037 b1 - d/R - near -; split host frac A/B/C 0.097/-/-; median log Mvir/Mfof A/B/C -0.015/-/-; dlogM(A) own-Rockstar: all +0.055, near +0.119 (37), far +0.046 (259)
+output 70: hosts {'P': 133963, 'rock': 105002, 'otf': 150940, 'A': 70603, 'B': 402, 'C': 79935}
+  rock     10.0 0.967+-0.027  10.5 0.982+-0.041  11.0 1.043+-0.067  11.5 1.013+-0.092  12.0 1.022+-0.139
+  rockbnd  10.0 0.957+-0.027  10.5 0.967+-0.041  11.0 1.042+-0.067  11.5 0.983+-0.091  12.0 0.985+-0.137
+  otf      10.0 0.976+-0.027  10.5 1.007+-0.042  11.0 1.068+-0.068  11.5 1.056+-0.095  12.0 0.987+-0.135
+  otf_A    10.0 0.796+-0.025  10.5 0.882+-0.039  11.0 0.958+-0.064  11.5 0.985+-0.091  12.0 0.957+-0.133
+  otf_fof  10.0 0.972+-0.027  10.5 0.998+-0.042  11.0 0.961+-0.065  11.5 1.037+-0.094  12.0 0.905+-0.130
+  otf_cap1 10.0 0.915+-0.026  10.5 0.957+-0.041  11.0 0.951+-0.064  11.5 1.013+-0.093  12.0 0.908+-0.129
+  otf_cap1.25 10.0 0.921+-0.026  10.5 0.957+-0.041  11.0 0.966+-0.064  11.5 1.021+-0.094  12.0 0.914+-0.129
+  bin 10.0: n 21334; b1 all 0.976; A f 0.834 b1 0.829 d/R inf near 0.087; B f 0.010 b1 0.869 d/R 1.72 near 0.468; C f 0.156 b1 1.766 d/R 1.56 near 0.473; split host frac A/B/C 0.124/0.491/0.468; median log Mvir/Mfof A/B/C -0.129/-0.051/-0.078; dlogM(A) own-Rockstar: all +0.011, near +0.075 (2848), far -0.003 (12480)
+  bin 10.5: n 7928; b1 all 1.007; A f 0.873 b1 0.881 d/R inf near 0.082; B f 0.010 b1 0.803 d/R inf near 0.293; C f 0.117 b1 1.967 d/R 1.30 near 0.642; split host frac A/B/C 0.127/0.390/0.683; median log Mvir/Mfof A/B/C -0.068/-0.025/+0.496; dlogM(A) own-Rockstar: all +0.018, near +0.084 (1067), far +0.005 (4858)
+  bin 11.0: n 2854; b1 all 1.068; A f 0.918 b1 0.981 d/R inf near 0.072; B f 0.011 b1 1.462 d/R inf near 0.300; C f 0.071 b1 2.132 d/R 1.28 near 0.647; split host frac A/B/C 0.122/0.300/0.701; median log Mvir/Mfof A/B/C -0.035/-0.051/+0.411; dlogM(A) own-Rockstar: all +0.019, near +0.082 (375), far +0.007 (1872)
+  bin 11.5: n 975; b1 all 1.056; A f 0.953 b1 0.996 d/R inf near 0.061; B f 0.005 b1 - d/R - near -; C f 0.042 b1 2.487 d/R 1.23 near 0.683; split host frac A/B/C 0.119/-/0.659; median log Mvir/Mfof A/B/C -0.019/-/+0.418; dlogM(A) own-Rockstar: all +0.024, near +0.079 (122), far +0.015 (687)
+  bin 12.0: n 354; b1 all 0.987; A f 0.969 b1 0.940 d/R inf near 0.052; B f 0.014 b1 - d/R - near -; C f 0.017 b1 - d/R - near -; split host frac A/B/C 0.114/-/-; median log Mvir/Mfof A/B/C -0.011/-/-; dlogM(A) own-Rockstar: all +0.034, near +0.072 (37), far +0.027 (269)
+output 100: hosts {'P': 133758, 'rock': 114047, 'otf': 133376, 'A': 63731, 'B': 236, 'C': 69409}
+  rock     10.0 0.942+-0.025  10.5 0.952+-0.038  11.0 0.986+-0.066  11.5 0.990+-0.088  12.0 0.992+-0.130
+  rockbnd  10.0 0.936+-0.025  10.5 0.934+-0.038  11.0 0.988+-0.065  11.5 0.963+-0.087  12.0 1.013+-0.131
+  otf      10.0 0.928+-0.025  10.5 1.008+-0.039  11.0 1.079+-0.069  11.5 1.015+-0.089  12.0 0.984+-0.130
+  otf_A    10.0 0.695+-0.022  10.5 0.809+-0.035  11.0 0.928+-0.063  11.5 0.942+-0.086  12.0 0.945+-0.128
+  otf_fof  10.0 0.965+-0.026  10.5 0.951+-0.038  11.0 0.974+-0.065  11.5 0.952+-0.086  12.0 0.895+-0.124
+  otf_cap1 10.0 0.887+-0.025  10.5 0.887+-0.037  11.0 0.981+-0.065  11.5 0.946+-0.086  12.0 0.917+-0.126
+  otf_cap1.25 10.0 0.887+-0.024  10.5 0.906+-0.037  11.0 0.989+-0.065  11.5 0.967+-0.087  12.0 0.936+-0.127
+  bin 10.0: n 19475; b1 all 0.928; A f 0.825 b1 0.720 d/R inf near 0.090; B f 0.006 b1 1.017 d/R 1.90 near 0.470; C f 0.169 b1 1.940 d/R 1.60 near 0.454; split host frac A/B/C 0.135/0.461/0.484; median log Mvir/Mfof A/B/C -0.171/-0.117/-0.087; dlogM(A) own-Rockstar: all +0.010, near +0.068 (2473), far -0.001 (11662)
+  bin 10.5: n 7394; b1 all 1.008; A f 0.875 b1 0.832 d/R inf near 0.069; B f 0.008 b1 1.380 d/R 2.77 near 0.281; C f 0.117 b1 2.300 d/R 1.38 near 0.569; split host frac A/B/C 0.108/0.368/0.617; median log Mvir/Mfof A/B/C -0.097/-0.088/+0.261; dlogM(A) own-Rockstar: all +0.016, near +0.080 (833), far +0.005 (4826)
+  bin 11.0: n 2675; b1 all 1.079; A f 0.913 b1 0.928 d/R inf near 0.064; B f 0.005 b1 - d/R - near -; C f 0.082 b1 2.728 d/R 1.30 near 0.655; split host frac A/B/C 0.126/-/0.714; median log Mvir/Mfof A/B/C -0.051/-/+0.313; dlogM(A) own-Rockstar: all +0.016, near +0.072 (327), far +0.007 (1829)
+  bin 11.5: n 988; b1 all 1.015; A f 0.953 b1 0.933 d/R inf near 0.058; B f 0.008 b1 - d/R - near -; C f 0.038 b1 3.067 d/R 1.24 near 0.737; split host frac A/B/C 0.113/-/0.816; median log Mvir/Mfof A/B/C -0.030/-/+0.290; dlogM(A) own-Rockstar: all +0.016, near +0.080 (93), far +0.009 (731)
+  bin 12.0: n 336; b1 all 0.984; A f 0.970 b1 0.944 d/R inf near 0.034; B f 0.006 b1 - d/R - near -; C f 0.024 b1 - d/R - near -; split host frac A/B/C 0.129/-/-; median log Mvir/Mfof A/B/C -0.024/-/-; dlogM(A) own-Rockstar: all +0.021, near +0.063 (38), far +0.016 (250)

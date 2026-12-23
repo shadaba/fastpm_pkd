@@ -443,7 +443,8 @@ def twin_host(T):
 PKBV = [('tables', 'tables'), ('cal rule', 'hc'), ('cap 1.25', 'cap125')]   # (label, results/prod2048/pkbins/<dir>)
 # of halo_pk_bins.py runs; the first gets all tables
 
-CAPV = [('no cap', 'hcnocap'), ('$K=1$', 'cap100'), ('$K=1.25$', 'cap125'), ('$K=1.5$', 'cap150')]
+CAPV = [('no cap', 'hcnocap'), ('$K=1$', 'cap100'), ('$K=1.25$', 'cap125'), ('$K=1.5$', 'cap150'), ('$K=2$', 'cap200'),
+        ('$K=3$', 'cap300')]
 ZOUT = {100: 0.0, 90: 0.10, 80: 0.22, 70: 0.38, 60: 0.59, 52: 0.79, 40: 1.24, 30: 1.83, 20: 2.82, 10: 4.91}  # r3 outputs
 
 HOSTF = [(1.0, 'camb1cal'), (1.1, 'h110am'), (1.15, 'h115am'), (1.2, 'h120am'), (1.25, 'h125camb1')]
