@@ -1,0 +1,46 @@
+# matter: FastPM 0.8 % subsample vs the same IDs in pkdgrav3 (Ng = 512, Poisson noise removed)
+# P_F/P_P at k [h/Mpc] =   0.1   0.3   1.0   2.0   3.0   5.0   8.0  |  r(k) at the same k
+# then: P_P/P_P1 (same-ID vs whole 1 %%) at k = 0.1 and 1; velocities: rms|v| F, P, rms|dv| (km/s), slope, corr; rms and p99 |dx| (kpc/h)
+step   324 z  4.909  ratio  0.999  0.998  0.991  0.972  0.953  0.900    nan  |  r 1.0000 1.0000 1.0000 0.9998    nan    nan    nan
+    P_P/P_P1 1.0003 1.0106   v: 192.0 194.5 dv 35.0 slope 0.9708 corr 0.98365   dx 28.4 p99 111.5   (14 s)
+step   525 z  2.823  ratio  0.999  0.997  0.985  0.934  0.885  0.768  0.631  |  r 1.0000 1.0000 1.0000 0.9993 0.9975 0.9879    nan
+    P_P/P_P1 0.9997 1.0087   v: 253.1 261.5 dv 85.9 slope 0.9143 corr 0.94479   dx 71.2 p99 295.1   (15 s)
+step   726 z  1.827  ratio  0.999  0.997  0.979  0.915  0.865  0.768  0.658  |  r 1.0000 1.0000 0.9999 0.9989 0.9968 0.9880 0.9616
+    P_P/P_P1 0.9995 1.0075   v: 310.9 322.8 dv 135.1 slope 0.8762 corr 0.90970   dx 116.1 p99 481.9   (16 s)
+step   928 z  1.239  ratio  0.999  0.996  0.969  0.882  0.824  0.733  0.629  |  r 1.0000 1.0000 0.9999 0.9985 0.9960 0.9815 0.9394
+    P_P/P_P1 0.9995 1.0051   v: 368.5 384.0 dv 188.4 slope 0.8400 corr 0.87538   dx 165.8 p99 693.2   (13 s)
+step  1167 z  0.794  ratio  0.999  0.995  0.949  0.807  0.722  0.591  0.487  |  r 1.0000 1.0000 0.9998 0.9966 0.9897 0.9532 0.8857
+    P_P/P_P1 0.9996 1.0021   v: 430.6 459.4 dv 269.0 slope 0.7678 corr 0.81920   dx 229.7 p99 956.0   (13 s)
+step  1324 z  0.588  ratio  0.999  0.994  0.937  0.790  0.713  0.615  0.487  |  r 1.0000 1.0000 0.9996 0.9924 0.9793 0.9434 0.8813
+    P_P/P_P1 0.9996 0.9993   v: 443.8 472.9 dv 292.1 slope 0.7497 corr 0.79869   dx 280.9 p99 1192.8   (15 s)
+step  1524 z  0.384  ratio  0.998  0.994  0.930  0.788  0.711  0.599  0.481  |  r 1.0000 1.0000 0.9995 0.9897 0.9755 0.9455 0.8838
+    P_P/P_P1 0.9996 0.9984   v: 475.3 516.3 dv 345.1 slope 0.7004 corr 0.76082   dx 327.1 p99 1355.7   (14 s)
+step  1728 z  0.224  ratio  0.998  0.994  0.938  0.843  0.799  0.705  0.593  |  r 1.0000 1.0000 0.9996 0.9960 0.9915 0.9736 0.9162
+    P_P/P_P1 0.9997 0.9985   v: 491.2 515.0 dv 387.6 slope 0.6717 corr 0.70426   dx 364.0 p99 1499.5   (15 s)
+step  1928 z  0.100  ratio  0.998  0.993  0.929  0.807  0.739  0.612  0.510  |  r 1.0000 1.0000 0.9994 0.9902 0.9772 0.9409 0.9107
+    P_P/P_P1 0.9997 0.9986   v: 485.9 523.6 dv 393.3 slope 0.6485 corr 0.69883   dx 413.3 p99 1758.6   (13 s)
+step  2126 z  0.000  ratio  0.998  0.993  0.926  0.796  0.726  0.621  0.512  |  r 1.0000 1.0000 0.9993 0.9913 0.9832 0.9587 0.9081
+    P_P/P_P1 0.9997 0.9991   v: 487.5 524.6 dv 416.1 slope 0.6172 corr 0.66419   dx 431.3 p99 1811.7   (13 s)
+	Command being timed: "/user/shadab/sahyadri_prod/codes/venv/bin/python /storage/shadab/fastpm_dev/tools/pk_pkc.py --pp /user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process --fpm /storage/shadab/fastpm_dev/steps512/k34x15_s63048/pkc --pkd /storage/shadab/fastpm_dev/pipe/sims/fastpm_cmp/pkd512/r1/compressed --steps 324,525,726,928,1167,1324,1524,1728,1928,2126 --ng 512 --nproc 2 --workers 2 --out /storage/shadab/fastpm_dev/steps512/pk_k34x15_s63048"
+	User time (seconds): 135.04
+	System time (seconds): 33.02
+	Percent of CPU this job got: 219%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:16.45
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3531384
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 8521207
+	Voluntary context switches: 3604
+	Involuntary context switches: 811
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 160
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
