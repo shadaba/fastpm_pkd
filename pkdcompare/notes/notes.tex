@@ -795,7 +795,7 @@ is about 3\,500--4\,000 core-h at $2048^3$ (fields $\approx2\,500$, FOF $\approx
 for the simulation, so value-added fields at every output break the $10\times$ target. Options: fields only at
 chosen outputs (\code{halo_otf_vahc_redshifts}), fewer fine-grid scales, a faster FOF.
 
-\subsection{Comparison with the production chain at $512^3$}
+\subsection{Comparison with the production chain at $512^3$}\label{sec:pipe512}
 Production chain (\code{jobs/pipe/job_pipe.pbs}, production install read only) on the pkdgrav3 reference
 (\code{pkd512}: Rockstar 5391\,s, consistent-trees 1902\,s, vahc 9519\,s, FITS 499\,s on 32 cores) and on the
 FastPM \code{.pkc} (\code{fpm512}: Rockstar 5984\,s, consistent-trees 2111\,s, vahc 8275\,s, FITS 619\,s).
@@ -2558,7 +2558,46 @@ host rule and the steps.
 halo's $R_\mathrm{vir}$ of the tables. The in-run rule with the same masses leaves 710--921 such hosts per output
 (0.5--0.7\%).
 
-\todo{r3 tables pq\_hc: host counts, mass function, bias and spectra against the old tables}
+\paragraph{r3 with the rule} (conversion job \code{jobs/prod2048/job_convert_hc.pbs}: 1\,h\,51\,min, peak RSS
+226\,GB; tables \code{r3/pq_hc}, 282\,GB; the old \code{r3/pq} is kept). The rule makes 0.5--0.9\% of the in-run
+hosts subhalos:
+\begin{center}
+\begin{tabular}{lrrrr}\toprule
+$z$ & hosts, old tables & hosts, rule cal & pkdgrav3 & inside a bigger $R_\mathrm{vir}$, old $\to$ cal \\\midrule
+0 & 8\,709\,008 & 8\,664\,179 & 8\,626\,433 & 41\,589 $\to$ 1 \\
+0.79 & 10\,841\,692 & 10\,743\,206 & 9\,402\,241 & 93\,185 $\to$ 0 \\
+2.82 & 11\,386\,797 & 11\,295\,307 & 11\,286\,236 & 86\,799 $\to$ 0 \\\bottomrule
+\end{tabular}
+\end{center}
+The totals include hosts below $10^{10}$ (under 120 particles), where the codes differ most; above it the counts
+agree to 2\%.
+\begin{itemize}
+  \item \textbf{Mass function} (calibrated $M_\mathrm{vir}$; \code{halo_cmp_pq.py}, job cmp2048 with
+        \code{FPM_PQ=r3/pq_hc}, 12\,min; \code{results/prod2048/cmp2048_hc}). FastPM over pkdgrav3 is 1.00--1.02 from
+        $10^{10}$ to $10^{13.5}$ at $z=0$, 1.00--1.03 at $z=0.79$ and 0.98--1.035 at $z=2.82$. The refitted map comes
+        from the L50 twins, not from r3. Against the old tables the low-mass counts rise by 0.5--1\%.
+  \item \textbf{Large-scale bias} ($b_F/b_P$ at $k<0.1$). The rule lowers the mean over $10^{10.5}$--$10^{12}$ by
+        0.004--0.014 at every output: $+0.043\to+0.038$ at $z=0$, $+0.090\to+0.077$ at $z=0.79$ and $+0.060\to+0.046$
+        at $z=2.82$.
+  \item \textbf{Spectra} (job pkbins, \code{TAG=hc}, 53\,min; Tables~\ref{tab:r3pkvar001}--\ref{tab:r3pkvar061},
+        Fig.~\ref{fig:r3pkhc}). The auto ratios fall by 0.01--0.04 at $k<0.1$ and by 0.01--0.06 at $0.6\le k<1$. At
+        $10^{10.5}$--$10^{11}$ and $z=0.79$ the ratio goes from 1.209 to 1.174 ($k<0.1$) and from 1.300 to 1.242
+        ($0.6\le k<1$); at $z=2.82$ from 1.200 to 1.163. The lowest bin moves the other way: 0.902 to 0.891 at $z=0$.
+        The structure across bins is unchanged: $d_{ij}=0.991$--1.012 at $k<0.1$ for every pair below $10^{13}$ at
+        $z\le1.83$, and $r_{FP}=0.988$--0.999.
+\end{itemize}
+The rule makes FastPM's nesting match pkdgrav3's definition, but it removes only 15--25\% of the excess. The rest is
+in the masses (Sections~\ref{sec:steps512} and \ref{sec:r3cap}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/r3pk_hc_auto.pdf}
+\caption{r3, tables \code{pq_hc} (host rule at the calibrated $R_\mathrm{vir}$): host auto power ratio
+FastPM/pkdgrav3 (Poisson noise removed) against $k$, one panel per bin of calibrated $M_\mathrm{vir}$, one line per
+output. Thin dashed: the old tables (Fig.~\ref{fig:r3pkauto}). Shaded: octant-jackknife error. Grey band:
+$\pm2\%$.}
+\label{fig:r3pkhc}
+\end{figure}
 
 \FloatBarrier
 \subsection{Time steps and the host bias (L50N512)}\label{sec:steps512}
@@ -2591,7 +2630,204 @@ measured per 0.5-dex bin for the in-run hosts, for the host rule at the calibrat
 its hosts, as \code{cpaint_remap.py}), and at 1.1, 1.2 and 1.3 times it. The mass map at equal abundance shows how
 FastPM's own masses change with the steps.
 
-\todo{steps512 results}
+\paragraph{Results} (Fig.~\ref{fig:steps512}; Tables~\ref{tab:steps512cal}--\ref{tab:steps512dm};
+\code{results/steps512}). All runs ended with rc 0. The analysis took 86\,s on 8 workers.
+The errors in the tables are the standard errors of each ratio (0.02--0.07). The schedules share ICs and seeds, so
+their differences are better measured: per bin, the change from s40 to s100 agrees between the two seeds to
+0.01--0.02.
+\begin{itemize}
+  \item \textbf{More steps lower the excess but do not remove it.} The mean of $b_1$ ratio $-1$ over the three bins
+        $10^{10.5}$--$10^{12}$ (rule cal, seeds combined) is:
+        \begin{center}
+        \begin{tabular}{lccccc}\toprule
+        $z$ & 2.82 & 1.83 & 0.79 & 0.38 & 0 \\\midrule
+        s40 & $+0.048$ & $+0.074$ & $+0.081$ & $+0.069$ & $+0.023$ \\
+        s60 & $+0.037$ & $+0.050$ & $+0.057$ & $+0.038$ & $+0.025$ \\
+        s100 & $+0.028$ & $+0.050$ & $+0.051$ & $+0.024$ & $+0.004$ \\
+        e40 & $+0.028$ & $+0.060$ & $+0.061$ & $+0.066$ & $+0.036$ \\\bottomrule
+        \end{tabular}
+        \end{center}
+        From 40 to 100 steps the excess falls by 30--40\% at $0.8\le z\le2.8$ and by about 65\% at
+        $0.1\le z\le0.4$. Sixty steps give most of that gain. At 100 steps a 5\% excess in $b_1$ remains at $z=0.8$--1.8, about 10\% in
+        power.
+  \item \textbf{The lowest bin moves the other way.} $10^{10}$--$10^{10.5}$ (120--390 particles) is below 1 at
+        $z\le0.6$, and more steps lower it further: at $z=0$ it is $-0.068$ (s40), $-0.085$ (s60) and $-0.083$
+        (s100).
+  \item \textbf{At $z=4.91$ the steps matter most.} s40 has taken 6 steps by then. Its ratio is 0.90--0.99, and
+        FastPM's own masses are 0.19--0.26\,dex below pkdgrav3's at equal abundance. With 100 steps the ratio is
+        0.97--1.06 and the masses are 0.02--0.10\,dex low.
+  \item \textbf{e40 helps only near $z\approx2$.} It matches s100 at $z=2.82$, where its steps are half as long as
+        s40's. At $z=0.79$ it is between s40 and s60. At $z=0$, where its steps are twice as long as s40's, it is
+        worse than s40. At $z=4.91$, inside its six linear steps (longer than s40's), it is the worst run: 0.81--0.93,
+        with masses 0.42--0.56\,dex low.
+  \item \textbf{The mass map changes little.} At $z\le0.8$ more steps lower FastPM's own masses at $10^{10}$ by
+        about 0.01\,dex ($z=0$: $+0.189$, $+0.196$, $+0.198$ for s40, s60, s100). They raise them at $10^{12}$ by up to
+        0.03\,dex ($z=0.79$: $+0.036$, $+0.011$, $+0.008$).
+  \item \textbf{Radius factor.} The factor $f$ of the host rule at which the mean $b_1$ matches (interpolated
+        between $f=1$, 1.1, 1.2 and 1.3) also falls with the steps. At $z=0.79$ and $10^{11}$--$10^{11.5}$ it is 1.29 (s40), 1.25 (s60) and 1.20 (s100). At $z=0.38$
+        it is 1.16, 1.11 and 1.10.
+\end{itemize}
+\begin{figure}[ht]\centering
+\includegraphics[width=\textwidth]{fig/steps512_b1.pdf}
+\caption{L50N512 step test: mean per-halo $b_1$ ratio FastPM/pkdgrav3 of hosts against $z$, one panel per bin of
+$\log_{10}M_\mathrm{vir}$, one line per schedule. Hosts by Rockstar's rule at the calibrated $R_\mathrm{vir}$, mass
+map refitted on them; seeds 63048 and 114160 combined. Shaded: standard error of s40. The schedules share ICs, so
+their differences are measured to about 0.01--0.02 per bin. Grey band: $\pm2\%$.}
+\label{fig:steps512}
+\end{figure}
+
+\input{tab_steps512}
+
+\paragraph{Cost of more steps.} At $512^3$ on 32 cores, seed 63048 took 1410\,s (s40), 1677\,s (s60), 1707\,s (e40)
+and 2523\,s (s100). These runs shared node2 with other jobs, so the times are indicative only. The $2048^3$ r3 run's
+profile is a better guide. Of its 63\,942\,s:
+\begin{itemize}
+  \item 56\,256\,s (88\%) went to the 101 outputs: halo finding and \code{.pkc} writing;
+  \item 6\,495\,s went to the 41 force computations, 158\,s each.
+\end{itemize}
+One hundred steps would therefore add about 9\,500\,s (2.6\,h, +15\%) at $2048^3$: from 3\,410 to about
+3\,920\,core-h.
+
+\paragraph{Force resolution: $B=3$ changes little.} s40B3 repeats s40 with a $1536^3$ mesh: cells of
+$0.033\Mpch$ instead of 0.049. The mean excess over $10^{10.5}$--$10^{12}$ (rule cal) is:
+\begin{center}
+\begin{tabular}{lcccccc}\toprule
+$z$ & 2.82 & 1.83 & 0.79 & 0.38 & 0.10 & 0 \\\midrule
+s40, $B=2$ & $+0.048$ & $+0.074$ & $+0.081$ & $+0.069$ & $+0.075$ & $+0.023$ \\
+s40, $B=3$ & $+0.037$ & $+0.062$ & $+0.065$ & $+0.067$ & $+0.080$ & $+0.039$ \\\bottomrule
+\end{tabular}
+\end{center}
+Per bin the change agrees between the seeds to 0.02--0.03 and takes both signs. At $z\le0.6$ the finer mesh
+leaves the excess as it is; at $0.8\le z\le2.8$ it lowers it by 0.01--0.016, less than 60 steps do. What the mesh does
+change is the low-mass end:
+\begin{itemize}
+  \item FastPM's own masses: at $z=0$ the map at equal abundance falls from $+0.189$ to $+0.098$\,dex at $10^{10}$,
+        and from $+0.100$ to $+0.039$ at $10^{10.5}$;
+  \item the lowest bin: from $-0.068$ to $-0.039$ at $z=0$, and from $-0.030$ to 0.000 at $z=0.38$;
+  \item the in-run hosts: 157\,568 at $z=0$ against 134\,588 (seed 63048; pkdgrav3 has 133\,758).
+\end{itemize}
+$B=3$ cannot run at $2048^3$ on one node in any case.
+
+\paragraph{Same particles, Rockstar instead of \code{halo_otf}} (\code{tools/rockstar_twin.py}, job
+\code{rocktwin}, 16\,s; \code{results/steps512/rocktwin.*}). The production chain was run in December on the particles
+of a FastPM s40 run with $B=2$ and seed 63048 (\code{fpm512}, Section~\ref{sec:pipe512}), which has the dynamics of
+s40\_s63048. Its consistent-trees hosts are abundance matched to pkdgrav3 in the same way. The masses are the
+tables' \code{mvir} in both codes, which is Rockstar's \code{Mvir_all} column: all particles of the halo's own FOF
+hierarchy inside $R_\mathrm{vir}$. (The sandbox reader names the bound-mass column \code{mbnd_vir}.) Mean excess
+over $10^{10.5}$--$10^{12}$, seed 63048 only:
+\begin{center}
+\fitwidth{\begin{tabular}{lccccccccc}\toprule
+$z$ & 2.82 & 1.83 & 1.24 & 0.79 & 0.59 & 0.38 & 0.22 & 0.10 & 0 \\\midrule
+in-run hosts, rule cal & $+0.038$ & $+0.066$ & $+0.052$ & $+0.076$ & $+0.070$ & $+0.067$ & $+0.068$ & $+0.063$ & $+0.031$ \\
+Rockstar hosts & $+0.050$ & $+0.053$ & $+0.031$ & $+0.029$ & $+0.017$ & $+0.013$ & $+0.009$ & $-0.017$ & $-0.024$ \\
+Rockstar, rule cal & $+0.029$ & $+0.034$ & $+0.020$ & $+0.021$ & $+0.008$ & $+0.001$ & $+0.001$ & $-0.019$ & $-0.031$ \\\bottomrule
+\end{tabular}}
+\end{center}
+\begin{itemize}
+  \item On the same particles, Rockstar's hosts carry 0.05--0.08 less excess than the in-run hosts at every output
+        with $z\le0.8$. There the excess comes from the in-run halo finder (which halos are hosts, and their masses),
+        not from the dynamics.
+  \item At $z\ge1.2$ Rockstar on FastPM still shows $+0.02$ to $+0.05$. That part is in the particles, and it is the
+        part that more steps reduce.
+  \item The lowest bin is low with either finder ($-0.058$ with Rockstar at $z=0$): it is resolution, as $B=3$
+        shows.
+\end{itemize}
+
+\paragraph{Which in-run hosts carry the excess} (\code{tools/otf_rock_diag.py}, job \code{otfrock2}, 7\,s;
+\code{results/steps512/otfrock2.*}). Same particles as above: the in-run hosts of s40\_s63048 (rule cal) and the
+Rockstar hosts of \code{fpm512}. Each in-run host falls in one class:
+\begin{itemize}
+  \item A: a Rockstar host lies within $0.5R$ of its centre, with $|\Delta\log M|<0.5$ (Rockstar \code{mvir});
+  \item B: the same test is met by a Rockstar subhalo instead;
+  \item C: neither.
+\end{itemize}
+For class C the tool also measures the distance $d$ to the nearest bigger in-run halo ($\ge10^{10}$), in units of
+that halo's calibrated $R_\mathrm{vir}$; the fraction that are split hosts (\code{flags_fastpm} bit 9); and FastPM's
+own $M_\mathrm{vir}$ over $M_\mathrm{FOF}$, the mass of the halo's own particles (for a split host its core plus
+the outskirts given to it, \code{halo_otf.c}). Fractions, with the $b_1$ ratio to pkdgrav3 of each class in
+brackets:
+\begin{center}
+\fitwidth{\begin{tabular}{lccccccc}\toprule
+$z$ & bin & A & B & C & C: median $d/R$ & C: split hosts & C: median $\log M_\mathrm{vir}/M_\mathrm{FOF}$ \\\midrule
+2.82 & $10^{10.5}$ & 85\% (1.04) & 3.1\% (1.20) & 11.7\% (1.27) & -- & 45\% & $-0.04$ \\
+0.79 & $10^{10.5}$ & 89\% (1.03) & 1.5\% (1.18) & 9.3\% (1.80) & 1.28 & 70\% & $+0.90$ \\
+0.79 & $10^{11}$ & 93\% (1.03) & 1.3\% (1.89) & 6.1\% (1.83) & 1.34 & 70\% & $+0.71$ \\
+0.38 & $10^{10.5}$ & 90\% (0.96) & 0.9\% (1.16) & 9.1\% (1.95) & 1.24 & 74\% & $+0.90$ \\
+0 & $10^{10.5}$ & 92\% (0.94) & 0.8\% (0.75) & 7.1\% (1.71) & 1.28 & 70\% & $+0.82$ \\
+0 & $10^{11}$ & 95\% (1.01) & 0.4\% (--) & 5.0\% (2.25) & 1.21 & 79\% & $+1.21$ \\\bottomrule
+\end{tabular}}
+\end{center}
+(At $z=2.82$ most class-C hosts have no bigger halo nearby, so their median $d/R$ is undefined.) For class A the
+median $\log M_\mathrm{vir}/M_\mathrm{FOF}$ is $-0.03$ to $-0.17$. Two findings:
+\begin{itemize}
+  \item At $z\le0.8$, 5--9\% of the hosts in $10^{10.5}$--$10^{11.5}$ have no Rockstar counterpart. They sit just
+        outside a bigger halo (median $d=1.2$--$1.3R$; 60--70\% within $1\le d/R<1.5$), most are split hosts, and
+        their own SO mass is 5--16 times the mass of their own particles. Their $b_1$ is 1.7--2.2 times pkdgrav3's
+        mean. Five to nine per cent of hosts at about twice the bias raise a bin's mean $b_1$ by 0.05--0.07, most of
+        the excess (at $z=0.79$, $10^{10.5}$: 1.105 for all hosts, 1.031 for class A).
+  \item Hosts that Rockstar also finds (class A) have own masses 0.08--0.10\,dex above Rockstar's when they lie
+        $1\le d/R<2$ from a bigger halo, and within 0.00--0.01\,dex of it when $d/R\ge3$.
+\end{itemize}
+The mechanism: \code{halo_otf}'s SO mass counts every particle in the sphere. A small core just outside a bigger
+halo has a sphere that reaches into its neighbour, so it collects the neighbour's particles; the mass puts it in a
+higher bin, and its environment gives it a high bias. Rockstar's \code{mvir} counts only the particles of the halo's
+own FOF hierarchy (\code{STRICT_SO_MASSES} $=0$).
+
+\paragraph{Test: own-particle masses.} The same in-run hosts, ranked by other masses and abundance matched to
+pkdgrav3 in sample. Mean $b_1$ ratio minus 1 over $10^{10.5}$--$10^{12}$ (seed 63048, s40):
+\begin{center}
+\fitwidth{\begin{tabular}{lccccccc}\toprule
+$z$ & in-run $M_\mathrm{vir}$ & class A only & $M_\mathrm{FOF}$ & $\min(M_\mathrm{vir},M_\mathrm{FOF})$ &
+$\min(M_\mathrm{vir},1.25M_\mathrm{FOF})$ & Rockstar & Rockstar, bound \\\midrule
+2.82 & $+0.038$ & $-0.009$ & $-0.003$ & $-0.033$ & $-0.024$ & $+0.050$ & $+0.032$ \\
+0.79 & $+0.076$ & $+0.018$ & $-0.015$ & $-0.017$ & $-0.003$ & $+0.029$ & $+0.018$ \\
+0.38 & $+0.067$ & $-0.001$ & $+0.010$ & $-0.025$ & $-0.018$ & $+0.013$ & $-0.003$ \\
+0 & $+0.031$ & $-0.023$ & $-0.035$ & $-0.057$ & $-0.047$ & $-0.024$ & $-0.038$ \\\bottomrule
+\end{tabular}}
+\end{center}
+Every mass that ignores the neighbours' particles removes the excess. The cap at $1.25M_\mathrm{FOF}$ leaves
+$-0.02$ to 0.00 at $0.38\le z\le2.8$. At $z=0$ it gives $-0.05$, where Rockstar on the same particles gives $-0.02$
+(the low-mass deficit, which $B=3$ reduces). The standard error of each number is about 0.04; the columns share
+particles and most hosts, so their differences are more precise. Section~\ref{sec:r3cap} tests the cap on r3.
+
+\paragraph{Conclusion.}
+\begin{itemize}
+  \item The excess at $z\lesssim1$ comes from the in-run halo finder's SO masses, not from the dynamics. A cap of
+        the own mass at $1.25M_\mathrm{FOF}$ removes it.
+  \item At $z\ge1.2$ part of it is in the particles: Rockstar on FastPM shows $+0.02$ to $+0.05$, and more steps
+        reduce it (60 steps give most of the gain).
+  \item The mesh ($B=3$) is not the cause; it fixes the lowest mass bin instead.
+\end{itemize}
+
+\FloatBarrier
+\subsection{Own-particle mass cap at r3}\label{sec:r3cap}
+\paragraph{Method} (\code{cam_mass.py --mass-cap K --cal CAL}, job \code{jobs/prod2048/job_cam.pbs} with
+\code{MASS_CAP}; 80\,s for the ten outputs on 24 cores). From the tables \code{r3/pq_hc}, FastPM's own mass becomes
+$\min(M_\mathrm{vir}^\mathrm{FastPM},KM_\mathrm{FOF})$, with $M_\mathrm{FOF}$ from the extended table (same rows) and
+the radius scaled as $M^{1/3}$. The calibration's mass map gives the calibrated mass and radius, the host rule is
+recomputed with them, and the hosts are abundance matched to pkdgrav3 in sample (mass-only map). No new simulation
+or conversion is needed. The baseline (``no cap'') is the same tool on the same tables without the cap. With
+$K=1.25$, 7\% of the hosts are capped (637\,842 at $z=0$), and 0.8\% more hosts pass the rule (8\,734\,256 against
+8\,664\,178 at $z=0$), because capped halos have smaller radii.
+
+\paragraph{Results} (Table~\ref{tab:r3cap}; \code{results/prod2048/cam/\{hcnocap,cap100,cap125,cap150\}}).
+\begin{itemize}
+  \item \textbf{The cap removes the excess at every output from $z=0$ to 2.82.} The mean $b_1$ ratio minus 1 over
+        $10^{10.5}$--$10^{12}$ goes from $+0.036$--$+0.076$ without the cap to $-0.017$--$+0.012$ with $K=1.25$. On
+        $64\times$ the volume of the $512^3$ test, this confirms what was found there with $K$ chosen.
+  \item \textbf{$K$ matters little.} From $K=1$ to 1.5 the mean rises by about 0.02 at every output: the range is
+        $-0.027$--$+0.004$ for $K=1$, $-0.017$--$+0.012$ for $K=1.25$ and $-0.011$--$+0.020$ for $K=1.5$. $K=1.25$
+        has the smallest largest deviation. A residual trend with $z$ remains, about $+0.01$ at $0.8\le z\le1.8$ and
+        $-0.01$ to $-0.02$ at $z\le0.2$.
+  \item \textbf{The lowest bin} ($10^{10}$--$10^{10.5}$) moves down by 0.01--0.03 with the cap: $-0.054\to-0.066$ at
+        $z=0$ and $+0.055\to+0.033$ at $z=2.82$. That bin's deficit at low $z$ is resolution (Section~\ref{sec:steps512},
+        $B=3$).
+  \item \textbf{$z=4.91$} stays at $-0.035$ to $-0.064$ with any $K$. That is the early time stepping: 6 of the 40
+        steps have been taken by then, and 100 steps bring it to $-0.03$--$+0.06$ at $512^3$.
+\end{itemize}
+\todo{r3 cap: spectra (pkbins cap125) and halo\_cmp\_pq (cmp2048\_cap125)}
+
+\input{tab_r3cap}
 
 %======================================================================
 \section{Operational notes}
@@ -2604,6 +2840,9 @@ FastPM's own masses change with the steps.
   \item Job scripts are written locally and copied with \code{scp}; heredocs inside
         \code{bash -lc} break escaping.
   \item Killed jobs leave \code{/var/tmp/shadab_fpm_<jobid>} on the node: clean them.
+  \item A job that others wait on with \code{depend=afterok} must exit with its tool's status. The first cap job
+        (\code{job_cam.pbs}) failed in a second but exited 0, so its dependent spectra and comparison jobs ran
+        and failed too; the script now ends with \code{exit \$RC}.
 \end{itemize}
 
 %======================================================================
