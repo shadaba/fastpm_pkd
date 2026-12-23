@@ -1,6 +1,6 @@
 #!/bin/bash -l
 #PBS -N steps512
-#PBS -l select=1:ncpus=32:mpiprocs=32:mem=48gb
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=32gb
 #PBS -l walltime=04:00:00
 #PBS -j oe
 # Time-step test of the halo bias excess (notes sec:r3cam, "Next steps"): FastPM 512^3 / 50 Mpc/h (production particle
@@ -9,12 +9,15 @@
 # rounding only, but keep it fixed). Ranks are not bound to cores: several of these jobs share a node, and pawna gives
 # a job no cpuset of its own, so --bind-to core put every job on cores 0-31 (first submission, 2539793-800: 6.4 cores
 # busy per job; stopped). Only the ten analysis outputs (10, 20, 30, 40, 52, 60, 70, 80, 90, 100 -> run-local
-# out_0 ... out_9): with split_hyst = 0 the catalogues of an output do not depend on earlier outputs (links do), checked
-# below for s40 seed 63048 against mem512/m32_r32 (same binary, ranks and np_alloc; outputs 64 and 100).
-#   qsub -v NAME=s60_s63048,SEED=63048,STEPS=60[,SCHEME=linlog,NLIN=6,ASW=0.2][,NPALLOC=3.0] job_steps512.pbs
+# out_0 ... out_9): with split_hyst = 0 the catalogues of an output depend on earlier outputs only through round-off
+# (links do depend on them). Checked below for s40 seed 63048 against mem512/m32_r32 (same binary, ranks and np_alloc;
+# outputs 64 and 100): 155964 halos at z = 0 here, 155950 there (2539806).
+#   qsub -v NAME=s60_s63048,SEED=63048,STEPS=60[,SCHEME=linlog,NLIN=6,ASW=0.2][,NPALLOC=3.0][,BFAC=3] job_steps512.pbs
+#   (B = 3: also -l select=1:ncpus=32:mpiprocs=32:mem=72gb). Memory: B = 2 peaks at about 17 GB (PBS resources_used.mem
+#   13 GB, s40_s63048), 32 GB requested.
 set -u
 NAME=${NAME:?}; SEED=${SEED:?}; STEPS=${STEPS:?}
-SCHEME=${SCHEME:-lin}; NLIN=${NLIN:-0}; ASW=${ASW:-0.1}; NPALLOC=${NPALLOC:-3.0}
+SCHEME=${SCHEME:-lin}; NLIN=${NLIN:-0}; ASW=${ASW:-0.1}; NPALLOC=${NPALLOC:-3.0}; BFAC=${BFAC:-2}
 W=/storage/shadab/fastpm_dev/steps512
 T=/storage/shadab/fastpm_dev/tools
 BIN=/storage/shadab/fastpm_dev/bin/v18/lean/fastpm
@@ -31,11 +34,11 @@ for d in /var/tmp/shadab_steps_2539793 /var/tmp/shadab_steps_2539794 /var/tmp/sh
          /var/tmp/shadab_steps_2539796 /var/tmp/shadab_steps_2539797; do [ -d $d ] && rm -rf $d; done   # stopped jobs
 trap 'cd / && rm -rf $LOC' EXIT
 mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
-log "node $(hostname) $LOC seed $SEED steps $STEPS scheme $SCHEME nlin $NLIN a_switch $ASW np_alloc $NPALLOC start"
+log "node $(hostname) $LOC seed $SEED steps $STEPS scheme $SCHEME nlin $NLIN a_switch $ASW np_alloc $NPALLOC B $BFAC start"
 md5sum $BIN $T/make_fastpm_lua.py >> $W/$NAME/summary.txt
 SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { log "tables failed"; exit 1; }
 $PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed $SEED --pk pk_z49.txt --no-sort --no-snapshot --steps $STEPS \
-    --scheme $SCHEME --nlin $NLIN --a-switch $ASW --B 2 --np-alloc $NPALLOC --outputs $OUTS \
+    --scheme $SCHEME --nlin $NLIN --a-switch $ASW --B $BFAC --np-alloc $NPALLOC --outputs $OUTS \
     --extra lean_store=true --extra force_realspace_gradient=true --extra store_trim_slack=0 \
     --extra halo_otf=\"run/halos\" --outdir run > run.lua || { log "lua failed"; exit 1; }
 cat tables.lua >> run.lua

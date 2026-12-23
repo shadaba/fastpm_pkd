@@ -21,6 +21,8 @@ from matplotlib.colors import LinearSegmentedColormap
 
 INK, INK2, GRID = '#1f1f1f', '#6b6b6b', '#e4e4e4'
 SEQ = ['#8ab8ef', '#5c9ce9', '#257de0', '#1b62b2', '#124884', '#0a2f58']   # one hue, light (low mass) -> dark (high)
+LINES = {1: ['#1b62b2'], 2: ['#0a2f58', '#5c9ce9'], 3: ['#0a2f58', '#1b62b2', '#5c9ce9'],
+         4: ['#0a2f58', '#1b62b2', '#3d8be6', '#7fb0ee']}   # lines: evenly spaced lightness, lightest still visible
 DIV = LinearSegmentedColormap.from_list('div', ['#1b62b2', '#8ab8ef', '#efefef', '#f5a77f', '#c4501b'])
 plt.rcParams.update({'font.size': 9, 'axes.edgecolor': INK2, 'axes.labelcolor': INK, 'xtick.color': INK2,
                      'ytick.color': INK2, 'axes.spines.top': False, 'axes.spines.right': False,
@@ -53,7 +55,7 @@ def auto(J, ref, snaps, binning, lmax, out):
     R = {s['snap']: s for s in ref['snaps']} if ref else {}
     snaps = [s for s in snaps if s in S]
     snaps.sort(key=lambda s: S[s]['z'])                     # low z first: darkest
-    cols = [SEQ[j] for j in np.round(np.linspace(1, len(SEQ) - 1, len(snaps))).astype(int)][::-1]   # no lightest
+    cols = LINES[len(snaps)] if len(snaps) in LINES else seq(len(snaps))[::-1]   # dark (low z) -> light
     keys = keys_upto(S[snaps[0]]['binnings'][binning], lmax)
     nc = 3 if len(keys) > 4 else 2
     nr = int(np.ceil(len(keys) / nc))
