@@ -3250,8 +3250,15 @@ outside the other cores). Default false.
   \item x20: \code{split_rout = 2} without \code{split_rsym} (separates the two changes).
 \end{itemize}
 The criteria are the near-halo mass offsets against Rockstar (\code{rock_revmatch.py}) and the $b_1$ ratios per bin
-against Rockstar on the same particles and against pkdgrav3. The better variant then runs on seed 114160, for the
-spectra with both seeds.
+against Rockstar on the same particles and against pkdgrav3. The nodes were full when the runs started. To save a day
+of waiting, all three variants also run on seed 114160 (2539893--5), without waiting for the choice. The analyses
+are chained to the runs:
+\begin{itemize}
+  \item seed 63048: \code{steptest_rsym63} and \code{pk512_rsym63} (2539896--7). The new option \code{SEEDS} of
+        \code{job_steptest.pbs} and \code{job_pk512.pbs} selects the seeds; the default, both, gives the same run
+        list as before;
+  \item both seeds: \code{steptest_rsym} and \code{pk512_rsym} (2539898--9).
+\end{itemize}
 
 \subsection{Production cost of the candidate settings ($2048^3$, $L=200\Mpch$)}\label{sec:cost}
 Only the r3 run is measured (Section~\ref{sec:r3run}). The other settings are scaled from it with these inputs:
