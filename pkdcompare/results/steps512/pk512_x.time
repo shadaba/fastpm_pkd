@@ -1,0 +1,23 @@
+	Command being timed: "/user/shadab/sahyadri_prod/codes/venv/bin/python /storage/shadab/fastpm_dev/tools/halo_pk512.py --runs rock_s63048:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/fpm512/r1:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1,s40_s63048:/storage/shadab/fastpm_dev/steps512/s40_s63048/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1,s40_s114160:/storage/shadab/fastpm_dev/steps512/s40_s114160/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512s2/r1,x1_s63048:/storage/shadab/fastpm_dev/steps512/x1_s63048/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1,x1_s114160:/storage/shadab/fastpm_dev/steps512/x1_s114160/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512s2/r1,x15_s63048:/storage/shadab/fastpm_dev/steps512/x15_s63048/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1,x15_s114160:/storage/shadab/fastpm_dev/steps512/x15_s114160/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512s2/r1 --snaps 20,52,70,100 --nproc 4 --workers 2 --out /storage/shadab/fastpm_dev/steps512/pk512_x"
+	User time (seconds): 1356.66
+	System time (seconds): 669.84
+	Percent of CPU this job got: 455%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 7:25.35
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 524752
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 41
+	Minor (reclaiming a frame) page faults: 170652014
+	Voluntary context switches: 57831
+	Involuntary context switches: 13670
+	Swaps: 0
+	File system inputs: 2052712
+	File system outputs: 2256
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

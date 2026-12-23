@@ -1514,7 +1514,7 @@ runs r3, r4 and r5 of \code{Sahyadri_L200N2048/default2048} (seeds 63048, 114160
 \begin{itemize}
 \item \textbf{Hosts.} Rockstar hosts with $M_\mathrm{vir}>10^{10}$: 3\,634 at output 0, 6.8 million at $z=0.8$ and
 5.9 million at $z=0$.
-\item \textbf{Input.} The archived Parquet tables (\code{parquet/out_<snap>_\{basic,vahc\}.parquet}; rows checked
+\item \textbf{Input.} The archived Parquet tables (\code{parquet/out_<snap>_{basic,vahc}.parquet}; rows checked
 $\mathrm{id}=\mathrm{haloID}$; \code{cpaint.read_hosts}), read only.
 \item \textbf{Environment.} The production vahc: grid $1024^3$ ($0.195\Mpch$ cells) and $b_1$ with
 $k_\mathrm{max}=0.1\,h/$Mpc. A FastPM run at $2048^3$ computes the same with its defaults
@@ -2840,7 +2840,7 @@ or conversion is needed. The baseline (``no cap'') is the same tool on the same 
 $K=1.25$, 7\% of the hosts are capped (637\,842 at $z=0$), and 0.8\% more hosts pass the rule (8\,734\,256 against
 8\,664\,178 at $z=0$), because capped halos have smaller radii.
 
-\paragraph{Results} (Table~\ref{tab:r3cap}; \code{results/prod2048/cam/\{hcnocap,cap100,cap125,cap150\}}).
+\paragraph{Results} (Table~\ref{tab:r3cap}; \code{results/prod2048/cam/{hcnocap,cap100,cap125,cap150}}).
 \begin{itemize}
   \item \textbf{The cap removes the excess at every output from $z=0$ to 2.82.} The mean $b_1$ ratio minus 1 over
         $10^{10.5}$--$10^{12}$ goes from $+0.036$--$+0.076$ without the cap to $-0.017$--$+0.012$ with $K=1.25$. On
@@ -2926,7 +2926,7 @@ are massive members of close pairs, whose own particles undercount them. Capping
 from the high-mass bins and with them small-scale power. Caps at $K=2$ and 3 test this.
 
 \paragraph{Gentler caps} (jobs cam and pkbins with \code{MASS_CAP=2} and 3, spectra at four outputs, 15\,min
-each; \code{results/prod2048/\{cam,pkbins\}/cap200}, \code{cap300}; the baseline \code{hcnocapam} is the same
+each; \code{results/prod2048/{cam,pkbins}/cap200}, \code{cap300}; the baseline \code{hcnocapam} is the same
 tables with in-sample abundance matching and no cap, within 0.015 of the tables' own masses). Auto power ratio,
 noise removed, for two bins (errors 0.003--0.025):
 \begin{center}
@@ -3096,6 +3096,134 @@ This is the $2048^3$ picture on 1/64 of the volume:
 \end{itemize}
 The hosts of the two codes correlate at $r=0.99$ at $k<0.3$. With one seed the errors are 3--7\% (14\% for the
 128 hosts above $10^{12.5}$), so the test combines both seeds.
+
+\paragraph{Results at $512^3$} (x1: jobs 2539861 and 2539880; x15: 2539862 and 2539881; analyses 2539867--70;
+\code{results/steps512/{steptest_x,pk512_x,otfrock_x1,otfrock_x15}}). Mean $b_1$ ratio FastPM/pkdgrav3 of the
+in-run hosts per 0.5-dex bin, masses abundance matched in sample. FastPM rows: both seeds averaged, error of the mean
+in units of the last digit. Rockstar on FastPM particles: seed 63048 only (the s40 particles; x1 and x15 have the same
+dynamics).
+\begin{center}
+\fitwidth{\begin{tabular}{llcccccc}\toprule
+$z$ & hosts & $10^{10}$ & $10^{10.5}$ & $10^{11}$ & $10^{11.5}$ & $10^{12}$ & mean $10^{10.5}$--$10^{12}$ \\\midrule
+2.82 & s40 & 1.053(19) & 1.097(29) & 1.055(44) & 1.030(68) & 0.970(96) & 1.038 \\
+ & x1 & 1.013(19) & 0.966(27) & 0.960(41) & 0.940(65) & 0.912(93) & 0.945 \\
+ & x15 & 1.014(19) & 0.983(27) & 0.977(42) & 0.968(66) & 0.939(93) & 0.967 \\
+ & Rockstar & 1.070(29) & 1.066(42) & 1.025(64) & 1.060(110) & 0.931(131) & 1.021 \\\midrule
+0.79 & s40 & 1.004(19) & 1.117(32) & 1.120(48) & 1.061(65) & 1.048(102) & 1.087 \\
+ & x1 & 0.980(19) & 0.987(29) & 0.993(45) & 0.976(62) & 0.978(97) & 0.984 \\
+ & x15 & 0.978(19) & 0.984(29) & 1.007(45) & 0.990(62) & 0.987(98) & 0.992 \\
+ & Rockstar & 0.992(28) & 1.031(43) & 1.046(65) & 1.009(88) & 1.084(147) & 1.043 \\\midrule
+0.38 & s40 & 0.985(19) & 1.079(31) & 1.110(49) & 1.056(69) & 1.076(114) & 1.080 \\
+ & x1 & 0.944(18) & 0.982(29) & 0.959(45) & 1.009(67) & 0.940(105) & 0.973 \\
+ & x15 & 0.947(18) & 0.977(29) & 0.972(45) & 0.990(66) & 0.967(107) & 0.977 \\
+ & Rockstar & 0.967(27) & 0.982(41) & 1.043(67) & 1.013(92) & 1.022(139) & 1.015 \\\midrule
+0 & s40 & 0.949(17) & 1.031(28) & 1.051(49) & 1.027(65) & 1.115(119) & 1.056 \\
+ & x1 & 0.898(17) & 0.921(27) & 0.926(45) & 0.959(62) & 0.949(105) & 0.939 \\
+ & x15 & 0.894(17) & 0.927(27) & 0.923(45) & 0.967(62) & 0.960(106) & 0.944 \\
+ & Rockstar & 0.942(25) & 0.952(38) & 0.986(66) & 0.990(88) & 0.992(130) & 0.980 \\\bottomrule
+\end{tabular}}
+\end{center}
+The host rule at the calibrated radius gives the same picture (within 0.02). $\Delta m$ at $10^{10}$ (pkdgrav3
+minus FastPM at equal abundance) grows from $+0.19$ to $+0.23$\,dex at $z=0$. Host auto power ratio, Poisson noise
+removed, $0.1\le k<0.3$ (both seeds; Rockstar seed 63048; jackknife errors 0.01--0.05, 0.07--0.1 at $10^{12}$):
+\begin{center}
+\begin{tabular}{llccccc}\toprule
+$z$ & hosts & $10^{10}$ & $10^{10.5}$ & $10^{11}$ & $10^{11.5}$ & $10^{12}$ \\\midrule
+2.82 & s40 & 1.097 & 1.211 & 1.112 & 0.995 & 0.962 \\
+ & x15 & 1.009 & 0.974 & 0.917 & 0.900 & 0.858 \\
+ & Rockstar & 1.121 & 1.155 & 1.001 & 1.155 & 0.708 \\\midrule
+0.79 & s40 & 1.025 & 1.246 & 1.201 & 1.092 & 1.046 \\
+ & x15 & 0.964 & 0.989 & 0.975 & 0.959 & 0.962 \\
+ & Rockstar & 1.022 & 1.075 & 1.062 & 1.077 & 1.052 \\\midrule
+0.38 & s40 & 0.979 & 1.170 & 1.181 & 1.103 & 1.119 \\
+ & x15 & 0.909 & 0.961 & 0.961 & 0.987 & 0.922 \\
+ & Rockstar & 0.933 & 0.996 & 1.088 & 1.044 & 1.117 \\\midrule
+0 & s40 & 0.894 & 1.073 & 1.110 & 1.057 & 1.150 \\
+ & x15 & 0.805 & 0.873 & 0.920 & 0.931 & 0.951 \\
+ & Rockstar & 0.881 & 0.932 & 0.998 & 1.005 & 0.943 \\\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item \textbf{The excess is gone, but the correction overshoots.} At $z=0.79$ and 0.38 the mean over
+        $10^{10.5}$--$10^{12}$ is 0.98--0.99 with x15, against 1.08--1.09 for s40. At $z=0$ it is 0.94 (s40: 1.06) and at
+        $z=2.82$ 0.97 (1.04). In power at $10^{10.5}$--$10^{11.5}$, x15 is 1--4\% low at $z=0.38$ and 0.79, 3--10\%
+        low at $z=2.82$ and 7--13\% low at $z=0$; s40 was 9--25\% high at $z=0.38$ and 0.79.
+  \item \textbf{x15 is below Rockstar on the same particles at every output}: by 0.03--0.06 in the mean $b_1$ ratio
+        (seed 63048, \code{otfrock_x15}: 0.964, 0.993, 0.975, 0.946 against 1.021, 1.042, 1.015, 0.980 at $z=2.82$,
+        0.79, 0.38, 0). s40 was 0.04--0.05 above. Rockstar on FastPM is itself 2--4\% high at $z\ge0.79$ and 2\% low
+        at $z=0$.
+  \item \textbf{x15 against x1}: \code{split_rout = 1.5} raises the mean by 0.02 at $z=2.82$ and by 0.004--0.008
+        at $z\le0.79$.
+  \item \textbf{Cost}: every phase of the halo finder took about 30\% longer in x1 and x15 than in s40 (summed over the
+        ten outputs, seed 63048: FOF 417 against 540--552\,s, fields 456 against 610--620\,s, SO 43 against 52\,s), the
+        phases that \code{so_excl} does not touch as much as the SO step: node2 was fully loaded this time (a 64-core
+        Rockstar job). The SO step is 3\% of the run. Peak memory per rank is unchanged (0.61--0.66\,GB). The option's
+        own cost is below the timing noise.
+\end{itemize}
+
+\paragraph{Where the deficit comes from} (\code{tools/rock_revmatch.py}, seed 63048, $z=0$, laptop;
+\code{results/steps512/revmatch_{s40,x1,x15}.txt}). Each Rockstar host on FastPM particles is matched to the in-run
+halo at its centre (within $0.5R_\mathrm{vir}$, own mass closest, within 0.5\,dex).
+\begin{itemize}
+  \item 12--15\% of Rockstar's hosts in each bin from $10^{10}$ to $10^{11.5}$ lie within $2R_\mathrm{vir}$ of a bigger
+        Rockstar halo. Their $b_1$ is 1.8--2.3 times the bin mean, so their masses set the bias of the bin.
+  \item Their counterparts' own mass minus Rockstar's ($\log$, median / mean), at $10^{10}$: s40 $+0.050/+0.076$,
+        x1 $-0.065/-0.096$, x15 $-0.015/-0.067$ (x15 at $10^{10.5}$ and $10^{11}$: $-0.005/-0.070$ and
+        $+0.003/-0.062$). Far from a bigger halo ($\ge3R_\mathrm{vir}$) the median offset is below 0.01\,dex in all
+        three.
+  \item In x15 a third of the near counterparts have an offset below $-0.1$ (974 of 2\,933 at $10^{10}$, 358 of
+        1\,010 at $10^{10.5}$, 119 of 324 at $10^{11}$). 97--100\% of them are split hosts, and their own particles
+        ($M_\mathrm{FOF}$) are 0.20\,dex below Rockstar's mass.
+  \item Main hosts keep their masses with \code{so_excl}: median change 0.000\,dex, mean $-0.001$ to $-0.005$, in
+        every bin from $10^{10}$ to $10^{13}$ (s40 against x15, matched by position). Split hosts lose 0.07--1.35\,dex
+        (median per bin).
+\end{itemize}
+So s40's excess was the split hosts' strict-SO masses, and the deficit with \code{so_excl} is the particles that the
+split gives them. Rockstar's rule, from the production source (\code{codes/rockstar}):
+\begin{itemize}
+  \item a halo's properties use its own particles and those of its descendants in Rockstar's hierarchy
+        (\code{calc_particle_radii}; with \code{STRICT_SO_MASSES = 0}, no others);
+  \item within a 3D FOF group ($b=0.28$), each particle goes to the halo nearest in phase space,
+        $d^2=|\Delta\mathbf{x}|^2/r^2+|\Delta\mathbf{v}|^2/\sigma_v^2$, where $r$ is $R_\mathrm{vir}$ of the halo's own
+        particle count (or its $r_\mathrm{vmax}$) and $\sigma_v$ its own velocity dispersion
+        (\code{subhalo_metric.c}, \code{calc_basic_halo_props}).
+\end{itemize}
+Each halo is measured in units of its own size. The split measures a particle's distance to the main core in units
+of the radius of all group particles outside the other cores (about 1.05--1.1 of its $R_\mathrm{vir}$), but to a
+split host in units of its core's radius (0.7--0.8 of its $R_\mathrm{vir}$). Between the two, the main core
+therefore wins; \code{split_rout} only extends a split host's reach on the far side.
+
+\subsection{Split outskirts in comparable units (\texttt{halo\_otf\_split\_rsym})}\label{sec:rsym}
+\paragraph{Code} (commit \code{d7d8d99}, build v20). \code{halo_otf_split_rsym = true} measures the main core, in the
+assignment of the outskirts only, in units of the radius of its own core particles ($r_\mathrm{fac}R_{200b}(N_\mathrm{core})$),
+as it does a split host. Which cores become hosts is unchanged (it still uses the radius of the group's particles
+outside the other cores). Default false.
+
+\paragraph{Checks at $64^3$} (4 ranks $\times$ 1 thread, \code{soexcl/check64.lua}, laptop).
+\begin{itemize}
+  \item With the option off, the 8 halo and link files and the 42 spectra are the same bytes as from the previous
+        build.
+  \item With it on (and \code{so_excl}, \code{split_rout = 1.5}):
+        \begin{itemize}
+          \item the halos and IDs are the same;
+          \item particles move from main hosts to split hosts in 11--19 groups ($-404/+404$ at $z=1$, $-252/+252$ at
+                $z=0$);
+          \item split hosts' $M_\mathrm{vir}$ rises by 0.03--0.06\,dex in the mean, and main hosts' is unchanged.
+        \end{itemize}
+  \item With 12 threads the PM sums differ in rounding from the second step, as between any two threaded runs, so
+        identity checks use one thread.
+\end{itemize}
+
+\paragraph{Test at $512^3$} (seed 63048, which has Rockstar on its FastPM particles; v20; build 2539886, runs
+2539887--9, \code{otf_rock_diag.py} on each, 2539890--2):
+\begin{itemize}
+  \item y15: \code{so_excl}, \code{split_rout = 1.5}, \code{split_rsym};
+  \item y20: the same with \code{split_rout = 2};
+  \item x20: \code{split_rout = 2} without \code{split_rsym} (separates the two changes).
+\end{itemize}
+The criteria are the near-halo mass offsets against Rockstar (\code{rock_revmatch.py}) and the $b_1$ ratios per bin
+against Rockstar on the same particles and against pkdgrav3. The better variant then runs on seed 114160, for the
+spectra with both seeds.
 
 \subsection{Production cost of the candidate settings ($2048^3$, $L=200\Mpch$)}\label{sec:cost}
 Only the r3 run is measured (Section~\ref{sec:r3run}). The other settings are scaled from it with these inputs:
@@ -3380,6 +3508,13 @@ If it is adopted, the production mass map (fitted on r3--r5 with \code{1_4}) has
     defaults to 8, and the script exits with FastPM's status. The failed directories were kept as
     \code{*.np3fail}. The four seed-114160 runs and the queued \code{3_4} runs were resubmitted (2539880--5), and the
     analyses now wait on them.
+  \item[2026-12-24, 02:30] x1 and x15 results (Section~\ref{sec:soexcl}): \code{so_excl} removes the excess at
+    $0.38\le z\le0.79$ (mean $b_1$ ratio 0.98--0.99 against 1.08) but overshoots to 0.94 at $z=0$. It is 0.03--0.06
+    below Rockstar on the same particles at every output, because the split gives split hosts too few particles:
+    the main core is measured in units of a larger radius than a split host. New option
+    \code{halo_otf_split_rsym} (commit \code{d7d8d99}), checked at $64^3$; $512^3$ test on seed 63048 submitted
+    (Section~\ref{sec:rsym}). The longer run times of x1 and x15 are node load (every phase about 30\% slower), not the
+    option.
 \end{description}
 
 \end{document}
