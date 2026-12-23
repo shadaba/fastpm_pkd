@@ -1,0 +1,25 @@
+#!/bin/bash -l
+#PBS -N pkcpatch
+#PBS -l select=1:ncpus=2:mem=8gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Header-only patch of the FastPM r3 .pkc files to pkdgrav3's conventions (tools/pkc_meta.py): code time,
+# vel_to_kms, pivot, info JSON. Decoded positions, velocities and IDs do not change. The original 4096-byte
+# headers go to r3/pkc_hdr_backup first (to undo: write each back over the first 4096 bytes of its file).
+set -u
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+T=/storage/shadab/fastpm_dev/tools
+R=/storage/shadab/fastpm_dev/prod2048/r3
+PKD=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/compressed
+cd $R
+echo "pkcpatch on $(hostname) $(date)" > pkcpatch.log
+ls run | grep '\.pkc$' | sed 's|^|run/|' > pkcpatch.files
+echo "files $(wc -l < pkcpatch.files)" >> pkcpatch.log
+/usr/bin/time -v $PYP $T/pkc_meta.py patch $(cat pkcpatch.files) --backup $R/pkc_hdr_backup >> pkcpatch.log 2> pkcpatch.time
+echo "rc $(grep -c 'Exit status: 0' pkcpatch.time) $(grep -E 'Elapsed' pkcpatch.time | tr -s ' ')" >> pkcpatch.log
+echo "backups $(ls pkc_hdr_backup | wc -l)" >> pkcpatch.log
+for s in 00124 01167 02126; do
+  echo "=== format check step $s" >> pkcpatch.log
+  $PYP $T/pkc_format_check.py $R/run/snap.$s $PKD/snap.$s >> pkcpatch.log 2>&1
+done
+echo "done $(date)" >> pkcpatch.log

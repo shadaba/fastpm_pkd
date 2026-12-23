@@ -1429,6 +1429,22 @@ run_usmesh_fof(FastPMSolver * fastpm,
     fastpm_memory_free(p->mem, keep_for_tail);
 }
 
+/* int g(a(u)) du over u = a^(3/2) from a0 to a1 (Simpson, 4000 intervals); smooth for matter domination */
+static double
+pkc_simpson_u(double (*g)(double, FastPMCosmology *), FastPMCosmology * c, double a0, double a1)
+{
+    const int n = 4000;
+    double u0 = pow(a0, 1.5), u1 = pow(a1, 1.5), h = (u1 - u0) / (2 * n), s = 0;
+    int i;
+    for(i = 0; i <= 2 * n; i ++)
+        s += ((i == 0 || i == 2 * n) ? 1 : (i % 2 ? 4 : 2)) * g(pow(u0 + i * h, 2.0 / 3.0), c);
+    return s * h / 3;
+}
+/* da / (a E) = (2/3) du / (a^(3/2) E): time in units of 1/H0 */
+static double pkc_g_time(double a, FastPMCosmology * c) { return (2.0 / 3.0) / (pow(a, 1.5) * HubbleEa(a, c)); }
+/* da / (a^2 E) = (2/3) du / (a^(5/2) E): comoving distance in units of c/H0 */
+static double pkc_g_chi(double a, FastPMCosmology * c) { return (2.0 / 3.0) / (pow(a, 2.5) * HubbleEa(a, c)); }
+
 /* Compressed snapshot in pkdgrav3's .pkc format (src/pkcwrite.h). */
 static void
 write_pkc_snapshot(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, double aout)
@@ -1508,6 +1524,17 @@ write_pkc_snapshot(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, doub
     FastPMGrowthInfo gi;
     fastpm_growth_info_init(&gi, aout, fastpm->cosmology);
     double L = par.boxsize;
+    /* pkdgrav3's header conventions (code units: box 1, G = 1, H0 = sqrt(8 pi / 3)): code time, code velocity ->
+     * km/s (the velocities are divided by it before encoding, so the decoded V * vel_step is km/s as before), and
+     * the pivot pkdgrav3 writes. Checked against the 101 headers of Sahyadri_L200N2048 r3 (tools/pkc_meta.py). */
+    const double H0_code = sqrt(8 * M_PI / 3);
+    const double t_h0 = pkc_simpson_u(pkc_g_time, fastpm->cosmology, 1e-8, aout);       /* age in 1/H0 */
+    par.time_code = t_h0 / H0_code;
+    par.vel_to_kms = aout * L * 100.0 / H0_code;
+    par.pivot = 0.05;
+    const double Ez = HubbleEa(aout, fastpm->cosmology);
+    const double th_gyr = 977.792221 / (100.0 * par.h);
+    const double chi = aout < 1 ? 2997.92458 * pkc_simpson_u(pkc_g_chi, fastpm->cosmology, aout, 1.0) : 0.0;
     double mpart = 2.77536627e11 * par.omega_m * L * L * L / (double) par.n_total;
 
     /* potential: pkdgrav3 code unit (box 1, H0 = sqrt(8 pi / 3)) -> (km/s)^2 is (100 L)^2 / (8 pi / 3) / a;
@@ -1527,20 +1554,25 @@ write_pkc_snapshot(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, doub
     snprintf(info, sizeof info,
         "{\"code\":\"FastPM %s\",\"pos_step_kpch_requested\":%.10g,\"vel_step_kms\":%.10g,\"pot_step_kms2\":%.10g,\"name\":\"%s\","
         "\"sim\":{\"name\":\"%s\",\"set\":\"\",\"comment\":\"FastPM PM run, pkdgrav3 frame and IDs\",\"code\":\"FastPM %s\",\"code_git\":\"%s\",\"mpi_processes\":%d},"
-        "\"box\":{\"L_mpch\":%.10g,\"L_mpc\":%.10g,\"n_particles\":%lu,\"n_grid\":%lu,\"particle_mass_msunh\":%.10g,\"particle_mass_msun\":%.10g,\"softening_kpch\":%.10g,\"softening_source\":\"%s\"},"
-        "\"ic\":{\"z_initial\":%.10g,\"lpt_order\":2,\"seed\":%d,\"linear_density_redshift\":%.10g,\"input_file\":\"%s\"},"
+        "\"box\":{\"L_mpch\":%.10g,\"L_mpc\":%.10g,\"n_particles\":%lu,\"n_grid\":%lu,\"pm_n_grid\":%lu,\"particle_mass_msunh\":%.10g,\"particle_mass_msun\":%.10g,\"softening_kpch\":%.10g,\"softening_source\":\"%s\"},"
+        "\"ic\":{\"z_initial\":%.10g,\"lpt_order\":2,\"seed\":%d,\"fixed_amplitude\":false,\"phase_pi\":0,\"linear_density_redshift\":%.10g,\"input_file\":\"%s\"},"
         "\"cosmology\":{\"h\":%.10g,\"H0\":%.10g,\"Omega_m\":%.10g,\"Omega_lambda\":%.10g,\"Omega_b\":%.10g,\"Omega_rad\":0,\"Omega_DE\":0,\"Omega_K\":0,\"w0\":-1,\"wa\":0,"
-        "\"sigma8\":%.10g,\"n_s\":%.10g,\"redshift\":%.10g,\"scale_factor\":%.10g,\"E_z\":%.10g,\"growth_D\":%.10g,\"growth_f\":%.10g},"
+        "\"sigma8\":%.10g,\"n_s\":%.10g,\"pivot\":0.05,\"redshift\":%.10g,\"scale_factor\":%.10g,\"E_z\":%.10g,\"growth_D\":%.10g,\"growth_f\":%.10g,"
+        "\"H_z_kms_mpc\":%.10g,\"Omega_m_z\":%.10g,\"Omega_DE_z\":%.10g,\"age_gyr\":%.10g,\"hubble_time_gyr\":%.10g,\"comoving_distance_mpch\":%.10g,"
+        "\"omega_b\":%.10g,\"omega_cdm\":%.10g,\"class\":false,\"class_file\":\"\",\"tf_file\":\"\"},"
         "\"numerics\":{\"code\":\"fastpm\",\"pm_nc_factor\":%.6g,\"n_time_steps\":%d,\"force_mode\":%d,\"kernel_type\":%d,\"np_alloc_factor\":%.6g},"
         "\"steps\":{\"step\":%lu,\"output_index\":%d,\"n_outputs\":%d}}",
         LIBFASTPM_VERSION, par.pos_step_kpch, par.vel_step_kms, par.pot_step_kms2, prefix,
         CONF(prr->lua, pkc_sim_name), LIBFASTPM_VERSION, LIBFASTPM_VERSION, NTask,
-        L, L / par.h, (unsigned long) par.n_total, (unsigned long) (fastpm->config->nc * CONF(prr->lua, pm_nc_factor)[0]), mpart, mpart / par.h,
+        L, L / par.h, (unsigned long) par.n_total, (unsigned long) fastpm->config->nc,
+        (unsigned long) (fastpm->config->nc * CONF(prr->lua, pm_nc_factor)[0]), mpart, mpart / par.h,
         pot ? soft_kpch : 0.0, pot ? "particle mesh; potential stored with the pkdgrav3 self term of this softening added" : "particle mesh (no softening)",
         zinit, CONF(prr->lua, pkdgrav3_seed), CONF(prr->lua, linear_density_redshift),
         CONF(prr->lua, read_powerspectrum) ? CONF(prr->lua, read_powerspectrum) : "",
         par.h, 100 * par.h, par.omega_m, par.omega_l, par.omega_b, par.sigma8, par.n_s,
-        1.0 / aout - 1.0, aout, HubbleEa(aout, fastpm->cosmology), gi.D1, gi.f1,
+        1.0 / aout - 1.0, aout, Ez, gi.D1, gi.f1,
+        100.0 * par.h * Ez, par.omega_m / (aout * aout * aout) / (Ez * Ez), par.omega_l / (Ez * Ez), t_h0 * th_gyr, th_gyr,
+        chi, par.omega_b * par.h * par.h, (par.omega_m - par.omega_b) * par.h * par.h,
         CONF(prr->lua, pm_nc_factor)[0], CONF(prr->lua, n_time_step) - 1,
         (int) fastpm->config->FORCE_TYPE, (int) fastpm->config->KERNEL_TYPE, CONF(prr->lua, np_alloc_factor),
         (unsigned long) step, iout, nout);

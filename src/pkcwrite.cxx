@@ -50,7 +50,9 @@ extern "C" int fastpm_pkc_write(const FastPMPkcParams* par, int rank, int nranks
         h.lattice_n = par->lattice_n;
         snapcomp::choose_grid(par->boxsize * 1000.0, par->pos_step_kpch, par->n_total, h.ncell, h.sub);
         h.vel_step = par->vel_step_kms;
-        h.vel_to_kms = 1.0; // FastPM velocities are already peculiar km/s
+        // writer unit -> km/s: pkdgrav3's code unit if given (the km/s velocities are divided by it below), else km/s
+        const double vtk = par->vel_to_kms > 0 ? par->vel_to_kms : 1.0;
+        h.vel_to_kms = vtk;
         const bool with_pot = pot != nullptr && par->pot_step_kms2 > 0;
         if (with_pot) {
             h.pot_step = par->pot_step_kms2;
@@ -58,7 +60,7 @@ extern "C" int fastpm_pkc_write(const FastPMPkcParams* par, int rank, int nranks
         }
         h.box_size = par->boxsize;
         h.redshift = 1.0 / par->a - 1.0;
-        h.time = par->a; // FastPM has no pkdgrav3 code time; the scale factor is stored instead
+        h.time = par->time_code > 0 ? par->time_code : par->a; // pkdgrav3 code time (else the scale factor)
         h.omega_m = par->omega_m;
         h.omega_l = par->omega_l;
         h.h = par->h;
@@ -82,6 +84,7 @@ extern "C" int fastpm_pkc_write(const FastPMPkcParams* par, int rank, int nranks
         h.wa = 0;
         h.sigma8 = par->sigma8;
         h.n_s = par->n_s;
+        h.pivot = par->pivot;
         h.info = par->info ? par->info : "";
         if (h.info.size() > 3711) throw std::runtime_error("pkc: info text too long");
 
@@ -149,7 +152,7 @@ extern "C" int fastpm_pkc_write(const FastPMPkcParams* par, int rank, int nranks
                             double xd = x_is_float ? (double) ((const float (*)[3]) xv)[i][d] : ((const double (*)[3]) xv)[i][d];
                             double u = xd / L + shift - 0.5; // pkdgrav3 box units
                             bp.push_back(u - std::floor(u + 0.5)); // periodic wrap into [-0.5, 0.5)
-                            bv.push_back(v[i][d]);
+                            bv.push_back(float(double(v[i][d]) / vtk));
                         }
                         bi.push_back(pid);
                         if (with_pot) bq.push_back(float((double(pot[i]) * par->pot_scale + par->pot_offset_kms2) / par->pot_to_kms2));

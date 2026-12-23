@@ -50,15 +50,31 @@ every output, which allows particle-by-particle comparison with matched ICs.
 - positions in the pkdgrav3 frame;
 - position and velocity quanta `pkc_pos_step` 1.95 kpc/h and `pkc_vel_step` 2.44 km/s, as production.
 
-The header carries box, redshift, cosmology, subsample index, percents and seed.
+The header follows pkdgrav3's conventions too (src/pkcwrite.cxx, `write_pkc_snapshot` in src/fastpm.c):
+
+- `time` is pkdgrav3's code time;
+- `vel_to_kms` = a L 100 / sqrt(8 pi / 3) is pkdgrav3's code-velocity unit;
+- the cosmology block has `pivot` 0.05;
+- the info JSON has pkdgrav3's keys, including the derived cosmology (`H_z_kms_mpc`, `Omega_m_z`, `age_gyr`,
+  `comoving_distance_mpch`, ...);
+- `box.n_grid` is the particle lattice; FastPM adds `box.pm_n_grid` for the force mesh;
+- `tf_file` is empty, because FastPM reads a power spectrum.
+
+`tools/pkc_meta.py check` reproduces the 101 production r3 headers to 1e-9. The r3 run's files were written
+before this change. Their headers were patched in place on 2026-12-23 (`pkc_meta.py patch`,
+`jobs/prod2048/job_pkcpatch.pbs`; the originals are in `r3/pkc_hdr_backup`); the decoded data did not change.
+`tools/pkc_format_check.py <FastPM prefix> <pkdgrav3 prefix>` compares two snapshots field by field. After the
+patch, the only differences are the subsample layout (percents, writers, blocks) and `tf_file`.
 
 **Reading.**
 
-- `pkcreader.PKCFile(path).read()` returns (x in Mpc/h, v in velocity units, ids) for one file. Multiply v by the
-  header's `vel_to_kms` to get km/s. `block(i, pot=True)` adds the potential.
-- `pkcreader.PkcSnapshot` reads a whole snapshot. It needs every subsample file, so it raises
-  `files hold N particles, header says M (missing files?)` for a 0.8% snapshot. It does the same for production's
-  own 9% outputs. Read file by file, or see the proposed sandbox change below.
+- `pkcreader.PKCFile(path).read()` returns (x in Mpc/h, v in km/s, ids) for one file, for either code. The
+  velocity is the stored integer times `vel_step`, in km/s. Do not multiply it by `vel_to_kms`: that only records
+  the writer's code unit, as in pkdgrav3. `block(i, pot=True)` adds the potential.
+- `pkcreader.PkcSnapshot(prefix, partial=True)` reads the subsample files present (sandbox commit 3a1fa2d). Without
+  `partial` it needs every subsample file, so it refuses a 0.8% snapshot, as it does production's own 9% outputs.
+  The same calls give the same arrays and units for both codes: pos float32 Mpc/h in [0, L), vel float32 km/s,
+  ids uint64.
 
 ## Halos
 
@@ -156,5 +172,10 @@ Cost at 512^3:
 
 ## Proposed sandbox change (not made; needs approval)
 
-`pkcreader.PkcSnapshot(prefix, partial=True)` would read the subsample files present and report the percent they
-cover. This would serve FastPM's 0.8% outputs and production's own 9% outputs alike.
+`pkcreader.PkcSnapshot` has `partial=True` (sandbox 3a1fa2d), but two callers still open snapshots without it:
+
+- `readers.SnapshotReader` (`readers.py:153`, `PkcSnapshot(self.find_pkc())`);
+- `pkcreader.read_snapshot()` (`pkcreader.py:202`).
+
+So both refuse FastPM's 0.8% outputs and production's published 1%. Passing `partial=True` in both fixes this. It
+is a two-line change, and it changes nothing for complete snapshots.

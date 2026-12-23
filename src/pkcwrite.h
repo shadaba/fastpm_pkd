@@ -42,6 +42,12 @@ typedef struct {
     uint32_t block_size;      /* particles per block; pkdgrav3 default 65536 */
     int zstd_level;           /* pkdgrav3 default 3 */
     const char * info;        /* JSON text stored in the header (at most 3711 characters) */
+    /* pkdgrav3 header conventions; 0 keeps FastPM's own (time = a, vel_to_kms = 1, pivot = 0):
+     * time_code: pkdgrav3 code time of the snapshot; vel_to_kms: pkdgrav3 code velocity -> km/s, the velocities
+     * are divided by it before encoding (the decoded V * vel_step is km/s either way); pivot in 1/Mpc */
+    double time_code;
+    double vel_to_kms;
+    double pivot;
     /* potential (format v3 optional block): stored if pot_step_kms2 > 0 and pot != NULL. pot * pot_scale in (km/s)^2;
      * stored as (pot * pot_scale + pot_offset_kms2) / pot_to_kms2 in the header's unit (pkdgrav3 code unit, so that readers'
      * self-term formula -(105/64) m/eps * pot_to_kms2 gives pot_offset_kms2 back) */
