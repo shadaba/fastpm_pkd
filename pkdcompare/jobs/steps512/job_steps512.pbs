@@ -15,12 +15,15 @@
 #   qsub -v NAME=s60_s63048,SEED=63048,STEPS=60[,SCHEME=linlog,NLIN=6,ASW=0.2][,NPALLOC=3.0][,BFAC=3] job_steps512.pbs
 #   (B = 3: also -l select=1:ncpus=32:mpiprocs=32:mem=72gb). Memory: B = 2 peaks at about 17 GB (PBS resources_used.mem
 #   13 GB, s40_s63048), 32 GB requested.
+#   Halo finder variants (bin/v19, notes sec:soexcl): BIN=<fastpm>, EXCL=1 (halo_otf_so_excl = true), ROUT=<x>
+#   (halo_otf_split_rout); the particles are those of the same schedule with v18.
 set -u
 NAME=${NAME:?}; SEED=${SEED:?}; STEPS=${STEPS:?}
 SCHEME=${SCHEME:-lin}; NLIN=${NLIN:-0}; ASW=${ASW:-0.1}; NPALLOC=${NPALLOC:-3.0}; BFAC=${BFAC:-2}
+EXCL=${EXCL:-0}; ROUT=${ROUT:-1.0}
 W=/storage/shadab/fastpm_dev/steps512
 T=/storage/shadab/fastpm_dev/tools
-BIN=/storage/shadab/fastpm_dev/bin/v18/lean/fastpm
+BIN=${BIN:-/storage/shadab/fastpm_dev/bin/v18/lean/fastpm}
 SRC=/storage/shadab/fastpm_dev/fastpm_pkd
 PY=/storage/shadab/pkdgrav3_io/venv/bin/python
 PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
@@ -34,7 +37,7 @@ for d in /var/tmp/shadab_steps_2539793 /var/tmp/shadab_steps_2539794 /var/tmp/sh
          /var/tmp/shadab_steps_2539796 /var/tmp/shadab_steps_2539797; do [ -d $d ] && rm -rf $d; done   # stopped jobs
 trap 'cd / && rm -rf $LOC' EXIT
 mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
-log "node $(hostname) $LOC seed $SEED steps $STEPS scheme $SCHEME nlin $NLIN a_switch $ASW np_alloc $NPALLOC B $BFAC start"
+log "node $(hostname) $LOC seed $SEED steps $STEPS scheme $SCHEME nlin $NLIN a_switch $ASW np_alloc $NPALLOC B $BFAC so_excl $EXCL split_rout $ROUT bin $BIN start"
 md5sum $BIN $T/make_fastpm_lua.py >> $W/$NAME/summary.txt
 SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { log "tables failed"; exit 1; }
 $PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed $SEED --pk pk_z49.txt --no-sort --no-snapshot --steps $STEPS \
@@ -49,6 +52,8 @@ halo_otf_split_hyst = 0
 halo_otf_kmax_b1 = 0.3   -- production 0.1 is below the first k bin at L = 50 (pipeline uses PP_KMAX = 0.3)
 fof_kdtree_thresh = 32
 LUA
+[ "$EXCL" = 1 ] && echo "halo_otf_so_excl = true" >> run.lua
+[ "$ROUT" != 1.0 ] && echo "halo_otf_split_rout = $ROUT" >> run.lua
 grep "^time_step" run.lua >> $W/$NAME/summary.txt
 mkdir -p run/halos
 export OMP_NUM_THREADS=1

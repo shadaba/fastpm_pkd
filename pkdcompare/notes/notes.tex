@@ -2985,6 +2985,233 @@ octant-jackknife error. Grey band: $\pm2\%$.}
 
 \input{tab_r3cap}
 
+\subsection{SO masses from each halo's own particles (\texttt{halo\_otf\_so\_excl})}\label{sec:soexcl}
+The cap (Section~\ref{sec:r3cap}) works on the tables, so it cannot tell an inflated core from a massive member of
+a close pair. In the run the halo of every particle is known (the key the links use). The SO sums can therefore
+leave out the particles of other halos instead. Rockstar does this in production (\code{STRICT_SO_MASSES = 0} in
+\code{setup_production.py}): a halo's SO mass counts only the particles of its own FOF hierarchy.
+
+\paragraph{Code} (commit \code{a66fa51}, build v19; both options are off by default):
+\begin{itemize}
+  \item \code{halo_otf_so_excl = true} applies to these quantities:
+        \begin{itemize}
+          \item the SO masses and radii, $V_\mathrm{max}$ and $r_s$;
+          \item the core velocity;
+          \item the moments within $R_\mathrm{vir}$ (vrms, Xoff, Voff, $J$, half-mass radius).
+        \end{itemize}
+        They skip every particle that belongs to another halo of this output: another FOF group, or another
+        split host of the same group. Particles of the cores tracked inside a halo (the links' virtual keys) count
+        for that halo. Particles in no halo count for every sphere: Rockstar's groups (linking length 0.28, the
+        default, which production keeps) hold most of them. The \code{.vpot} sphere counts and potentials keep
+        every particle. The option needs \code{halo_otf_links}.
+  \item \code{halo_otf_split_rout} (default 1). With the split, a group particle outside the cores joins the
+        nearest split host, in units of that host's estimated $R_\mathrm{vir}$, if it lies within
+        \code{split_rout} times that radius (the old code used 1). The radius comes from the core alone and is
+        about 0.7--0.8 of the true $R_\mathrm{vir}$. With 1, part of a host's outskirts therefore went to the main
+        core.
+  \item Implementation:
+        \begin{itemize}
+          \item Passes 1, 1b and 2 compare each particle's key (\code{hprev}: output slot, split flag, group or
+                host) with the halo's own key.
+          \item A tracked core's key used to overwrite the particle's key before SO. With \code{so_excl} the
+                particle keeps its own key, marked with bit 28, so it counts for its halo.
+          \item Its (ID, core) pair goes to rank ${\rm ID}\bmod N_\mathrm{task}$. After pass 2 the pairs come
+                back and the tracked keys are restored, as the links need them.
+          \item The counts of marked and restored particles are checked; the run stops on a mismatch.
+        \end{itemize}
+  \item Per output, the run logs:
+        \begin{itemize}
+          \item the particles of other halos within $R_\mathrm{vir}$, as a fraction of the halo's own, for main
+                and split hosts;
+          \item the number of tracked-core particles counted for their halo.
+        \end{itemize}
+\end{itemize}
+
+\paragraph{Checks at $64^3$} ($25\Mpch$, seed 63048, outputs at $z=1$, 0.5, 0.2 and 0; 4 ranks, 1 thread; laptop).
+\begin{itemize}
+  \item With both options off, the 8 halo and link files and the power spectra are the same bytes as from the
+        previous build.
+  \item A temporary check (since removed) took an order-free checksum of \code{hprev} after the SO step. It is
+        the same with \code{so_excl} on and off at all four outputs, so the tracked keys come back exactly. With
+        \code{split_rout = 1.5} it differs, as it should.
+  \item With \code{so_excl}, these are unchanged: the FOF columns, positions, $M_\mathrm{FOF}$,
+        $\phi_\mathrm{min}$, $M_{2500c}$ and the progenitor counts. \code{prog_haloID} changes only at $z=0.2$,
+        because the fragment step uses SO radii.
+  \item Main hosts' $M_\mathrm{vir}$ changes by 0.000\,dex in the median; the largest drops are 0.03--0.17\,dex.
+        Split hosts' falls by 0.58, 0.27, 0.26 and 0.14\,dex in the median at $z=1$, 0.5, 0.2 and 0.
+  \item Particles of other halos within $R_\mathrm{vir}$ are 0.03--0.1\% of a main host's own. For split hosts
+        the mean ratio is 0.80, 0.44, 0.41 and 0.23 at the four outputs (0.73, 0.35, 0.32 and 0.16 with
+        \code{split_rout = 1.5}). Per output, 1\,087--2\,446 tracked-core particles count for their halo.
+  \item A run on 8 ranks $\times$ 2 threads with both options ends with exit status 0.
+\end{itemize}
+At $64^3/25\Mpch$ the halos have few particles, so these checks test the code, not the physics.
+
+\paragraph{Tests at $512^3$} (submitted 2026-12-23; \code{jobs/steps512/job_steps512.pbs} with \code{EXCL},
+\code{ROUT} and \code{BIN}). Build and $64^3$ identity check: \code{jobs/soexcl/job_build_v19.pbs}, job 2539860. It
+stops if any halo or link file of v19 with the options off differs from v18's. Each run uses the s40 schedule and
+both seeds and writes the ten analysis outputs:
+\begin{itemize}
+  \item x1: \code{so_excl} (jobs 2539861 and 2539863);
+  \item x15: \code{so_excl} and \code{split_rout = 1.5} (2539862 and 2539864);
+  \item x15B3: x15 with $B=3$ (2539865 and 2539866), to see whether the finer mesh adds anything once the masses
+        are fixed.
+\end{itemize}
+x1 and x15 share s40's dynamics: the PM code is the same, and the halo finder only reorders particles, which
+changes catalogues at the $10^{-4}$ level (Section~\ref{sec:steps512}). Rockstar on the s40 particles
+(\code{fpm512}, Section~\ref{sec:pipe512}) is therefore a valid reference for them too. Analysis, after the runs:
+\begin{itemize}
+  \item \code{step_test.py}: mean $b_1$ per bin, for the in-run hosts and for the host rule at the calibrated
+        radius (2539868; 2539872 with $B=3$);
+  \item \code{otf_rock_diag.py}: against Rockstar on the same particles (2539869 and 2539870);
+  \item the host spectra in mass bins below (2539867; 2539871 with $B=3$).
+\end{itemize}
+
+\paragraph{Host spectra in mass bins at $512^3$.} The $2048^3$ tool needs the Parquet tables and the matter
+subsamples, which the step runs do not write. A new tool, \code{tools/halo_pk512.py} (job
+\code{jobs/soexcl/job_pk512.pbs}), reads the run's \code{fofso} and \code{vahc} files and pkdgrav3's trees, as \code{step_test.py} does:
+\begin{itemize}
+  \item hosts: in-run (\code{otf}), or by the host rule at the calibrated radius (\code{cal}); Rockstar on FastPM
+        particles (\code{rock}) is read like pkdgrav3;
+  \item masses: abundance matched to pkdgrav3 in sample (mass only);
+  \item bins: 0.5\,dex from $10^{10}$, each with at least 50 hosts in both codes;
+  \item spectra: CIC on $256^3$ with the window deconvolved, octant jackknife (the machinery of
+        \code{halo_pk_bins.py}), bands 0.1--0.3, 0.3--0.6, 0.6--1 and 1--2\,$h$/Mpc;
+  \item no matter field, so no $b_F/b_P$; the seeds of a variant are averaged.
+\end{itemize}
+Baseline, from a laptop run on copies of the s40 and \code{fpm512} files (seed 63048, $z=0$, 24\,s). The auto
+power ratio FastPM/pkdgrav3 with Poisson noise removed, at $0.1\le k<0.3$, is:
+\begin{center}
+\fitwidth{\begin{tabular}{lcccccc}\toprule
+hosts & $10^{10}$ & $10^{10.5}$ & $10^{11}$ & $10^{11.5}$ & $10^{12}$ & $10^{12.5}$ \\\midrule
+in-run (\code{otf}) & 0.925(39) & 1.047(36) & 1.153(67) & 1.052(44) & 1.032(53) & 0.985(144) \\
+host rule (\code{cal}) & 0.902(38) & 1.002(36) & 1.139(70) & 1.050(40) & 1.005(54) & 0.985(144) \\
+Rockstar on FastPM particles & 0.881(34) & 0.932(33) & 0.998(36) & 1.005(46) & 0.943(35) & 0.943(75) \\\bottomrule
+\end{tabular}}
+\end{center}
+This is the $2048^3$ picture on 1/64 of the volume:
+\begin{itemize}
+  \item an excess of 5--15\% at $10^{10.5}$--$10^{12}$ with \code{halo_otf}, which Rockstar on the same particles
+        does not have;
+  \item a deficit at the low-mass end with either finder.
+\end{itemize}
+The hosts of the two codes correlate at $r=0.99$ at $k<0.3$. With one seed the errors are 3--7\% (14\% for the
+128 hosts above $10^{12.5}$), so the test combines both seeds.
+
+\subsection{Production cost of the candidate settings ($2048^3$, $L=200\Mpch$)}\label{sec:cost}
+Only the r3 run is measured (Section~\ref{sec:r3run}). The other settings are scaled from it with these inputs:
+\begin{itemize}
+  \item the $512^3$ timers and memory of s40 and s40B3 (32 ranks on a shared node, so indicative);
+  \item the code's FFT count per step;
+  \item the nodes' network.
+\end{itemize}
+
+\paragraph{Inputs.}
+\begin{itemize}
+  \item r3 force peak: $758\times10^6$\,kB. Of this, particles and halo link data are $\approx445$, the mesh
+        ($4096^3$ floats) 268, the FFT transposes 34 ($1/8$ of the local mesh per rank on the $16\times8$ grid),
+        and ghosts and MPI buffers $\approx10$. An idle node has $783\times10^6$\,kB available.
+  \item r3 force time per component (mean over ranks, 41 forces):
+        \begin{center}
+        \fitwidth{\begin{tabular}{lccccccccc}\toprule
+        component & r2c & c2r & power spectrum & readout & ghosts & reduce & decomposition & transfers & painting \\
+        time (s) & 1\,798 & 1\,638 & 944 & 941 & 383 & 322 & 304 & 270 & 138 \\\bottomrule
+        \end{tabular}}
+        \end{center}
+  \item s40B3 against s40 at $512^3$, per component:
+        \begin{itemize}
+          \item force in all: $3.23\times$ (1\,342 against 415\,s);
+          \item r2c $4.7\times$ and c2r $4.4\times$; power spectrum $3.7\times$; transfers $3.5\times$;
+          \item reduce $2.2\times$; painting and readout $1.46\times$; ghosts and decomposition $1.1\times$.
+        \end{itemize}
+        Force-stage memory: $+12.2$\,GB for $2.55\times10^9$ more cells, i.e. 4.8\,B per cell (the field, plus
+        transposes of $1/4$ of the local mesh on that run's small grid).
+  \item The lean force does one r2c and one c2r per step, because the gradient is taken in real space. PFFT's
+        3D transform does two global transposes. On two nodes, with a $16\times16$ grid split by rows, one
+        transpose stays in the node and the other sends half its data to the other node.
+  \item Network: 10\,GbE, about 1.1\,GB/s each way per port with Open MPI over TCP; pawna has no InfiniBand.
+        Each node has two such ports. Whether MPI can use both is untested.
+\end{itemize}
+
+\paragraph{The largest mesh on one node.} With 783 available, particles 445 and ghosts 10, the mesh and its
+transposes ($1.125\times$ the field) have $328\times10^6$\,kB. That allows $N_\mathrm{mesh}\le4210$. $B=2$
+($4096^3$) is therefore the one-node limit. Any finer mesh needs two nodes.
+
+\paragraph{$B=3$} ($6144^3$, 256 ranks on two nodes as $16\times16$; 6144 and 2048 are both divisible by 16).
+\begin{itemize}
+  \item Memory: particles 445, field 906, transposes 57 ($1/16$ of the local mesh), ghosts and MPI 10--20. The
+        total is $\approx1\,420$--$1\,440\times10^6$\,kB (1.45--1.47\,TB), $\approx710$--$720\times10^6$\,kB per
+        node. That leaves 60--70 spare per node, against 25 for r3 on one node. On one node it is impossible: the
+        field alone is $906\times10^6$\,kB.
+  \item Force compute: $3.23$--$3.43\times$ r3's, from the total ratio or per component, i.e. 21\,000--23\,000\,s
+        at one node's 128 ranks. On 256 ranks over two nodes: 10\,500--14\,400\,s, from perfect scaling to 80\%
+        efficiency.
+  \item Network:
+        \begin{itemize}
+          \item the complex field is 6144$\times$6144$\times$3073$\times$8\,B $=0.93$\,TB;
+          \item each FFT sends half of it across: 0.23\,TB each way, $\approx210$\,s on one port;
+          \item two FFTs per step and 41 steps give 17\,300\,s on one port, or $\approx8\,700$\,s if MPI stripes
+                over both.
+        \end{itemize}
+        This is the largest single term. No decomposition avoids it: a 3D FFT on two nodes must move half the
+        field between them.
+  \item Rest of the PM (kicks, drifts, decompositions, interpolation): 2\,000\,s on one node, so
+        $\approx1\,000$--1\,300\,s on two. IC and subsamples: 220--440\,s.
+  \item Halos do not depend on $B$. The 55\,019\,s on one node would become 27\,500--36\,000\,s on two (scaling
+        efficiency 1 to 0.75; the FOF merging crosses nodes; untested).
+  \item Total: 48\,000--69\,000\,s, i.e. 13--19\,h on two nodes, or 5\,100--7\,400\,core-hours (2 nodes
+        $\times$ 192 cores). That is $1.5$--$2.2\times$ r3.
+\end{itemize}
+
+\paragraph{$B=2.5$} ($5120^3$; $5120=2^{10}\cdot5$, divisible by 16).
+\begin{itemize}
+  \item Memory: field 524, total $\approx1\,010$--$1\,050\times10^6$\,kB, about 510--530 per node on two nodes.
+  \item FFT time: $\approx2.3\times$ r3's (it grew as cells$^{1.25}$ from $B=2$ to 3 at $512^3$).
+  \item Network: 0.13\,TB each way per FFT, so 5\,000--10\,000\,s.
+  \item Total: 11--16\,h on two nodes, 4\,300--6\,000\,core-hours.
+\end{itemize}
+Its effect on the halos is not measured.
+
+\paragraph{Summary} (core-hours: whole nodes $\times$ 192 cores $\times$ wall time; pkdgrav3 r3 is $\approx15\,000$,
+$\approx20\,500$ with Rockstar and consistent-trees):
+\begin{center}
+\fitwidth{\begin{tabular}{lcccccc}\toprule
+setting & nodes & peak memory & wall (h) & core-hours & $\times$ cheaper than pkdgrav3 & with halo chain \\\midrule
+r3: $B=2$, 40 steps (measured) & 1 & 776\,GB & 17.8 & 3\,410 & 4.4 & 6.0 \\
++ \code{so_excl}, \code{split_rout} & 1 & 776\,GB & $\approx17.9$ & $\approx3\,450$ & 4.3 & 5.9 \\
++ 60 steps & 1 & 776\,GB & 18.8--19.1 & 3\,610--3\,670 & 4.1--4.2 & 5.6--5.7 \\
++ 100 steps & 1 & 776\,GB & 20.5--21.4 & 3\,940--4\,100 & 3.7--3.8 & 5.0--5.2 \\
+$B=2.5$, 40 steps, \code{so_excl} & 2 & 1.04--1.08\,TB & 11--16 & 4\,300--6\,000 & 2.5--3.5 & 3.4--4.8 \\
+$B=3$, 40 steps, \code{so_excl} & 2 & 1.45--1.47\,TB & 13--19 & 5\,100--7\,400 & 2.0--2.9 & 2.8--4.0 \\
+$B=3$, 60 steps, \code{so_excl} & 2 & 1.45--1.47\,TB & 16--24 & 6\,200--9\,100 & 1.6--2.4 & 2.3--3.3 \\\bottomrule
+\end{tabular}}
+\end{center}
+Notes on the table:
+\begin{itemize}
+  \item \code{so_excl} adds only buffers for the tracked-core particles: 16--48\,B each, for 0.4--0.9\% of the
+        particles in the $64^3$ test, i.e. a few GB at $2048^3$. They are allocated in the SO stage, which peaks at 620\,GB,
+        so the force peak is unchanged. Its time is one key comparison per particle in the sphere loops and two
+        exchanges per output: at most $\approx10\%$ of SO's 4\,606\,s. The x1 runs at $512^3$ measure both.
+  \item Extra steps cost 158\,s (the force) to 207\,s (all of the PM) each at $B=2$ on one node.
+  \item Skipping the power spectrum at every step (a diagnostic at the step times, not at the outputs) would save
+        $\approx900$\,s at $B=2$ and $\approx1\,700$\,s at $B=3$ on two nodes.
+  \item On one node 64 of 192 cores sit idle (the grid must divide 2048). Using them needs threads in the FOF,
+        which has none.
+  \item A two-node run takes half of pawna for most of a day, while three production runs usually hold three
+        nodes.
+\end{itemize}
+
+\paragraph{What $B=3$ buys.} At $512^3$ (Section~\ref{sec:steps512}) it lifts the lowest bin
+($10^{10}$--$10^{10.5}$, $b_1$ from $-0.068$ to $-0.039$ at $z=0$). It also halves the correction FastPM's own masses need
+there ($+0.19$ to $+0.10$\,dex at equal abundance). It changes the excess at $10^{10.5}$--$10^{12}$ by at most
+0.016, because that excess comes from the SO masses of split hosts (Section~\ref{sec:r3cap}). The x15B3 runs show whether $B=3$ adds anything once
+\code{so_excl} is on.
+
+A cheaper candidate for the low-mass end is a stiffer force kernel at $B=2$. The legacy \code{3_4} kernel (the
+Green's function of the finite-difference Laplacian) raises the force near the mesh scale; the code's help says it
+gives more low-mass halos. It runs in the lean path with no extra memory or time. However, the 2LPT ICs take their
+potential and derivative orders from the same \code{kernel_type}, so it needs a force-only kernel option to keep
+the ICs matched (a small change, not made).
+
 %======================================================================
 \section{Operational notes}
 %======================================================================
@@ -3086,6 +3313,12 @@ octant-jackknife error. Grey band: $\pm2\%$.}
     effect) brings $10^{11}$--$10^{12.5}$ to 3--4\% at $k<0.3$ for $0\le z\le1.8$ on r3, and with it 40 steps
     suffice below $z\approx3$. Left: resolution deficit below $10^{11}$ at $z\lesssim0.6$, and massive split hosts
     at $z\gtrsim2.5$ (no single $K$ fits).
+  \item[2026-12-23, night] The cap is not adopted; the in-run finder is fixed instead (Section~\ref{sec:soexcl}).
+    \code{halo_otf_so_excl} (SO sums from each halo's own particles, as Rockstar's \code{STRICT_SO_MASSES = 0}) and
+    \code{halo_otf_split_rout} added (commit \code{a66fa51}) and checked at $64^3$. $512^3$ tests x1, x15 and
+    x15B3 and their analysis submitted; they wait for a free node. New tool \code{halo_pk512.py} for host spectra in
+    mass bins at $512^3$. Production cost of the candidate settings (Section~\ref{sec:cost}): $B=2$ is the
+    one-node limit; $B=3$ needs two nodes, $\approx1.46$\,TB, 13--19\,h and 5\,100--7\,400 core-hours.
 \end{description}
 
 \end{document}

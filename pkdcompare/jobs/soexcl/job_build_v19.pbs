@@ -1,0 +1,52 @@
+#!/bin/bash -l
+#PBS -N build_v19
+#PBS -l select=1:ncpus=16:mpiprocs=16:mem=16gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# Lean build (float positions) of halo_otf with halo_otf_so_excl / halo_otf_split_rout (commit a66fa51) into
+# bin/v19/lean, on the node-local disk as the r3 job did (job_fpm2048_r3.pbs). Then a 64^3 check (check64.lua,
+# 4 ranks x 1 thread, 4 outputs): with the new options off, v19 must write the same halo and link files as v18 (the
+# r3 binary), byte for byte; with so_excl on it must run. The local build passed the same check against the
+# previous commit.
+set -u
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+BIN=/storage/shadab/fastpm_dev/bin/v19
+OLD=/storage/shadab/fastpm_dev/bin/v18/lean/fastpm
+W=/storage/shadab/fastpm_dev/soexcl
+J=$W/jobs
+source $SRC/env_pawna.sh
+mkdir -p $W
+LOC=/var/tmp/shadab_build_${PBS_JOBID%%.*}
+trap 'cd / && rm -rf $LOC' EXIT
+log() { echo "build_v19: $* $(date)" | tee -a $W/job.log; }
+mkdir -p $LOC
+v=lean
+log "node $(hostname) $LOC start"
+rsync -a --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+      --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/build_$v/
+sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/build_$v/Makefile.local
+( cd $LOC/build_$v && make -j16 > build.log 2>&1 ) || { log "build failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
+grep -c 'halo_otf_so_excl' $LOC/build_$v/src/lua-config.c >> $W/job.log
+mkdir -p $BIN/$v && cp $LOC/build_$v/src/fastpm $LOC/build_$v/build.log $BIN/$v/
+( cd $LOC/build_$v && md5sum src/halo_otf.c src/halo_otf.h src/fastpm.c src/lua-runtime-fastpm.lua src/lua-config.c \
+    src/pkcwrite.cxx libfastpm/fof.c libfastpm/solver.c libfastpm/store.c ) > $BIN/$v/source_md5.txt
+log "built $(md5sum $BIN/$v/fastpm | cut -c1-32)"
+# 64^3 check
+cd $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt . || exit 1
+export OMP_NUM_THREADS=1
+rc=0
+for run in old new excl; do
+    mkdir -p $run/halos
+    sed "s#RUN/#$run/#g" $J/check64.lua > $run.lua
+    b=$BIN/$v/fastpm; [ $run = old ] && b=$OLD
+    [ $run = excl ] && echo "halo_otf_so_excl = true" >> $run.lua
+    mpirun --bind-to none -np 4 $b $run.lua > $run.log 2>&1 || { log "check64 $run failed"; tail -5 $run.log; rc=1; }
+done
+n=0; d=0
+for f in old/halos/*; do
+    n=$((n + 1)); cmp -s $f new/halos/$(basename $f) || { d=$((d + 1)); log "check64 differs: $(basename $f)"; }
+done
+log "check64: $n halo/link files, $d differ between v18 and v19 (options off); excl rc $(ls excl/halos | wc -l) files"
+grep -a 'so_excl:' excl.log | sed 's/^.*so_excl:/  so_excl:/' >> $W/job.log
+[ $d -eq 0 ] && [ $rc -eq 0 ] || exit 1
+log "done"
