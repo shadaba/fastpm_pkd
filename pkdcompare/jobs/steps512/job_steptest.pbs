@@ -1,0 +1,21 @@
+#!/bin/bash -l
+#PBS -N steptest
+#PBS -l select=1:ncpus=16:mem=64gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Analysis of the time-step runs (job_steps512.pbs): mean b1 FastPM/pkdgrav3 per mass bin for the in-run hosts, the
+# host rule at the calibrated Rvir and at 1.1, 1.2, 1.3 times it, masses abundance matched in sample (tools/step_test.py).
+set -u
+W=/storage/shadab/fastpm_dev/steps512
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+cd $W
+R=""
+for n in s40 s60 s100 e40; do
+    R="$R,${n}_s63048:$W/${n}_s63048/halos:$H/pkd512/r1,${n}_s114160:$W/${n}_s114160/halos:$H/pkd512s2/r1"
+done
+echo "steptest on $(hostname) $(date)" | tee -a job.log
+md5sum $T/step_test.py $T/cam_twin.py $T/cam_mass.py $T/cpaint.py >> job.log
+/usr/bin/time -v $PYP $T/step_test.py --runs ${R#,} --nproc 8 --out $W/steptest > steptest.log 2> steptest.time
+echo "steptest rc=$? $(grep -E 'Elapsed|Maximum resident' steptest.time | tr -s ' ' | tr '\n' ' ') $(date)" | tee -a job.log

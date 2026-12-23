@@ -270,6 +270,63 @@ def hosts(o, L):
     return ~np.any((mo[jn] > mo[:, None]) & (dn < rn), axis=1)
 
 
+def host_parents(x, m, r, L, workers=8, chunk=1 << 20):
+    """Rockstar's host rule as halo_otf.c applies it in the run: a halo whose centre lies inside r of a more massive
+    halo (m; equal mass: the lower row is the bigger) is a subhalo. Returns the rows of the least (pid) and of the most
+    (upid) massive such halo, -1 for hosts; among parents of equal mass pid takes the higher row, upid the lower.
+    x (n, 3) Mpc/h (any frame, periodic box L), r Mpc/h (halos with r <= 0 hold nothing)."""
+    import itertools
+    from scipy.spatial import cKDTree
+    n = len(m)
+    m = np.asarray(m, np.float64)
+    r = np.asarray(r, np.float64)
+    xx = np.mod(np.asarray(x, np.float64), L)
+    xx[xx >= L] = 0.0
+    pid, upid = np.full(n, -1, np.int64), np.full(n, -1, np.int64)
+    pm, um = np.full(n, np.inf), np.full(n, -np.inf)
+    if n == 0:
+        return pid, upid
+    t = cKDTree(xx, boxsize=L)
+    par = np.where(r > 0)[0]
+    for s in range(0, len(par), chunk):
+        P = par[s:s + chunk]
+        lst = t.query_ball_point(xx[P], r[P], workers=workers, return_sorted=False)
+        cnt = np.fromiter((len(a) for a in lst), np.int64, len(lst))
+        C = np.fromiter(itertools.chain.from_iterable(lst), np.int64, int(cnt.sum()))
+        Q = np.repeat(P, cnt)
+        del lst, cnt
+        ok = (m[Q] > m[C]) | ((m[Q] == m[C]) & (Q < C))
+        Q, C = Q[ok], C[ok]
+        d = xx[C] - xx[Q]
+        d -= L * np.round(d / L)
+        ok = np.einsum('ij,ij->i', d, d) < r[Q] ** 2          # strictly inside, as in halo_otf.c
+        Q, C = Q[ok], C[ok]
+        if len(C) == 0:
+            continue
+        o = np.lexsort((-Q, m[Q], C))                           # least massive first; ties: higher row
+        f = o[np.r_[True, C[o][1:] != C[o][:-1]]]
+        c, q = C[f], Q[f]
+        w = (m[q] < pm[c]) | ((m[q] == pm[c]) & (q > pid[c]))
+        pm[c[w]], pid[c[w]] = m[q[w]], q[w]
+        o = np.lexsort((Q, -m[Q], C))                           # most massive first; ties: lower row
+        f = o[np.r_[True, C[o][1:] != C[o][:-1]]]
+        c, q = C[f], Q[f]
+        w = (m[q] > um[c]) | ((m[q] == um[c]) & ((q < upid[c]) | (upid[c] < 0)))
+        um[c[w]], upid[c[w]] = m[q[w]], q[w]
+    return pid, upid
+
+
+def cal_mass_radius(e, mvir, rvir_kpc):
+    """calibrated Mvir (the output's mass map, rounded to float32 as stored in the tables) and Rvir in Mpc/h
+    (Rvir (M / Mvir)^(1/3)) of FastPM halos with their own Mvir and Rvir (kpc/h)"""
+    mf = np.asarray(mvir, np.float64)
+    mv = map_mass(e, mf)[0]
+    mc = np.where(mf > 0, mv, 0.0).astype(np.float32).astype(np.float64)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        rc = np.where(mf > 0, np.asarray(rvir_kpc, np.float64) * np.cbrt(mc / np.where(mf > 0, mf, 1.0)), 0.0)
+    return mc, rc / 1000.0
+
+
 def mass_shift(logc_pkd, m_pkd, mu_otf, m_otf, nmin=20):
     """per MEDGES bin: mean log c of pkdgrav3 hosts - mean model log c of FastPM hosts (the model applied to
     FastPM's M and environment); bins with fewer than nmin of either: the nearest filled bin, 0 if none"""

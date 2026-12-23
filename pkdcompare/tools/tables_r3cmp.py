@@ -430,6 +430,8 @@ def twin_host(T):
         + out + [r'\bottomrule\end{tabular}}', r'\end{table}'])
 
 
+PKBV = [('tables', 'tables')]   # (label, results/prod2048/pkbins/<dir>) of halo_pk_bins.py runs; the first gets all tables
+
 HOSTF = [(1.0, 'camb1cal'), (1.1, 'h110am'), (1.15, 'h115am'), (1.2, 'h120am'), (1.25, 'h125camb1')]
 HOSTF_MB = [(10.0, 10.5), (10.5, 11.0), (11.0, 11.5), (11.5, 12.0), (12.0, 12.5), (12.5, 13.0)]
 
@@ -463,6 +465,114 @@ def host_f(cd):
         r' 4.91.}\label{tab:r3hostf}',
         r'\fitwidth{\begin{tabular}{l' + 'c' * len(HOSTF_MB) + r'}\toprule',
         r'output & ' + bins + r' \\\midrule'] + rows + [r'\bottomrule\end{tabular}}', r'\end{table}'])
+
+
+def pe(v, e):
+    """value(error) in units of the last digit, 3 decimals: 1.043(12)"""
+    if v is None or not np.isfinite(v):
+        return '--'
+    return '%.3f(%d)' % (v, int(round(e * 1000))) if np.isfinite(e) else '%.3f' % v
+
+
+PKB_BANDS = ['0-0.1', '0.1-0.3', '0.3-0.6', '0.6-1']
+PKB_SNAPS = (100, 90, 80, 70, 60, 52, 40, 30, 20, 10)
+
+
+def pk_auto(J, band, label, binning='mass', lmax=13.5):
+    """auto P_ii F/P (noise removed) per mass bin and output, one k band"""
+    S = {s['snap']: s for s in J['snaps']}
+    snaps = [x for x in PKB_SNAPS if x in S]
+    keys = []
+    for x in snaps:
+        for k in S[x]['binnings'][binning]['keys']:
+            if k not in keys and float(k.split('-')[1]) <= lmax + 1e-6:
+                keys.append(k)
+    keys.sort(key=lambda k: float(k.split('-')[0]))
+    rows = []
+    for k in keys:
+        cells = []
+        for x in snaps:
+            B = S[x]['binnings'][binning]
+            cells.append(pe(*B['summary'][band]['auto_ratio'][k]) if k in B['keys'] else '--')
+        rows.append(r'$[%s,%s)$ & ' % tuple(k.split('-')) + ' & '.join(cells) + r' \\')
+    lo, hi = band.split('-')
+    return '\n'.join([
+        r'\begin{table}[ht]\centering\small',
+        r'\caption{r3, %s: host auto power ratio $P_{ii}^\mathrm{FastPM}/P_{ii}^\mathrm{pkdgrav3}$ (Poisson noise'
+        r' removed), mode weighted over $%s\le k<%s\,h$/Mpc, per bin of $\log_{10}M_\mathrm{vir}$ (%s); value and'
+        r' octant-jackknife error in the last digits. Bins with fewer than %d hosts in either code: --.}'
+        r'\label{tab:r3pkauto%s}' % (label, lo, hi, 'calibrated FastPM mass' if binning == 'mass' else
+                                      'abundance-matched bins', J.get('NMIN', 100), band.replace('.', '').replace('-', '')),
+        r'\fitwidth{\begin{tabular}{l' + 'c' * len(snaps) + r'}\toprule',
+        r'$\log M$ \textbackslash{} $z$ & ' + ' & '.join('%.2f' % S[x]['z'] for x in snaps) + r' \\\midrule'] +
+        rows + [r'\bottomrule\end{tabular}}', r'\end{table}'])
+
+
+def pk_cross(J, label, band='0.1-0.3', snaps=(100, 52, 20), binning='mass', lmax=13.5):
+    """cross P_ij F/P of adjacent bins and with the lowest bin, det = cross / sqrt(auto_i auto_j), r_FP"""
+    S = {s['snap']: s for s in J['snaps']}
+    snaps = [x for x in snaps if x in S]
+    rows = []
+    for x in snaps:
+        B = S[x]['binnings'][binning]
+        sm = B['summary'][band]
+        ks = [k for k in B['keys'] if float(k.split('-')[1]) <= lmax + 1e-6]
+        pairs = [(ks[i], ks[i + 1]) for i in range(len(ks) - 1)] + [(ks[0], ks[j]) for j in range(2, len(ks))]
+        first = True
+        for a, b in pairs:
+            key = '%s|%s' % (a, b)
+            v, e = sm['cross_ratio'][key]
+            d, de = sm['det'][key]
+            rows.append(('%.2f' % S[x]['z'] if first else '') + r' & $[%s,%s)\times[%s,%s)$ & ' % (
+                *a.split('-'), *b.split('-')) + '%s & %s & %s & %s' % (
+                pe(v, e), pe(d, de), pe(*sm['r_in']['F'][key]), pe(*sm['r_in']['P'][key])) + r' \\')
+            first = False
+        rows.append(r'\midrule')
+    rows = rows[:-1]
+    lo, hi = band.split('-')
+    return '\n'.join([
+        r'\begin{table}[ht]\centering\small',
+        r'\caption{r3, %s, $%s\le k<%s\,h$/Mpc: cross power of two host mass bins,'
+        r' $P_{ij}^\mathrm{FastPM}/P_{ij}^\mathrm{pkdgrav3}$ (disjoint samples, no noise term);'
+        r' $d_{ij}$ = that ratio over $\sqrt{R_{ii}R_{jj}}$ ($R$: auto ratios, Table~\ref{tab:r3pkauto%s}),'
+        r' 1 if the bins differ between the codes by bias factors only; $r_{ij}=P_{ij}/\sqrt{P_{ii}P_{jj}}$ within'
+        r' each code. Octant-jackknife errors.}\label{tab:r3pkcross}' % (label, lo, hi, band.replace('.', '').replace('-', '')),
+        r'\fitwidth{\begin{tabular}{llcccc}\toprule',
+        r'$z$ & bins ($\log M$) & $P_{ij}$ F/P & $d_{ij}$ & $r_{ij}$ FastPM & $r_{ij}$ pkdgrav3 \\\midrule'] +
+        rows + [r'\bottomrule\end{tabular}}', r'\end{table}'])
+
+
+def pk_am(J, label, band='0.1-0.3'):
+    """abundance-matched bins: FastPM mass at the pkdgrav3 edges, auto (noise removed and raw), bias, r_FP"""
+    S = {s['snap']: s for s in J['snaps']}
+    rows = []
+    for x in (100, 52, 20):
+        if x not in S:
+            continue
+        B = S[x]['binnings']['am']
+        sm = B['summary'][band]
+        ed = dict(zip(['%.1f' % v for v in B['edges']['P']], B['edges']['F']))
+        first = True
+        for k in B['keys']:
+            if float(k.split('-')[1]) > 13.5 + 1e-6:
+                continue
+            rows.append(('%.2f' % S[x]['z'] if first else '') + r' & $[%s,%s)$ & %.3f & %s & %s & %s & %s \\' % (
+                *k.split('-'), ed[k.split('-')[0]], pe(*sm['auto_ratio'][k]), pe(*sm['raw_ratio'][k]),
+                pe(*sm['bias_ratio'][k]), pe(*sm['r_FP'][k])))
+            first = False
+        rows.append(r'\midrule')
+    rows = rows[:-1]
+    lo, hi = band.split('-')
+    return '\n'.join([
+        r'\begin{table}[ht]\centering\small',
+        r'\caption{r3, %s, abundance-matched bins (FastPM bins hold as many hosts as pkdgrav3\textquotesingle s), $%s\le'
+        r' k<%s\,h$/Mpc: FastPM $\log M_\mathrm{vir}$ at the lower edge, auto power ratio with the Poisson noise'
+        r' removed and kept (equal number densities: the same noise), bias ratio $(P_{hm}/P_{mm})$ F/P, and the'
+        r' correlation coefficient of the two codes\textquotesingle{} host fields (noise kept).}\label{tab:r3pkam}'
+        % (label, lo, hi),
+        r'\fitwidth{\begin{tabular}{llccccc}\toprule',
+        r'$z$ & bin & FastPM edge & auto & auto (raw) & bias & $r_{FP}$ \\\midrule'] +
+        rows + [r'\bottomrule\end{tabular}}', r'\end{table}'])
 
 
 def main():
@@ -502,6 +612,18 @@ def main():
         open(co, 'w').write('% generated by tools/tables_r3cmp.py from results/prod2048/cam -- do not edit\n'
                             + '\n\n'.join(cparts) + '\n')
         print('wrote', co, len(cparts), 'tables')
+    pkv = [(lab, os.path.join(RES, 'pkbins', d, 'pkbins.json')) for lab, d in PKBV]
+    pkv = [(lab, json.load(open(p))) for lab, p in pkv if os.path.exists(p)]
+    if pkv:
+        pparts = []
+        for lab, J in pkv:
+            pparts += [pk_auto(J, '0.1-0.3', lab), pk_auto(J, '0-0.1', lab)]
+        lab, J = pkv[0]
+        pparts += [pk_cross(J, lab), pk_am(J, lab)]
+        po = os.path.join(os.path.dirname(OUT), 'tab_r3pk.tex')
+        open(po, 'w').write('% generated by tools/tables_r3cmp.py from results/prod2048/pkbins -- do not edit\n'
+                            + '\n\n'.join(pparts) + '\n')
+        print('wrote', po, len(pparts), 'tables')
     open(OUT, 'w').write('% generated by tools/tables_r3cmp.py from results/prod2048 -- do not edit\n'
                          + '\n\n'.join(parts) + '\n')
     print('wrote', OUT, len(parts), 'tables')

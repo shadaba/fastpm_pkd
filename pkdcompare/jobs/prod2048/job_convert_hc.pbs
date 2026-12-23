@@ -1,0 +1,58 @@
+#!/bin/bash -l
+#PBS -N convhc
+#PBS -l select=1:ncpus=16:mem=380gb
+#PBS -l walltime=08:00:00
+#PBS -j oe
+# r3 halo tables with host rule 'cal' (notes sec:r3cam, step 1): the 2048^3 r3 halo_otf outputs converted again with
+# the calibration whose mass map was refitted on the rule's hosts (calib/cpaint_L200N2048_hc.json, job_remap.pbs).
+# Halos staged to the node-local disk (NFS reads are slow), tables written there and copied to r3/pq_hc; the old
+# tables (r3/pq) are kept. Then: no host may lie inside a bigger halo's Rvir of the tables.
+set -u
+R=/storage/shadab/fastpm_dev/prod2048/r3
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process                    # production code, read only
+CAL=/storage/shadab/fastpm_dev/calib/cpaint_L200N2048_hc.json
+O=$R/pq_hc
+LOC=/var/tmp/shadab_convhc_${PBS_JOBID%%.*}
+log() { echo "convhc: $* $(date)" | tee -a $R/summary.txt $R/convert_hc.job.log; }
+avail=$(df -B1 --output=avail /var/tmp | tail -1)
+need=$(du -sb --apparent-size $R/run/halos | cut -f1)
+log "node $(hostname) $LOC local avail $avail, halos $need bytes"
+if [ "$avail" -lt $((need * 2 + 100000000000)) ]; then log "not enough local disk: stop"; exit 1; fi
+[ -s $CAL ] || { log "no $CAL: stop"; exit 1; }
+md5sum $T/otf_to_parquet.py $T/cpaint.py $CAL >> $R/convert_hc.job.log
+mkdir -p $LOC/halos && cd $LOC
+rsync -a --include '*.fofso' --include '*.links' --include '*.vahc' --include '*.vpot' --exclude '*' $R/run/halos/ $LOC/halos/
+log "staged $(du -sb $LOC/halos | cut -f1) bytes"
+/usr/bin/time -v $PYP $T/otf_to_parquet.py --otf $LOC/halos --out $LOC/pq_hc --pp $PP --cal $CAL --box 200 --npart 2048 \
+    --nproc 16 --workers 2 > $R/convert_hc.log 2>&1
+rc=$?
+log "convert rc=$rc $(grep -E 'Elapsed|Maximum resident' $R/convert_hc.log | tr -s ' ' | tr '\n' ' ')"
+if [ $rc -eq 0 ]; then
+    mkdir -p $O
+    rsync -a $LOC/pq_hc/ $O/
+    n=$(rsync -a --dry-run --out-format='%n' $LOC/pq_hc/ $O/ | grep -v '/$' | wc -l)
+    log "copied to $O: $(du -sb --apparent-size $O | cut -f1) bytes, $n files differ"
+    $PYP - $T $O $R/pq <<'PYEOF' 2>&1 | tee -a $R/convert_hc.job.log
+import sys
+import numpy as np
+import pyarrow.parquet as pq
+sys.path.insert(0, sys.argv[1])
+import cpaint
+for s in (100, 52, 20):
+    out = []
+    for name, d in (('hc', sys.argv[2]), ('old', sys.argv[3])):
+        b = pq.read_table('%s/out_%d_basic.parquet' % (d, s), columns=['pid', 'Mvir', 'Rvir', 'x', 'y', 'z'])
+        t = {c: b.column(c).to_numpy() for c in b.column_names}
+        pr, _ = cpaint.host_parents(np.stack([t['x'], t['y'], t['z']], 1), t['Mvir'].astype(float),
+                                    t['Rvir'].astype(float) / 1000.0, 200.0, workers=16)
+        host = (t['pid'] == -1) & (t['Mvir'] > 0)
+        out.append('%s: hosts %d, inside a bigger halo\'s table Rvir %d' % (name, host.sum(), (host & (pr >= 0)).sum()))
+    print('check out_%d: %s' % (s, '; '.join(out)), flush=True)
+PYEOF
+    [ "$n" -eq 0 ] && { cd / && rm -rf $LOC; log "local copy removed"; } || log "local copy kept in $LOC"
+else
+    cd / && rm -rf $LOC
+fi
+log "done"

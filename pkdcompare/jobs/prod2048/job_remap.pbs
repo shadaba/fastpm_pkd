@@ -1,0 +1,51 @@
+#!/bin/bash -l
+#PBS -N remap
+#PBS -l select=1:ncpus=32:mem=96gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+# Host rule 'cal' (notes sec:r3cam, step 1): refit the mass map of the L50N512 calibration on hosts of Rockstar's rule
+# at the calibrated Mvir and Rvir (tools/cpaint_remap.py, twins sp10r / sp10s2 against pkdgrav3 pkd512 / pkd512s2, all
+# outputs), copy it into the L200N2048 calibration, then convert three outputs of sp10r with both host rules and
+# check that no host of the 'cal' tables lies inside a bigger halo's Rvir of the tables.
+set -u
+W=/storage/shadab/fastpm_dev/remap
+T=/storage/shadab/fastpm_dev/tools
+C=/storage/shadab/fastpm_dev/calib
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+S1=/storage/shadab/fastpm_dev/host512/sp10r/halos
+S2=/storage/shadab/fastpm_dev/seed2s/sp10s2/halos
+mkdir -p $W && cd $W
+echo "remap on $(hostname) $(date)" | tee -a job.log
+md5sum $T/cpaint_remap.py $T/cpaint.py $T/otf_to_parquet.py $C/cpaint_L50N512.json $C/cpaint_L200N2048.json >> job.log
+/usr/bin/time -v $PYP $T/cpaint_remap.py --pp $PP --cal $C/cpaint_L50N512.json --twins $S1:$H/pkd512/r1,$S2:$H/pkd512s2/r1 \
+    --box 50 --out $C/cpaint_L50N512_hc.json --copy $C/cpaint_L200N2048.json:$C/cpaint_L200N2048_hc.json \
+    --nproc 16 --workers 2 > remap.log 2> remap.time
+echo "remap rc=$? $(grep -E 'Elapsed|Maximum resident' remap.time | tr -s ' ' | tr '\n' ' ') $(date)" | tee -a job.log
+for rule in cal otf; do
+    rm -rf $W/pq_$rule
+    /usr/bin/time -v $PYP $T/otf_to_parquet.py --otf $S1 --out $W/pq_$rule --pp $PP --cal $C/cpaint_L50N512_hc.json \
+        --box 50 --npart 512 --snaps 98,99,100 --nproc 3 --host-rule $rule > conv_$rule.log 2> conv_$rule.time
+    echo "convert $rule rc=$? $(grep -E 'Elapsed|Maximum resident' conv_$rule.time | tr -s ' ' | tr '\n' ' ')" | tee -a job.log
+done
+$PYP - $T $W <<'PYEOF' 2>&1 | tee -a job.log
+import sys
+import numpy as np
+import pyarrow.parquet as pq
+sys.path.insert(0, sys.argv[1])
+import cpaint
+W = sys.argv[2]
+for s in (98, 99, 100):
+    out = []
+    for rule in ('cal', 'otf'):
+        b = pq.read_table('%s/pq_%s/out_%d_basic.parquet' % (W, rule, s), columns=['id', 'pid', 'Mvir', 'Rvir', 'x', 'y', 'z'])
+        t = {c: b.column(c).to_numpy() for c in b.column_names}
+        pr, _ = cpaint.host_parents(np.stack([t['x'], t['y'], t['z']], 1), t['Mvir'].astype(float),
+                                    t['Rvir'].astype(float) / 1000.0, 50.0, workers=4)
+        host = (t['pid'] == -1) & (t['Mvir'] > 0)
+        inside = host & (pr >= 0)
+        out.append('%s: hosts %d, hosts inside a bigger halo\'s table Rvir %d' % (rule, host.sum(), inside.sum()))
+    print('check out_%d: %s' % (s, '; '.join(out)))
+PYEOF
+echo "done $(date)" | tee -a job.log

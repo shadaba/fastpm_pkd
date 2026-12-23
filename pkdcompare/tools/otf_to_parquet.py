@@ -15,6 +15,10 @@ the same table (--data-model-md).
 Calibrated and painted columns (cpaint calibration, e.g. calib/cpaint_L200N2048.json):
   * Mvir: FastPM's SO virial mass mapped per output to the pkdgrav3-equivalent mass (the calibration's abundance-
     matching mass map); Mvir_fastpm keeps FastPM's own. Rvir: virial radius of Mvir, Rvir_fastpm (Mvir/Mvir_fastpm)^(1/3).
+  * pid, upid (host rule 'cal', the default when the calibration was fitted with it, see cpaint_remap.py): Rockstar's
+    host rule re-applied with these Mvir and Rvir (cpaint.host_parents, the rule of halo_otf.c), so that no host lies
+    inside a bigger halo's Rvir of the tables; host rule 'otf': halo_otf's in-run pid and upid (Mvir_fastpm,
+    Rvir_fastpm). flags_fastpm keeps halo_otf's flags (bit 12: subhalo by the in-run rule).
   * rs = Rvir / c, c drawn from P(c | Mvir, environment) of pkdgrav3 Rockstar hosts (cpaint.paint; deterministic in
     (seed, output, haloID)); rs_fastpm is FastPM's own (Klypin) scale radius.
   * merger-history columns use the calibrated Mvir.
@@ -49,7 +53,7 @@ G_ROCKSTAR = 4.30091727e-9      # Mpc (km/s)^2 / Msun (halo_otf.c, Rockstar)
 G_CTREES = 4.30117902e-9        # consistent-trees MassConversions::Dyn_time
 RHO_CRIT = 2.77519737e11        # (Msun/h) / (Mpc/h)^3
 MAJOR_MERGER = 0.3              # consistent-trees MAJOR_MERGER (production merger_tree.cfg)
-VERSION = 'otf_to_parquet.py 1.0 (2026-12-20)'
+VERSION = 'otf_to_parquet.py 1.1 (2026-12-23)'
 
 BASIC = ['id', 'pid', 'Mvir', 'Rvir', 'rs', 'vrms', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'Mvir_all', 'M200b', 'M200c',
          'M500c', 'M2500c', 'T/|U|', 'Mpeak', 'Vpeak', 'b1']
@@ -96,8 +100,10 @@ M = 'Msun/h'
 DM = {
     # basic
     'id': ('production', '', 'halo ID, unique over all outputs: (output << 32) | index within the output'),
-    'pid': ('fastpm', '', 'ID of the least massive halo whose Rvir_fastpm holds this centre (Rockstar host rule '
-            'applied to FOF groups: FastPM has no subhalo finder, about 5% of rows have pid >= 0), -1 for hosts'),
+    'pid': ('fastpm', '', 'ID of the least massive halo whose Rvir holds this centre (Rockstar host rule applied '
+            'to FOF groups with the calibrated Mvir and Rvir of these tables; FastPM has no subhalo finder, about 5% '
+            'of rows have pid >= 0), -1 for hosts. Converter host rule otf (fastpm_run): with Mvir_fastpm, '
+            'Rvir_fastpm, as halo_otf in the run'),
     'Mvir': ('calibrated', M, 'virial mass (Bryan & Norman), pkdgrav3-equivalent: Mvir_fastpm mapped with the '
              'calibration mass map of this output (host mass function matches pkdgrav3 Rockstar to a few %). '
              '0 for FOF groups whose centre does not reach the virial density (small groups: at 512^3 / 50 Mpc/h, '
@@ -133,7 +139,8 @@ DM = {
     'desc_id': ('production', '', 'ID of the descendant (is_main_desc = 1 link), -1 if none'),
     'num_prog': ('production', '', 'number of halos whose descendant this is (FOF groups absorb infalling halos at '
                  'once, so massive hosts have many more progenitors than in Rockstar + consistent-trees)'),
-    'upid': ('fastpm', '', 'ID of the most massive halo whose Rvir_fastpm holds this centre, -1 for hosts'),
+    'upid': ('fastpm', '', 'ID of the most massive halo whose Rvir holds this centre (the rule of pid), -1 for '
+             'hosts'),
     'desc_pid': ('production', '', 'pid of the descendant, -1 if none'),
     'phantom': ('production', '', 'always 0 (no phantom halos)'),
     'sam_Mvir': ('calibrated', M, 'equal to Mvir (consistent-trees smooths it; not done here)'),
@@ -269,6 +276,7 @@ def dyn_time_yr(a, om, h):
 A = None    # arguments
 CAL = None  # calibration
 HTI = None  # halo_table_io
+HOST_RULE = 'otf'  # pid/upid: 'cal' (calibrated Mvir, Rvir) or 'otf' (halo_otf's in-run rule)
 
 
 def path(s, ext):
@@ -328,8 +336,16 @@ def prep(s):
     else:
         v = pd.DataFrame({c: np.full(n, np.nan) for c in env})
     mf = np.asarray(o['Mvir'], float)
-    host = np.asarray(o['pid']) < 0
     cs, ca = cal_snap(info['a'])
+    pid, upid = np.asarray(o['pid'], np.int64), np.asarray(o['upid'], np.int64)
+    nsub_otf = int((pid >= 0).sum())
+    if HOST_RULE == 'cal' and n:
+        # Rockstar's rule with the calibrated Mvir (float32, as stored) and Rvir of the tables
+        mc, rc = cpaint.cal_mass_radius(cpaint.model_for(CAL, cs), mf, np.asarray(o['Rvir'], float))
+        xyz = np.stack([np.asarray(o[c], np.float64) for c in 'xyz'], 1)
+        pr, ur = cpaint.host_parents(xyz, mc, rc, A.box, workers=A.workers)
+        pid, upid = np.where(pr >= 0, hid[np.maximum(pr, 0)], -1), np.where(ur >= 0, hid[np.maximum(ur, 0)], -1)
+    host = pid < 0
     if n:
         c, mu, model, mmap = cpaint.paint(CAL, cs, mf, v, hid, seed=A.seed, host=host)
     else:
@@ -339,9 +355,9 @@ def prep(s):
     # proportional masses are common, and their ties must be decided as anyone recomputing from the tables would
     mcal = np.where(mf > 0, np.asarray(mmap, float), 0.0).astype(np.float32).astype(np.float64)
     out = dict(snap=s, n=n, a=info['a'], info=info, cal_snap=cs, cal_a=ca, M=mcal, Mf=mf.astype(np.float32),
-               V=np.asarray(o['Vmax'], np.float32), pid=np.asarray(o['pid'], np.int64),
-               upid=np.asarray(o['upid'], np.int64), c=np.asarray(c, np.float32), logc=np.asarray(mu, np.float32),
-               model=np.asarray(model, np.int8))
+               V=np.asarray(o['Vmax'], np.float32), pid=pid, upid=upid, c=np.asarray(c, np.float32),
+               logc=np.asarray(mu, np.float32), model=np.asarray(model, np.int8), nsub_otf=nsub_otf,
+               nsub=int((pid >= 0).sum()))
     lp = ld = np.zeros(0, np.int64)
     if os.path.exists(path(s, 'links')):
         L = HTI.read_records(path(s, 'links'))
@@ -711,8 +727,9 @@ def emit(k):
            'redshift': 1 / a - 1, 'fof_b': p['info'].get('fof_b'), 'fof_nmin': p['info'].get('nmin'),
            'calibration': {'file': os.path.basename(A.cal), 'label': CAL.get('label', ''), 'output': p['cal_snap'],
                            'output_a': p['cal_a'], 'map': CAL.get('map', ''), 'seed': A.seed},
+           'host_rule': HOST_RULE, 'subhalos': p['nsub'], 'subhalos_in_run_rule': p['nsub_otf'],
            'halo_dir': os.path.abspath(A.otf), 'converter': VERSION}
-    stats = {'snap': s, 'rows': n}
+    stats = {'snap': s, 'rows': n, 'host_rule': HOST_RULE, 'subhalos': p['nsub'], 'subhalos_in_run_rule': p['nsub_otf']}
     tabs = [t for t in A.tables.split(',') if t]
     for t in tabs:
         src = ['out_%d.fofso' % s, 'out_%d.links' % s]
@@ -764,7 +781,7 @@ def pmap(fn, items):
 
 
 def main():
-    global A, CAL, HTI, P_ALL, TREE
+    global A, CAL, HTI, P_ALL, TREE, HOST_RULE
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--otf', help='halo_otf directory (out_<snap>.fofso, .links, .vahc, .vpot, .tens)')
     ap.add_argument('--out', help='output directory of the Parquet tables')
@@ -780,6 +797,10 @@ def main():
                     help='worker processes (fork; default 8, 1 on macOS)')
     ap.add_argument('--snaps', default='all', help="'all' (the forest needs every output) or a list for tests")
     ap.add_argument('--data-model-md', help='write the data model (markdown) to this file and exit')
+    ap.add_argument('--host-rule', choices=['cal', 'otf'],
+                    help="pid/upid: 'cal' = Rockstar's rule with the calibrated Mvir, Rvir; 'otf' = halo_otf's in-run "
+                         "rule; default: the calibration's host_rule ('otf' if it has none)")
+    ap.add_argument('--workers', type=int, default=8, help='threads of the host-rule tree queries')
     A = ap.parse_args()
     if A.data_model_md:
         with open(A.data_model_md, 'w') as f:
@@ -793,6 +814,8 @@ def main():
     HTI = halo_table_io
     import cpaint
     CAL = cpaint.load(A.cal)
+    HOST_RULE = A.host_rule or CAL.get('host_rule', 'otf')
+    print('host rule:', HOST_RULE, '(calibration: %s)' % CAL.get('host_rule', 'none'), flush=True)
     os.makedirs(A.out, exist_ok=True)
     snaps = sorted(int(re.search(r'out_(\d+)\.fofso$', f).group(1)) for f in glob.glob(os.path.join(A.otf, 'out_*.fofso')))
     if A.snaps != 'all':

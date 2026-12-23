@@ -8,6 +8,8 @@ Time stepping (FastPM steps are independent of the output times):
   --steps N --scheme lin     N steps linear in a from a_start to 1
   --scheme loglin            --nlog steps uniform in log a from a_start to --a-switch, then linear to 1
                              (total N)
+  --scheme linlog            --nlin steps linear in a from a_start to --a-switch, then uniform in log a to 1
+                             (total N; more steps per dynamical time at high z than lin at the same N)
 Example:
   make_fastpm_lua.py --nc 256 --box 25 --seed 63048 --steps 40 --B 2 --outdir out \
       --outputs 18,27,46,64,100 > run.lua
@@ -32,8 +34,9 @@ def main():
     ap.add_argument('--zinit', type=float, default=None,
                     help='redshift of the first FastPM step (2LPT ICs there); default = zstart')
     ap.add_argument('--steps', type=int, default=40)
-    ap.add_argument('--scheme', choices=['lin', 'loglin'], default='lin')
+    ap.add_argument('--scheme', choices=['lin', 'loglin', 'linlog'], default='lin')
     ap.add_argument('--nlog', type=int, default=0)
+    ap.add_argument('--nlin', type=int, default=0, help='linlog: steps linear in a before --a-switch')
     ap.add_argument('--a-switch', type=float, default=0.1)
     ap.add_argument('--B', type=float, default=2.0, help='pm_nc_factor')
     ap.add_argument('--np-alloc', type=float, default=1.5)
@@ -64,6 +67,12 @@ def main():
     a0 = 1 / (1 + (a.zstart if a.zinit is None else a.zinit))
     if a.scheme == 'lin':
         ts = np.linspace(a0, 1, a.steps + 1)
+    elif a.scheme == 'linlog':
+        if not 0 < a.nlin < a.steps or not a0 < a.a_switch < 1:
+            raise SystemExit('linlog needs 0 < --nlin < --steps and a_start < --a-switch < 1')
+        t1 = np.linspace(a0, a.a_switch, a.nlin + 1)
+        t2 = np.exp(np.linspace(np.log(a.a_switch), 0.0, a.steps - a.nlin + 1))[1:]
+        ts = np.concatenate([t1, t2])
     else:
         nlog = a.nlog
         t1 = np.exp(np.linspace(np.log(a0), np.log(a.a_switch), nlog + 1))

@@ -1,0 +1,28 @@
+#!/bin/bash -l
+#PBS -N pkbins
+#PBS -l select=1:ncpus=32:mem=96gb
+#PBS -l walltime=08:00:00
+#PBS -j oe
+# Halo auto and cross power spectra in mass bins, FastPM 2048^3 r3 against pkdgrav3 r3 (tools/halo_pk_bins.py):
+# every bin's auto and every pair's cross, halo-matter, between-code cross; octant-jackknife errors.
+#   qsub -v TAG=tables[,FPM_PQ=dir][,FMASS=dir][,SNAPS=100:52] job_pkbins.pbs     -> r3/pkbins_<TAG>/
+set -u
+R=/storage/shadab/fastpm_dev/prod2048/r3
+TAG=${TAG:?}
+FPM_PQ=${FPM_PQ:-$R/pq}
+FMASS=${FMASS:-}
+SNAPS=$(echo ${SNAPS:-100:90:80:70:60:52:40:30:20:10} | tr ':' ',')
+O=$R/pkbins_$TAG
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process                    # production code, read only
+PKD_PQ=/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet   # read only
+PKD_PK=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/compressed # read only
+STEPS=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/output_steps.txt
+mkdir -p $O && cd $O
+echo "pkbins $TAG on $(hostname) $(date) FPM_PQ=$FPM_PQ FMASS=$FMASS SNAPS=$SNAPS" | tee -a job.log
+md5sum $T/halo_pk_bins.py $T/meshpk.py $T/pk_pkc.py >> job.log
+export OMP_NUM_THREADS=32
+/usr/bin/time -v $PYP $T/halo_pk_bins.py --pp $PP --fpm-pq $FPM_PQ --pkd-pq $PKD_PQ --fpm-pkc $R/run --pkd-pkc $PKD_PK \
+    --steps $STEPS --snaps $SNAPS --ng 512 --workers 32 ${FMASS:+--fmass $FMASS} --out $O/pkbins > pkbins.log 2> pkbins.time
+echo "pkbins rc=$? $(grep -E 'Elapsed|Maximum resident' pkbins.time | tr -s ' ' | tr '\n' ' ') $(date)" | tee -a job.log

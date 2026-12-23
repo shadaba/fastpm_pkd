@@ -1,0 +1,83 @@
+#!/bin/bash -l
+#PBS -N steps512
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=48gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+# Time-step test of the halo bias excess (notes sec:r3cam, "Next steps"): FastPM 512^3 / 50 Mpc/h (production particle
+# spacing), matched ICs of the pkdgrav3 L50N512 twins, the binary and halo options of the 2048^3 r3 run (bin/v18/lean,
+# B = 2, split_ll 0.1, rfac 1, hyst 0, kmax_b1 0.3, fof_kdtree_thresh 32), 32 ranks for every run (rank count changes
+# rounding only, but keep it fixed). Ranks are not bound to cores: several of these jobs share a node, and pawna gives
+# a job no cpuset of its own, so --bind-to core put every job on cores 0-31 (first submission, 2539793-800: 6.4 cores
+# busy per job; stopped). Only the ten analysis outputs (10, 20, 30, 40, 52, 60, 70, 80, 90, 100 -> run-local
+# out_0 ... out_9): with split_hyst = 0 the catalogues of an output do not depend on earlier outputs (links do), checked
+# below for s40 seed 63048 against mem512/m32_r32 (same binary, ranks and np_alloc; outputs 64 and 100).
+#   qsub -v NAME=s60_s63048,SEED=63048,STEPS=60[,SCHEME=linlog,NLIN=6,ASW=0.2][,NPALLOC=3.0] job_steps512.pbs
+set -u
+NAME=${NAME:?}; SEED=${SEED:?}; STEPS=${STEPS:?}
+SCHEME=${SCHEME:-lin}; NLIN=${NLIN:-0}; ASW=${ASW:-0.1}; NPALLOC=${NPALLOC:-3.0}
+W=/storage/shadab/fastpm_dev/steps512
+T=/storage/shadab/fastpm_dev/tools
+BIN=/storage/shadab/fastpm_dev/bin/v18/lean/fastpm
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+OUTS=10,20,30,40,52,60,70,80,90,100
+source $SRC/env_pawna.sh
+mkdir -p $W/$NAME
+LOC=/var/tmp/shadab_steps_${PBS_JOBID%%.*}
+log() { echo "$NAME: $* $(date)" | tee -a $W/job.log $W/$NAME/summary.txt; }
+for d in /var/tmp/shadab_steps_2539793 /var/tmp/shadab_steps_2539794 /var/tmp/shadab_steps_2539795 \
+         /var/tmp/shadab_steps_2539796 /var/tmp/shadab_steps_2539797; do [ -d $d ] && rm -rf $d; done   # stopped jobs
+trap 'cd / && rm -rf $LOC' EXIT
+mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
+log "node $(hostname) $LOC seed $SEED steps $STEPS scheme $SCHEME nlin $NLIN a_switch $ASW np_alloc $NPALLOC start"
+md5sum $BIN $T/make_fastpm_lua.py >> $W/$NAME/summary.txt
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { log "tables failed"; exit 1; }
+$PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed $SEED --pk pk_z49.txt --no-sort --no-snapshot --steps $STEPS \
+    --scheme $SCHEME --nlin $NLIN --a-switch $ASW --B 2 --np-alloc $NPALLOC --outputs $OUTS \
+    --extra lean_store=true --extra force_realspace_gradient=true --extra store_trim_slack=0 \
+    --extra halo_otf=\"run/halos\" --outdir run > run.lua || { log "lua failed"; exit 1; }
+cat tables.lua >> run.lua
+cat >> run.lua <<LUA
+halo_otf_split_ll = 0.1
+halo_otf_split_rfac = 1.0
+halo_otf_split_hyst = 0
+halo_otf_kmax_b1 = 0.3   -- production 0.1 is below the first k bin at L = 50 (pipeline uses PP_KMAX = 0.3)
+fof_kdtree_thresh = 32
+LUA
+grep "^time_step" run.lua >> $W/$NAME/summary.txt
+mkdir -p run/halos
+export OMP_NUM_THREADS=1
+t0=$(date +%s.%N)
+/usr/bin/time -v mpirun --bind-to none -np 32 $BIN run.lua > run.log 2> run.time
+rc=$?
+t1=$(date +%s.%N)
+log "fastpm rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}') $(grep -E 'Maximum resident' run.time | tr -s ' ')"
+grep -a "halo_otf snap " run.log | sed 's/^.*halo_otf/  halo_otf/' >> $W/$NAME/summary.txt
+cp run.lua run.log run.time $W/$NAME/
+cp -r run/halos $W/$NAME/
+echo "$OUTS" | tr ',' '\n' > $W/$NAME/halos/outputs.txt     # line i = sahyadri output of run-local out_<i-1>
+if [ "$NAME" = "s40_s63048" ]; then
+    SAHYADRI_LIBDIR=$PP $PYP - $PP $W/$NAME/halos/out_9 /storage/shadab/fastpm_dev/mem512/m32_r32/halos/out_1 <<'PYEOF' >> $W/$NAME/summary.txt 2>&1
+import sys
+import numpy as np
+sys.path.insert(0, sys.argv[1])
+import halo_table_io as hti
+for ext in ('fofso', 'vahc'):
+    a, b = hti.read_records(sys.argv[2] + '.' + ext), hti.read_records(sys.argv[3] + '.' + ext)
+    if len(a) != len(b):
+        print('history check %s: %d rows here, %d in the reference' % (ext, len(a), len(b)))
+        continue
+    diff = []
+    for n in a.dtype.names:
+        x, y = np.asarray(a[n]), np.asarray(b[n])
+        if n == 'haloID':
+            x, y = x & 0xffffffff, y & 0xffffffff
+        if not np.array_equal(x, y, equal_nan=x.dtype.kind == 'f'):
+            diff.append(n)
+    print('history check %s: %d rows, %d columns, differing (haloID without the snap bits): %s'
+          % (ext, len(a), len(a.dtype.names), ', '.join(diff) if diff else 'none'))
+PYEOF
+fi
+log "done"
