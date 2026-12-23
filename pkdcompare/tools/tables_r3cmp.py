@@ -27,6 +27,16 @@ RES = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', 'results', 
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '..', 'notes', 'tab_r3cmp.tex')
 
 
+
+def jload(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+def wtext(path, text):
+    with open(path, 'w') as f:
+        f.write(text)
+
 def at(o, key, k0):
     k = np.asarray(o['k'], float)
     i = int(np.argmin(np.abs(np.log(k / k0))))
@@ -430,7 +440,11 @@ def twin_host(T):
         + out + [r'\bottomrule\end{tabular}}', r'\end{table}'])
 
 
-PKBV = [('tables', 'tables')]   # (label, results/prod2048/pkbins/<dir>) of halo_pk_bins.py runs; the first gets all tables
+PKBV = [('tables', 'tables'), ('cal rule', 'hc'), ('cap 1.25', 'cap125')]   # (label, results/prod2048/pkbins/<dir>)
+# of halo_pk_bins.py runs; the first gets all tables
+
+CAPV = [('no cap', 'hcnocap'), ('$K=1$', 'cap100'), ('$K=1.25$', 'cap125'), ('$K=1.5$', 'cap150')]
+ZOUT = {100: 0.0, 90: 0.10, 80: 0.22, 70: 0.38, 60: 0.59, 52: 0.79, 40: 1.24, 30: 1.83, 20: 2.82, 10: 4.91}  # r3 outputs
 
 HOSTF = [(1.0, 'camb1cal'), (1.1, 'h110am'), (1.15, 'h115am'), (1.2, 'h120am'), (1.25, 'h125camb1')]
 HOSTF_MB = [(10.0, 10.5), (10.5, 11.0), (11.0, 11.5), (11.5, 12.0), (12.0, 12.5), (12.5, 13.0)]
@@ -438,7 +452,7 @@ HOSTF_MB = [(10.0, 10.5), (10.5, 11.0), (11.0, 11.5), (11.5, 12.0), (12.0, 12.5)
 
 def host_f(cd):
     """r3: the host-rule factor f at which mean b1 F/P = 1, per output and mass bin (linear between the scanned f)"""
-    J = {f: {s['snap']: s for s in json.load(open(os.path.join(cd, t, 'cam.json')))['snaps']} for f, t in HOSTF}
+    J = {f: {s['snap']: s for s in jload(os.path.join(cd, t, 'cam.json'))['snaps']} for f, t in HOSTF}
     fs = np.array([f for f, _ in HOSTF])
     rows = []
     for snap in sorted(J[fs[0]], reverse=True):
@@ -465,6 +479,38 @@ def host_f(cd):
         r' 4.91.}\label{tab:r3hostf}',
         r'\fitwidth{\begin{tabular}{l' + 'c' * len(HOSTF_MB) + r'}\toprule',
         r'output & ' + bins + r' \\\midrule'] + rows + [r'\bottomrule\end{tabular}}', r'\end{table}'])
+
+
+def cap_b1(cd):
+    """r3, tables pq_hc: mean per-halo b1 ratio F/P (mass-only map in sample) over 10^10.5-10^12, own mass capped
+    at K Mfof (cam_mass.py --mass-cap), host rule recomputed at the calibrated radius; and the lowest bin"""
+    J = [(lab, {s['snap']: s for s in jload(os.path.join(cd, t, 'cam.json'))['snaps']}) for lab, t in CAPV]
+    env = jload(os.path.join(cd, CAPV[0][1], 'cam.json'))['env'][0]
+
+    def ratio(S, snap, lo):
+        rr = [r for r in S[snap]['envs'][env]['checks']['all']['am'] if abs(r['lo'] - lo) < 1e-6]
+        v = rr[0].get('bratio') if rr else None
+        return v if v is not None and np.isfinite(v) else np.nan
+
+    rows = []
+    for snap in sorted(J[0][1], reverse=True):
+        mid = [np.mean([ratio(S, snap, lo) for lo in (10.5, 11.0, 11.5)]) - 1 for _, S in J]
+        low = [ratio(S, snap, 10.0) - 1 for _, S in J]
+        f = lambda v: '--' if not np.isfinite(v) else '$%+.3f$' % (0.0 if abs(v) < 5e-4 else v)   # no -0.000
+        rows.append('%.2f & ' % ZOUT[snap] + ' & '.join(f(v) for v in mid) + ' & ' + ' & '.join(f(v) for v in low)
+                    + r' \\')
+    labs = ' & '.join(lab for lab, _ in J)
+    n = len(J)
+    return '\n'.join([
+        r'\begin{table}[ht]\centering\small',
+        r'\caption{r3, tables \code{pq\_hc}: per-halo $b_1$ ratio FastPM/pkdgrav3 minus 1, mean over the three bins'
+        r' $10^{10.5}$--$10^{12}$ and for $10^{10}$--$10^{10.5}$, with FastPM\textquotesingle s own mass capped at'
+        r' $K M_\mathrm{FOF}$ (its own FOF or split-host particles). The host rule is recomputed at the calibrated'
+        r' radius of the capped mass and the masses are abundance matched to pkdgrav3 in sample (\code{cam_mass.py'
+        r' --mass-cap}). Standard errors per bin 0.006 ($10^{10}$) to 0.023 ($10^{11.5}$).}\label{tab:r3cap}',
+        r'\fitwidth{\begin{tabular}{l' + 'c' * (2 * n) + r'}\toprule',
+        r' & \multicolumn{%d}{c}{$10^{10.5}$--$10^{12}$} & \multicolumn{%d}{c}{$10^{10}$--$10^{10.5}$} \\' % (n, n),
+        r'$z$ & ' + labs + ' & ' + labs + r' \\\midrule'] + rows + [r'\bottomrule\end{tabular}}', r'\end{table}'])
 
 
 def pe(v, e):
@@ -611,51 +657,55 @@ def main():
     parts = []
     pk = os.path.join(RES, 'cmp2048', 'pk.json')
     if os.path.exists(pk):
-        parts.append(matter(json.load(open(pk))))
+        parts.append(matter(jload(pk)))
     hj = os.path.join(RES, 'cmp2048', 'halo.json')
-    H = json.load(open(hj)) if os.path.exists(hj) else None
+    H = jload(hj) if os.path.exists(hj) else None
     if H:
         parts.append(hmf(H))
     cj = os.path.join(RES, 'cmp.json')
     if os.path.exists(cj):
-        parts.append(props(json.load(open(cj))))
+        parts.append(props(jload(cj)))
     if H:
         parts += [match(H), bias(H), decomp(H), split(H)]
     cd = os.path.join(RES, 'cam')
-    C = {t: json.load(open(os.path.join(cd, t, 'cam.json'))) for t in ('test2', 'hostcal', 'hostcal125')
+    C = {t: jload(os.path.join(cd, t, 'cam.json')) for t in ('test2', 'hostcal', 'hostcal125')
          if os.path.exists(os.path.join(cd, t, 'cam.json'))}
     cparts = []
     if 'test2' in C:
         cparts.append(cam_env(C))
-    HV = [(l, json.load(open(p))) for l, p in CAMV if os.path.exists(p)] if H else []
+    HV = [(l, jload(p)) for l, p in CAMV if os.path.exists(p)] if H else []
     if H and len(HV) == len(CAMV):
         HV = [('mass only', H)] + HV
         cparts += [cam_k(HV), cam_split(HV)]
     tw = os.path.join(cd, 'twin_8', 'twin.json')
     if os.path.exists(tw):
-        cparts.append(cam_twin(json.load(open(tw))))
+        cparts.append(cam_twin(jload(tw)))
     if all(os.path.exists(os.path.join(cd, t, 'cam.json')) for _, t in HOSTF):
         cparts.append(host_f(cd))
     th = os.path.join(cd, 'twin_host', 'twin.json')
     if os.path.exists(th):
-        cparts.append(twin_host(json.load(open(th))))
+        cparts.append(twin_host(jload(th)))
+    if all(os.path.exists(os.path.join(cd, t, 'cam.json')) for _, t in CAPV):
+        ko = os.path.join(os.path.dirname(OUT), 'tab_r3cap.tex')
+        wtext(ko, '% generated by tools/tables_r3cmp.py from results/prod2048/cam -- do not edit\n' + cap_b1(cd) + '\n')
+        print('wrote', ko)
     if cparts:
         co = os.path.join(os.path.dirname(OUT), 'tab_r3cam.tex')
-        open(co, 'w').write('% generated by tools/tables_r3cmp.py from results/prod2048/cam -- do not edit\n'
+        wtext(co, '% generated by tools/tables_r3cmp.py from results/prod2048/cam -- do not edit\n'
                             + '\n\n'.join(cparts) + '\n')
         print('wrote', co, len(cparts), 'tables')
     pkv = [(lab, os.path.join(RES, 'pkbins', d, 'pkbins.json')) for lab, d in PKBV]
-    pkv = [(lab, json.load(open(p))) for lab, p in pkv if os.path.exists(p)]
+    pkv = [(lab, jload(p)) for lab, p in pkv if os.path.exists(p)]
     if pkv:
         lab, J = pkv[0]
         pparts = [pk_auto(J, '0-0.1', lab), pk_auto(J, '0.1-0.3', lab), pk_cross(J, lab), pk_am(J, lab)]
         if len(pkv) > 1:
-            pparts += [pk_auto_cmp(pkv, '0-0.1'), pk_auto_cmp(pkv, '0.1-0.3')]
+            pparts += [pk_auto_cmp(pkv, '0-0.1'), pk_auto_cmp(pkv, '0.1-0.3'), pk_auto_cmp(pkv, '0.6-1')]
         po = os.path.join(os.path.dirname(OUT), 'tab_r3pk.tex')
-        open(po, 'w').write('% generated by tools/tables_r3cmp.py from results/prod2048/pkbins -- do not edit\n'
+        wtext(po, '% generated by tools/tables_r3cmp.py from results/prod2048/pkbins -- do not edit\n'
                             + '\n\n'.join(pparts) + '\n')
         print('wrote', po, len(pparts), 'tables')
-    open(OUT, 'w').write('% generated by tools/tables_r3cmp.py from results/prod2048 -- do not edit\n'
+    wtext(OUT, '% generated by tools/tables_r3cmp.py from results/prod2048 -- do not edit\n'
                          + '\n\n'.join(parts) + '\n')
     print('wrote', OUT, len(parts), 'tables')
 

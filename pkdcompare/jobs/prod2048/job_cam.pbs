@@ -8,7 +8,10 @@
 # Env: SNAPS (default 100,52,20), ENVS (default e4,e8,f1,f2,f4,f8,b1), NBINS (8), TAG (test), SAVE_ENV (unset: no
 # masses saved; else the environment whose map is written to mass_<env>/ for halo_cmp_pq.py --fmass),
 # HOST_RULE (table | own | cal, default table), HOST_RFAC (1.0; with cal, Rvir is multiplied by it),
-# SAVE_VARIANT (cam | am: the conditional or the mass-only map is saved).
+# SAVE_VARIANT (cam | am: the conditional or the mass-only map is saved), FPM_PQ (FastPM tables, default r3/pq),
+# MASS_CAP (own mass min(Mvir_fastpm, MASS_CAP Mfof); needs HOST_RULE=cal and CAL, the tables' calibration),
+# HALF (1: also fit on half boxes, the default; 0: whole box only), NPROC (processes, default one per output),
+# WORKERS (threads per process, default 8).
 set -u
 PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
 T=/storage/shadab/fastpm_dev/tools
@@ -23,13 +26,20 @@ W=$R/cam/$TAG
 mkdir -p $W && cd $W
 HOST_RULE=${HOST_RULE:-table}
 HOST_RFAC=${HOST_RFAC:-1.0}
-echo "cam on $(hostname) $(date) snaps $SNAPS envs $ENVS nbins $NBINS host rule $HOST_RULE x $HOST_RFAC" >> job.log
-md5sum $T/cam_mass.py $T/cpaint.py >> job.log
-NP=$(echo $SNAPS | tr ',' '\n' | wc -l)
+FPM_PQ=${FPM_PQ:-$R/pq}
+CAP=""
+[ -n "${MASS_CAP:-}" ] && CAP="--mass-cap $MASS_CAP --cal $CAL"
+HALFOPT=""
+[ "${HALF:-1}" = 1 ] && HALFOPT="--half"
+echo "cam on $(hostname) $(date) snaps $SNAPS envs $ENVS nbins $NBINS host rule $HOST_RULE x $HOST_RFAC fpm $FPM_PQ $CAP $HALFOPT" >> job.log
+md5sum $T/cam_mass.py $T/cpaint.py ${CAL:-} >> job.log
+NP=${NPROC:-$(echo $SNAPS | tr ',' '\n' | wc -l)}
 SAVE=""
 [ -n "${SAVE_ENV:-}" ] && SAVE="--save-mass $W/mass_$SAVE_ENV --save-env $SAVE_ENV --save-variant ${SAVE_VARIANT:-cam}"
-/usr/bin/time -v $PYP $T/cam_mass.py --fpm $R/pq --pkd $PK --snaps $SNAPS --env $ENVS --nbins $NBINS --half \
-    --fpm-pkc $R/run --pkd-pkc $PKD/compressed --steps $PKD/output_steps.txt --ng 512 --workers 8 \
-    --host-rule $HOST_RULE --host-rfac $HOST_RFAC --nproc $NP $SAVE --out cam > cam.log 2> cam.time
+/usr/bin/time -v $PYP $T/cam_mass.py --fpm $FPM_PQ --pkd $PK --snaps $SNAPS --env $ENVS --nbins $NBINS $HALFOPT \
+    --fpm-pkc $R/run --pkd-pkc $PKD/compressed --steps $PKD/output_steps.txt --ng 512 --workers ${WORKERS:-8} \
+    --host-rule $HOST_RULE --host-rfac $HOST_RFAC $CAP --nproc $NP $SAVE --out cam > cam.log 2> cam.time
+RC=$?
 echo "rc $(grep -c 'Exit status: 0' cam.time) $(grep -E 'Elapsed|Maximum resident' cam.time | tr -s ' ' | tr '\n' ' ')" >> job.log
-echo "done $(date)" >> job.log
+echo "done $(date) exit $RC" >> job.log
+exit $RC                             # non-zero: jobs submitted with depend=afterok on this one do not run

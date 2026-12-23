@@ -1,0 +1,19 @@
+#!/bin/bash -l
+#PBS -N otfrock
+#PBS -l select=1:ncpus=8:mem=32gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# In-run hosts against Rockstar on the same FastPM particles (s40, B = 2, seed 63048), both against pkdgrav3 + Rockstar:
+# which in-run hosts carry the bias excess (tools/otf_rock_diag.py).
+set -u
+W=/storage/shadab/fastpm_dev/steps512
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+OUT=${OUT:-otfrock}; SNAPS=${SNAPS:-20:52:70:100}
+cd $W
+echo "otfrock -> $OUT on $(hostname) $(date)" | tee -a job.log
+md5sum $T/otf_rock_diag.py $T/step_test.py $T/cam_twin.py $T/cam_mass.py $T/cpaint.py >> job.log
+/usr/bin/time -v $PYP $T/otf_rock_diag.py --otf $W/s40_s63048/halos --rock $H/fpm512/r1 --pkd $H/pkd512/r1 \
+    --snaps $(echo $SNAPS | tr ':' ',') --nproc 4 --out $W/$OUT > $OUT.log 2> $OUT.time
+echo "otfrock $OUT rc=$? $(grep -E 'Elapsed|Maximum resident' $OUT.time | tr -s ' ' | tr '\n' ' ') $(date)" | tee -a job.log

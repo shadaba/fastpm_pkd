@@ -156,8 +156,12 @@ def main():
     ap.add_argument('--lmax', type=float, default=13.0)
     ap.add_argument('--bands', default='0-0.1,0.1-0.3')
     a = ap.parse_args()
-    J = json.load(open(a.json))
-    ref = json.load(open(a.ref)) if a.ref else None
+    with open(a.json) as f:
+        J = json.load(f)
+    ref = None
+    if a.ref:
+        with open(a.ref) as f:
+            ref = json.load(f)
     snaps = [int(x) for x in a.snaps.split(',')]
     auto(J, ref, snaps, a.binning, a.lmax, a.out)
     cross(J, snaps, a.binning, a.lmax, a.bands.split(','), a.out)

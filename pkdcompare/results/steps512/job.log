@@ -1,0 +1,42 @@
+s40_s63048: node node2 /var/tmp/shadab_steps_2539806 seed 63048 steps 40 scheme lin nlin 0 a_switch 0.1 np_alloc 3.0 start Wed Dec 23 13:46:37 IST 2026
+s40_s63048: fastpm rc=0 wall_s=1409.7 	Maximum resident set size (kbytes): 663044 Wed Dec 23 14:10:22 IST 2026
+s40_s63048: done Wed Dec 23 14:10:26 IST 2026
+s60_s63048: node node2 /var/tmp/shadab_steps_2539807 seed 63048 steps 60 scheme lin nlin 0 a_switch 0.1 np_alloc 3.0 start Wed Dec 23 14:10:28 IST 2026
+s60_s63048: fastpm rc=0 wall_s=1677.4 	Maximum resident set size (kbytes): 656548 Wed Dec 23 14:38:37 IST 2026
+s60_s63048: done Wed Dec 23 14:38:41 IST 2026
+s100_s63048: node node2 /var/tmp/shadab_steps_2539808 seed 63048 steps 100 scheme lin nlin 0 a_switch 0.1 np_alloc 3.0 start Wed Dec 23 14:38:43 IST 2026
+e40_s63048: node node2 /var/tmp/shadab_steps_2539809 seed 63048 steps 40 scheme linlog nlin 6 a_switch 0.2 np_alloc 3.0 start Wed Dec 23 14:38:43 IST 2026
+e40_s63048: fastpm rc=0 wall_s=1707.0 	Maximum resident set size (kbytes): 598356 Wed Dec 23 15:07:24 IST 2026
+e40_s63048: done Wed Dec 23 15:07:28 IST 2026
+s40_s114160: node node2 /var/tmp/shadab_steps_2539810 seed 114160 steps 40 scheme lin nlin 0 a_switch 0.1 np_alloc 8.0 start Wed Dec 23 15:07:30 IST 2026
+s100_s63048: fastpm rc=0 wall_s=2523.2 	Maximum resident set size (kbytes): 662072 Wed Dec 23 15:21:02 IST 2026
+s100_s63048: done Wed Dec 23 15:21:06 IST 2026
+s60_s114160: node node2 /var/tmp/shadab_steps_2539811 seed 114160 steps 60 scheme lin nlin 0 a_switch 0.1 np_alloc 8.0 start Wed Dec 23 15:21:08 IST 2026
+s40_s114160: fastpm rc=0 wall_s=2556.7 	Maximum resident set size (kbytes): 1444672 Wed Dec 23 15:50:41 IST 2026
+s40_s114160: done Wed Dec 23 15:50:45 IST 2026
+s100_s114160: node node2 /var/tmp/shadab_steps_2539812 seed 114160 steps 100 scheme lin nlin 0 a_switch 0.1 np_alloc 8.0 start Wed Dec 23 15:50:47 IST 2026
+s60_s114160: fastpm rc=0 wall_s=2850.1 	Maximum resident set size (kbytes): 1452972 Wed Dec 23 16:08:56 IST 2026
+s60_s114160: done Wed Dec 23 16:09:01 IST 2026
+e40_s114160: node node2 /var/tmp/shadab_steps_2539813 seed 114160 steps 40 scheme linlog nlin 6 a_switch 0.2 np_alloc 8.0 start Wed Dec 23 16:09:03 IST 2026
+e40_s114160: fastpm rc=0 wall_s=2510.0 	Maximum resident set size (kbytes): 1428968 Wed Dec 23 16:51:10 IST 2026
+e40_s114160: done Wed Dec 23 16:51:15 IST 2026
+s100_s114160: fastpm rc=0 wall_s=3680.6 	Maximum resident set size (kbytes): 1426688 Wed Dec 23 16:52:21 IST 2026
+s100_s114160: done Wed Dec 23 16:52:26 IST 2026
+steptest on node2 Wed Dec 23 16:52:28 IST 2026
+bc4009c02899ae58161f2ccc541b7a46  /storage/shadab/fastpm_dev/tools/step_test.py
+03b5b4ad11ebc78b1bf22ff6fe725d2d  /storage/shadab/fastpm_dev/tools/cam_twin.py
+5ec224a338a32a9df5421e2f6bbb7fc6  /storage/shadab/fastpm_dev/tools/cam_mass.py
+275bc0873bc3dfb578251486ca2c2936  /storage/shadab/fastpm_dev/tools/cpaint.py
+steptest rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:25.54 	Maximum resident set size (kbytes): 339772  Wed Dec 23 16:53:54 IST 2026
+s40B3_s63048: node node2 /var/tmp/shadab_steps_2539817 seed 63048 steps 40 scheme lin nlin 0 a_switch 0.1 np_alloc 3.0 B 3 start Wed Dec 23 16:53:56 IST 2026
+s40B3_s114160: node node2 /var/tmp/shadab_steps_2539818 seed 114160 steps 40 scheme lin nlin 0 a_switch 0.1 np_alloc 8.0 B 3 start Wed Dec 23 17:15:00 IST 2026
+s40B3_s63048: fastpm rc=0 wall_s=2454.2 	Maximum resident set size (kbytes): 903168 Wed Dec 23 17:35:07 IST 2026
+s40B3_s63048: done Wed Dec 23 17:35:12 IST 2026
+s40B3_s114160: fastpm rc=0 wall_s=3313.9 	Maximum resident set size (kbytes): 1497824 Wed Dec 23 18:10:30 IST 2026
+s40B3_s114160: done Wed Dec 23 18:10:34 IST 2026
+steptest s40:s40B3 -> steptest_B3 on node2 Wed Dec 23 18:10:36 IST 2026
+bc4009c02899ae58161f2ccc541b7a46  /storage/shadab/fastpm_dev/tools/step_test.py
+03b5b4ad11ebc78b1bf22ff6fe725d2d  /storage/shadab/fastpm_dev/tools/cam_twin.py
+5ec224a338a32a9df5421e2f6bbb7fc6  /storage/shadab/fastpm_dev/tools/cam_mass.py
+275bc0873bc3dfb578251486ca2c2936  /storage/shadab/fastpm_dev/tools/cpaint.py
+steptest steptest_B3 rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:21.00 	Maximum resident set size (kbytes): 370044  Wed Dec 23 18:11:57 IST 2026

@@ -27,9 +27,17 @@ Other environment variables (--env, comma-separated; each gets its own map and c
 
     cam_mass.py --fpm <FastPM pq dir> --pkd <pkdgrav3 parquet dir> --snaps 100,52,20 --out PREFIX
         [--env e4,f2,b1] [--nbins 8] [--half] [--save-mass DIR --save-env e4] [--nproc 3]
+        [--host-rule cal [--host-rfac F]] [--mass-cap K --cal CAL.json]
         [--fpm-pkc DIR --pkd-pkc DIR --steps output_steps.txt --ng 512 --workers 8]
 Writes PREFIX.json and PREFIX.txt; with --save-mass, DIR/out_<snap>_Mcam.npy: the CAM mass of every row of
 FastPM's basic table (hosts; other rows keep the table's Mvir), for halo_cmp_pq.py --fmass.
+
+--mass-cap K (with --host-rule cal and --cal, the calibration the tables were made with): FastPM's own mass becomes
+min(Mvir_fastpm, K Mfof), the halo's own FOF or split-host particles, and Rvir_fastpm scales as M^(1/3); the
+calibrated mass and radius of the host rule are the calibration's map of the capped mass. In-run SO masses count
+every particle in the sphere, so a small core just outside a bigger halo collects its neighbour's particles
+(notes sec:steps512: median log Mvir/Mfof +0.5 to +1.2 for the in-run hosts that Rockstar does not find); Rockstar
+counts only the halo's own particles (STRICT_SO_MASSES = 0). The cap emulates that from the tables.
 """
 import argparse
 import json
@@ -69,7 +77,7 @@ def host_rule(x, m, r_kpc, rfac=1.0, workers=8, box=None):
     return sub
 
 
-def read(d, snap, fastpm, rule='table', rfac=1.0, workers=8):
+def read(d, snap, fastpm, rule='table', rfac=1.0, workers=8, cap=None, cal=None):
     """hosts of one output: dict of arrays (lm, lm_own, x, b1, e at 2/4/8 R200b) and the host rows.
     FastPM hosts by rule: 'table' = pid of the tables (the OTF host rule with FastPM's own Rvir); 'own' = the same
     rule recomputed here with Mvir_fastpm, Rvir_fastpm (a check of host_rule); 'cal' = with the calibrated Mvir,
@@ -78,8 +86,16 @@ def read(d, snap, fastpm, rule='table', rfac=1.0, workers=8):
     cols = ['id', 'pid', 'Mvir', 'x', 'y', 'z', 'b1'] + (['Mvir_fastpm'] if fastpm else [])
     if fastpm and rule != 'table':
         cols += ['Rvir', 'Rvir_fastpm']
+    if fastpm and cap and (rule != 'cal' or cal is None):
+        raise ValueError('--mass-cap needs --host-rule cal and --cal')
     b = pq.read_table(os.path.join(d, 'out_%d_basic.parquet' % snap), columns=cols)
     g = {c: b.column(c).to_numpy() for c in cols}
+    if fastpm and cap:               # Mfof is in the extended table: same rows in the same order (no id column)
+        e = pq.read_table(os.path.join(d, 'out_%d_extended.parquet' % snap), columns=['Mfof'])
+        if e.num_rows != b.num_rows:
+            raise RuntimeError('%s out_%d: basic and extended row counts differ' % (d, snap))
+        g['Mfof'] = e.column('Mfof').to_numpy()
+        del e
     v = pq.read_table(os.path.join(d, 'out_%d_vahc.parquet' % snap), columns=['haloID'] + cpaint.VAHC_COLS)
     if v.num_rows != b.num_rows or not np.array_equal(v.column('haloID').to_numpy(), g['id']):
         raise RuntimeError('%s out_%d: basic and vahc rows differ' % (d, snap))
@@ -88,6 +104,20 @@ def read(d, snap, fastpm, rule='table', rfac=1.0, workers=8):
     info = None
     if fastpm:
         host &= g['Mvir_fastpm'] > 0
+        if cap:                                        # own mass capped at cap x own particles; calibrated again
+            mo = g['Mvir_fastpm'].astype(np.float64)
+            mk = np.where(mo > 0, np.minimum(mo, cap * g['Mfof'].astype(np.float64)), 0.0)
+            pos = mk > 0
+            mc = np.zeros(len(mk))
+            mc[pos] = cpaint.map_mass(cpaint.model_for(cal, snap), mk[pos])[0]
+            fr = np.ones(len(mk))
+            fr[pos] = np.cbrt(mk[pos] / mo[pos])
+            g['Rvir_fastpm'] = g['Rvir_fastpm'].astype(np.float64) * fr
+            g['Rvir'] = np.where(pos, g['Rvir_fastpm'] * np.cbrt(mc / np.where(pos, mk, 1.0)), 0.0)
+            capped = int((pos & (mk < mo)).sum())
+            g['Mvir_fastpm'], g['Mvir'] = mk, mc
+            m = mc
+            host &= mk > 0
         if rule != 'table':
             ok = np.where((m > 0) & (g['Mvir_fastpm'] > 0))[0]
             own = rule == 'own'
@@ -99,6 +129,8 @@ def read(d, snap, fastpm, rule='table', rfac=1.0, workers=8):
             new[ok[~sub]] = True
             info = dict(rule=rule, rfac=rfac, hosts_table=int(host.sum()), hosts_rule=int(new.sum()),
                         table_not_rule=int((host & ~new).sum()), rule_not_table=int((new & ~host).sum()))
+            if cap:
+                info.update(cap=cap, capped=capped)
             host = new
     rows = np.where(host)[0]
     vh = {c: v.column(c).to_numpy()[rows].astype(np.float64) for c in cpaint.VAHC_COLS}
@@ -209,7 +241,7 @@ def check(lmF, F, P, selF, selP, key):
 def one(job):
     snap, A = job
     t0 = time.time()
-    F, P = read(A.fpm, snap, True, A.host_rule, A.host_rfac, A.workers), read(A.pkd, snap, False)
+    F, P = read(A.fpm, snap, True, A.host_rule, A.host_rfac, A.workers, A.mass_cap, A.cal_json), read(A.pkd, snap, False)
     keys = A.env.split(',')
     radii = sorted({float(k[1:]) for k in keys if k.startswith('f')})
     out = dict(snap=snap, nF=len(F['lm']), nP=len(P['lm']), envs={}, host_rule=F['rule'])
@@ -287,6 +319,8 @@ def main():
                     help='FastPM hosts: table pid; own = host rule recomputed with Rvir_fastpm (check); cal = with '
                          'the calibrated Rvir')
     ap.add_argument('--host-rfac', type=float, default=1.0, help='with --host-rule cal: Rvir multiplied by this')
+    ap.add_argument('--mass-cap', type=float, help='own mass min(Mvir_fastpm, K Mfof) (needs --host-rule cal, --cal)')
+    ap.add_argument('--cal', help='calibration JSON of the tables (its mass map), for --mass-cap')
     ap.add_argument('--pp', default='/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process',
                     help='sahyadri post-process directory (pkcreader)')
     ap.add_argument('--fpm-pkc')
@@ -300,6 +334,7 @@ def main():
     ap.add_argument('--nproc', type=int, default=1)
     A = ap.parse_args()
     sys.path.insert(0, A.pp)
+    A.cal_json = json.load(open(A.cal)) if A.cal else None
     if A.save_mass:
         os.makedirs(A.save_mass, exist_ok=True)
     jobs = [(int(s), A) for s in A.snaps.split(',')]

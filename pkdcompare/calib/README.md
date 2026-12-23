@@ -41,6 +41,16 @@ matched-IC runs (notes, section "What FastPM can and cannot give").
     - `use`: if present, the output whose fit is used.
   - The previous OLS calibration (`"model": "ols"`, version 2) is in git history (commit ada8b73); cpaint.py still
     applies it.
+- `cpaint_L200N2048_hc.json` and `cpaint_L50N512_hc.json` (2026-12-23; use these for new tables): the two
+  calibrations above with Rockstar's host rule at the calibrated radius (`"host_rule": "cal"`). A halo is a host
+  unless its centre lies inside the calibrated Rvir of a more massive halo, as in pkdgrav3's tables.
+  - The mass map of every output is refitted on the hosts of that rule (`tools/cpaint_remap.py`, on the L50N512
+    twins; 2-5 iterations until the hosts no longer change; `mmap_host_rule`). The L200 file copies the L50 maps
+    (`mmap_from`). The concentration model is unchanged.
+  - The maps move by at most 0.012 dex (z = 0, 10^10.5: +0.096 -> +0.102).
+  - `otf_to_parquet.py` takes the calibration's `host_rule` unless `--host-rule` is given.
+  - r3 tables (`prod2048/r3/pq_hc`): 8,664,179 hosts at z = 0 against 8,709,008 with the in-run rule. One host lies
+    inside a bigger halo's table Rvir, against 41,589 with the in-run rule (z = 0.79: 0 against 93,185).
 
 ## Use
 

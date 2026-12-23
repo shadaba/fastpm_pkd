@@ -1,0 +1,6 @@
+cam on node2 Wed Dec 23 18:34:02 IST 2026 snaps 100,90,80,70,60,52,40,30,20,10 envs e4 nbins 8 host rule cal x 1.0 fpm /storage/shadab/fastpm_dev/prod2048/r3/pq_hc --mass-cap 1.0 --cal /storage/shadab/fastpm_dev/calib/cpaint_L200N2048_hc.json 
+42a2f503d7ac5caf386cdc4d52e0f930  /storage/shadab/fastpm_dev/tools/cam_mass.py
+275bc0873bc3dfb578251486ca2c2936  /storage/shadab/fastpm_dev/tools/cpaint.py
+c047bf223d820965430da1bcae639d14  /storage/shadab/fastpm_dev/calib/cpaint_L200N2048_hc.json
+rc 1 	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:32.29 	Maximum resident set size (kbytes): 7474184 
+done Wed Dec 23 18:35:34 IST 2026
