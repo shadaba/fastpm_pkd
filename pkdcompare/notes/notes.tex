@@ -3210,7 +3210,57 @@ A cheaper candidate for the low-mass end is a stiffer force kernel at $B=2$. The
 Green's function of the finite-difference Laplacian) raises the force near the mesh scale; the code's help says it
 gives more low-mass halos. It runs in the lean path with no extra memory or time. However, the 2LPT ICs take their
 potential and derivative orders from the same \code{kernel_type}, so it needs a force-only kernel option to keep
-the ICs matched (a small change, not made).
+the ICs matched. That option now exists and is under test (Section~\ref{sec:k34}).
+
+\subsection{Force kernel \texttt{3\_4} at $B=2$ (\texttt{force\_kernel\_type})}\label{sec:k34}
+\paragraph{Why.} $B=3$ halves the low-mass deficit but needs two nodes (Section~\ref{sec:cost}). The \code{3_4}
+kernel uses the Green's function of the finite-difference Laplacian, $1/k_\mathrm{eff}^2$ with
+$k_\mathrm{eff}^2=\sum_i[2\sin(k_ih/2)/h]^2$, and the same 4-point gradient as \code{1_4}. Near the mesh scale the
+force is larger, by up to 2.5 times at the Nyquist frequency along an axis. Memory and cost are the same.
+
+\paragraph{Code (commit \code{38b2874}).} The new option \code{force_kernel_type} (same choices as
+\code{kernel_type}) sets the kernel of the PM force alone. \code{kernel_type} then sets only the 2LPT ICs: keep
+\code{1_4_DIFF0} there for ICs matched to pkdgrav3. Unset, the force uses \code{kernel_type} as before. It works in
+the lean force path (any kernel with the 4-point gradient and no deconvolution), and the \code{.pkc} header records
+it.
+
+\paragraph{Checks at $64^3$} (\code{check64.lua}, 4 ranks, laptop):
+\begin{itemize}
+  \item unset, or equal to \code{kernel_type}: all 8 halo and link files and all 42 power spectra are
+        byte-identical to the previous build;
+  \item \code{force_kernel_type = 3_4}: the spectrum at $a=0.02$ (the ICs) is identical and the later ones differ.
+        With \code{kernel_type = 3_4} the IC spectrum changes too, which is why the separate option is needed;
+  \item at $z=0$ the \code{3_4} force changes the matter power relative to \code{1_4} by $-0.3\%$ at $k=1.4$,
+        $+3\%$ at $k=3.9$ and $+10\%$ at $k=11\,h\,\mathrm{Mpc}^{-1}$;
+  \item writing the \code{.pkc} subsamples leaves halos and spectra byte-identical (20 files, 42 spectra).
+\end{itemize}
+
+\paragraph{The $512^3$ test.} Runs (\code{job_steps512.pbs}; \code{bin/v19}, built by job 2539860 from the tree
+with both new options):
+\begin{itemize}
+  \item \code{k34x15} on both seeds (2539874, 2539875): \code{3_4} force, \code{so_excl}, \code{split_rout} 1.5,
+        40 steps, $B=2$; the 0.1 + 0.2 + 0.5\% \code{.pkc} subsamples at the ten outputs;
+  \item \code{p15_s63048} (2539876): the same with the \code{1_4_DIFF0} force, as the matter baseline. Its halos
+        must equal those of \code{x15_s63048}.
+\end{itemize}
+Analyses: \code{pk512_k34} (2539877: host spectra in mass bins, \code{x15} and \code{k34x15}, both seeds),
+\code{steptest_k34} (2539878: $b_1$ per bin and the mass correction dm) and \code{pkmatter} (2539879:
+\code{pk_pkc.py}, $P_F/P_\mathrm{pkd}$ and $r(k)$ at the ten outputs). The kernel's effect is \code{k34x15} against
+\code{x15}, which has the same halo finder; the effect of $B=3$ is \code{x15B3} against \code{x15}.
+
+\paragraph{Adoption criteria (set before the results).} At $z=0$ with both seeds, \code{3_4} goes into production
+only if all of these hold:
+\begin{enumerate}
+  \item the $b_1$ ratio of the $10^{10}$ and $10^{10.5}$ bins moves toward 1 by at least 0.02 in both seeds (about
+        the gain from $B=3$: rule \code{cal}, $10^{10}$ bin, 0.959 to 0.979 and 0.911 to 0.946), or dm at $10^{10}$
+        (now $+0.19$\,dex) drops by at least 0.05\,dex in both;
+  \item no bin above $10^{10.5}$ moves away from 1 by more than its error in $b_1$, host auto power or $r_{FP}$;
+  \item $P_F/P_\mathrm{pkd}$ at $k\le1\,h\,\mathrm{Mpc}^{-1}$ is no more than 0.5\% further from 1 than in the
+        \code{p15} baseline, and $r(k)$ is no lower;
+  \item memory and run time change by less than 3\%.
+\end{enumerate}
+If it is adopted, the production mass map (fitted on r3--r5 with \code{1_4}) has to be refitted on a $2048^3$ run with
+\code{3_4}, which needs approval.
 
 %======================================================================
 \section{Operational notes}
@@ -3319,6 +3369,9 @@ the ICs matched (a small change, not made).
     x15B3 and their analysis submitted; they wait for a free node. New tool \code{halo_pk512.py} for host spectra in
     mass bins at $512^3$. Production cost of the candidate settings (Section~\ref{sec:cost}): $B=2$ is the
     one-node limit; $B=3$ needs two nodes, $\approx1.46$\,TB, 13--19\,h and 5\,100--7\,400 core-hours.
+  \item[2026-12-24] \code{force_kernel_type} added (commit \code{38b2874}) and checked at $64^3$. The $512^3$ test of
+    \code{3_4} at $B=2$ is queued, with adoption criteria set before the results (Section~\ref{sec:k34}). All $512^3$
+    jobs wait for node2, which is full; the first slot frees by 13:45.
 \end{description}
 
 \end{document}
