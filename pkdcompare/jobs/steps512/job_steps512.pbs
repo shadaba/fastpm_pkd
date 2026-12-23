@@ -22,7 +22,10 @@
 #   p.par) into $W/$NAME/pkc for pk_pkc.py. Every run now also keeps the in-run mesh spectra of each step ($W/$NAME/pk).
 set -u
 NAME=${NAME:?}; SEED=${SEED:?}; STEPS=${STEPS:?}
-SCHEME=${SCHEME:-lin}; NLIN=${NLIN:-0}; ASW=${ASW:-0.1}; NPALLOC=${NPALLOC:-3.0}; BFAC=${BFAC:-2}
+# np_alloc: seed 114160 needs 8 (with 32 ranks one rank holds 3.12x the mean particle count at a = 0.3875; x1/x15_s114160
+# with 3.0 stopped there, 2539863-4). The unused slots cost address space only (store_trim_slack = 0).
+NPDEF=3.0; [ "$SEED" = 114160 ] && NPDEF=8.0
+SCHEME=${SCHEME:-lin}; NLIN=${NLIN:-0}; ASW=${ASW:-0.1}; NPALLOC=${NPALLOC:-$NPDEF}; BFAC=${BFAC:-2}
 EXCL=${EXCL:-0}; ROUT=${ROUT:-1.0}; FKERN=${FKERN:-}; PKC=${PKC:-0}
 PKDPAR=/storage/shadab/fastpm_dev/ref/L50N512_s$SEED/p.par
 W=/storage/shadab/fastpm_dev/steps512
@@ -100,3 +103,4 @@ for ext in ('fofso', 'vahc'):
 PYEOF
 fi
 log "done"
+exit $rc    # so that jobs waiting with depend=afterok do not run on a failed run

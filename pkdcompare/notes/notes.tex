@@ -3051,9 +3051,9 @@ At $64^3/25\Mpch$ the halos have few particles, so these checks test the code, n
 stops if any halo or link file of v19 with the options off differs from v18's. Each run uses the s40 schedule and
 both seeds and writes the ten analysis outputs:
 \begin{itemize}
-  \item x1: \code{so_excl} (jobs 2539861 and 2539863);
-  \item x15: \code{so_excl} and \code{split_rout = 1.5} (2539862 and 2539864);
-  \item x15B3: x15 with $B=3$ (2539865 and 2539866), to see whether the finer mesh adds anything once the masses
+  \item x1: \code{so_excl} (jobs 2539861 and 2539880);
+  \item x15: \code{so_excl} and \code{split_rout = 1.5} (2539862 and 2539881);
+  \item x15B3: x15 with $B=3$ (2539865 and 2539882), to see whether the finer mesh adds anything once the masses
         are fixed.
 \end{itemize}
 x1 and x15 share s40's dynamics: the PM code is the same, and the halo finder only reorders particles, which
@@ -3238,9 +3238,9 @@ it.
 \paragraph{The $512^3$ test.} Runs (\code{job_steps512.pbs}; \code{bin/v19}, built by job 2539860 from the tree
 with both new options):
 \begin{itemize}
-  \item \code{k34x15} on both seeds (2539874, 2539875): \code{3_4} force, \code{so_excl}, \code{split_rout} 1.5,
+  \item \code{k34x15} on both seeds (2539883, 2539884): \code{3_4} force, \code{so_excl}, \code{split_rout} 1.5,
         40 steps, $B=2$; the 0.1 + 0.2 + 0.5\% \code{.pkc} subsamples at the ten outputs;
-  \item \code{p15_s63048} (2539876): the same with the \code{1_4_DIFF0} force, as the matter baseline. Its halos
+  \item \code{p15_s63048} (2539885): the same with the \code{1_4_DIFF0} force, as the matter baseline. Its halos
         must equal those of \code{x15_s63048}.
 \end{itemize}
 Analyses: \code{pk512_k34} (2539877: host spectra in mass bins, \code{x15} and \code{k34x15}, both seeds),
@@ -3372,6 +3372,14 @@ If it is adopted, the production mass map (fitted on r3--r5 with \code{1_4}) has
   \item[2026-12-24] \code{force_kernel_type} added (commit \code{38b2874}) and checked at $64^3$. The $512^3$ test of
     \code{3_4} at $B=2$ is queued, with adoption criteria set before the results (Section~\ref{sec:k34}). All $512^3$
     jobs wait for node2, which is full; the first slot frees by 13:45.
+  \item[2026-12-24, 00:20] Node2 freed early; \code{bin/v19} built (\code{2894fd2d}), $64^3$ check passed (v18 and
+    v19 identical with the options off). x1 and x15 on seed 114160 (2539863, 2539864) stopped at $a=0.3875$: out of
+    particle slots, one of 32 ranks needing $3.12\times$ the mean count. The earlier seed-114160 runs had
+    \code{np_alloc_factor = 8}; these were submitted with the default 3. The job script also exited 0 after the
+    failure, so jobs waiting with \code{afterok} would have run on the partial output. Fixed: seed 114160
+    defaults to 8, and the script exits with FastPM's status. The failed directories were kept as
+    \code{*.np3fail}. The four seed-114160 runs and the queued \code{3_4} runs were resubmitted (2539880--5), and the
+    analyses now wait on them.
 \end{description}
 
 \end{document}
