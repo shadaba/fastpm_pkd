@@ -1,0 +1,26 @@
+#!/bin/bash -l
+#PBS -N pgdfit
+#PBS -l select=1:ncpus=16:mem=80gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+# A learned displacement (PGD, tools/pgd_fit.py; notes sec:pgd) on FastPM's full snapshots (otf512/otf_s40_B2_r32:
+# 40 steps, B = 2, seed 63048, the particles Rockstar ran on) against the pkdgrav3 twin (ref/L50N512_s63048): matched-
+# ID amplitude and P(k), r(k) at z = 0, 0.79 and 2.82 (steps 2126, 1167, 525) on a grid of k_l, k_s. Read-only on
+# both runs; writes only $W/$OUT.{txt,json,log}.
+#   qsub [-v OUT=pgdfit,STEPS=2126,1167,525,KL=1,2,4,KS=10,20,40] job_pgdfit.pbs
+set -u
+W=/storage/shadab/fastpm_dev/pgd
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only (pkcreader)
+FPM=/storage/shadab/fastpm_dev/otf512/otf_s40_B2_r32/pkc
+PKD=/storage/shadab/fastpm_dev/ref/L50N512_s63048/compressed
+OUT=${OUT:-pgdfit}; STEPS=${STEPS:-2126:1167:525}; KL=${KL:-1:2:4}; KS=${KS:-10:20:40}
+mkdir -p $W && cd $W
+echo "pgdfit -> $OUT steps $STEPS kl $KL ks $KS on $(hostname) $(date)" | tee -a job.log
+md5sum $T/pgd_fit.py $T/meshpk.py >> job.log
+/usr/bin/time -v $PYP $T/pgd_fit.py --pp $PP --fpm $FPM --pkd $PKD --steps ${STEPS//:/,} --kl ${KL//:/,} --ks ${KS//:/,} \
+    --npgd 1024 --ng 512 --workers 16 --out $W/$OUT > $OUT.log 2> $OUT.time
+rc=$?
+echo "pgdfit $OUT rc=$rc $(grep -E 'Elapsed|Maximum resident' $OUT.time | tr -s ' ' | tr '\n' ' ') $(date)" | tee -a job.log
+exit $rc
