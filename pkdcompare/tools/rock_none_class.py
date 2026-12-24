@@ -4,9 +4,12 @@
 Classes, for each such host (bin by abundance-matched Rockstar mass), near (< 2 Rvir of a bigger Rockstar halo) or far:
   absorbed : an in-run halo within 0.5 Rvir_rock of its centre, >= 0.5 dex heavier (merged into a bigger halo)
   light    : in-run halos within 0.5 Rvir, all >= 0.5 dex lighter
-  offset   : nothing within 0.5 Rvir, an in-run halo within 1.5 Rvir (its centre is elsewhere)
+  offset   : nothing within 0.5 Rvir; within 1.5 Rvir an in-run halo within 0.5 dex of its mass (found, off centre)
+  offset-  : nothing within 0.5 Rvir; in-run halos within 1.5 Rvir, none within 0.5 dex of its mass
   absent   : nothing within 1.5 Rvir
-For 'absorbed': the in-run halo's mass excess and the distance from its centre in its own radius."""
+For 'absorbed': the in-run halo's mass excess and the distance from its centre in its own radius. Last line per bin:
+Rockstar's b1 ratio without the hosts that have no in-run halo of about their mass within 1.5 Rvir (all classes but
+'offset'), against all of them."""
 import os
 import sys
 import numpy as np
@@ -41,7 +44,7 @@ t = cKDTree(H['x'], boxsize=L)
 n = len(lr)
 print('%s: Rockstar hosts %d; in-run halos %d (hosts by the rule %d)' % (otf, n, len(lo_), h.sum()))
 
-cls = np.full(n, -1)   # -1 matched; 0 absorbed, 1 light, 2 offset, 3 absent
+cls = np.full(n, -1)   # -1 matched; 0 absorbed, 1 light, 2 offset (found off centre), 3 absent, 4 offset-
 dex = np.full(n, np.nan)
 dist = np.full(n, np.nan)
 for k in range(n):
@@ -60,9 +63,13 @@ for k in range(n):
         else:
             cls[k] = 1
         continue
-    cls[k] = 2 if t.query_ball_point(xr[k], 1.5 * rr[k]) else 3
+    nb = t.query_ball_point(xr[k], 1.5 * rr[k])
+    if not nb:
+        cls[k] = 3
+    else:
+        cls[k] = 2 if np.min(np.abs(lo_[np.asarray(nb)] - lr[k])) < 0.5 else 4
 
-names_c = ('absorbed', 'light', 'offset', 'absent')
+names_c = ('absorbed', 'light', 'offset', 'absent', 'offset-')
 for lo in (10.0, 10.5, 11.0, 11.5):
     b = (lr_am >= lo) & (lr_am < lo + 0.5)
     mP = P['b1'][(P['lm'] >= lo) & (P['lm'] < lo + 0.5)].mean()
@@ -81,3 +88,6 @@ for lo in (10.0, 10.5, 11.0, 11.5):
                 txt += ')'
             row.append(txt)
         print('   %-4s %s' % (env, '; '.join(row)))
+    miss = b & (cls >= 0) & (cls != 2)
+    print('   Rockstar b1 ratio: all %.3f; without the hosts missing within 1.5 Rvir and 0.5 dex (%.3f of the bin) %.3f'
+          % (np.nanmean(b1r[b]) / mP, miss.sum() / nb_, np.nanmean(b1r[b & ~miss]) / mP))

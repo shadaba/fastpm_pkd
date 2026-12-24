@@ -3272,7 +3272,7 @@ near hosts' counterparts, median dlm & $-0.015\to0.000$ & $-0.005\to+0.001$ & $+
 \quad dlm $<-0.1$ (number) & $974\to898$ & $358\to353$ & $119\to118$ & -- \\
 $b_1$ ratio, in-run hosts (rule \code{otf}) & $0.912\to0.913$ & $0.923\to0.917$ & $0.964\to0.968$ & $0.963\to0.951$ \\
 \quad Rockstar on the same particles & 0.942 & 0.952 & 0.986 & 0.990 \\
-\quad Rockstar without its unmatched hosts & 0.904 & 0.934 & 0.983 & 0.959 \\\bottomrule
+\quad Rockstar without the hosts missing outright & 0.911 & 0.940 & 0.971 & 0.969 \\\bottomrule
 \end{tabular}}
 \end{center}
 \begin{itemize}
@@ -3284,23 +3284,51 @@ $b_1$ ratio, in-run hosts (rule \code{otf}) & $0.912\to0.913$ & $0.923\to0.917$ 
         and they still own 0.2\,dex fewer particles than Rockstar's mass.
   \item \textbf{The clustering does not move.} At every output and in every bin, the $b_1$ ratios of y15, y20 and x20
         agree with x15 within 0.01. Their host auto power at $0.1\le k<0.3$ agrees within 0.01 too.
-  \item \textbf{What does set the gap: hosts the in-run finder misses} (\code{tools/rock_none_class.py}). 11\% of
-        Rockstar's $10^{10}$ hosts have no counterpart, and their $b_1$ is 1.25 times the bin mean. The near ones
-        (6.5\% of the bin, $b_1$ 1.4--2.0 times the mean) are of three kinds: 3.0\% have no in-run halo within
-        1.5\,$R_\mathrm{vir}$; 2.6\% have one only beyond 0.5\,$R_\mathrm{vir}$; 0.9\% have only much lighter ones.
-        These fractions are the same for s40, x15 and y15, so \code{so_excl} and the outskirt rules change masses,
-        not detection. Without the unmatched hosts, Rockstar's $b_1$ ratio at $10^{10}$ is 0.904, the in-run value. At
-        $10^{10.5}$ and $10^{11}$ half or more of the gap is from hosts found in a lower bin (4--6\% of the bin, $b_1$
-        1.5--1.9 times the mean).
-  \item \textbf{Working explanation, to be tested.} At $10^{10}$, $R_\mathrm{vir}=44\,h^{-1}$kpc, 0.9 PM cells at
-        $B=2$ ($10^{11}$: 1.9 cells), so FastPM's small halos are puffy. Near a bigger halo, their $b=0.1$ core may
-        fall below the 20 particles the split needs, or lie off their centre. Rockstar still finds them in phase
-        space. This would also explain why $B=3$ lifts these bins. The test is \code{yn10}: y15 with
-        \code{halo_otf_nmin = 10} (the smallest group and the smallest core a split host can have; option
-        \code{NMIN} of \code{job_steps512.pbs}; run 2539900, analyses 2539901--3).
+  \item \textbf{What does set the gap} (\code{tools/rock_none_class.py}). 11\% of Rockstar's $10^{10}$ hosts have no
+        counterpart in the sense of \code{rock_revmatch.py} (within 0.5\,$R_\mathrm{vir}$ and 0.5\,dex), with $b_1$
+        1.25 times the bin mean. Not all of them are missing:
+        \begin{itemize}
+          \item 6.0\% (1.9\% near a bigger halo, 4.1\% far) have an in-run halo within 0.5\,dex of their mass
+                within 1.5\,$R_\mathrm{vir}$, but not within 0.5. For the near ones it lies 0.6--1.1\,$R_\mathrm{vir}$
+                from their centre (quartiles; median 0.79, 35\,$h^{-1}$kpc at $10^{10}$, 0.7 PM cells), 97\% are
+                hosts by the rule, and the offset leans only weakly towards the bigger neighbour (median cosine
+                $+0.27$; scratch script, not in \code{tools}). These are found, off centre.
+          \item 5.0\% are missing outright: no in-run halo within 1.5\,$R_\mathrm{vir}$ and 0.5\,dex. Nearly all of
+                them are near a bigger halo (3.0\% with no in-run halo within 1.5\,$R_\mathrm{vir}$, 0.9\% with only
+                much lighter ones, 0.7\% with other masses only), and their $b_1$ is 1.4--2.0 times the bin mean.
+        \end{itemize}
+        Without the hosts missing outright, Rockstar's $b_1$ ratio is 0.911, 0.940, 0.971 and 0.969 at $10^{10}$,
+        $10^{10.5}$, $10^{11}$ and $10^{11.5}$ (missing: 5.0, 3.2, 2.7 and 1.7\% of the bin). So they make almost all of
+        the gap at $10^{10}$ and $10^{11}$ but only a third of it at $10^{10.5}$, where the rest comes from hosts
+        found in a lower bin (5.7\% of the bin, $b_1$ 1.5 times the mean). The classes are the same for s40, x15 and
+        y15 within 1\% of the bin, so \code{so_excl} and the outskirt rules change masses, not detection.
+  \item \textbf{Small cores are not the answer} (\code{yn10}: y15 with \code{halo_otf_nmin = 10}, the smallest
+        group and the smallest core a split host can have; option \code{NMIN} of \code{job_steps512.pbs}; run
+        2539900, analyses 2539901--3). At $10^{10}$, $R_\mathrm{vir}=44\,h^{-1}$kpc, 0.9 PM cells at $B=2$
+        ($10^{11}$: 1.9 cells), so FastPM's small halos are puffy, and the idea was that near a bigger halo their
+        $b=0.1$ core falls below 20 particles. With 10 the catalogue grows from 156\,000 to 355\,000 halos at $z=0$
+        (wall 1\,861\,s against 2\,001\,s for y15, peak per rank 665 against 655\,MB). It does find cores where there
+        were none: near hosts with no in-run halo within 1.5\,$R_\mathrm{vir}$ drop from 3.0 to 1.9\% of the
+        $10^{10}$ bin and from 2.0 to 0.9\% at $10^{10.5}$. But those cores hold a small part of the halo's mass
+        ($\ge0.5$\,dex lighter): the hosts missing outright stay at 5.0\% and 3.2\%, Rockstar without them at 0.911
+        and 0.938. The $b_1$ ratios equal y15's within 0.015 at every output ($z=0$ mean over
+        $10^{10.5}$--$10^{12}$: 0.950 against 0.948), and so does the host power. Presumably the rest of these halos'
+        particles stay with the bigger neighbour (not checked particle by particle); Rockstar separates them in
+        phase space.
 \end{itemize}
-\code{split_rsym} stays an option: it makes the masses of near hosts agree with Rockstar's at no cost, but alone it
-does not change the clustering.
+\paragraph{Both seeds} (y15, y20, x20 of seed 114160: 2539893--5, 3\,012--3\,079\,s, 1.42--1.45\,GB peak per rank
+with \code{np_alloc_factor} 8; \code{steptest_rsym}, \code{pk512_rsym}: 2539898--9). Against x15, both seeds: the
+$b_1$ ratios agree within 0.015 in every bin at every output ($z=0$ mean over $10^{10.5}$--$10^{12}$: 0.942--0.944 for
+all four), and the host auto power at $0.1\le k<0.3$ within its errors (at $z=0$ within 0.007).
+
+\paragraph{Conclusion.} \code{split_rsym} stays an option: it makes the masses of near hosts agree with Rockstar's
+at no cost, but neither it, \code{split_rout} nor a smaller \code{nmin} changes the clustering. The finder works in
+position space: \code{so_excl} and the split decide masses, and the hosts it misses are the same in every variant
+(within 1\% of the bin). What remains
+against Rockstar on the same particles at $z=0$ (0.03--0.04 in $b_1$ at $10^{10}$--$10^{11.5}$) is hosts next to a
+bigger halo that it misses or finds too light, and separating those needs the particle velocities. The options are
+a phase-space split of the large groups (Rockstar's approach, applied in-run to groups with a split candidate), or
+$B=3$, which makes these halos less puffy and lifts the two lowest bins by 0.02--0.04 at two nodes' cost.
 
 \subsection{Production cost of the candidate settings ($2048^3$, $L=200\Mpch$)}\label{sec:cost}
 Only the r3 run is measured (Section~\ref{sec:r3run}). The other settings are scaled from it with these inputs:
@@ -3629,6 +3657,11 @@ unset by default. The matter deficit at $k\ge1$ (0.93 at $k=1$, $z=0$) is that o
     from near hosts the in-run finder misses (6.5\% of the $10^{10}$ bin) or puts in a lower bin; the same for every
     finder variant (Section~\ref{sec:rsym}). Seed 114160 of y15, y20 and x20 running; \code{yn10}
     (\code{halo_otf_nmin = 10}) queued.
+  \item[2026-12-24, 14:45] Both seeds confirm: \code{split_rsym} and \code{split_rout} leave $b_1$ and the host power
+    unchanged. \code{yn10} (\code{nmin} 10) finds cores for a third of the near hosts with none, but too light: the
+    hosts missing outright (5.0\% of the $10^{10}$ bin) and $b_1$ do not change. Correction to the 04:00 entry: a
+    third of the unmatched hosts are found off centre (0.6--1.1\,$R_\mathrm{vir}$); the hosts missing outright make
+    most of the gap at $10^{10}$ and $10^{11}$, a third at $10^{10.5}$ (Section~\ref{sec:rsym}).
 \end{description}
 
 \end{document}

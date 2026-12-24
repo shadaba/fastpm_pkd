@@ -1,13 +1,17 @@
 /private/tmp/claude-502/s/761686426039/scratchpad/pk512test/s40_s63048/halos: Rockstar hosts 114047; in-run halos 140572 (hosts by the rule 133565)
 bin 10.0: Rockstar hosts 19275; unmatched 1977 (0.103), b1 1.24
-   near absorbed 0.003 (b1 2.96, +0.63 dex, d/R 0.12); light 0.000; offset 0.026 (b1 1.75); absent 0.030 (b1 1.38)
-   far  absorbed 0.000; light 0.000; offset 0.042 (b1 0.73); absent 0.002 (b1 0.76)
+   near absorbed 0.003 (b1 2.96, +0.63 dex, d/R 0.12); light 0.000; offset 0.021 (b1 1.74); absent 0.030 (b1 1.38); offset- 0.005 (b1 1.79)
+   far  absorbed 0.000; light 0.000; offset 0.041 (b1 0.73); absent 0.002 (b1 0.76); offset- 0.000
+   Rockstar b1 ratio: all 0.942; without the hosts missing within 1.5 Rvir and 0.5 dex (0.040 of the bin) 0.918
 bin 10.5: Rockstar hosts 7385; unmatched 516 (0.070), b1 1.27
-   near absorbed 0.003 (b1 3.20, +0.66 dex, d/R 0.07); light 0.000; offset 0.019 (b1 1.56); absent 0.021 (b1 1.38)
-   far  absorbed 0.000; light 0.000; offset 0.027 (b1 0.79); absent 0.000
+   near absorbed 0.003 (b1 3.20, +0.66 dex, d/R 0.07); light 0.000; offset 0.016 (b1 1.64); absent 0.021 (b1 1.38); offset- 0.003 (b1 1.19)
+   far  absorbed 0.000; light 0.000; offset 0.027 (b1 0.78); absent 0.000; offset- 0.000
+   Rockstar b1 ratio: all 0.952; without the hosts missing within 1.5 Rvir and 0.5 dex (0.027 of the bin) 0.936
 bin 11.0: Rockstar hosts 2667; unmatched 132 (0.049), b1 1.05
-   near absorbed 0.001; light 0.000; offset 0.026 (b1 1.49); absent 0.008 (b1 1.74)
-   far  absorbed 0.000; light 0.000; offset 0.014 (b1 -0.21); absent 0.000
+   near absorbed 0.001; light 0.000; offset 0.015 (b1 1.52); absent 0.008 (b1 1.74); offset- 0.011 (b1 1.46)
+   far  absorbed 0.000; light 0.000; offset 0.014 (b1 -0.21); absent 0.000; offset- 0.000
+   Rockstar b1 ratio: all 0.986; without the hosts missing within 1.5 Rvir and 0.5 dex (0.020 of the bin) 0.974
 bin 11.5: Rockstar hosts 982; unmatched 36 (0.037), b1 1.75
-   near absorbed 0.000; light 0.006; offset 0.016 (b1 1.54); absent 0.000
-   far  absorbed 0.000; light 0.000; offset 0.014 (b1 1.50); absent 0.000
+   near absorbed 0.000; light 0.006; offset 0.008; absent 0.000; offset- 0.008
+   far  absorbed 0.000; light 0.000; offset 0.014 (b1 1.50); absent 0.000; offset- 0.000
+   Rockstar b1 ratio: all 0.990; without the hosts missing within 1.5 Rvir and 0.5 dex (0.014 of the bin) 0.969
