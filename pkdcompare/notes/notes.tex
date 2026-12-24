@@ -3330,6 +3330,96 @@ bigger halo that it misses or finds too light, and separating those needs the pa
 a phase-space split of the large groups (Rockstar's approach, applied in-run to groups with a split candidate), or
 $B=3$, which makes these halos less puffy and lifts the two lowest bins by 0.02--0.04 at two nodes' cost.
 
+\subsection{Phase-space split}\label{sec:psplit}
+\paragraph{Where the halo clustering stands.} Figures~\ref{fig:pk512auto} and \ref{fig:pk512cross} show the host
+power of the current best finder (x15: \code{so_excl}, \code{split_rout = 1.5}; y15 is the same in clustering,
+Section~\ref{sec:rsym}) against pkdgrav3, both seeds together (\code{results/steps512/pk512_x.json},
+\code{tools/plot_pk512.py}).
+\begin{itemize}
+  \item \textbf{Auto power at $0.1\le k<0.3$.} At $z=0$ the ratio is 0.81, 0.87, 0.92, 0.93 and 0.95 from $10^{10}$ to
+        $10^{12}$. At $z=0.79$ it is 0.96--0.99 in every bin. At $z=2.82$ the deficit is at the high-mass end instead:
+        1.01 at $10^{10}$, 0.86--0.92 from $10^{11}$ up. At $10^{10}$ the ratio falls steadily with time: 1.01, 0.96,
+        0.91, 0.81 at $z=2.82$, 0.79, 0.38, 0. The ratio hardly depends on $k$ up to 1--2\,$h$/Mpc, so it is
+        a bias offset, not a scale-dependent one.
+  \item \textbf{Rockstar on the same FastPM particles} (seed 63048, dashed). At $z\ge0.79$ it is 5--15\% above
+        pkdgrav3. At $z=0$ it is at 0.88--1.00, 4--8\% above the in-run finder at $10^{10}$--$10^{11}$. So at $z=0$
+        about a third of the deficit at $10^{10}$ is the finder. The rest is in the particles: FastPM's small halos
+        are puffy, with $R_\mathrm{vir}(10^{10})\approx0.9$ PM cells.
+  \item \textbf{Cross power between bins.} $P_{ij}^\mathrm{F}/P_{ij}^\mathrm{P}$ equals
+        $\sqrt{(P_{ii}^\mathrm{F}/P_{ii}^\mathrm{P})(P_{jj}^\mathrm{F}/P_{jj}^\mathrm{P})}$ to an rms of 0.011 at
+        $0.1\le k<0.3$. That covers the 40 off-diagonal pairs of the four outputs, with a maximum of 0.040 and a median
+        deviation of 0.24 jackknife errors. At $0.3\le k<0.6$ the rms is 0.015; for Rockstar on FastPM it is 0.022 and
+        0.032. So each mass bin has a bias offset, and the bins stay correlated with each other as in pkdgrav3: no
+        bin pair decorrelates.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/pk512_x15_auto.pdf}
+\caption{$512^3/50\Mpch$, both seeds: host auto power ratio FastPM (x15)/pkdgrav3 (Poisson noise removed) against
+$k$. One row per output, one column per bin of $M_\mathrm{vir}$ (abundance matched in sample). Shaded: jackknife
+error. Dashed: Rockstar on the FastPM particles of seed 63048. Grey band: $\pm2\%$. Arrows: values beyond the
+axis.}
+\label{fig:pk512auto}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/pk512_x15_cross.pdf}
+\caption{As Fig.~\ref{fig:pk512auto}: the ratio of the host power between every pair of mass bins (diagonal: the
+autos), mode weighted over a $k$ band. One matrix per output; rows: x15 at $0.1\le k<0.3$ and $0.3\le k<0.6$, and
+Rockstar on the FastPM particles at $0.1\le k<0.3$.}
+\label{fig:pk512cross}
+\end{figure}
+
+\paragraph{What a split in phase space can change.} The largest class of hosts missing outright at $10^{10}$, $z=0$,
+is near a bigger halo with no in-run halo within $1.5\,R_\mathrm{vir}$ (``near absent'', 3.0\% of the bin,
+\code{noneclass_y15.txt}). The next are found too light (0.9\%), or near halos none of which is within 0.5\,dex
+(0.7\%). Assigning the outskirts by Rockstar's metric
+$d^2/r^2+|\mathbf v-\mathbf v_c|^2/\sigma_c^2$ (the planned ``V mode'') changes only the members of cores the split
+has already kept. It cannot create a host where no core was kept. And the split does not write the cores it
+rejects (\code{vrt}: tracked, not written), so ``absent'' also covers cores that were found and then rejected. A
+core is rejected when it lies within $R_\mathrm{vir}(n_\mathrm{main})$ of the main core, with $n_\mathrm{main}$ the
+group's particles outside the other cores. In the groups the split works on, which hold at least two halos, that
+count includes the bridges and the neighbours' outskirts. The radius can then exceed the main's Rockstar
+$R_\mathrm{vir}$, and a neighbour just outside it, a host for Rockstar, is rejected. At $64^3$ ($z=0$), 63 cores
+were rejected against 29 kept, 26 of them at 0.8--1.0 of that radius.
+
+\paragraph{Options} (\code{bin/v21}; commits \code{17f1827}, \code{069dcec}; all off by default):
+\begin{itemize}
+  \item \code{halo_otf_split_vel}: a group particle outside the kept cores goes to the kept core nearest in
+        $d^2/r^2+|\mathbf v-\mathbf v_c|^2/\sigma_c^2$. Here $\sigma_c$ is the 3D dispersion of the core particles,
+        summed over the core's copies in a fixed order. A split host still needs $d^2/r^2<$
+        \code{split_rout}$^2$.
+  \item \code{halo_otf_split_bound}: a particle within \code{split_rout} of split hosts and bound to one of their cores
+        (point mass, physical velocity with the Hubble flow, softened to the core linking length) goes to that
+        host first.
+  \item \code{halo_otf_split_racc}~$x$: the main's acceptance radius is at most $x\,R_\mathrm{vir}$ of its own core's
+        particles. Its outskirt radius is unchanged.
+  \item \code{halo_otf_dump_cores}: per rank, the cores of $\ge$\code{nmin} particles, with their position, velocity,
+        dispersion, size, group size and acceptance radius, and the decision (main, split host, or rejected, with
+        $d/r$ against the core that rejected it). \code{tools/rock_core_diag.py} reads it at the centres of the
+        unmatched Rockstar hosts.
+\end{itemize}
+$64^3$ check (4 ranks $\times$ 1 thread, against the saved v20 outputs): with the options off, the halo and link files
+and spectra are byte-identical, both with the y15 options and without. With the dump on, the catalogues are
+identical. With \code{split_vel}, the same halos and IDs: 14--28 particles per output move from split hosts to
+mains, and the split hosts' $M_\mathrm{vir}$ drops by 0.015--0.042\,dex in the mean. \code{split_bound} moves 0--2.
+With \code{split_racc}~1.25, 34 split hosts at $z=0$ instead of 29.
+
+\paragraph{Runs} (seed 63048 unless noted; build 2539907):
+\begin{itemize}
+  \item yv15: y15 with \code{split_vel} and the dump, both seeds (2539908, 2539910). The outskirt options change
+        neither the cores nor their acceptance, so its dump is also y15's.
+  \item yr15: y15 with \code{split_racc}~1.25 and the dump (2539909).
+  \item Analyses chained to the runs (2539911--6):
+        \begin{itemize}
+          \item \code{otfrock_yv15} and \code{otfrock_yr15};
+          \item \code{steptest_psplit63} and \code{pk512_psplit63}: y15, yv15 and yr15;
+          \item \code{steptest_psplit} and \code{pk512_psplit}: y15 and yv15, both seeds.
+        \end{itemize}
+\end{itemize}
+
 \subsection{Production cost of the candidate settings ($2048^3$, $L=200\Mpch$)}\label{sec:cost}
 Only the r3 run is measured (Section~\ref{sec:r3run}). The other settings are scaled from it with these inputs:
 \begin{itemize}
@@ -3662,6 +3752,12 @@ unset by default. The matter deficit at $k\ge1$ (0.93 at $k=1$, $z=0$) is that o
     hosts missing outright (5.0\% of the $10^{10}$ bin) and $b_1$ do not change. Correction to the 04:00 entry: a
     third of the unmatched hosts are found off centre (0.6--1.1\,$R_\mathrm{vir}$); the hosts missing outright make
     most of the gap at $10^{10}$ and $10^{11}$, a third at $10^{10.5}$ (Section~\ref{sec:rsym}).
+  \item[2026-12-24, 15:20] Host auto and cross power of the current best finder against pkdgrav3 at $512^3$
+    (Figs.~\ref{fig:pk512auto}, \ref{fig:pk512cross}): the cross power between bins is the geometric mean of the autos
+    to 1\%, so the error is a bias offset per bin. Phase-space split (Section~\ref{sec:psplit}): options
+    \code{split_vel}, \code{split_bound}, \code{split_racc} and a core dump in \code{bin/v21}. Rejected cores are not
+    written, so the 3\% ``near absent'' hosts may be cores the acceptance test rejected. Runs yv15 (both seeds) and
+    yr15 started.
 \end{description}
 
 \end{document}
