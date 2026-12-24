@@ -1,0 +1,17 @@
+/private/tmp/claude-502/s/761686426039/scratchpad/pk512test/ys15_s63048/halos: Rockstar hosts 114047; in-run halos 142828 (hosts by the rule 135823)
+bin 10.0: Rockstar hosts 19275; unmatched 1854 (0.096), b1 1.19
+   near absorbed 0.000; light 0.009 (b1 2.00); offset 0.018 (b1 1.68); absent 0.021 (b1 1.24); offset- 0.007 (b1 1.95)
+   far  absorbed 0.000; light 0.003 (b1 0.73); offset 0.037 (b1 0.67); absent 0.001 (b1 -0.02); offset- 0.000
+   Rockstar b1 ratio: all 0.942; without the hosts missing within 1.5 Rvir and 0.5 dex (0.042 of the bin) 0.921
+bin 10.5: Rockstar hosts 7385; unmatched 487 (0.066), b1 1.18
+   near absorbed 0.001; light 0.003 (b1 1.32); offset 0.011 (b1 1.73); absent 0.017 (b1 1.20); offset- 0.007 (b1 1.53)
+   far  absorbed 0.000; light 0.001; offset 0.026 (b1 0.84); absent 0.000; offset- 0.000
+   Rockstar b1 ratio: all 0.952; without the hosts missing within 1.5 Rvir and 0.5 dex (0.028 of the bin) 0.943
+bin 11.0: Rockstar hosts 2667; unmatched 124 (0.046), b1 0.94
+   near absorbed 0.000; light 0.002; offset 0.010 (b1 1.71); absent 0.006 (b1 1.62); offset- 0.014 (b1 1.03)
+   far  absorbed 0.000; light 0.000; offset 0.013 (b1 -0.19); absent 0.000; offset- 0.000
+   Rockstar b1 ratio: all 0.986; without the hosts missing within 1.5 Rvir and 0.5 dex (0.023 of the bin) 0.980
+bin 11.5: Rockstar hosts 982; unmatched 32 (0.033), b1 1.78
+   near absorbed 0.000; light 0.004; offset 0.006; absent 0.000; offset- 0.008
+   far  absorbed 0.000; light 0.000; offset 0.014 (b1 1.50); absent 0.000; offset- 0.000
+   Rockstar b1 ratio: all 0.990; without the hosts missing within 1.5 Rvir and 0.5 dex (0.012 of the bin) 0.973

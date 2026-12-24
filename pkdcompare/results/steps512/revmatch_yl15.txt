@@ -1,0 +1,21 @@
+yl15_s63048: Rockstar hosts 114047, in-run hosts 136049
+  bin 10.0 n 19275 b1 0.942:; same 0.815 b1 0.88 near 0.15 dlm -0.006; other 0.075 b1 1.07 near 0.41 dlm -0.119 lower 0.65; nonhost 0.007 b1 1.65 near 0.92 dlm -0.146; none 0.103 b1 1.26 near 0.55 dlm +nan
+     Rockstar hosts near a bigger halo: 3093 (0.160), b1 1.78, counterpart dlm median -0.000 mean -0.056; far: 12190, dlm median -0.008
+  bin 10.5 n 7385 b1 0.952:; same 0.861 b1 0.87 near 0.12 dlm -0.001; other 0.063 b1 1.59 near 0.57 dlm -0.128 lower 0.67; nonhost 0.006 b1 2.28 near 0.91 dlm -0.120; none 0.070 b1 1.28 near 0.51 dlm +nan
+     Rockstar hosts near a bigger halo: 1061 (0.144), b1 1.92, counterpart dlm median -0.002 mean -0.076; far: 5003, dlm median -0.002
+  bin 11.0 n 2667 b1 0.986:; same 0.900 b1 0.92 near 0.11 dlm +0.000; other 0.050 b1 1.97 near 0.66 dlm -0.209 lower 0.72; nonhost 0.004 b1 2.75 near 0.92 dlm -0.172; none 0.045 b1 1.12 near 0.54 dlm +nan
+     Rockstar hosts near a bigger halo: 355 (0.133), b1 2.13, counterpart dlm median +0.005 mean -0.069; far: 1893, dlm median -0.000
+  bin 11.5 n 982 b1 0.990:; same 0.924 b1 0.91 near 0.09 dlm +0.000; other 0.051 b1 2.11 near 0.62 dlm -0.238 lower 0.78; nonhost 0.000; none 0.025 b1 1.62 near 0.52 dlm +nan
+     Rockstar hosts near a bigger halo: 110 (0.112), b1 2.13, counterpart dlm median +0.003 mean -0.082; far: 737, dlm median +0.000
+  bin 10.0 near              n  3093: split host 0.68; median log Mvir/Mfof -0.102; log Mfof - log M_rock +0.119; host 0.96
+  bin 10.0 near, dlm<-0.1    n   982: split host 0.97; median log Mvir/Mfof -0.035; log Mfof - log M_rock -0.210; host 0.94
+  bin 10.0 near, |dlm|<0.05  n  1214: split host 0.47; median log Mvir/Mfof -0.163; log Mfof - log M_rock +0.172; host 0.98
+  bin 10.0 far               n 12190: split host 0.02; median log Mvir/Mfof -0.184; log Mfof - log M_rock +0.169; host 1.00
+  bin 10.5 near              n  1061: split host 0.69; median log Mvir/Mfof -0.072; log Mfof - log M_rock +0.084; host 0.96
+  bin 10.5 near, dlm<-0.1    n   376: split host 1.00; median log Mvir/Mfof -0.018; log Mfof - log M_rock -0.244; host 0.95
+  bin 10.5 near, |dlm|<0.05  n   433: split host 0.39; median log Mvir/Mfof -0.117; log Mfof - log M_rock +0.129; host 0.98
+  bin 10.5 far               n  5003: split host 0.01; median log Mvir/Mfof -0.101; log Mfof - log M_rock +0.098; host 1.00
+  bin 11.0 near              n   355: split host 0.75; median log Mvir/Mfof -0.052; log Mfof - log M_rock +0.060; host 0.97
+  bin 11.0 near, dlm<-0.1    n   129: split host 0.99; median log Mvir/Mfof -0.007; log Mfof - log M_rock -0.228; host 0.95
+  bin 11.0 near, |dlm|<0.05  n   147: split host 0.54; median log Mvir/Mfof -0.070; log Mfof - log M_rock +0.090; host 0.99
+  bin 11.0 far               n  1893: split host 0.01; median log Mvir/Mfof -0.053; log Mfof - log M_rock +0.052; host 1.00

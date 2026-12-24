@@ -1,0 +1,41 @@
+/private/tmp/claude-502/s/761686426039/scratchpad/pk512test/ysl15_s63048/halos (output 100): Rockstar hosts 114047; in-run halos 144021; dump /private/tmp/claude-502/s/761686426039/scratchpad/pk512test/ysl15_s63048/halos (a = 1.0000, 32 files): 137728 cores, 36391 main, 15683 split hosts, 85654 rejected
+bin 10.0: Rockstar hosts 19275; unmatched 1754 (0.091 of the bin)
+   near absorbed 0.000: rejected 0.000; kept 0.000; none 0.000
+   near light    0.010: rejected 0.001 (d/r_acc 0.87 [0.75-0.91], by a split host 0.91, core n 34, Rockstar d/Rvir_big 1.38 [1.23-1.61]); kept 0.009; none 0.000
+   near offset   0.017: rejected 0.004 (d/r_acc 0.89 [0.76-0.93], by a split host 0.25, core n 59, Rockstar d/Rvir_big 1.16 [1.06-1.60]); kept 0.004; none 0.009
+   near absent   0.016: rejected 0.008 (d/r_acc 0.93 [0.88-0.98], by a split host 0.03, core n 93, Rockstar d/Rvir_big 1.06 [1.02-1.13]); kept 0.000; none 0.007
+   near offset-  0.006: rejected 0.002 (d/r_acc 0.93 [0.84-0.97], by a split host 0.19, core n 83, Rockstar d/Rvir_big 1.10 [1.04-1.21]); kept 0.001; none 0.003
+   far  light    0.003: rejected 0.000 (d/r_acc 0.97 [0.91-0.97], by a split host 0.80, core n 24, Rockstar d/Rvir_big 2.67 [2.55-nan]); kept 0.002; none 0.000
+   far  offset   0.037: rejected 0.014 (d/r_acc 0.75 [0.65-0.86], by a split host 0.02, core n 40, Rockstar d/Rvir_big inf [nan-nan]); kept 0.009; none 0.015
+   far  absent   0.001: rejected 0.000; kept 0.000; none 0.001
+   far  offset-  0.000: rejected 0.000; kept 0.000; none 0.000
+   missing outright (all classes but offset) 0.037: rejected 0.012, kept 0.013, none 0.012
+bin 10.5: Rockstar hosts 7385; unmatched 477 (0.065 of the bin)
+   near absorbed 0.001: rejected 0.000; kept 0.000; none 0.000
+   near light    0.013: rejected 0.008 (d/r_acc 0.77 [0.70-0.84], by a split host 0.95, core n 97, Rockstar d/Rvir_big 1.33 [1.16-1.52]); kept 0.005; none 0.000
+   near offset   0.009: rejected 0.006 (d/r_acc 0.82 [0.71-0.92], by a split host 0.44, core n 130, Rockstar d/Rvir_big 1.28 [1.17-1.49]); kept 0.001; none 0.002
+   near absent   0.005: rejected 0.005 (d/r_acc 0.91 [0.86-0.98], by a split host 0.00, core n 307, Rockstar d/Rvir_big 1.05 [1.02-1.09]); kept 0.000; none 0.000
+   near offset-  0.003: rejected 0.002 (d/r_acc 0.88 [0.74-0.96], by a split host 0.15, core n 243, Rockstar d/Rvir_big 1.04 [1.02-1.16]); kept 0.001; none 0.001
+   far  light    0.003: rejected 0.002 (d/r_acc 0.72 [0.63-0.82], by a split host 0.50, core n 111, Rockstar d/Rvir_big inf [2.65-nan]); kept 0.001; none 0.000
+   far  offset   0.030: rejected 0.026 (d/r_acc 0.65 [0.56-0.78], by a split host 0.04, core n 107, Rockstar d/Rvir_big inf [nan-nan]); kept 0.004; none 0.001
+   missing outright (all classes but offset) 0.025: rejected 0.017, kept 0.006, none 0.002
+bin 11.0: Rockstar hosts 2667; unmatched 109 (0.041 of the bin)
+   near light    0.011: rejected 0.010 (d/r_acc 0.83 [0.73-0.94], by a split host 0.77, core n 152, Rockstar d/Rvir_big 1.38 [1.21-1.55]); kept 0.001; none 0.000
+   near offset   0.003: rejected 0.003 (d/r_acc 0.74 [0.71-0.87], by a split host 0.43, core n 229, Rockstar d/Rvir_big 1.59 [1.04-1.70]); kept 0.000; none 0.000
+   near absent   0.002: rejected 0.002 (d/r_acc 0.89 [0.83-0.97], by a split host 0.00, core n 710, Rockstar d/Rvir_big 1.08 [1.08-1.15]); kept 0.000; none 0.000
+   near offset-  0.003: rejected 0.003 (d/r_acc 0.88 [0.82-0.92], by a split host 0.12, core n 767, Rockstar d/Rvir_big 1.06 [1.03-1.15]); kept 0.000; none 0.000
+   far  light    0.002: rejected 0.002 (d/r_acc 0.88 [0.77-0.91], by a split host 0.33, core n 262, Rockstar d/Rvir_big inf [nan-nan]); kept 0.000; none 0.000
+   far  offset   0.018: rejected 0.017 (d/r_acc 0.61 [0.51-0.70], by a split host 0.07, core n 252, Rockstar d/Rvir_big inf [nan-nan]); kept 0.001; none 0.000
+   missing outright (all classes but offset) 0.019: rejected 0.017, kept 0.001, none 0.000
+bin 11.5: Rockstar hosts 982; unmatched 23 (0.023 of the bin)
+   near light    0.007: rejected 0.005 (d/r_acc 0.76 [0.58-0.97], by a split host 0.60, core n 436, Rockstar d/Rvir_big 1.24 [1.05-1.46]); kept 0.002; none 0.000
+   far  offset   0.010: rejected 0.010 (d/r_acc 0.63 [0.49-0.72], by a split host 0.00, core n 970, Rockstar d/Rvir_big inf [nan-nan]); kept 0.000; none 0.000
+   missing outright (all classes but offset) 0.010: rejected 0.008, kept 0.002, none 0.000
+main cores of groups with a split candidate: 36391, matched to a Rockstar halo within 0.3 Rvir: 30027
+  log Mrock   N   r_acc/Rvir_rock [25-75%]   Rvir(core)/Rvir_rock [25-75%]   Rvir(nmain)/Rvir_rock   core/nmain
+  10.5-11.0   4046   1.004 [0.994-1.044]   0.802 [0.757-0.834]   1.057   0.425
+  11.0-11.5   1480   0.995 [0.991-1.003]   0.820 [0.794-0.842]   1.026   0.501
+  11.5-12.0    496   0.991 [0.988-0.996]   0.831 [0.808-0.847]   1.012   0.546
+  12.0-12.5    139   0.988 [0.985-0.991]   0.822 [0.807-0.831]   1.005   0.538
+  12.5-13.0     37   0.986 [0.984-0.988]   0.812 [0.784-0.825]   0.998   0.524
+  13.0-13.5     17   0.983 [0.983-0.985]   0.785 [0.777-0.815]   0.986   0.494

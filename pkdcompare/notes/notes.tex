@@ -3483,7 +3483,8 @@ $10^{11.5}$ & 1.7 & 1.1 & 0.3 & 0.3\\
 
 \paragraph{Lower caps, and $z=2.82$} (yr115, yr110: \code{split_racc} 1.15 and 1.10, jobs 2539917--8, 1\,304--1\,313\,s;
 analyses 2539919--22, \code{steptest_racc63}, \code{pk512_racc63}). Seed 63048, at $10^{10}$: $b_1$ ratio (rule cal) and
-host auto power ratio at $0.1\le k<0.3$:
+host auto power ratio at $0.1\le k<0.3$. The power is for rule otf (FastPM's own masses), as are all host power numbers of
+this round; with rule cal y15's are 0.805, 0.923, 0.968 and 0.994 (Round~3 uses rule cal for both).
 \begin{center}{\small\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lcccccccccc}
 \toprule
@@ -3573,6 +3574,86 @@ matched, far (300) & 0.385 & 20 & 0.55 & 0.00 & 0.96 & 0.10 & 0.76\\
   \item Even a perfect copy of Rockstar keeps the particle-level deficit. Rockstar on FastPM has host power 0.88 and
         0.93 of pkdgrav3's at $10^{10}$ and $10^{10.5}$, $z=0$.
 \end{itemize}
+
+\paragraph{Round 3: the SO acceptance radius and finer cores} (\code{bin/v22}, commit \code{65a1f1b}; build and
+checks 2539929). Two options, both off by default:
+\begin{itemize}
+  \item \code{halo_otf_split_so} $x$, option (a). A core is tested against $x$ times the main's SO radius, measured
+        about the main core from the group's particles before the split. It is a radial count in steps of 0.01 out
+        to twice the Rvir of $n_\mathrm{main}$ particles: the outermost radius at which the mean enclosed density is
+        still at least $\Delta_\mathrm{vir}$ (as in Rockstar), interpolated in $r^3$.
+  \item \code{halo_otf_split_ll2} $b_2$ with \code{halo_otf_split_nmin2}, option (b). A $b=0.1$ core holding two or
+        more cores at $b_2$ (of at least \code{nmin2} particles; default \code{nmin}) is cut into fragments. Each of its
+        particles goes to its own finer core, or else to the one with the smallest $d^2n^{-2/3}$. The fragments then go
+        through the acceptance test as cores. The dump gains a column \code{frag}.
+\end{itemize}
+Checks: with both off, all halo and link files are byte-identical to \code{bin/v21} (24 file pairs at $64^3$ on pawna,
+8 on the laptop). The particles of all halos add up to the same total with every setting. Halo, split-host and fragment
+counts are identical on 1, 2 and 4 ranks.
+
+Runs, seed 63048 (jobs 2539930--3, 1\,387--1\,503\,s, 0.65\,GB per rank; analyses 2539934--9; \code{steptest_v22_63},
+\code{pk512_v22_63}, \code{otfrock_y*15}, \code{corediag_y*15}):
+\begin{itemize}
+  \item ys15: \code{split_so} 1;
+  \item yl15: \code{split_ll2} 0.07;
+  \item ysl15: both;
+  \item ysl15n10: both, with \code{nmin2} 10.
+\end{itemize}
+\begin{itemize}
+  \item \textbf{The acceptance radius is now Rockstar's.} The median $r_\mathrm{acc}/R_\mathrm{vir}^\mathrm{Rockstar}$ per bin
+        from $10^{10.5}$ to $10^{13.5}$ is 0.98--1.04 at $z=0$ and 0.97--0.98 at $z=2.82$. y15's $R_\mathrm{vir}(n_\mathrm{main})$
+        gives 1.02--1.07 and 1.05--1.09. The core's own particles give 0.83--0.85 and 0.47--0.61, which is why
+        \code{split_racc} failed at high $z$.
+  \item \textbf{Hosts missing outright} at $10^{10}$, $z=0$ (rejected, kept, no core):
+        \begin{itemize}
+          \item y15: 5.0\% (1.8, 1.0, 2.2);
+          \item ys15: 4.2\% (0.9, 1.2, 2.2);
+          \item yl15: 4.2\% (1.9, 1.1, 1.3);
+          \item ysl15: 3.7\% (1.2, 1.3, 1.2).
+        \end{itemize}
+        At $10^{10.5}$ and $10^{11}$, \code{split_ll2} empties the no-core class (ysl15: 1.9 to 0.2\% and 1.7 to
+        0.0\%). More of the new fragments are rejected, though (1.0 to 1.7\% and 0.8 to 1.7\%), so the totals fall
+        only from 3.2 to 2.5\% and from 2.7 to 1.9\%. At $z=2.82$, ysl15 misses 9.9\% at $10^{10}$ against y15's 10.4\%, but more at
+        $10^{11}$ and $10^{11.5}$: 8.7 and 12.7\% against 7.0 and 9.5\%, mostly rejected.
+\end{itemize}
+$b_1$ ratio and host auto power ratio ($0.1\le k<0.3$), both rule cal, at $10^{10}$; errors $\pm0.025$--0.028 in
+$b_1$ and $\pm0.019$--0.030 in power:
+\begin{center}{\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccccccccc}
+\toprule
+ & \multicolumn{6}{c}{$b_1$} & \multicolumn{6}{c}{auto power}\\
+\cmidrule(lr){2-7}\cmidrule(lr){8-13}
+$z$ & y15 & ys15 & yl15 & ysl15 & n10 & Rockstar & y15 & ys15 & yl15 & ysl15 & n10 & Rockstar\\
+\midrule
+0 & 0.903 & 0.916 & 0.939 & 0.950 & 0.955 & 0.942 & 0.805 & 0.824 & 0.866 & 0.882 & 0.897 & 0.881\\
+0.38 & 0.960 & 0.963 & 0.981 & 0.984 & 0.981 & 0.967 & 0.923 & 0.927 & 0.959 & 0.966 & 0.963 & 0.933\\
+0.79 & 0.972 & 0.972 & 0.986 & 0.989 & 0.985 & 0.992 & 0.968 & 0.972 & 0.982 & 0.984 & 0.983 & 1.022\\
+2.82 & 1.000 & 1.001 & 1.000 & 1.000 & 0.999 & 1.070 & 0.994 & 0.994 & 0.994 & 0.998 & 0.993 & 1.121\\
+\bottomrule
+\end{tabular}}\end{center}
+(n10: ysl15n10; Rockstar: Rockstar on the same FastPM particles.)
+\begin{itemize}
+  \item \textbf{(a) and (b) together bring the in-run hosts at $10^{10}$ to Rockstar's level.} At $z=0$, $b_1$ is 0.950
+        against 0.942 and the power 0.882 against 0.881, up from 0.903 and 0.805. The gain holds at $z=0.22$--1.24
+        ($b_1$ +0.017--0.024), and nothing overshoots at $z=2.82$, unlike the cap. Most of it comes from (b); (a)
+        alone adds 0.013 in $b_1$ at $z=0$. The mass offset dm at $10^{10}$ drops by 0.01\,dex (0.227 to 0.217 at
+        $z=0$).
+  \item Other bins: at $z\le0.79$ $b_1$ moves by at most 0.03 at $10^{10.5}$--$10^{12}$, and the power by at most 0.03,
+        except $10^{12}$ at $z=0.38$, which rises from 0.893 to 0.948, toward pkdgrav3. At $z=2.82$ the $10^{12}$ bin
+        (about 100 hosts) drops: $b_1$ from 0.936 to 0.824 ($\pm0.13$) and power from 0.964 to 0.702 ($\pm0.09$). That
+        is where Rockstar on FastPM is (power 0.708), so it is within the noise of that bin. At $z=4.91$, $10^{11}$:
+        $b_1$ from 0.870 to 0.812 ($\pm0.074$).
+  \item \code{nmin2} 10 cuts 4 times as many fragments (199\,890 against 52\,985 at $z=0$) in twice the time. It is
+        no better: 0.955 and 0.897 at $10^{10}$, but worse at $10^{10.5}$ ($b_1$ 0.893 against 0.913, power 0.830
+        against 0.859).
+  \item Cost: \code{split_ll2} takes 120\,s over the ten outputs (8\% of the run), and 22\,s at $z=0$ (13\% of that
+        output's halo finding). Peak memory is unchanged. At $2048^3$ the halo finder is about 85\% of the 17.8\,h r3
+        run, so expect 10--20\% more halo-finding time there (1.5--3\,h); this has to be measured.
+\end{itemize}
+\textbf{Candidate:} ysl15, that is \code{split_so} 1 and \code{split_ll2} 0.07 with \code{nmin2} = \code{nmin}, on top of y15.
+The confirmation on seed 114160 is running (2539945; analyses 2539946--7). Adopting it for production would need a
+mass-map refit on a $2048^3$ run, which needs approval. The deficit that remains at $10^{10}$ is that of Rockstar on
+the same particles: it is in the particles (Section~\ref{sec:pgd}).
 
 \subsection{Production cost of the candidate settings ($2048^3$, $L=200\Mpch$)}\label{sec:cost}
 Only the r3 run is measured (Section~\ref{sec:r3run}). The other settings are scaled from it with these inputs:
@@ -3806,21 +3887,27 @@ $z$ & PGD $k_l{:}k_s$, $\alpha$ & 1 & 2 & 4 & 8 & 12 & 4 & 8 & 12 & 2 & 4 & 8 & 
 0.79 & none & 0.941 & 0.820 & 0.639 & 0.490 & 0.403 & 0.971 & 0.884 & 0.810 & 0.014 & 0.086 & 0.253 & 0.374\\
 0.79 & 4:40, $2\alpha_\mathrm{id}$ (closest $P$) & 0.958 & 0.894 & 0.873 & 0.903 & 0.870 & 0.980 & 0.828 & 0.705 & 0.007 & 0.042 & 0.329 & 0.555\\
 0.79 & 4:40, $0.5\alpha_\mathrm{id}$ (lowest $E$, $k\ge8$) & 0.953 & 0.874 & 0.841 & 1.088 & 1.384 & 0.984 & 0.912 & 0.842 & 0.008 & 0.037 & 0.185 & 0.404\\
-%PGD282
+2.82 & none & 0.983 & 0.940 & 0.816 & 0.628 & 0.532 & 0.993 & 0.957 & 0.909 & 0.002 & 0.021 & 0.112 & 0.206\\
+2.82 & 2:10, $0.5\alpha_\mathrm{id}$ (closest $P$) & 0.990 & 0.985 & 0.991 & 1.028 & 0.999 & 0.999 & 0.988 & 0.967 & 0.000 & 0.003 & 0.024 & 0.067\\
+2.82 & 1:40, $0.5\alpha_\mathrm{id}$ (lowest $E$, $k\ge8$) & 0.993 & 0.985 & 0.967 & 1.001 & 1.070 & 0.998 & 0.990 & 0.971 & 0.000 & 0.003 & 0.021 & 0.061\\
 \bottomrule
 \end{tabular}}
 \end{center}
 \begin{enumerate}
-  \item \textbf{The power can be matched, the field cannot.} At $z=0$, $k_l=1$, $k_s=40$ and $1.5\alpha_\mathrm{id}$
-        bring $P_F/P_P$ to 0.93--1.02 at $k=1$--12. Without PGD it is 0.42--0.92. But $r$ at $k=8$ falls from
-        0.903 to 0.828 and $E$ rises from 0.22 to 0.33. PGD adds power where FastPM has structure, not where
-        pkdgrav3 has it.
-  \item The lowest error at $k\ge8$ comes from a mild setting ($k_l=4$, $k_s=40$, $0.5\alpha_\mathrm{id}$). It
-        halves $E$ at $k=4$--8 and does nothing at $k=12$.
+  \item \textbf{At $z\le0.79$ the power can be matched, the field cannot.} At $z=0$, $k_l=1$, $k_s=40$ and
+        $1.5\alpha_\mathrm{id}$ bring $P_F/P_P$ to 0.93--1.02 at $k=1$--12. Without PGD it is 0.42--0.92. But $r$ at
+        $k=8$ falls from 0.903 to 0.828 and $E$ rises from 0.22 to 0.33. PGD adds power where FastPM has structure,
+        not where pkdgrav3 has it.
+  \item The lowest error at $k\ge8$ there comes from a mild setting ($k_l=4$, $k_s=40$, $0.5\alpha_\mathrm{id}$).
+        It halves $E$ at $k=4$--8 and does nothing at $k=12$.
+  \item \textbf{At $z=2.82$ PGD corrects the field as well.} With $k_l=2$, $k_s=10$ and $0.5\alpha_\mathrm{id}$,
+        $P_F/P_P$ is 0.99--1.03 at $k=1$--12 (0.53--0.98 without), and $r$ rises at $k=8$ and 12 (0.957 to 0.988, 0.909
+        to 0.967). $E$ falls by a factor of 3--7 at $k=4$--12. There FastPM's structures are where pkdgrav3's are
+        (rms $|\boldsymbol\Delta|$ 71\,kpc/$h$) but too diffuse, which is what PGD corrects.
   \item The amplitude depends on $z$, as in Dai et al.: $\alpha_\mathrm{id}$ at $z=0.79$ is about twice that at
         $z=0$.
   \item \textbf{Most of $\boldsymbol\Delta$ is out of reach.} Its rms is 429, 228 and 71\,kpc/$h$ at $z=0$, 0.79 and
-        2.82, and the best PGD removes 5--8\% of it. The rest is coherent over megaparsecs (orbit timing with
+        2.82, and the best PGD removes 5, 8 and 12\% of it. The rest is coherent over megaparsecs (orbit timing with
         40 steps), and no local remap moves it.
 \end{enumerate}
 
@@ -3894,8 +3981,9 @@ the big halos, and the in-run \code{pgdc} test of sweep~3 found the same. Three 
         bring back the stripped remnants. They are only 37\% of the truly missing (1.7\% of the bin); the other
         2.9\% are gone.
 \end{itemize}
-For the matter field alone PGD remains a cheap option: with $(k_l,k_s,\alpha)$ fitted per output it brings $P_F/P_P$
-at $k=1$--12 to within 7\% at $z=0$, though $r(k)$ at $k\ge8$ gets worse.
+For the matter field alone PGD remains a cheap option, with $(k_l,k_s,\alpha)$ fitted per output. At $z=2.82$ it
+corrects the field ($P_F/P_P$ within 3\% at $k=1$--12, error down 3--7 times). At $z=0$ it brings $P_F/P_P$ at
+$k=1$--12 to within 7\%, though $r(k)$ at $k\ge8$ gets worse.
 
 %======================================================================
 \section{Operational notes}
@@ -4047,6 +4135,12 @@ at $k=1$--12 to within 7\% at $z=0$, though $r(k)$ at $k\ge8$ gets worse.
     from the main core's own size recovers most of them at $z\le0.8$ ($b_1$ +0.013) but cuts too deep at $z=2.82$. Most
     of the rest are merged with the bigger halo's core at $b=0.1$, and separate at $b=0.07$. Next: acceptance at the
     main's SO radius, and a second core level.
+  \item[2026-12-24, 21:50] Split round 3 (Section~\ref{sec:psplit}): \code{split_so} gives an acceptance radius equal to
+    Rockstar's Rvir at every $z$. With \code{split_ll2} 0.07 on top, the in-run hosts at $10^{10}$, $z=0$, reach Rockstar on
+    the same particles ($b_1$ 0.950, power 0.882, against 0.903 and 0.805 for y15; seed 63048), with no overshoot at
+    $z=2.82$. Seed 114160 is running. A remap of the particles learned from the matched run (PGD, Section~\ref{sec:pgd})
+    can match $P(k)$ (and at $z=2.82$ also corrects the field) but does not rebuild the small halos at $z=0$, whose
+    particles are 2--6 times too spread out, below the force mesh. The round-2 host power numbers were for rule otf; now labelled.
 \end{description}
 
 \end{document}
