@@ -1,0 +1,49 @@
+# /storage/shadab/fastpm_dev/otf512/otf_s40_B2_r32/pkc/snap.02126: particles at the centre of Rockstar hosts (10 <= log M_am < 11), medians [25-75%]; open: fraction of central groups that reach 2.5 Rvir; >=20: fraction of central groups with >= 20 particles and not open
+none (574 hosts; median log M_am 10.25, d/Rvir_big 1.17, Rockstar N 143)
+   n05      0.385 [0.27-0.475]
+   n10       1.27 [1.08-1.51]
+   sig       45.7 [30-76.7]
+   b0.05        6 [3-16]  open 0.00  >=20 0.20
+   b0.07       21 [5-54]  open 0.01  >=20 0.51
+   b0.1       302 [38-724]  open 0.52  >=20 0.30
+   b0.15      788 [393-1.51e+03]  open 0.95  >=20 0.05
+   b0.2       934 [518-1.76e+03]  open 1.00  >=20 0.00
+   v30        318 [180-496]  open 0.74  >=20 0.26  within Rvir 0.47
+   v60        594 [332-1.01e+03]  open 0.95  >=20 0.04  within Rvir 0.32
+   v100       733 [390-1.28e+03]  open 0.98  >=20 0.02  within Rvir 0.28
+rejected (414 hosts; median log M_am 10.22, d/Rvir_big 1.09, Rockstar N 132)
+   n05      0.398 [0.336-0.471]
+   n10       1.16 [1.08-1.28]
+   sig       43.8 [28-82]
+   b0.05        7 [4-13]  open 0.00  >=20 0.15
+   b0.07       20 [9-40.5]  open 0.00  >=20 0.50
+   b0.1        93 [61-172]  open 0.07  >=20 0.92
+   b0.15      582 [340-1.05e+03]  open 0.92  >=20 0.08
+   b0.2       735 [493-1.25e+03]  open 1.00  >=20 0.00
+   v30        215 [141-366]  open 0.52  >=20 0.48  within Rvir 0.69
+   v60        429 [252-683]  open 0.86  >=20 0.14  within Rvir 0.36
+   v100       548 [315-853]  open 0.93  >=20 0.07  within Rvir 0.29
+near (600 hosts; median log M_am 10.27, d/Rvir_big nan, Rockstar N 150)
+   n05      0.377 [0.328-0.432]
+   n10       1.05 [1.01-1.13]
+   sig       35.5 [23.7-61.9]
+   b0.05        6 [4-14]  open 0.00  >=20 0.16
+   b0.07       20 [8.75-44]  open 0.00  >=20 0.51
+   b0.1        89 [53-175]  open 0.01  >=20 0.96
+   b0.15      324 [198-625]  open 0.62  >=20 0.38
+   b0.2       491 [309-886]  open 0.94  >=20 0.06
+   v30        222 [147-330]  open 0.45  >=20 0.55  within Rvir 0.73
+   v60        324 [202-499]  open 0.73  >=20 0.27  within Rvir 0.56
+   v100       372 [238-604]  open 0.82  >=20 0.18  within Rvir 0.46
+far (300 hosts; median log M_am 10.28, d/Rvir_big nan, Rockstar N 156)
+   n05      0.385 [0.341-0.431]
+   n10          1 [1-1]
+   sig       20.2 [15.5-28.8]
+   b0.05        7 [4-14]  open 0.00  >=20 0.18
+   b0.07       22 [10.8-47.2]  open 0.00  >=20 0.55
+   b0.1        81 [48.8-162]  open 0.00  >=20 0.96
+   b0.15      184 [116-332]  open 0.10  >=20 0.90
+   b0.2       258 [161-450]  open 0.47  >=20 0.53
+   v30        198 [136-302]  open 0.24  >=20 0.76  within Rvir 0.79
+   v60        241 [156-414]  open 0.39  >=20 0.61  within Rvir 0.71
+   v100       252 [158-439]  open 0.45  >=20 0.55  within Rvir 0.69

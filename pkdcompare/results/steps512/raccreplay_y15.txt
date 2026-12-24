@@ -1,7 +1,16 @@
-replay racc 0: 12232 split hosts (dump: 12232); mismatches 0
-racc 1.25: split hosts 13910 (+1711); new ones with a Rockstar halo within 0.5 Rvir: host 728, sub 118, none 865; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 187/21/4/0
-racc 1.20: split hosts 14744 (+2594); new ones with a Rockstar halo within 0.5 Rvir: host 899, sub 245, none 1450; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 232/25/5/2
-racc 1.15: split hosts 16014 (+3896); new ones with a Rockstar halo within 0.5 Rvir: host 1128, sub 497, none 2271; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 291/37/10/4
-racc 1.10: split hosts 17493 (+5388); new ones with a Rockstar halo within 0.5 Rvir: host 1318, sub 778, none 3292; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 342/43/12/7
-racc 1.05: split hosts 19135 (+7035); new ones with a Rockstar halo within 0.5 Rvir: host 1453, sub 1118, none 4464; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 394/50/14/7
-racc 1.00: split hosts 20907 (+8809); new ones with a Rockstar halo within 0.5 Rvir: host 1578, sub 1436, none 5795; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 450/54/15/10
+slot 9 (output 100, a 1.0000): replay racc 0: 12232 split hosts (dump: 12232); mismatches 0
+racc 1.25 facc 1.00: split hosts 13910 (+1711); new ones with a Rockstar halo within 0.5 Rvir: host 728, sub 118, none 865; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 187/21/4/0
+racc 1.15 facc 1.00: split hosts 16014 (+3896); new ones with a Rockstar halo within 0.5 Rvir: host 1128, sub 497, none 2271; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 291/37/10/4
+racc 1.10 facc 1.00: split hosts 17493 (+5388); new ones with a Rockstar halo within 0.5 Rvir: host 1318, sub 778, none 3292; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 342/43/12/7
+racc 0.00 facc 0.95: split hosts 13676 (+1535); new ones with a Rockstar halo within 0.5 Rvir: host 393, sub 209, none 933; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 95/13/3/2
+racc 0.00 facc 0.90: split hosts 15417 (+3295); new ones with a Rockstar halo within 0.5 Rvir: host 706, sub 526, none 2063; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 159/28/7/5
+racc 0.00 facc 0.85: split hosts 17389 (+5280); new ones with a Rockstar halo within 0.5 Rvir: host 952, sub 902, none 3426; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 217/40/14/7
+racc 0.00 facc 0.80: split hosts 19817 (+7717); new ones with a Rockstar halo within 0.5 Rvir: host 1153, sub 1324, none 5240; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 269/50/14/9
+slot 1 (output 20, a 0.2616): replay racc 0: 9063 split hosts (dump: 9064); mismatches 1
+racc 1.25 facc 1.00: split hosts 19068 (+10221); new ones with a Rockstar halo within 0.5 Rvir: host 2748, sub 3845, none 3628; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 1100/537/108/48
+racc 1.15 facc 1.00: split hosts 20850 (+12013); new ones with a Rockstar halo within 0.5 Rvir: host 3095, sub 4568, none 4350; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 1293/617/126/65
+racc 1.10 facc 1.00: split hosts 21826 (+12990); new ones with a Rockstar halo within 0.5 Rvir: host 3302, sub 4913, none 4775; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 1414/670/141/70
+racc 0.00 facc 0.95: split hosts 10148 (+1149); new ones with a Rockstar halo within 0.5 Rvir: host 493, sub 316, none 340; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 176/73/8/2
+racc 0.00 facc 0.90: split hosts 11514 (+2562); new ones with a Rockstar halo within 0.5 Rvir: host 988, sub 779, none 795; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 345/149/21/7
+racc 0.00 facc 0.85: split hosts 12867 (+3956); new ones with a Rockstar halo within 0.5 Rvir: host 1387, sub 1301, none 1268; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 500/214/29/13
+racc 0.00 facc 0.80: split hosts 14420 (+5541); new ones with a Rockstar halo within 0.5 Rvir: host 1785, sub 1951, none 1805; new Rockstar hosts by log M 10-10.5/10.5-11/11-11.5/11.5+: 671/290/47/18

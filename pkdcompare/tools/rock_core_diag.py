@@ -27,7 +27,9 @@ sys.path.insert(0, pp)
 import cpaint, cam_twin, cam_mass, otf_rock_diag, step_test  # noqa: E402
 
 L = 50.0
-snap = 100
+snap = 100   # sahyadri output of the slot: line slot + 1 of OTFDIR/outputs.txt when there is one
+if os.path.exists(os.path.join(otf, 'outputs.txt')):
+    snap = int(open(os.path.join(otf, 'outputs.txt')).read().split()[slot])
 names = cpaint.rockstar_names(pp)
 P = cam_twin.read_pkd(pkd, snap, names)
 R = otf_rock_diag.read_rock_all(rock, snap, names)
@@ -68,8 +70,8 @@ a_out = float(open(files[0]).readline().split()[2].rstrip(';'))
 C = np.concatenate([np.atleast_2d(np.loadtxt(f, ndmin=2)) for f in files if os.path.getsize(f) > 0])
 cx, cn, cgn, cpar, cst = C[:, 0:3] % L, C[:, 7], C[:, 8], C[:, 9].astype(np.int64), C[:, 10].astype(int)
 cu, crs, cracc, cnm = C[:, 11], C[:, 12].astype(int), C[:, 13], C[:, 14]
-print('%s: Rockstar hosts %d; in-run halos %d; dump %s (a = %.4f, %d files): %d cores, %d main, %d split hosts, '
-      '%d rejected' % (otf, n, len(lo_), cdir, a_out, len(files), len(C), (cst == 0).sum(), (cst == 1).sum(),
+print('%s (output %d): Rockstar hosts %d; in-run halos %d; dump %s (a = %.4f, %d files): %d cores, %d main, %d split hosts, '
+      '%d rejected' % (otf, snap, n, len(lo_), cdir, a_out, len(files), len(C), (cst == 0).sum(), (cst == 1).sum(),
                        (cst == 2).sum()))
 tc = cKDTree(cx, boxsize=L)
 

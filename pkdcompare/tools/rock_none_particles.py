@@ -8,7 +8,7 @@ Samples (10 <= log M_am < 11): 'none' (missing outright, no core of >= nmin at b
 halo; random 600 and 300). For each host, the particles within 2.5 Rvir of its Rockstar centre:
   n05, n10   particles within 0.5 and 1 Rvir, over Rockstar's N = M / m_p
   sig        3D velocity dispersion within 0.5 Rvir about the mean within 0.3 Rvir, over Rockstar's vrms
-  b<b>       the FOF group (linking length b mean separations, region only) holding most particles within 0.3 Rvir:
+  b<b>       the FOF group (linking length b = 0.05 ... 0.2 mean separations, region only) holding most particles within 0.3 Rvir:
              its size and whether it reaches the region's edge ('open': linked outward, e.g. to the bigger halo)
   v<u>       the same with b = 0.2 and pairs also within |dv| < u km/s (a FOF in phase space)
 """
@@ -34,10 +34,10 @@ import pkcreader  # noqa: E402
 L, NG = 50.0, 512
 ell = L / NG
 mp = 0.3137721 * 2.77519737e11 * L ** 3 / NG ** 3
-BS = (0.1, 0.15, 0.2)
+BS = (0.05, 0.07, 0.1, 0.15, 0.2)
 US = (30.0, 60.0, 100.0)
 
-H = np.load(a.hosts)
+H = dict(np.load(a.hosts))   # in memory: forked workers must not share the lazy zip handle
 lm_am, cls, what, drR = H['lm_am'], H['cls'], H['what'], H['drR']
 inb = (lm_am >= 10) & (lm_am < 11)
 miss = (cls >= 0) & (cls != 2)

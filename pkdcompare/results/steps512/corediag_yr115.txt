@@ -1,0 +1,40 @@
+/private/tmp/claude-502/s/761686426039/scratchpad/pk512test/yr115_s63048/halos (output 100): Rockstar hosts 114047; in-run halos 144350; dump /private/tmp/claude-502/s/761686426039/scratchpad/pk512test/yr115_s63048/halos (a = 1.0000, 32 files): 92309 cores, 36391 main, 16012 split hosts, 39906 rejected
+bin 10.0: Rockstar hosts 19275; unmatched 1722 (0.089 of the bin)
+   near absorbed 0.000: rejected 0.000; kept 0.000; none 0.000
+   near light    0.010: rejected 0.001 (d/r_acc 0.89 [0.84-0.95], by a split host 0.94, core n 27, Rockstar d/Rvir_big 1.36 [1.23-1.65]); kept 0.009; none 0.000
+   near offset   0.017: rejected 0.002 (d/r_acc 0.90 [0.87-0.93], by a split host 0.34, core n 34, Rockstar d/Rvir_big 1.31 [1.05-1.59]); kept 0.004; none 0.011
+   near absent   0.017: rejected 0.004 (d/r_acc 0.95 [0.90-0.98], by a split host 0.04, core n 89, Rockstar d/Rvir_big 1.05 [1.02-1.11]); kept 0.000; none 0.014
+   near offset-  0.007: rejected 0.001 (d/r_acc 0.92 [0.82-0.94], by a split host 0.55, core n 51, Rockstar d/Rvir_big 1.25 [1.10-1.44]); kept 0.001; none 0.005
+   far  light    0.003: rejected 0.000; kept 0.003; none 0.000
+   far  offset   0.033: rejected 0.007 (d/r_acc 0.86 [0.78-0.93], by a split host 0.02, core n 33, Rockstar d/Rvir_big inf [nan-nan]); kept 0.011; none 0.016
+   far  absent   0.001: rejected 0.000; kept 0.000; none 0.001
+   far  offset-  0.000: rejected 0.000; kept 0.000; none 0.000
+   missing outright (all classes but offset) 0.039: rejected 0.005, kept 0.013, none 0.021
+bin 10.5: Rockstar hosts 7385; unmatched 463 (0.063 of the bin)
+   near light    0.003: rejected 0.000; kept 0.002; none 0.000
+   near offset   0.011: rejected 0.001; kept 0.003; none 0.007
+   near absent   0.015: rejected 0.003 (d/r_acc 0.92 [0.87-0.96], by a split host 0.00, core n 331, Rockstar d/Rvir_big 1.06 [1.03-1.10]); kept 0.000; none 0.012
+   near offset-  0.007: rejected 0.001 (d/r_acc 0.95 [0.94-0.97], by a split host 0.00, core n 425, Rockstar d/Rvir_big 1.07 [1.03-1.14]); kept 0.001; none 0.006
+   far  light    0.001: rejected 0.000; kept 0.001; none 0.000
+   far  offset   0.025: rejected 0.002 (d/r_acc 0.81 [0.78-0.88], by a split host 0.06, core n 83, Rockstar d/Rvir_big inf [nan-nan]); kept 0.016; none 0.006
+   missing outright (all classes but offset) 0.027: rejected 0.004, kept 0.004, none 0.019
+bin 11.0: Rockstar hosts 2667; unmatched 119 (0.045 of the bin)
+   near light    0.002: rejected 0.000; kept 0.001; none 0.000
+   near offset   0.010: rejected 0.001; kept 0.003; none 0.006
+   near absent   0.006: rejected 0.001; kept 0.000; none 0.005
+   near offset-  0.013: rejected 0.002 (d/r_acc 0.96 [0.95-0.97], by a split host 0.00, core n 1147, Rockstar d/Rvir_big 1.09 [1.02-1.14]); kept 0.001; none 0.011
+   far  offset   0.013: rejected 0.002 (d/r_acc 0.69 [0.65-0.77], by a split host 0.20, core n 27, Rockstar d/Rvir_big inf [nan-nan]); kept 0.007; none 0.004
+   missing outright (all classes but offset) 0.021: rejected 0.003, kept 0.002, none 0.016
+bin 11.5: Rockstar hosts 982; unmatched 32 (0.033 of the bin)
+   near offset   0.006: rejected 0.001; kept 0.000; none 0.005
+   near offset-  0.008: rejected 0.005 (d/r_acc 0.91 [0.80-0.96], by a split host 0.20, core n 29, Rockstar d/Rvir_big 1.02 [1.02-1.19]); kept 0.000; none 0.003
+   far  offset   0.014: rejected 0.005 (d/r_acc 0.45 [0.45-0.52], by a split host 0.00, core n 25, Rockstar d/Rvir_big inf [nan-nan]); kept 0.009; none 0.000
+   missing outright (all classes but offset) 0.012: rejected 0.006, kept 0.003, none 0.003
+main cores of groups with a split candidate: 36391, matched to a Rockstar halo within 0.3 Rvir: 29542
+  log Mrock   N   r_acc/Rvir_rock [25-75%]   Rvir(core)/Rvir_rock [25-75%]   Rvir(nmain)/Rvir_rock   core/nmain
+  10.5-11.0   3901   0.955 [0.927-0.981]   0.831 [0.806-0.853]   1.072   0.460
+  11.0-11.5   1366   0.970 [0.950-0.990]   0.844 [0.826-0.861]   1.041   0.529
+  11.5-12.0    452   0.977 [0.959-0.993]   0.849 [0.834-0.864]   1.024   0.568
+  12.0-12.5    122   0.967 [0.955-0.979]   0.841 [0.830-0.851]   1.020   0.553
+  12.5-13.0     39   0.963 [0.946-0.979]   0.838 [0.823-0.851]   1.015   0.559
+  13.0-13.5     14   0.947 [0.936-0.967]   0.823 [0.814-0.841]   1.022   0.530

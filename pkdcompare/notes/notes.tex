@@ -3481,6 +3481,99 @@ $10^{11.5}$ & 1.7 & 1.1 & 0.3 & 0.3\\
         linked also in velocity would give.
 \end{itemize}
 
+\paragraph{Lower caps, and $z=2.82$} (yr115, yr110: \code{split_racc} 1.15 and 1.10, jobs 2539917--8, 1\,304--1\,313\,s;
+analyses 2539919--22, \code{steptest_racc63}, \code{pk512_racc63}). Seed 63048, at $10^{10}$: $b_1$ ratio (rule cal) and
+host auto power ratio at $0.1\le k<0.3$:
+\begin{center}{\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccccccc}
+\toprule
+ & \multicolumn{4}{c}{$b_1$} & & \multicolumn{5}{c}{auto power}\\
+\cmidrule{2-5}\cmidrule{7-11}
+$z$ & y15 & 1.25 & 1.15 & 1.10 & & y15 & 1.25 & 1.15 & 1.10 & Rockstar on FastPM\\
+\midrule
+0 & 0.903 & 0.911 & 0.916 & 0.915 & & 0.819 & 0.834 & 0.842 & 0.846 & 0.881\\
+0.38 & 0.960 & 0.960 & 0.962 & 0.961 & & 0.938 & 0.945 & 0.947 & 0.953 & 0.933\\
+0.79 & 0.972 & 0.978 & 0.982 & 0.982 & & 0.984 & 1.001 & 1.007 & 1.006 & 1.022\\
+2.82 & 1.000 & 0.998 & 0.992 & 0.994 & & 1.013 & 1.060 & 1.058 & 1.058 & 1.121\\
+\bottomrule
+\end{tabular}}\end{center}
+\begin{itemize}
+  \item \textbf{At $z=0$, 1.15 does what it should.} The rejected cores at the missing hosts fall from 1.8 to 0.5\% of
+        the $10^{10}$ bin. The hosts missing outright fall from 5.0 to 3.9\%, and from 3.2, 2.7 and 1.7\% to 2.7, 2.1
+        and 1.2\% in the next bins. The acceptance radius is 0.955--0.970 of Rockstar's Rvir. The near hosts' median
+        $\Delta\log M$ is $-0.005$, and 5.6\% of the in-run hosts at $10^{10}$ have no Rockstar counterpart, as before.
+        In the other bins, $b_1$ stays within 0.007 of y15's. 1.10 adds nothing more.
+  \item \textbf{At $z=2.82$ every cap cuts too deep.} The Rvir of the main core's own particles is only 0.47--0.61 of
+        Rockstar's there (the core holds 6--17\% of the group; \code{corediag_y15_z28.txt}), against 0.84 at $z=0$:
+        $\Delta_\mathrm{vir}$ falls from 328 to about 180 times the mean density, while the $b=0.1$ threshold stays
+        near 650. So the caps put the acceptance radius at 0.66--0.75 of Rockstar's Rvir and accept cores well
+        inside the main.
+        \begin{itemize}
+          \item The hosts missing outright: 10.4$\to$10.1\% at $10^{10}$, but 8.9$\to$11.4, 7.0$\to$10.6 and
+                9.5$\to$16.5\% from $10^{10.5}$ to $10^{11.5}$. More cores are now rejected by the new split hosts,
+                and more are found too light.
+          \item The in-run hosts that Rockstar calls subhalos rise from 2.4 to 3.2\% of the $10^{10}$ bin.
+          \item The $10^{10}$ power ends 5\% above pkdgrav3 while $b_1$ does not move: close pairs.
+        \end{itemize}
+  \item \textbf{A factor on the usual radius} is the same at both redshifts, since that radius is 1.02--1.08 of
+        Rockstar's at $z=0$ and 1.05--1.09 at $z=2.82$. But it is no cleaner (replay, \code{raccreplay_y15.txt}). At
+        $z=0$, a factor 0.85 adds 217 Rockstar hosts at $10^{10}$--$10^{10.5}$, with 902 Rockstar subhalos; the cap at
+        1.15 adds 291, with 497. At $z=2.82$, 0.90 adds 345 hosts with 779 subhalos and 795 cores Rockstar does not
+        have, against 1\,100, 3\,845 and 3\,628 for the cap at 1.25.
+  \item \textbf{Even at Rockstar's own radius} (\code{rejdist_y15.txt}), most of the rejected cores beyond the main's
+        Rvir are not Rockstar hosts. At $z=0$ there are 6\,322: 843 Rockstar hosts, 533 subhalos and 4\,946 with no
+        Rockstar halo (median 27--30 particles). At $z=2.82$ there are 4\,822: 2\,034 hosts (742 at
+        $10^{10}$--$10^{10.5}$), 1\,162 subhalos and 1\,626 with none.
+\end{itemize}
+
+\paragraph{The hosts with no core} (\code{tools/rock_none_particles.py}, \code{noneparts_y15.txt}; $10^{10}$--$10^{11}$,
+$z=0$). The particles are those Rockstar ran on: the same settings as the steps512 runs, but another run, so they differ
+by the growth of round-off. Medians, and the fraction of hosts whose central group (the one holding most particles
+within $0.3\,R_\mathrm{vir}$) reaches 2.5\,$R_\mathrm{vir}$ (open) or is closed with $\ge20$ particles:
+\begin{center}{\small\setlength{\tabcolsep}{3pt}
+\fitwidth{\begin{tabular}{lcccccccc}
+\toprule
+sample & $N(<0.5R_\mathrm{vir})/N$ & $\sigma_\mathrm{3D}$ & $b=0.07$: & $b=0.1$: & $b=0.1$: & $b=0.15$: & 6D, 30\,km/s: \\
+ & & (km/s) & closed $\ge20$ & open & closed $\ge20$ & open & closed $\ge20$\\
+\midrule
+no core (574) & 0.385 & 46 & 0.51 & 0.52 & 0.30 & 0.95 & 0.26\\
+rejected (414) & 0.398 & 44 & 0.50 & 0.07 & 0.92 & 0.92 & 0.48\\
+matched, near (600) & 0.377 & 36 & 0.51 & 0.01 & 0.96 & 0.62 & 0.55\\
+matched, far (300) & 0.385 & 20 & 0.55 & 0.00 & 0.96 & 0.10 & 0.76\\
+\bottomrule
+\end{tabular}}}\end{center}
+\begin{itemize}
+  \item \textbf{They are not puffy.} They hold the same fraction of their particles within $0.5\,R_\mathrm{vir}$ as the
+        matched hosts.
+  \item \textbf{Their core is merged with the bigger neighbour's.} For half of them, the $b=0.1$ group at their centre
+        is linked to the bigger neighbour. For the others, the nearest dumped core lies $1.2\,R_\mathrm{vir}$ away
+        (median, 216 particles): merged too, or different in the in-run particles.
+  \item \textbf{Neither cheap variant separates them.} $b=0.15$ links almost all of them to the neighbour (0.95), and a
+        FOF also linked in velocity ($b=0.2$, $|\Delta\mathbf v|<30$\,km/s) isolates only 26\%.
+  \item \textbf{A finer level does.} At $b=0.07$ their centre is a closed group for 99\% of them, with $\ge20$
+        particles for half, the same as for matched hosts. A second, finer level of cores inside the large $b=0.1$
+        cores, which is Rockstar's hierarchy in position space, would separate them.
+\end{itemize}
+
+\paragraph{Where this leaves the split.}
+\begin{itemize}
+  \item \code{split_vel}: no gain with either seed (seed 114160: $b_1$ within 0.016, power at $z=0$ within 0.005). Not
+        adopted.
+  \item \code{split_racc}: helps at $z\le0.8$ ($b_1$ +0.013 and power +0.02--0.03 at $10^{10}$, $z=0$) and harms at
+        $z=2.82$. Not adopted as is.
+  \item Two changes follow Rockstar's logic and should hold at every redshift:
+        \begin{enumerate}
+          \item[(a)] the acceptance test at the main's actual SO radius, measured around the main core from the group's
+                particles before the split (a radial count per group, as in the SO step);
+          \item[(b)] a second level of cores at $b=0.07$ inside the large $b=0.1$ cores.
+        \end{enumerate}
+        At $z=0$, $10^{10}$, the rejected (1.8\%) and merged (2.2\%) hosts make 4.0 of the 5.0\% missing outright;
+        Rockstar without all the missing hosts has $b_1$ 0.911 against 0.942. At $z=2.82$ the rejected hosts are
+        2.8--8.7\% of the bins.
+  \item Even a perfect copy of Rockstar keeps the particle-level deficit. Rockstar on FastPM has host power 0.88 and
+        0.93 of pkdgrav3's at $10^{10}$ and $10^{10.5}$, $z=0$.
+\end{itemize}
+
 \subsection{Production cost of the candidate settings ($2048^3$, $L=200\Mpch$)}\label{sec:cost}
 Only the r3 run is measured (Section~\ref{sec:r3run}). The other settings are scaled from it with these inputs:
 \begin{itemize}
@@ -3819,6 +3912,11 @@ unset by default. The matter deficit at $k\ge1$ (0.93 at $k=1$, $z=0$) is that o
     \code{split_vel}, \code{split_bound}, \code{split_racc} and a core dump in \code{bin/v21}. Rejected cores are not
     written, so the 3\% ``near absent'' hosts may be cores the acceptance test rejected. Runs yv15 (both seeds) and
     yr15 started.
+  \item[2026-12-24, 16:20] Phase-space split, results (Section~\ref{sec:psplit}). The velocity metric does not help (both
+    seeds). Of the hosts missing at $10^{10}$, $z=0$, a third are cores rejected by a too large acceptance radius; a cap
+    from the main core's own size recovers most of them at $z\le0.8$ ($b_1$ +0.013) but cuts too deep at $z=2.82$. Most
+    of the rest are merged with the bigger halo's core at $b=0.1$, and separate at $b=0.07$. Next: acceptance at the
+    main's SO radius, and a second core level.
 \end{description}
 
 \end{document}
