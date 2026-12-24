@@ -1,0 +1,22 @@
+{
+ "ckpt": "/storage/shadab/fastpm_dev/emu/models/S_z0_it14000.pt",
+ "grid": "/storage/shadab/fastpm_dev/emu/grid/s114160_02126",
+ "tile": 128,
+ "n_in": 168,
+ "margin": 20,
+ "tiles": 64,
+ "threads": 32,
+ "device": "cpu",
+ "bf16": false,
+ "t_net_s": 69.42230415344238,
+ "t_cut_s": 39.332355260849,
+ "voxels": 134217728,
+ "s_per_voxel": 5.172364723193823e-07,
+ "flop_per_voxel": 107808.0,
+ "tflops_effective": 0.4712591379518732,
+ "s_2048_per_output": 4443.0274658203125,
+ "rms_dpsi_before": 4.305736919607544,
+ "rms_dpsi_after": 4.114144120748727,
+ "rms_dv_before": 4.283823113226964,
+ "rms_dv_after": 3.601435657981015
+}

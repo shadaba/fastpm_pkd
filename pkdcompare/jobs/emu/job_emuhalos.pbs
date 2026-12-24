@@ -1,0 +1,13 @@
+#!/bin/bash -l
+#PBS -N emu_halos
+#PBS -l select=1:ncpus=8:mem=32gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# Neural-correction test (notes sec:emu): hosts of raw Rockstar lists against pkdgrav3 (emu/emu_halos.py).
+#   qsub -v OUT=<prefix>,PKD=<out_0.list>,CATS="name:<list> name:<list>" job_emuhalos.pbs
+W=/storage/shadab/fastpm_dev/emu
+PY=/storage/shadab/fastpm_dev/emu/env/bin/python     # torch (cpu), numpy, scipy, pandas, zstandard
+mkdir -p $W/results
+args=""; for c in $CATS; do args="$args --cat $c"; done
+/usr/bin/time -v $PY $W/code/emu_halos.py --pkd $PKD $args --ng 256 --workers 8 --out $W/results/$OUT > $W/results/$OUT.log 2>&1
+echo "emu_halos $OUT rc=$? $(date)" >> $W/job.log

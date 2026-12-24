@@ -1,0 +1,28 @@
+#!/bin/bash -l
+#PBS -N emu_apply
+#PBS -l select=1:ncpus=32:mem=64gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Neural-correction test (notes sec:emu): correct the seed-114160 FastPM particles at z = 0 with a trained model on a
+# pawna CPU node (timed), write them as .pkc for Rockstar, and measure the matter field against pkdgrav3.
+#   qsub -v NAME=S_z0_it15k,CKPT=$W/models/<file>.pt[,TILE=128][,BF16=1] job_apply.pbs
+# Outputs: results/apply_$NAME.{log,json}, results/field_$NAME.{txt,json}, cor/$NAME.npy, rs/cor_${NAME}_02126/.
+set -u
+W=/storage/shadab/fastpm_dev/emu
+PY=$W/env/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only (pkcreader)
+G=$W/grid/s114160_02126
+LOC=/var/tmp/shadab_apply_${PBS_JOBID%%.*}
+mkdir -p $LOC $W/results $W/cor
+echo "apply $NAME node $(hostname) start $(date)" >> $W/job.log
+B=""; [ "${BF16:-0}" = 1 ] && B="--bf16"
+/usr/bin/time -v $PY $W/code/apply_emu.py --grid $G --ckpt $CKPT --out $LOC/$NAME --tile ${TILE:-128} --threads 32 $B \
+    --write-pkc $W/fpm_s114160/pkc --step 2126 --pkc-out $LOC/pkc --pp $PP > $W/results/apply_$NAME.log 2>&1
+rc=$?
+cp $LOC/$NAME.json $W/results/apply_$NAME.json 2>/dev/null
+$PY $W/code/emu_field.py --grid $G --cor $LOC/$NAME --ng 512 --workers 16 --out $W/results/field_$NAME \
+    > $W/results/field_$NAME.log 2>&1
+t0=$(date +%s)
+cp $LOC/$NAME.npy $W/cor/ && mkdir -p $W/rs/cor_${NAME}_02126 && cp $LOC/pkc/* $W/rs/cor_${NAME}_02126/
+echo "apply $NAME rc=$rc, copied in $(( $(date +%s) - t0 )) s $(date)" >> $W/job.log
+cd / && rm -rf $LOC

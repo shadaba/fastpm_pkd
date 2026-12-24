@@ -4110,10 +4110,80 @@ and a pkdgrav3 file exactly after decoding, writing and decoding again.
         machinery;
   \item the CPU time of the inference on a pawna node, scaled to $2048^3$.
 \end{enumerate}
-Expected in-run cost per $2048^3$ output, before the measurement: M $4\times10^{15}$, S $10^{15}$ and XS
-$2.5\times10^{14}$\,flop, times 1.5--2.5 for the margins of 128--256$^3$ tiles. At 5--15 effective TFLOP/s on 192
-cores that is 5--30\,min (M), 1--5\,min (S) and under 1\,min (XS) per output. Over 101 outputs: 9--50\,h, 2--8\,h and
-under 2\,h, against the 17.8\,h of the r3 run.
+\paragraph{CPU cost} (\code{jobs/emu/job_apply_time.pbs}, \code{results/emu/time_cpu.txt}). Inference with PyTorch
+2.14 (CPU build, oneDNN) on 32 threads of a pawna node (AMD EPYC 9654), 128$^3$ output tiles (256$^3$ where marked),
+timed over 7 tiles after a first one that sets up the kernels. The $2048^3$ column assumes the 192 cores of the node
+run six such streams, that is linear scaling; it counts the network only, not the gathering of the tiles (0.6\,s per
+128$^3$ tile here, from a float16 file; in the run the fields are in memory).
+\begin{center}{\small
+\begin{tabular}{llcccc}
+\toprule
+model & arithmetic, layout & s per voxel & TFLOP/s & $2048^3$: s per output & 101 outputs (h)\\
+\midrule
+S & fp32, NCDHW & $6.1\times10^{-7}$ & 0.40 & 874 & 24.5\\
+S & fp32, channels-last & $3.1\times10^{-7}$ & 0.78 & 447 & 12.5\\
+S & bf16, NCDHW & $2.7\times10^{-7}$ & 0.91 & 386 & 10.8\\
+S & bf16, channels-last & $1.6\times10^{-7}$ & 1.52 & 230 & 6.5\\
+S & bf16, channels-last, 256$^3$ & $1.4\times10^{-7}$ & 1.17 & 203 & 5.7\\
+XS & bf16, channels-last & $8.3\times10^{-8}$ & 0.79 & 119 & 3.3\\
+M & fp32, channels-last & $1.2\times10^{-6}$ & 1.87 & 1675 & 47\\
+M & bf16, channels-last & $5.8\times10^{-7}$ & 3.76 & 834 & 23.4\\
+\bottomrule
+\end{tabular}}\end{center}
+TFLOP/s per 32 threads, counting the margins. The layout and bf16 give a factor of four. The small models are
+limited by memory traffic: XS has a quarter of S's arithmetic but takes half its time. Against the 17.8\,h of the
+$2048^3$ r3 run, S at every output adds a third, XS a fifth, and M more than the run itself. Only S or XS can run in
+the run. M could correct a few outputs.
+
+\paragraph{First result: model S after 14\,000 steps} (seed 114160, $z=0$; \code{results/emu}). On the validation slab
+of seed 63048 it removes 7\% of the displacement error and 28\% of the velocity error (mean squares), and 9\% of the
+Eulerian term. On seed 114160 it removes 4.4\% of the rms displacement error (421 to 402\,kpc/$h$) and 16\% of the
+velocity error (428 to 360\,km/s), so it transfers to a new seed. The matter field:
+\begin{center}{\small
+\begin{tabular}{lcccccc}
+\toprule
+$P_F/P_P$ at $k$ ($h$/Mpc) & 0.5 & 1 & 2 & 4 & 8 & 12\\
+\midrule
+FastPM & 0.970 & 0.907 & 0.807 & 0.675 & 0.531 & 0.418\\
+corrected & 0.996 & 0.980 & 0.873 & 0.671 & 0.456 & 0.334\\
+\bottomrule
+\end{tabular}}\end{center}
+The correction repairs the field up to $k\approx2$ and takes power away at $k\ge8$, where halos are. Rockstar on the
+corrected particles finds fewer halos (118\,037, against 168\,004 on FastPM and 172\,247 on pkdgrav3). Hosts, with the
+rule of Section~\ref{sec:psplit} (own masses for the counts, abundance-matched masses for the power; host auto power
+in the band $k=0.1$--0.3):
+\begin{center}{\small
+\begin{tabular}{lcccc}
+\toprule
+particles & $N_F/N_P$ at $10^{10}$ & at $10^{10.5}$ & at $10^{11}$ & power at $10^{10}$\\
+\midrule
+FastPM & 0.620 & 0.740 & 0.858 & 0.83\\
+corrected & 0.550 & 0.693 & 0.823 & 0.60\\
+positions corrected only & 0.545 & 0.687 & 0.823 & 0.61\\
+velocities corrected only & 0.610 & 0.737 & 0.854 & 0.71\\
+correction low-passed, $\sigma_q=1$ & 0.588 & 0.709 & 0.831 & 0.71\\
+correction low-passed, $\sigma_q=2$ & 0.603 & 0.715 & 0.831 & 0.70\\
+correction low-passed, $\sigma_q=4$ & 0.609 & 0.728 & 0.840 & 0.74\\
+\bottomrule
+\end{tabular}}\end{center}
+($\sigma_q$ in lattice units, a Gaussian in Lagrangian space; \code{emu/emu_diag.py}.) Every variant has fewer
+$10^{10}$ hosts than FastPM, and they cluster less: the correction removes halos, and more of them in dense regions.
+
+\paragraph{Why: noise at the scale of halos.} The spectra of the correction on the Lagrangian grid
+(\code{results/emu/diag_S_z0_it14000.txt}) show where it is right. Of the true displacement correction, 43\% of the
+variance is at $k_q=28$--41\,$h$/Mpc, at the lattice scale. That is the orbital phase of particles inside halos, which
+no model can predict, and the model rightly leaves it out ($P_\mathrm{pred}/P_\mathrm{true}\le0.02$). At $k_q=1$--20,
+the scales of the Lagrangian patches of $10^{10}$--$10^{12}$ halos, the prediction correlates only 0.30--0.61 with the
+truth. Write the prediction in each shell as $\alpha\,\Delta+n$, with $n$ uncorrelated with the true correction
+$\Delta$. Over $k_q=1$--23, $n$ holds 80\% of the predicted displacement power (74\,kpc/$h$ rms per axis) and 70\% of
+the velocity power (48--66\,km/s per axis). A $10^{10}$ host has $r_\mathrm{vir}\approx44$\,kpc/$h$,
+$V_\mathrm{vir}\approx31$\,km/s and an escape speed at $r_\mathrm{vir}$ of about 44\,km/s. Noise of that size
+spreads it out and unbinds it. In the mean square the noise costs little: per shell the error changes by
+$-2\alpha+\alpha^2+|n|^2/P_\mathrm{true}$, linear in the useful part and quadratic in the noise. With $\alpha\approx0.2$
+and $|n|^2\approx0.24\,P_\mathrm{true}$ the model still gains, so the loss gives it no reason to drop the noise. The
+low-pass filter takes it out with the useful part of the correction, and what remains (scales above 0.4--1\,Mpc/$h$)
+is what PGD already does for the field.
+
 
 %======================================================================
 \section{Operational notes}

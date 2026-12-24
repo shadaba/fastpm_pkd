@@ -1,0 +1,31 @@
+#!/bin/bash -l
+#PBS -N emu_time
+#PBS -l select=1:ncpus=32:mem=96gb
+#PBS -l walltime=01:30:00
+#PBS -j oe
+# Neural-correction test (notes sec:emu): CPU inference speed on a pawna node, timing only (apply_emu.py --max-tiles,
+# no output), for model sizes, precision, memory layout and tile size. 32 threads; the full node (192) is assumed to
+# scale linearly. Result lines go to results/time_cpu.txt.
+#   qsub -v CKPT=$W/models/<file>.pt job_apply_time.pbs
+W=/storage/shadab/fastpm_dev/emu
+PY=$W/env/bin/python
+G=$W/grid/s114160_02126
+out=$W/results/time_cpu.txt
+echo "# $(date) node $(hostname) $(lscpu | grep 'Model name' | sed 's/.*: *//'), 32 threads; trained S = $CKPT" >> $out
+run() {  # label, then apply_emu.py options
+  lab=$1; shift
+  $PY $W/code/apply_emu.py --grid $G --out /var/tmp/shadab_time_$$ --threads 32 "$@" > $W/results/time_$lab.log 2>&1
+  echo "$lab rc=$? $(grep -o 'first tile .* TFLOP/s' $W/results/time_$lab.log | tail -1)" >> $out
+}
+run S_fp32_ncdhw_t128   --ckpt $CKPT --tile 128 --max-tiles 8 --no-channels-last
+run S_fp32_cl_t128      --ckpt $CKPT --tile 128 --max-tiles 8
+run S_bf16_cl_t128      --ckpt $CKPT --tile 128 --max-tiles 8 --bf16
+run S_bf16_ncdhw_t128   --ckpt $CKPT --tile 128 --max-tiles 8 --bf16 --no-channels-last
+run S_fp32_cl_t256      --ckpt $CKPT --tile 256 --max-tiles 2
+run S_bf16_cl_t256      --ckpt $CKPT --tile 256 --max-tiles 2 --bf16
+run XS_fp32_cl_t128     --ckpt XS --tile 128 --max-tiles 8
+run XS_bf16_cl_t128     --ckpt XS --tile 128 --max-tiles 8 --bf16
+run M_fp32_cl_t128      --ckpt M --tile 128 --max-tiles 4
+run M_bf16_cl_t128      --ckpt M --tile 128 --max-tiles 4 --bf16
+rm -f /var/tmp/shadab_time_$$*
+echo "apply_time done $(date)" >> $W/job.log

@@ -1,0 +1,11 @@
+# Fri Dec 25 00:33:28 IST 2026 node node2 AMD EPYC 9654 96-Core Processor, 32 threads; trained S = /storage/shadab/fastpm_dev/emu/models/S_z0_it14000.pt
+S_fp32_ncdhw_t128 rc=0 first tile 1.2 s; net 9.0 s, cut 4.7 s for 14680064 voxels: 6.1e-07 s/voxel; at 2048^3: 5243 s per output (147.09 h for 101), 0.40 effective TFLOP/s
+S_fp32_cl_t128 rc=0 first tile 0.7 s; net 4.6 s, cut 4.6 s for 14680064 voxels: 3.12e-07 s/voxel; at 2048^3: 2682 s per output (75.25 h for 101), 0.78 effective TFLOP/s
+S_bf16_cl_t128 rc=0 first tile 0.4 s; net 2.4 s, cut 4.6 s for 14680064 voxels: 1.61e-07 s/voxel; at 2048^3: 1381 s per output (38.75 h for 101), 1.52 effective TFLOP/s
+S_bf16_ncdhw_t128 rc=0 first tile 0.6 s; net 4.0 s, cut 4.4 s for 14680064 voxels: 2.69e-07 s/voxel; at 2048^3: 2314 s per output (64.91 h for 101), 0.91 effective TFLOP/s
+S_fp32_cl_t256 rc=0 first tile 3.9 s; net 4.5 s, cut 5.4 s for 16777216 voxels: 2.71e-07 s/voxel; at 2048^3: 2325 s per output (65.22 h for 101), 0.62 effective TFLOP/s
+S_bf16_cl_t256 rc=0 first tile 2.5 s; net 2.4 s, cut 5.4 s for 16777216 voxels: 1.42e-07 s/voxel; at 2048^3: 1219 s per output (34.21 h for 101), 1.17 effective TFLOP/s
+XS_fp32_cl_t128 rc=0 first tile 0.4 s; net 2.5 s, cut 4.4 s for 14680064 voxels: 1.69e-07 s/voxel; at 2048^3: 1455 s per output (40.81 h for 101), 0.39 effective TFLOP/s
+XS_bf16_cl_t128 rc=0 first tile 0.2 s; net 1.2 s, cut 4.3 s for 14680064 voxels: 8.3e-08 s/voxel; at 2048^3: 713 s per output (20.00 h for 101), 0.79 effective TFLOP/s
+M_fp32_cl_t128 rc=0 first tile 2.5 s; net 8.1 s, cut 4.6 s for 6899904 voxels: 1.17e-06 s/voxel; at 2048^3: 10050 s per output (281.96 h for 101), 1.87 effective TFLOP/s
+M_bf16_cl_t128 rc=0 first tile 1.4 s; net 4.0 s, cut 4.9 s for 6899904 voxels: 5.83e-07 s/voxel; at 2048^3: 5005 s per output (140.40 h for 101), 3.76 effective TFLOP/s

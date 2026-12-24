@@ -104,6 +104,7 @@ def main():
     ap.add_argument('--hours', type=float, default=11.0)
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--resume', action='store_true')
+    ap.add_argument('--init', default='', help='start from the weights of this checkpoint (new optimizer and schedule)')
     ap.add_argument('--bench', action='store_true', help='time 20 training steps and exit')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -125,11 +126,15 @@ def main():
     it0 = 0
     ck = os.path.join(a.out, 'last.pt')
     if a.resume and os.path.exists(ck):
-        st = torch.load(ck, map_location=dev)
+        st = torch.load(ck, map_location=dev, weights_only=False)
         model.load_state_dict(st['model'])
         opt.load_state_dict(st['opt'])
         it0 = st['it']
         log(flog, 'resumed at iteration', it0)
+    elif a.init:
+        st = torch.load(a.init, map_location=dev, weights_only=False)
+        model.load_state_dict(st['model'])
+        log(flog, 'weights from %s (iteration %d there)' % (a.init, st['it']))
 
     ds = Crops(a.data + '.npy', n_in, S, a.val_from, a.seed + it0, a.offset)
     dl = iter(torch.utils.data.DataLoader(ds, batch_size=a.batch, num_workers=a.workers, pin_memory=True,
