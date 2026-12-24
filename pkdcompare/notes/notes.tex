@@ -4201,6 +4201,19 @@ and $|n|^2\approx0.24\,P_\mathrm{true}$ the model still gains, so the loss gives
 low-pass filter takes it out with the useful part of the correction, and what remains (scales above 0.4--1\,Mpc/$h$)
 is what PGD already does for the field.
 
+\paragraph{Model S at the end of its schedule} (30\,000 steps; validation ratios 0.907, 0.713 and 0.892). More
+training adds to the useful part and does not remove the noise:
+\begin{itemize}
+  \item it removes 6.1\% of the rms displacement error and 16.9\% of the velocity error on seed 114160;
+  \item $P_F/P_P$ at $k=1,2,4,8$: 0.983, 0.895, 0.698, 0.476 (FastPM 0.907, 0.807, 0.675, 0.531); $E(k=4)$ goes
+        from 0.080 to 0.067;
+  \item at $k_q=1$--23 the coherent part grows from 2.3 to 3.2\% of the true variance ($r$ 0.35--0.67), and the
+        incoherent part stays at 76\,kpc/$h$ per axis (76\% of the predicted power);
+  \item Rockstar finds 113\,435 halos (positions only: 122\,935). Hosts at $10^{10}$, $10^{10.5}$ and $10^{11}$:
+        0.537, 0.689 and 0.823 of pkdgrav3's (positions only: 0.534, 0.679, 0.825), and host power at $10^{10}$ 0.60.
+\end{itemize}
+
+
 
 %======================================================================
 \section{Operational notes}
