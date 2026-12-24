@@ -45,6 +45,9 @@ typedef struct {
     int split_bound;          /* split outskirts: a particle bound to a split host's core (point mass) goes to it first */
     int dump_cores;           /* debug: write the split's cores of >= nmin particles and its decisions, cores_<snap>.<rank>.txt */
     double split_racc;        /* > 0: the main's acceptance radius at most split_racc x Rvir(main core's own particles) */
+    double split_so;          /* > 0: the main's acceptance radius is split_so x its SO radius (Delta_vir) about the main core */
+    double split_ll2;         /* > 0: a core holding several cores at this shorter linking length is cut into fragments */
+    int split_nmin2;          /* split_ll2: minimum size of the finer cores (0: nmin) */
     int so_excl;              /* SO step: particles of other halos of this output are not counted (needs hprev) */
     double coarse_c;          /* > 0: a scale R uses a grid of >= coarse_c L / R cells (tricubic readout); 0: all on pp_grid */
 } HaloOTFParams;

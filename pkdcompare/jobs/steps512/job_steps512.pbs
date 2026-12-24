@@ -27,6 +27,9 @@
 #   d^2/r^2 + |v - v_core|^2/sigma_core^2), BOUND=1 (halo_otf_split_bound: bound to a split host's core first),
 #   DUMP=1 (halo_otf_dump_cores: the split's cores and decisions, halos/cores_<snap>.<rank>.txt), RACC=<x>
 #   (halo_otf_split_racc: the main's acceptance radius at most x times the Rvir of its own core's particles).
+#   SO acceptance and finer cores (bin/v22, notes sec:psplit): SO=<x> (halo_otf_split_so: a core is tested against x times
+#   the main's SO radius about the main core), LL2=<b> (halo_otf_split_ll2: a core holding several cores at linking
+#   length b is cut into fragments), NMIN2=<n> (halo_otf_split_nmin2: minimum size of those finer cores; default nmin).
 set -u
 NAME=${NAME:?}; SEED=${SEED:?}; STEPS=${STEPS:?}
 # np_alloc: seed 114160 needs 8 (with 32 ranks one rank holds 3.12x the mean particle count at a = 0.3875; x1/x15_s114160
@@ -35,6 +38,7 @@ NPDEF=3.0; [ "$SEED" = 114160 ] && NPDEF=8.0
 SCHEME=${SCHEME:-lin}; NLIN=${NLIN:-0}; ASW=${ASW:-0.1}; NPALLOC=${NPALLOC:-$NPDEF}; BFAC=${BFAC:-2}
 EXCL=${EXCL:-0}; ROUT=${ROUT:-1.0}; FKERN=${FKERN:-}; PKC=${PKC:-0}; RSYM=${RSYM:-0}; NMIN=${NMIN:-}
 VEL=${VEL:-0}; BOUND=${BOUND:-0}; DUMP=${DUMP:-0}; RACC=${RACC:-0}
+SO=${SO:-0}; LL2=${LL2:-0}; NMIN2=${NMIN2:-0}
 PKDPAR=/storage/shadab/fastpm_dev/ref/L50N512_s$SEED/p.par
 W=/storage/shadab/fastpm_dev/steps512
 T=/storage/shadab/fastpm_dev/tools
@@ -52,7 +56,7 @@ for d in /var/tmp/shadab_steps_2539793 /var/tmp/shadab_steps_2539794 /var/tmp/sh
          /var/tmp/shadab_steps_2539796 /var/tmp/shadab_steps_2539797; do [ -d $d ] && rm -rf $d; done   # stopped jobs
 trap 'cd / && rm -rf $LOC' EXIT
 mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
-log "node $(hostname) $LOC seed $SEED steps $STEPS scheme $SCHEME nlin $NLIN a_switch $ASW np_alloc $NPALLOC B $BFAC so_excl $EXCL split_rout $ROUT split_rsym $RSYM nmin ${NMIN:-20} split_vel $VEL split_bound $BOUND dump_cores $DUMP split_racc $RACC force_kernel ${FKERN:-same} pkc $PKC bin $BIN start"
+log "node $(hostname) $LOC seed $SEED steps $STEPS scheme $SCHEME nlin $NLIN a_switch $ASW np_alloc $NPALLOC B $BFAC so_excl $EXCL split_rout $ROUT split_rsym $RSYM nmin ${NMIN:-20} split_vel $VEL split_bound $BOUND dump_cores $DUMP split_racc $RACC split_so $SO split_ll2 $LL2 split_nmin2 $NMIN2 force_kernel ${FKERN:-same} pkc $PKC bin $BIN start"
 PKCARG=""; [ "$PKC" = 1 ] && PKCARG="--pkc --psteps $PKDPAR"
 md5sum $BIN $T/make_fastpm_lua.py >> $W/$NAME/summary.txt
 SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { log "tables failed"; exit 1; }
@@ -76,6 +80,9 @@ LUA
 [ "$BOUND" = 1 ] && echo "halo_otf_split_bound = true" >> run.lua
 [ "$DUMP" = 1 ] && echo "halo_otf_dump_cores = true" >> run.lua
 [ "$RACC" != 0 ] && echo "halo_otf_split_racc = $RACC" >> run.lua
+[ "$SO" != 0 ] && echo "halo_otf_split_so = $SO" >> run.lua
+[ "$LL2" != 0 ] && echo "halo_otf_split_ll2 = $LL2" >> run.lua
+[ "$NMIN2" != 0 ] && echo "halo_otf_split_nmin2 = $NMIN2" >> run.lua
 [ -n "$FKERN" ] && echo "force_kernel_type = \"$FKERN\"" >> run.lua
 [ "$PKC" = 1 ] && printf 'pkc_subsamples = {0.1, 0.2, 0.5, 99.2}\npkc_write_percent = 0.8\n' >> run.lua
 grep -E "^time_step|^kernel_type|^force_kernel_type|^pkc_steps|^pkc_sub|^pkc_write" run.lua >> $W/$NAME/summary.txt

@@ -255,6 +255,12 @@
             int lua_config_get_halo_otf_dump_cores(LuaConfig * lc);
             int lua_config_has_halo_otf_split_racc(LuaConfig * lc);
             double lua_config_get_halo_otf_split_racc(LuaConfig * lc);
+            int lua_config_has_halo_otf_split_so(LuaConfig * lc);
+            double lua_config_get_halo_otf_split_so(LuaConfig * lc);
+            int lua_config_has_halo_otf_split_ll2(LuaConfig * lc);
+            double lua_config_get_halo_otf_split_ll2(LuaConfig * lc);
+            int lua_config_has_halo_otf_split_nmin2(LuaConfig * lc);
+            int lua_config_get_halo_otf_split_nmin2(LuaConfig * lc);
             int lua_config_has_halo_otf_so_excl(LuaConfig * lc);
             int lua_config_get_halo_otf_so_excl(LuaConfig * lc);
             int lua_config_has_halo_otf_coarse(LuaConfig * lc);

@@ -1691,6 +1691,11 @@ run_halo_otf(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, double aou
     P.split_bound = CONF(prr->lua, halo_otf_split_bound);
     P.dump_cores = CONF(prr->lua, halo_otf_dump_cores);
     P.split_racc = CONF(prr->lua, halo_otf_split_racc);
+    P.split_so = CONF(prr->lua, halo_otf_split_so);
+    P.split_ll2 = CONF(prr->lua, halo_otf_split_ll2);
+    P.split_nmin2 = CONF(prr->lua, halo_otf_split_nmin2);
+    if(P.split_ll2 > 0 && !(P.split_ll > 0 && P.split_ll2 < P.split_ll))
+        fastpm_raise(-1, "halo_otf_split_ll2 needs halo_otf_split_ll > halo_otf_split_ll2 > 0\n");
     P.so_excl = CONF(prr->lua, halo_otf_so_excl);
     if(P.so_excl && !CONF(prr->lua, halo_otf_links))
         fastpm_raise(-1, "halo_otf_so_excl needs halo_otf_links (the halo of each particle)\n");
