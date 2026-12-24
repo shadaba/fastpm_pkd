@@ -1,0 +1,39 @@
+02:48:57 model (16, 32, 64) (0.43M parameters, 107808 flop/voxel), tile 168 -> 128 (margin 20), 64 tiles, device cpu, 32 threads, bf16 False, channels-last True, compile False
+02:48:59 tile 1/64: net 0.78 s
+02:49:07 tile 7/64: net 0.62 s
+02:49:14 tile 13/64: net 0.56 s
+02:49:21 tile 19/64: net 0.56 s
+02:49:27 tile 25/64: net 0.56 s
+02:49:34 tile 31/64: net 0.57 s
+02:49:41 tile 37/64: net 0.58 s
+02:49:48 tile 43/64: net 0.65 s
+02:49:56 tile 49/64: net 0.73 s
+02:50:03 tile 55/64: net 0.60 s
+02:50:10 tile 61/64: net 0.60 s
+02:50:13 first tile 0.8 s; net 38.3 s, cut 35.7 s for 132120576 voxels: 2.9e-07 s/voxel; at 2048^3: 2488 s per output (69.81 h for 101), 0.84 effective TFLOP/s (with margins)
+02:50:17 dpsi: rms residual 4.3057 -> 4.0737 lattice (5.4% removed)
+02:50:20 dv: rms residual 4.2838 -> 3.5740 100 km/s (16.6% removed)
+02:51:34 wrote 134217728 particles in 288 files to /var/tmp/shadab_apply_2539985/pkc
+	Command being timed: "/storage/shadab/fastpm_dev/emu/env/bin/python /storage/shadab/fastpm_dev/emu/code/apply_emu.py --grid /storage/shadab/fastpm_dev/emu/grid/s114160_02126 --ckpt /storage/shadab/fastpm_dev/emu/models/S_eul5_it10000.pt --out /var/tmp/shadab_apply_2539985/S_eul5_it10000 --tile 128 --threads 32 --write-pkc /storage/shadab/fastpm_dev/emu/fpm_s114160/pkc --step 2126 --pkc-out /var/tmp/shadab_apply_2539985/pkc --pp /user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process"
+	User time (seconds): 657.30
+	System time (seconds): 288.45
+	Percent of CPU this job got: 593%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:39.33
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15801484
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 55557408
+	Voluntary context switches: 31758
+	Involuntary context switches: 4559
+	Swaps: 0
+	File system inputs: 10216
+	File system outputs: 8456720
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

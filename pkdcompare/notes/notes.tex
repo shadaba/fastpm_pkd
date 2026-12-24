@@ -4227,6 +4227,41 @@ Three models at different stages of training (S at 14\,000 and 30\,000 steps, M 
 fraction of $10^{10}$ hosts (0.62 to 0.54) and lower their power (0.83 to 0.60--0.61). I stopped the training of M at
 19\,000 steps: the rest of its schedule would not change that.
 
+\paragraph{More weight on the Eulerian term.} The Eulerian term is the one that sees a halo pulled apart. Model S was
+trained 10\,000 more steps with five times its weight (\code{train_emu.py --init ... --w-eul 5}, learning rate
+$10^{-4}$). That moves the validation ratios to 0.922, 0.717 and 0.878 (from 0.907, 0.713 and 0.892): 1.6\% on the
+Eulerian term for 1.7\% on the displacements. The noise at $k_q=1$--23 stays at 79\,kpc/$h$ per axis. The field barely
+changes ($E(k=4)$ 0.060, $r(k=8)$ 0.893). Rockstar finds 110\,178 halos (positions only: 119\,148). Hosts at
+$10^{10}$, $10^{10.5}$ and $10^{11}$: 0.530, 0.684 and 0.819 (positions only: 0.524, 0.676, 0.826), and host power at
+$10^{10}$ 0.58.
+
+\paragraph{Verdict: the neural correction is not adopted.} On a seed it was not trained on, a field-level correction
+from a deterministic network fixes the matter field on large scales: $P_F/P_P$ at $k=1$ from 0.91 to 0.98, and $E(k=4)$
+from 0.080 to 0.060--0.067. PGD does more for $P(k)$ at much lower cost ($P_F/P_P$ within 7\% at $k=1$--12 at $z=0$,
+Section~\ref{sec:pgd}), though not for $r(k)$. For halos the correction does harm, and halos were its purpose. Every
+model, training stage and variant tried
+\begin{itemize}
+  \item S after 14\,000 and 30\,000 steps;
+  \item M after 18\,000 steps;
+  \item S with five times the Eulerian weight;
+  \item with positions only, velocities only, or low-passed
+\end{itemize}
+removes $10^{10}$ hosts (0.62 of pkdgrav3's to 0.52--0.55), and lowers their power (0.83 to 0.58--0.61).
+The cause is the same each time. The correction inside halos is the orbital phase and cannot be predicted from the
+fields. A network trained on the mean square then puts noise of about 70\,kpc/$h$ and 50--65\,km/s per axis on the
+scales of halo patches, and that pulls small halos apart. Neither a larger model nor a stronger Eulerian term removes
+it. What might work, none of it tried here:
+\begin{itemize}
+  \item a stochastic (generative) model that draws halo structure instead of predicting it. Published ones train for
+        days on many simulations, beyond this test and the 10\,GB of scratch on ailab;
+  \item a correction of the catalogue instead of the particles: a classifier on the Lagrangian grid that predicts
+        which particles end up in a pkdgrav3 host of which mass, from FastPM's fields, and adds the missing hosts.
+        Errors in it do not move particles;
+  \item more force resolution: $B=3$ halves the deficit and needs two nodes (Section~\ref{sec:cost}).
+\end{itemize}
+The in-run cost measured here still holds for any such model: about 230\,s per $2048^3$ output for S and 120\,s for XS
+on one pawna node.
+
 
 
 %======================================================================
@@ -4391,6 +4426,12 @@ fraction of $10^{10}$ hosts (0.62 to 0.54) and lower their power (0.83 to 0.60--
     inference and Rockstar, and ailab trains. Models M and S are training on seed 63048, $z=0$; the seed-114160 FastPM
     run with full snapshots is done, and the Rockstar baselines are running. FastPM's \code{write_linearr} corrupts the
     ICs after writing the field (r2c plan run in place).
+  \item[2026-12-25, 03:10] Neural correction tested on seed 114160, $z=0$ (Section~\ref{sec:emu}). Models S (14\,000
+    and 30\,000 steps, and a fine-tune with five times the Eulerian weight) and M (18\,000 steps) fix $P(k)$ up to
+    $k\approx2$ but lower the $10^{10}$ hosts from 0.62 to 0.52--0.55 of pkdgrav3's and their power from 0.83 to
+    0.58--0.61. The cause is noise at halo scales, about 70\,kpc/$h$ per axis. A zero-correction control keeps the halos.
+    CPU inference at $2048^3$: S about 230\,s per output, XS 120\,s (bf16, channels-last). Not adopted; training of M
+    stopped at 19\,000 steps.
 \end{description}
 
 \end{document}
