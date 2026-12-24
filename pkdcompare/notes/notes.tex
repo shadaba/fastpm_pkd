@@ -4213,6 +4213,20 @@ training adds to the useful part and does not remove the noise:
         0.537, 0.689 and 0.823 of pkdgrav3's (positions only: 0.534, 0.679, 0.825), and host power at $10^{10}$ 0.60.
 \end{itemize}
 
+\paragraph{Model M} (7.1\,M parameters, 16 times S), after 18\,000 of its 30\,000 steps (validation ratios 0.916,
+0.702 and 0.911):
+\begin{itemize}
+  \item it removes 7.5\% of the rms displacement error and 17.4\% of the velocity error;
+  \item $P_F/P_P$ at $k=1,2,4,8,12$: 0.980, 0.900, 0.732, 0.512, 0.378, so it takes less power from small scales
+        than S, but $r(k=8)$ falls to 0.869 (FastPM 0.889) and $E(8)$ rises to 0.269 (FastPM 0.235);
+  \item at $k_q=1$--23 the incoherent part is 66\,kpc/$h$ per axis, 77\% of the predicted power;
+  \item Rockstar finds 114\,862 halos (positions only: 124\,058). Hosts at $10^{10}$, $10^{10.5}$ and $10^{11}$:
+        0.539, 0.695 and 0.837 of pkdgrav3's (positions only: 0.535, 0.689, 0.831), and host power at $10^{10}$ 0.61.
+\end{itemize}
+Three models at different stages of training (S at 14\,000 and 30\,000 steps, M at 18\,000) remove the same
+fraction of $10^{10}$ hosts (0.62 to 0.54) and lower their power (0.83 to 0.60--0.61). I stopped the training of M at
+19\,000 steps: the rest of its schedule would not change that.
+
 
 
 %======================================================================
