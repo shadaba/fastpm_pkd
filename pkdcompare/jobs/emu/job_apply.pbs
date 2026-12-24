@@ -5,7 +5,8 @@
 #PBS -j oe
 # Neural-correction test (notes sec:emu): correct the seed-114160 FastPM particles at z = 0 with a trained model on a
 # pawna CPU node (timed), write them as .pkc for Rockstar, and measure the matter field against pkdgrav3.
-#   qsub -v NAME=S_z0_it15k,CKPT=$W/models/<file>.pt[,TILE=128][,BF16=1] job_apply.pbs
+#   qsub -v NAME=S_z0_it15k,CKPT=$W/models/<file>.pt[,TILE=128][,BF16=1][,NOCOR=1] job_apply.pbs
+# CKPT=S (an untrained model, which returns zero) is the control: FastPM rebuilt from the float16 grid.
 # Outputs: results/apply_$NAME.{log,json}, results/field_$NAME.{txt,json}, cor/$NAME.npy, rs/cor_${NAME}_02126/.
 set -u
 W=/storage/shadab/fastpm_dev/emu
@@ -23,6 +24,7 @@ cp $LOC/$NAME.json $W/results/apply_$NAME.json 2>/dev/null
 $PY $W/code/emu_field.py --grid $G --cor $LOC/$NAME --ng 512 --workers 16 --out $W/results/field_$NAME \
     > $W/results/field_$NAME.log 2>&1
 t0=$(date +%s)
-cp $LOC/$NAME.npy $W/cor/ && mkdir -p $W/rs/cor_${NAME}_02126 && cp $LOC/pkc/* $W/rs/cor_${NAME}_02126/
+[ "${NOCOR:-0}" = 1 ] || cp $LOC/$NAME.npy $W/cor/
+mkdir -p $W/rs/cor_${NAME}_02126 && cp $LOC/pkc/* $W/rs/cor_${NAME}_02126/
 echo "apply $NAME rc=$rc, copied in $(( $(date +%s) - t0 )) s $(date)" >> $W/job.log
 cd / && rm -rf $LOC

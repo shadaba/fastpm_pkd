@@ -4166,8 +4166,25 @@ correction low-passed, $\sigma_q=2$ & 0.603 & 0.715 & 0.831 & 0.70\\
 correction low-passed, $\sigma_q=4$ & 0.609 & 0.728 & 0.840 & 0.74\\
 \bottomrule
 \end{tabular}}\end{center}
-($\sigma_q$ in lattice units, a Gaussian in Lagrangian space; \code{emu/emu_diag.py}.) Every variant has fewer
-$10^{10}$ hosts than FastPM, and they cluster less: the correction removes halos, and more of them in dense regions.
+($\sigma_q$ in lattice units, a Gaussian in Lagrangian space; \code{emu/emu_diag.py}.) A control rebuilds the
+FastPM particles from the float16 grid with a zero correction and writes them the same way: 167\,532 halos against
+168\,004, $N_F/N_P=0.619$ at $10^{10}$ and power 0.83, so rebuilding the particles from the grid does not lose
+halos. Every variant has fewer
+$10^{10}$ hosts than FastPM, and they cluster less: the correction removes halos, and more of them in dense regions
+(Figure~\ref{fig:emuS14k}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig/emu_S14k.pdf}
+\caption{Neural correction, model S after 14\,000 steps, applied to seed 114160 at $z=0$. Left: hosts over pkdgrav3's
+per bin of $\log_{10}M_\mathrm{vir}$ (own masses; raw Rockstar with its parent rule), for FastPM, the corrected
+particles and three variants of the correction. Every correction removes hosts below $10^{11}$. Right: on the
+Lagrangian grid, the correlation $r$ of the predicted with the true correction (pkdgrav3 minus FastPM) and the ratio
+of their powers, per shell of $k_q$. Where the powers are similar but $r$ is well below 1 the prediction is mostly
+noise: in the shaded band ($k_q=1$--23, the scales of the Lagrangian patches of $10^{10}$--$10^{12}$ halos), 80\%
+of the predicted displacement power and 70\% of the velocity power. \code{tools/plot_emu.py}.}
+\label{fig:emuS14k}
+\end{figure}
 
 \paragraph{Why: noise at the scale of halos.} The spectra of the correction on the Lagrangian grid
 (\code{results/emu/diag_S_z0_it14000.txt}) show where it is right. Of the true displacement correction, 43\% of the

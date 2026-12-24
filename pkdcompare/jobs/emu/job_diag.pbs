@@ -5,7 +5,7 @@
 #PBS -j oe
 # Neural-correction test (notes sec:emu): spectra of a correction against the true one, variants (position only,
 # velocity only, low-pass), their matter field against pkdgrav3, and their .pkc for Rockstar (rs/<NAME>_<v>_02126).
-#   qsub -v NAME=S_z0_it14000 job_diag.pbs
+#   qsub -v NAME=S_z0_it14000[,VARS="pos lp2"] job_diag.pbs
 W=/storage/shadab/fastpm_dev/emu
 PY=$W/env/bin/python
 PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only (pkcreader)
@@ -16,7 +16,7 @@ echo "diag $NAME node $(hostname) start $(date), /var/tmp free $(df -h /var/tmp 
 $PY $W/code/emu_diag.py --grid $G --cor $W/cor/$NAME --out $W/results/diag_$NAME --variants $LOC --smooth 1,2,4 \
     --workers 16 > $W/results/diag_$NAME.log 2>&1
 echo "diag $NAME rc=$? $(date)" >> $W/job.log
-V="pos vel lp1 lp2 lp4"
+V="${VARS:-pos vel lp1 lp2 lp4}"      # variants to write as .pkc
 cors=""; for v in $V; do cors="$cors,$LOC/${NAME}_$v"; done
 $PY $W/code/emu_field.py --grid $G --cor ${cors#,} --ng 512 --workers 16 --out $W/results/field_${NAME}_var \
     > $W/results/field_${NAME}_var.log 2>&1
