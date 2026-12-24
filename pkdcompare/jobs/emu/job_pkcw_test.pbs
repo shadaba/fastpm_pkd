@@ -1,0 +1,14 @@
+#!/bin/bash -l
+#PBS -N emu_pkcw
+#PBS -l select=1:ncpus=2:mem=8gb
+#PBS -l walltime=00:20:00
+#PBS -j oe
+# Round trip of emu/pkcwrite.py (decode, write, decode, compare) on a FastPM and a pkdgrav3 .pkc file.
+W=/storage/shadab/fastpm_dev/emu
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+T=/var/tmp/shadab_pkcw_${PBS_JOBID%%.*}; mkdir -p $T
+F=$(ls /storage/shadab/fastpm_dev/otf512/otf_s40_B2_r32/pkc/snap.02126.s01.*.pkc | head -1)
+P=$(ls /storage/shadab/fastpm_dev/ref/L50N512_s63048/compressed/snap.02126.s01*.pkc | head -1)
+for f in $F $P; do $PY $W/code/pkcwrite.py --pp $PP --test $f --tmp $T; done > $W/pkcw_test.txt 2>&1
+rm -rf $T

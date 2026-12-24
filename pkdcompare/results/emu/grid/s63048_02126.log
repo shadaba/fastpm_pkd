@@ -1,0 +1,30 @@
+22:57:28 linear field /storage/shadab/fastpm_dev/emu/lin_s63048/linearr/LinearDensityR
+22:57:31 psi_L(z=0) rms 36.2685 u
+22:58:07 check at z=11.980: x corr 0.9996 amp 1.0048, y corr 0.9996 amp 1.0039, z corr 0.9995 amp 1.0064; x against the transposed field 0.267
+22:58:07 FastPM /storage/shadab/fastpm_dev/otf512/otf_s40_B2_r32/pkc 2126
+22:58:40 pkdgrav3 /storage/shadab/fastpm_dev/ref/L50N512_s63048/compressed 2126
+22:59:30 z=0.000 D/D49=1.00; corr(psi_F, psi_L) 0.935 amp 0.952; rms d_psi 428.6 kpc/h, d_v 415.2 km/s -> /var/tmp/shadab_prep_2539954/s63048_02126.npy
+	Command being timed: "/storage/shadab/pkdgrav3_io/venv/bin/python /storage/shadab/fastpm_dev/emu/code/prep_emu.py --pp /user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process --fpm /storage/shadab/fastpm_dev/otf512/otf_s40_B2_r32/pkc --pkd /storage/shadab/fastpm_dev/ref/L50N512_s63048/compressed --lin /storage/shadab/fastpm_dev/emu/lin_s63048/linearr/LinearDensityR --step 2126 --check-step 124 --threads 8 --out /var/tmp/shadab_prep_2539954/s63048_02126"
+	User time (seconds): 158.83
+	System time (seconds): 73.47
+	Percent of CPU this job got: 189%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:02.50
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 23670752
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 5
+	Minor (reclaiming a frame) page faults: 14405902
+	Voluntary context switches: 1148775
+	Involuntary context switches: 2626
+	Swaps: 0
+	File system inputs: 88
+	File system outputs: 7864416
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+copied in 8 s

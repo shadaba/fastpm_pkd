@@ -1,0 +1,48 @@
+#!/bin/bash -l
+#PBS -N emu_fpm
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=96gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+# Neural-correction test (notes sec:emu): FastPM 512^3/50 Mpc/h, seed 114160 (test set; pkdgrav3 twin
+# ref/L50N512_s114160), the particle setting of otf_s40_B2_r32 (lean build, 40 steps, B = 2, kernel 1_4_DIFF0,
+# 32 ranks; np_alloc 8 as for fpm_s114160), full .pkc at the 10 outputs 10,20,30,40,52,60,70,80,90,100, no
+# in-run halos. The real-space linear densities (z = 49) of both seeds come from the first attempt (2539951):
+# write_linearr writes a valid field but then runs the out-of-place r2c plan in place (pm_r2c(lptpm, delta_k,
+# delta_k) in src/fastpm.c), which corrupts the ICs; so it is not used here.
+# Runs on node-local disk; the .pkc are copied to $W (compute nodes cannot reach ailab).
+set -u
+W=/storage/shadab/fastpm_dev/emu
+T=/storage/shadab/fastpm_dev/tools
+BIN=/storage/shadab/fastpm_dev/bin/v22/lean
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+source $SRC/env_pawna.sh
+mkdir -p $W
+LOC=/var/tmp/shadab_emu_${PBS_JOBID%%.*}
+mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
+echo "node $(hostname) local dir $LOC start $(date)  $(df -h /var/tmp | tail -1)" | tee -a $W/job.log
+LEAN="--extra lean_store=true --extra force_realspace_gradient=true --extra store_trim_slack=0"
+export OMP_NUM_THREADS=1
+MPI="mpirun --map-by slot:PE=1 --bind-to core -np 32"
+
+# seed 114160: full snapshots at 10 outputs
+name=fpm_s114160
+$PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed 114160 --pk pk_z49.txt --no-sort --steps 40 --B 2 \
+    --np-alloc 8.0 --outputs 10,20,30,40,52,60,70,80,90,100 $LEAN --pkc --outdir $name > $name.lua
+mkdir -p $name
+t0=$(date +%s.%N)
+$MPI $BIN/fastpm $name.lua > $name.log 2>&1 &
+pid=$!
+bash $T/memmon.sh $pid $name.mem.tsv 2 &
+wait $pid; rc=$?
+t1=$(date +%s.%N)
+peak=$(awk '!/^#/{if($3>m)m=$3} END{printf "%.2f", m/1048576}' $name.mem.tsv)
+echo "$name rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}') peak_pss_GB=$peak" | tee -a $W/summary.txt
+
+t2=$(date +%s)
+cp $name.lua $name.log $name.mem.tsv $W/
+mkdir -p $W/$name/pkc && cp $name/snap.* $W/$name/pkc/ && ls $name | grep -q powerspec && cp $name/powerspec* $W/$name/ 2>/dev/null
+ls $W/$name/pkc | sed -n 's/^snap\.\([0-9]*\)\.s.*/\1/p' | sort -u > $W/$name/pkc/snapnames.txt
+echo "copied $(du -sh $W/$name | cut -f1) in $(( $(date +%s) - t2 )) s; outputs: $(tr '\n' ' ' < $W/$name/pkc/snapnames.txt)" | tee -a $W/job.log
+cd / && rm -rf $LOC
+echo "done $(date)" | tee -a $W/job.log

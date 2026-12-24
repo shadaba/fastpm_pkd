@@ -1,0 +1,23 @@
+#!/bin/bash -l
+#PBS -N emu_prep
+#PBS -l select=1:ncpus=8:mem=48gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Neural-correction test (notes sec:emu): arrays on the Lagrangian grid (emu/prep_emu.py) for one matched
+# FastPM / pkdgrav3 pair and output. Written on node-local disk, copied to $W/grid.
+#   qsub -v NAME=s63048_02126,FPM=<pkc dir>,PKD=<pkc dir>,LIN=<.../LinearDensityR>,STEP=2126[,CHECK=124] job_prep.pbs
+set -u
+W=/storage/shadab/fastpm_dev/emu
+E=$W/code
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only (pkcreader)
+LOC=/var/tmp/shadab_prep_${PBS_JOBID%%.*}
+mkdir -p $LOC $W/grid && cd $LOC
+echo "$NAME node $(hostname) start $(date)" >> $W/job.log
+/usr/bin/time -v $PY $E/prep_emu.py --pp $PP --fpm $FPM --pkd $PKD --lin $LIN --step $STEP --check-step ${CHECK:-0} \
+    --threads 8 --out $LOC/$NAME > $W/grid/$NAME.log 2>&1
+rc=$?
+cp $LOC/$NAME.json $W/grid/ 2>/dev/null
+t0=$(date +%s); [ -s $LOC/$NAME.npy ] && cp $LOC/$NAME.npy $W/grid/ && echo "copied in $(( $(date +%s) - t0 )) s" >> $W/grid/$NAME.log
+cd / && rm -rf $LOC
+echo "$NAME rc=$rc $(date)" >> $W/job.log

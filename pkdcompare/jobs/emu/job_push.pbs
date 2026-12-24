@@ -1,0 +1,27 @@
+#!/bin/bash -l
+#PBS -N emu_push
+#PBS -l select=1:ncpus=2:mem=4gb
+#PBS -l walltime=03:00:00
+#PBS -j oe
+# Neural-correction test (notes sec:emu): copy full .pkc snapshots from pawna to ailab /scratch. Run it on the pawna
+# LOGIN node (bash job_push.pbs): compute nodes have no route to ailab (no DNS, port 22 closed). pawna reaches
+# ailab directly with its own key; ailab cannot reach pawna, so data is pushed from here.
+#   SETS="name:dir name:dir ..."  STEPS="00324 ... 02126"  (default: the matched 512^3 pairs, 10 outputs)
+set -u
+DST=shadab.alam@ailab.tifr.res.in
+R=/scratch/shadab.alam/emu/raw
+STEPS=${STEPS:-"00324 00525 00726 00928 01167 01324 01524 01728 01928 02126"}
+SETS=${SETS:-"fpm_s63048:/storage/shadab/fastpm_dev/otf512/otf_s40_B2_r32/pkc pkd_s63048:/storage/shadab/fastpm_dev/ref/L50N512_s63048/compressed pkd_s114160:/storage/shadab/fastpm_dev/ref/L50N512_s114160/compressed"}
+echo "node $(hostname) start $(date)"
+ssh -o BatchMode=yes -o ConnectTimeout=20 $DST hostname || { echo "no route from $(hostname) to ailab"; exit 3; }
+for nd in $SETS; do
+    name=${nd%%:*}; dir=${nd#*:}; t0=$(date +%s)
+    files=$(cd $dir && for s in $STEPS; do ls snap.$s.s*.pkc; done)
+    bytes=$(cd $dir && du -cb $files | tail -1 | cut -f1)
+    ssh -o BatchMode=yes $DST "mkdir -p $R/$name"
+    tar -C $dir -cf - $files | ssh -o BatchMode=yes -o Compression=no $DST "tar -C $R/$name -xf -" || { echo "$name failed"; exit 4; }
+    dt=$(( $(date +%s) - t0 ))
+    echo "$name: $(echo $files | wc -w) files, $(( bytes / 1000000 )) MB in $dt s"
+done
+ssh -o BatchMode=yes $DST "du -sh $R/*"
+echo "done $(date)"

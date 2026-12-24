@@ -1,0 +1,18 @@
+#!/bin/bash
+#PBS -N emu_test
+#PBS -q small-gpuq
+#PBS -l select=1:ncpus=8:ngpus=1:mem=32gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# ailab (notes sec:emu): emu_lib checks, then the training speed and GPU memory of each model on one MIG slice
+# (1g.12gb), on a synthetic 64^3 set (only the speed matters here).
+cd $HOME/emu
+PY=$HOME/emu/env/bin/python
+D=/scratch/shadab.alam/emu
+mkdir -p $D/bench
+nvidia-smi -L
+$PY code/selftest_emu.py --synth $D/bench/synth64 || exit 1
+for spec in "XS 64 4" "S 64 4" "M 48 2" "M 48 4" "L 32 1"; do
+    set -- $spec
+    $PY code/train_emu.py --data $D/bench/synth64 --arch $1 --size $2 --batch $3 --workers 4 --out $D/bench/$1_$2_$3 --bench 2>&1 | grep -E "device|bench|Error|error" | tail -3
+done

@@ -1,0 +1,30 @@
+GPU 0: NVIDIA H100 NVL (UUID: GPU-f06b9fee-7c67-67fa-1e02-bef58eabcf07)
+  MIG 1g.12gb     Device  0: (UUID: MIG-1dc38549-20c6-58ac-84bc-841798899b85)
+  MIG 1g.12gb     Device  1: (UUID: MIG-1cb4dbc1-bd64-549d-8fdc-2181b4842616)
+  MIG 1g.12gb     Device  2: (UUID: MIG-924b7558-246e-51f3-8901-7bb9190bbea8)
+  MIG 1g.12gb     Device  3: (UUID: MIG-c5f7295b-2b10-5522-a53a-9724aa0d5db9)
+  MIG 1g.12gb     Device  4: (UUID: MIG-f8f72780-a39f-5f46-ada2-71213f2df261)
+  MIG 1g.12gb     Device  5: (UUID: MIG-db5b0e71-dddf-5012-847f-ab066bb451d0)
+  MIG 1g.12gb     Device  6: (UUID: MIG-836b5473-f62b-5eab-abb6-d08653474f36)
+/home/shadab.alam/emu/code/selftest_emu.py:49: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  print('cic: mass %.6f (2000), |grad| %.3g' % (float(c.sum()), float(pos.grad.abs().sum())))
+symmetries: 48, worst gradient mismatch 1.1e-07
+cic: mass 2000.000000 (2000), |grad| 2.83e+03
+cic: d/dx analytic 0.479954 numeric 0.479955
+arch XS: input 64 -> output 24 (margin 20), 0.11M parameters, zero start True
+arch S : input 64 -> output 24 (margin 20), 0.43M parameters, zero start True
+arch M : input 116 -> output 28 (margin 44), 7.11M parameters, zero start True
+loss at the exact correction: 0.00e+00 0.00e+00 0.00e+00
+synthetic set /scratch/shadab.alam/emu/bench/synth64
+all checks passed
+22:58:37 device cuda NVIDIA H100 NVL MIG 1g.12gb; arch XS chans (8, 16, 32), 0.11M parameters, 28944 flop per voxel; crop 104 -> 64 (margin 20); data /scratch/shadab.alam/emu/bench/synth64 z=0.000
+22:58:46 bench: 0.160 s per step of 4 crops (104^3 -> 64^3), 2.28 GB peak GPU memory; 6.55e+06 output voxels/s
+22:58:49 device cuda NVIDIA H100 NVL MIG 1g.12gb; arch S chans (16, 32, 64), 0.43M parameters, 107808 flop per voxel; crop 104 -> 64 (margin 20); data /scratch/shadab.alam/emu/bench/synth64 z=0.000
+22:59:00 bench: 0.182 s per step of 4 crops (104^3 -> 64^3), 2.79 GB peak GPU memory; 5.77e+06 output voxels/s
+22:59:03 device cuda NVIDIA H100 NVL MIG 1g.12gb; arch M chans (32, 64, 128, 256), 7.11M parameters, 472640 flop per voxel; crop 140 -> 52 (margin 44); data /scratch/shadab.alam/emu/bench/synth64 z=0.000
+22:59:14 bench: 0.200 s per step of 2 crops (140^3 -> 52^3), 3.30 GB peak GPU memory; 1.41e+06 output voxels/s
+22:59:18 device cuda NVIDIA H100 NVL MIG 1g.12gb; arch M chans (32, 64, 128, 256), 7.11M parameters, 472640 flop per voxel; crop 140 -> 52 (margin 44); data /scratch/shadab.alam/emu/bench/synth64 z=0.000
+22:59:39 bench: 0.394 s per step of 4 crops (140^3 -> 52^3), 6.47 GB peak GPU memory; 1.43e+06 output voxels/s
+22:59:43 device cuda NVIDIA H100 NVL MIG 1g.12gb; arch L chans (64, 128, 256, 512), 28.43M parameters, 1858688 flop per voxel; crop 124 -> 36 (margin 44); data /scratch/shadab.alam/emu/bench/synth64 z=0.000
+22:59:49 bench: 0.121 s per step of 1 crops (124^3 -> 36^3), 2.15 GB peak GPU memory; 3.86e+05 output voxels/s

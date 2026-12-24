@@ -3650,10 +3650,38 @@ $z$ & y15 & ys15 & yl15 & ysl15 & n10 & Rockstar & y15 & ys15 & yl15 & ysl15 & n
         output's halo finding). Peak memory is unchanged. At $2048^3$ the halo finder is about 85\% of the 17.8\,h r3
         run, so expect 10--20\% more halo-finding time there (1.5--3\,h); this has to be measured.
 \end{itemize}
-\textbf{Candidate:} ysl15, that is \code{split_so} 1 and \code{split_ll2} 0.07 with \code{nmin2} = \code{nmin}, on top of y15.
-The confirmation on seed 114160 is running (2539945; analyses 2539946--7). Adopting it for production would need a
-mass-map refit on a $2048^3$ run, which needs approval. The deficit that remains at $10^{10}$ is that of Rockstar on
-the same particles: it is in the particles (Section~\ref{sec:pgd}).
+\paragraph{Seed 114160} (ysl15\_s114160: job 2539945, 2\,488\,s, 1.44\,GB peak per rank; analyses 2539946--7,
+\code{results/steps512/steptest_v22_s2.*} and \code{pk512_v22_s2.*}). Same options, against y15 on the same seed (rule
+cal; errors as above):
+\begin{center}{\small
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{$b_1$, $10^{10}$} & \multicolumn{2}{c}{auto power, $10^{10}$}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+$z$ & y15 & ysl15 & y15 & ysl15\\
+\midrule
+0 & 0.868 & 0.910 & 0.780 & 0.837\\
+0.38 & 0.921 & 0.940 & 0.875 & 0.904\\
+0.79 & 0.952 & 0.972 & 0.908 & 0.950\\
+1.24 & 0.976 & 0.997 & & \\
+2.82 & 1.021 & 1.022 & 1.019 & 1.023\\
+\bottomrule
+\end{tabular}}\end{center}
+\begin{itemize}
+  \item The gain at $10^{10}$ is the same as on seed 63048: +0.04 in $b_1$ and +0.06 in power at $z=0$, +0.02 in $b_1$
+        at $z=0.38$--1.24, nothing at $z\ge2.8$. This seed starts lower (y15 0.868 against 0.903), so ysl15 ends at
+        0.910. Seed 114160 has no Rockstar run on FastPM particles, so its ceiling is not known (the emulator test,
+        Section~\ref{sec:emu}, adds one).
+  \item $10^{11}$ at $z=0$ gains too ($b_1$ 0.870 to 0.919, power 0.856 to 0.909); $10^{10.5}$ is unchanged (0.924 and 0.912).
+  \item The sparse bins: $10^{12}$ at $z=2.82$ drops again in $b_1$ (0.933 to 0.877, $\pm0.13$) but not in power (0.791
+        to 0.809); $10^{11.5}$ at $z=4.91$: 0.830 to 0.786 ($\pm0.12$). Both seeds lose 0.06--0.11 in $b_1$ there.
+        Each change is within one standard error, but y15 and ysl15 share the particles, so the difference is
+        less noisy than the errors suggest: a small loss at $10^{12}$, $z\approx3$ is possible.
+\end{itemize}
+\textbf{Candidate, confirmed on two seeds:} ysl15, that is \code{split_so} 1 and \code{split_ll2} 0.07 with
+\code{nmin2} = \code{nmin}, on top of y15. Adopting it for production would need a mass-map refit on a $2048^3$ run,
+which needs approval. The deficit that remains at $10^{10}$ is that of Rockstar on the same particles: it is in the
+particles (Section~\ref{sec:pgd}).
 
 \subsection{Production cost of the candidate settings ($2048^3$, $L=200\Mpch$)}\label{sec:cost}
 Only the r3 run is measured (Section~\ref{sec:r3run}). The other settings are scaled from it with these inputs:
@@ -3985,6 +4013,108 @@ For the matter field alone PGD remains a cheap option, with $(k_l,k_s,\alpha)$ f
 corrects the field ($P_F/P_P$ within 3\% at $k=1$--12, error down 3--7 times). At $z=0$ it brings $P_F/P_P$ at
 $k=1$--12 to within 7\%, though $r(k)$ at $k\ge8$ gets worse.
 
+\subsection{A neural correction of the particles (proof of concept)}\label{sec:emu}
+\paragraph{Why.} The deficit left at $10^{10}$ is in the particles: Rockstar on FastPM's particles has it too, and a
+remap (PGD, Section~\ref{sec:pgd}) cannot rebuild halos whose particles are 2--6 times too spread out. A network
+trained on the seed-matched pair to map FastPM's displacements and velocities (and the linear displacement from the
+ICs, which FastPM can recompute at any time) to pkdgrav3's might. Two questions:
+\begin{enumerate}
+  \item does it bring back the $10^{10}$--$10^{10.5}$ hosts near bigger halos, out of sample?
+  \item how small can the model be and still do that? In-run use at $2048^3$ would run on pawna's CPUs at every
+        output.
+\end{enumerate}
+
+\paragraph{Resources.} Training runs on ailab:
+\begin{itemize}
+  \item one node, \code{gpu02}, with 64 cores, 502\,GB and one H100 NVL split into seven MIG slices of 12\,GB. A job
+        gets at most two slices, for up to 96\,h; a CUDA process sees one slice.
+  \item a 10\,GB quota on \code{/scratch}, and a notice that forbids heavy work on the login node and asks for approval
+        before data is downloaded from scratch.
+  \item pawna reaches ailab by ssh from its login node only: the compute nodes have no DNS, and port 22 is closed to
+        them. ailab cannot reach pawna.
+\end{itemize}
+So the split is: data preparation, inference, \code{.pkc} writing and Rockstar run on pawna; ailab only trains, on
+one 4\,GB array per output. The model weights (a few MB) come back to pawna.
+
+\paragraph{Data} (\code{emu/prep_emu.py}, job \code{jobs/emu/job_prep.pbs}). Per output, 15 channels on the Lagrangian
+grid in float16 (index $[c,q_x,q_y,q_z]$ from the pkdgrav3 ID; lengths in lattice units $u=L/N=97.7\,$kpc/$h$,
+velocities in 100\,km/s):
+\begin{itemize}
+  \item inputs: $\psi_F=x_F-q$ and $v_F$ of FastPM, and the linear (Zel'dovich) displacement $\psi_L$;
+  \item targets: $\Delta\psi=x_P-x_F$ (periodic) and $\Delta v=v_P-v_F$.
+\end{itemize}
+$\psi_L$ comes from FastPM's real-space linear density (\code{write_linearr}), with $\psi(k)=i\mathbf{k}\delta/k^2$ times
+$D(z)/D(0)$: FastPM stores the linear field at $z=0$, not at the redshift of the input $P(k)$. At $z=12$, $\psi_L$
+matches FastPM's displacement with correlation 0.9996 and amplitude 1.004--1.006 per axis (0.27 with the axes swapped).
+\begin{itemize}
+  \item Training: seed 63048 at $z=0$ ($\Delta\psi$ rms 429\,kpc/$h$, $\Delta v$ rms 415\,km/s; $\psi_F$ correlates
+        0.935 with $\psi_L$). The slab $q_x\ge448$ is held out.
+  \item Test: seed 114160. A new FastPM run writes full \code{.pkc} at the ten outputs: job 2539952, the particle
+        setting of \code{otf_s40_B2_r32}, 775\,s and 11.1\,GB peak.
+  \item A FastPM bug: after writing the field, \code{write_linearr} runs the out-of-place r2c plan in place
+        (\code{pm_r2c(lptpm, delta_k, delta_k)} in \code{src/fastpm.c}). That corrupts the ICs: particles end up at
+        $10^9$\,Mpc/$h$ and the run aborts. The field it writes is valid; both seeds' fields come from such runs, and
+        the test run does without the option.
+\end{itemize}
+
+\paragraph{Model} (\code{emu/emu_lib.py}). A 3D U-Net with valid (unpadded) convolutions, as the field-level N-body
+emulators (He et al.\ 2019; Jamieson et al.\ 2023). The output is the input shrunk by a fixed margin, so a tile of
+any size gives the same answer as the training crops. Each level has two $3^3$ convolutions with LeakyReLU, plus
+$2^3$ stride-2 down and up convolutions and skip connections. Inputs are divided by their rms and outputs multiplied
+by the target rms; the last layer starts at zero, so the untrained model returns FastPM unchanged. Floating-point
+operations per output voxel, counted from the layers (large tiles):
+\begin{center}{\small
+\begin{tabular}{lccccc}
+\toprule
+model & channels & levels & margin (lattice) & parameters & flop/voxel\\
+\midrule
+XS & 8--32 & 3 & 20 & 0.11\,M & $2.9\times10^4$\\
+S & 16--64 & 3 & 20 & 0.43\,M & $1.1\times10^5$\\
+M & 32--256 & 4 & 44 & 7.1\,M & $4.7\times10^5$\\
+L & 64--512 & 4 & 44 & 28\,M & $1.9\times10^6$\\
+\bottomrule
+\end{tabular}}\end{center}
+
+\paragraph{Training} (\code{emu/train_emu.py}, job \code{jobs/emu/ailab_train.pbs}).
+\begin{itemize}
+  \item Random periodic crops, with the output inside the training slab.
+  \item Each crop gets one of the 48 cube symmetries (the vector channels rotate with it) and a random uniform offset
+        of the two displacement inputs (rms 30 lattice units). The correction does not depend on where a region sits.
+  \item The loss is $\log L_\mathrm{lag}+\log L_\mathrm{vel}+\log L_\mathrm{eul}$: the MSEs of $\Delta\psi$ and of
+        $\Delta v$ over their variances, and the MSE of $\log(1+n)$, where $n$ are the CIC counts of the crop's particles
+        on a mesh of half the lattice spacing (49\,kpc/$h$), painted from the corrected and from the pkdgrav3 positions.
+        The Lagrangian terms alone would pull particles to their conditional mean, that is collapse halos too far; the
+        Eulerian term penalises that.
+  \item AdamW, learning rate $3\times10^{-4}$ with warm-up and cosine decay, bf16.
+  \item Speed on one slice, limited by crop loading: S 0.35\,s per step of $4\times64^3$, M 0.61\,s per step of
+        $4\times52^3$. 30\,000 steps take 3 and 5\,h.
+\end{itemize}
+Checks (\code{emu/selftest_emu.py}):
+\begin{itemize}
+  \item the symmetries keep a gradient field a gradient ($10^{-7}$);
+  \item CIC painting conserves mass, and its gradient agrees with a finite difference;
+  \item the untrained models return zero;
+  \item the loss is zero at the exact correction.
+\end{itemize}
+The \code{.pkc} writer (\code{emu/pkcwrite.py}, from \code{docs/snapcomp_format.md} of pkdgrav3) reproduces a FastPM
+and a pkdgrav3 file exactly after decoding, writing and decoding again.
+
+\paragraph{Evaluation} (seed 114160, $z=0$), on pawna:
+\begin{enumerate}
+  \item the rms of $\Delta\psi$ and $\Delta v$ left after the correction (\code{emu/apply_emu.py});
+  \item the matter field: $P_F/P_P$, $r(k)$ and $E(k)$ as in Section~\ref{sec:pgd};
+  \item hosts: the production Rockstar (through the pipeline, stage \code{rockstar} only) on the pkdgrav3, FastPM and
+        corrected FastPM particles, one snapshot each. Parents follow Rockstar's \code{find_parents} rule, coded in
+        Python because the tool is not built on pawna (\code{emu/emu_halos.py}), so consistent-trees plays no part.
+        Then host counts, the mass offset, and auto and cross power per mass bin with the \code{halo_pk512.py}
+        machinery;
+  \item the CPU time of the inference on a pawna node, scaled to $2048^3$.
+\end{enumerate}
+Expected in-run cost per $2048^3$ output, before the measurement: M $4\times10^{15}$, S $10^{15}$ and XS
+$2.5\times10^{14}$\,flop, times 1.5--2.5 for the margins of 128--256$^3$ tiles. At 5--15 effective TFLOP/s on 192
+cores that is 5--30\,min (M), 1--5\,min (S) and under 1\,min (XS) per output. Over 101 outputs: 9--50\,h, 2--8\,h and
+under 2\,h, against the 17.8\,h of the r3 run.
+
 %======================================================================
 \section{Operational notes}
 %======================================================================
@@ -4141,6 +4271,12 @@ $k=1$--12 to within 7\%, though $r(k)$ at $k\ge8$ gets worse.
     $z=2.82$. Seed 114160 is running. A remap of the particles learned from the matched run (PGD, Section~\ref{sec:pgd})
     can match $P(k)$ (and at $z=2.82$ also corrects the field) but does not rebuild the small halos at $z=0$, whose
     particles are 2--6 times too spread out, below the force mesh. The round-2 host power numbers were for rule otf; now labelled.
+  \item[2026-12-24, 23:10] Seed 114160 confirms ysl15: $b_1$ at $10^{10}$, $z=0$, 0.868 to 0.910 and power 0.780 to
+    0.837, the same gain as seed 63048 (Section~\ref{sec:psplit}). Neural correction set up (Section~\ref{sec:emu}):
+    ailab has one H100 in seven 12\,GB slices and a 10\,GB scratch quota, so pawna prepares the data and runs
+    inference and Rockstar, and ailab trains. Models M and S are training on seed 63048, $z=0$; the seed-114160 FastPM
+    run with full snapshots is done, and the Rockstar baselines are running. FastPM's \code{write_linearr} corrupts the
+    ICs after writing the field (r2c plan run in place).
 \end{description}
 
 \end{document}

@@ -1,0 +1,25 @@
+-- FastPM run matched to Sahyadri pkdgrav3 (written by make_fastpm_lua.py)
+nc = 512
+boxsize = 50
+time_step = {0.02, 0.0445, 0.069, 0.0935, 0.118, 0.1425, 0.167, 0.1915, 0.216, 0.2405, 0.265, 0.2895, 0.314, 0.3385, 0.363, 0.3875, 0.412, 0.4365, 0.461, 0.4855, 0.51, 0.5345, 0.559, 0.5835, 0.608, 0.6325, 0.657, 0.6815, 0.706, 0.7305, 0.755, 0.7795, 0.804, 0.8285, 0.853, 0.8775, 0.902, 0.9265, 0.951, 0.9755, 1}
+output_redshifts = {4.908876781, 2.822625817, 1.826759806, 1.239137345, 0.7941138979, 0.5876588836, 0.3836548941, 0.2244328451, 0.1002180354, 0}
+Omega_m = 0.3137721
+h = 0.6736
+T_cmb = 0
+read_powerspectrum = "pk_z49.txt"
+linear_density_redshift = 49
+pkdgrav3_seed = 114160
+force_mode = "fastpm"
+kernel_type = "1_4_DIFF0"
+pm_nc_factor = 2
+np_alloc_factor = 8
+sort_snapshot = false
+write_pkc = "fpm_s114160/snap"
+pkc_steps = {324, 525, 726, 928, 1167, 1324, 1524, 1728, 1928, 2126}
+pkc_sim_name = "fpm_s114160"
+pkc_n_s = 0.9649
+pkc_sigma8 = 0.83048239
+write_powerspectrum = "fpm_s114160/powerspec"
+lean_store=true
+force_realspace_gradient=true
+store_trim_slack=0

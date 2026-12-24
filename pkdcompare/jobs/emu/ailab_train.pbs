@@ -1,0 +1,17 @@
+#!/bin/bash
+#PBS -N emu_train
+#PBS -q small-gpuq
+#PBS -l select=1:ncpus=8:ngpus=1:mem=32gb
+#PBS -l walltime=12:00:00
+#PBS -j oe
+# ailab (notes sec:emu): train the FastPM -> pkdgrav3 correction on one MIG slice.
+#   qsub -v NAME=M_z0,ARCH=M,SIZE=48,BATCH=4,ITERS=30000,DATA=s63048_02126[,EXTRA="--w-eul 2"] ailab_train.pbs
+# Checkpoints and log in /scratch/shadab.alam/emu/runs/$NAME; resumes from last.pt if there is one.
+cd $HOME/emu
+PY=$HOME/emu/env/bin/python
+D=/scratch/shadab.alam/emu
+mkdir -p $D/runs/$NAME
+nvidia-smi -L > $D/runs/$NAME/gpu.txt
+$PY code/train_emu.py --data $D/grid/$DATA --arch $ARCH --size $SIZE --batch $BATCH --iters $ITERS --workers 6 \
+    --hours 11.5 --resume --out $D/runs/$NAME ${EXTRA:-} > $D/runs/$NAME/stdout.txt 2>&1
+echo "rc=$? $(date)" >> $D/runs/$NAME/stdout.txt
