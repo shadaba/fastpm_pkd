@@ -3767,6 +3767,136 @@ and nothing measurable in the bias. Production keeps \code{1_4_DIFF0}; \code{for
 unset by default. The matter deficit at $k\ge1$ (0.93 at $k=1$, $z=0$) is that of 40 steps
 (Section~\ref{sec:sweep}).
 
+\subsection{A learned remap of the particles: potential gradient descent}\label{sec:pgd}
+\paragraph{Why.} Can a displacement of FastPM's particles, learned from the matched pkdgrav3 run, make the halos
+better? The simplest learned remap is potential gradient descent (PGD; Dai, Feng \& Seljak 2018, JCAP 11, 009):
+\begin{equation}
+  \mathbf{S}=\alpha\,\nabla\psi,\qquad \psi(\mathbf{k})=e^{-k_l^2/k^2}\,e^{-(k/k_s)^4}\,\frac{\delta(\mathbf{k})}{k^2},
+\end{equation}
+which moves particles down the smoothed potential and so sharpens halos. The high-pass $k_l$ leaves the large
+scales alone and the low-pass $k_s$ keeps out mesh noise. There are three parameters per output. FastPM has PGD as
+an in-run option (\code{pgdc}, applied in every drift). With its default calibration it over-boosted $k\gtrsim5$ and
+merged small halos into big ones (sweep~3, Section~\ref{sec:sweep}). Here it is fitted on the matched pair instead,
+as a remap of the output positions.
+
+\paragraph{Fit} (\code{tools/pgd_fit.py}, \code{jobs/pgd/job_pgdfit.pbs}, job 2539940; \code{results/pgd/pgdfit}).
+The inputs are the full snapshots of seed 63048: FastPM \code{otf_s40_B2_r32} (40 steps, $B=2$; the particles of the
+Rockstar comparison, Section~\ref{sec:pipe512}) and pkdgrav3 \code{ref/L50N512_s63048}. Both runs write every
+particle at every output, as nine subsample files.
+\begin{itemize}
+  \item $\delta$ is the CIC overdensity of all FastPM particles on $1024^3$, the force mesh. $\mathbf{S}_1$
+        ($\alpha=1$) is read out by CIC at every particle.
+  \item The matched-ID amplitude is $\alpha_\mathrm{id}=\langle\boldsymbol\Delta\cdot\mathbf{S}_1\rangle/
+        \langle|\mathbf{S}_1|^2\rangle$, with $\boldsymbol\Delta=\mathbf{x}_\mathrm{pkd}-\mathbf{x}_\mathrm{F}$
+        for the same ID.
+  \item $P_F/P_P$ and $r(k)$ are measured on $512^3$ for $f\alpha_\mathrm{id}$, with $f=0.5$--3, on the grid
+        $k_l\in\{1,2,4\}$, $k_s\in\{10,20,40\}\,h$/Mpc, at $z=0$, 0.79 and 2.82.
+  \item The field error is $E(k)=\langle|\delta_F-\delta_P|^2\rangle/P_P=1+P_F/P_P-2r\sqrt{P_F/P_P}$.
+\end{itemize}
+\begin{center}
+\fitwidth{\begin{tabular}{llccccc|ccc|cccc}
+\toprule
+ & & \multicolumn{5}{c|}{$P_F/P_P$ at $k=1,2,4,8,12\,h$/Mpc} & \multicolumn{3}{c|}{$r$ at $k=4,8,12$} &
+ \multicolumn{4}{c}{$E$ at $k=2,4,8,12$}\\
+$z$ & PGD $k_l{:}k_s$, $\alpha$ & 1 & 2 & 4 & 8 & 12 & 4 & 8 & 12 & 2 & 4 & 8 & 12\\
+\midrule
+0 & none & 0.919 & 0.807 & 0.665 & 0.512 & 0.423 & 0.968 & 0.903 & 0.830 & 0.025 & 0.087 & 0.219 & 0.343\\
+0 & 1:40, $1.5\alpha_\mathrm{id}$ (closest $P$) & 0.972 & 0.992 & 1.020 & 0.931 & 0.946 & 0.975 & 0.828 & 0.736 & 0.006 & 0.050 & 0.333 & 0.515\\
+0 & 4:40, $0.5\alpha_\mathrm{id}$ (lowest $E$, $k\ge8$) & 0.927 & 0.846 & 0.839 & 1.117 & 1.520 & 0.979 & 0.942 & 0.880 & 0.019 & 0.045 & 0.126 & 0.353\\
+0.79 & none & 0.941 & 0.820 & 0.639 & 0.490 & 0.403 & 0.971 & 0.884 & 0.810 & 0.014 & 0.086 & 0.253 & 0.374\\
+0.79 & 4:40, $2\alpha_\mathrm{id}$ (closest $P$) & 0.958 & 0.894 & 0.873 & 0.903 & 0.870 & 0.980 & 0.828 & 0.705 & 0.007 & 0.042 & 0.329 & 0.555\\
+0.79 & 4:40, $0.5\alpha_\mathrm{id}$ (lowest $E$, $k\ge8$) & 0.953 & 0.874 & 0.841 & 1.088 & 1.384 & 0.984 & 0.912 & 0.842 & 0.008 & 0.037 & 0.185 & 0.404\\
+%PGD282
+\bottomrule
+\end{tabular}}
+\end{center}
+\begin{enumerate}
+  \item \textbf{The power can be matched, the field cannot.} At $z=0$, $k_l=1$, $k_s=40$ and $1.5\alpha_\mathrm{id}$
+        bring $P_F/P_P$ to 0.93--1.02 at $k=1$--12. Without PGD it is 0.42--0.92. But $r$ at $k=8$ falls from
+        0.903 to 0.828 and $E$ rises from 0.22 to 0.33. PGD adds power where FastPM has structure, not where
+        pkdgrav3 has it.
+  \item The lowest error at $k\ge8$ comes from a mild setting ($k_l=4$, $k_s=40$, $0.5\alpha_\mathrm{id}$). It
+        halves $E$ at $k=4$--8 and does nothing at $k=12$.
+  \item The amplitude depends on $z$, as in Dai et al.: $\alpha_\mathrm{id}$ at $z=0.79$ is about twice that at
+        $z=0$.
+  \item \textbf{Most of $\boldsymbol\Delta$ is out of reach.} Its rms is 429, 228 and 71\,kpc/$h$ at $z=0$, 0.79 and
+        2.82, and the best PGD removes 5--8\% of it. The rest is coherent over megaparsecs (orbit timing with
+        40 steps), and no local remap moves it.
+\end{enumerate}
+
+\paragraph{Where the small hosts' particles are} (\code{tools/rock_cross_particles.py}, jobs 2539942 and 2539944;
+\code{results/pgd/crosspart_z0b}). The sample is pkdgrav3's Rockstar hosts of $10^{10}$--$10^{11}$ at $z=0$:
+\begin{itemize}
+  \item all those within 2\,Rvir of a bigger host (`near': 19\% of the $10^{10}$--$10^{10.5}$ hosts), and a random
+        2000 of the others (`far');
+  \item each host's particles, followed by ID into FastPM; their centre there is a shrinking sphere;
+  \item its FastPM Rockstar counterpart: a halo within 1.5\,Rvir with abundance-matched mass within 0.5\,dex.
+\end{itemize}
+$r_{50}$ is the median distance of the host's particles (those within Rvir in pkdgrav3) from their centre, over
+pkdgrav3's. `keep' is the fraction of pkdgrav3's inner particles (within 0.5\,Rvir) that lie within 0.5\,Rvir of the
+FastPM centre.
+\begin{center}
+\fitwidth{\begin{tabular}{lllrcc|cc|cc}
+\toprule
+ & & & & \multicolumn{2}{c|}{$r_{50}/r_{50,\mathrm{pkd}}$} & \multicolumn{2}{c|}{keep} &
+ \multicolumn{2}{c}{separation / pkdgrav3's}\\
+ & FastPM counterpart & $\log M$ & $n$ & FastPM & + PGD & FastPM & + PGD & FastPM & + PGD\\
+\midrule
+near & host & 10--10.5 & 1801 & 2.66 & 2.51 & 0.32 & 0.35 & 1.02 & 0.96\\
+near & host & 10.5--11 & 753 & 2.17 & 1.92 & 0.43 & 0.50 & 1.01 & 0.95\\
+near & sub & 10--10.5 & 106 & 2.67 & 2.45 & 0.31 & 0.37 & 0.84 & 0.68\\
+near & none & 10--10.5 & 1831 & 5.68 & 5.45 & 0.16 & 0.18 & 1.03 & 0.95\\
+near & none & 10.5--11 & 453 & 5.13 & 4.71 & 0.20 & 0.24 & 1.04 & 0.97\\
+far & host & 10--10.5 & 1363 & 2.49 & 2.35 & 0.35 & 0.38 & & \\
+far & host & 10.5--11 & 543 & 2.07 & 1.80 & 0.46 & 0.54 & & \\
+far & none & 10--10.5 & 87 & 3.70 & 3.50 & 0.22 & 0.25 & & \\
+\bottomrule
+\end{tabular}}
+\end{center}
+PGD here is $k_l=1$, $k_s=40$, $1.5\alpha_\mathrm{id}$, the closest power match at $z=0$
+(\code{tools/pgd_clumps.py}, job 2539943). Three other settings give the same picture (\code{results/pgd/pgdclumps_z0}).
+`Separation' is the distance from the bigger host, both centres found from the particles in the same way.
+\begin{enumerate}
+  \item \textbf{FastPM's small halos are 2--3 times too extended.} Hosts that both codes find have $r_{50}$ 2.5--2.7
+        (at $10^{10}$--$10^{10.5}$) and 2.1--2.2 (at $10^{10.5}$--$10^{11}$) times pkdgrav3's. Only 32--46\% of their
+        inner particles stay within 0.5\,Rvir. Rvir at $10^{10}$ is about 45\,kpc/$h$, against a force-mesh cell of
+        49\,kpc/$h$: this is the force resolution.
+  \item \textbf{What the missing near hosts are.} At $10^{10}$--$10^{10.5}$, FastPM misses 49\% of the near hosts
+        (1831 of 3738). At the FastPM centre of their particles:
+        \begin{itemize}
+          \item 52\% are found after all: Rockstar has a host (46\%) or a subhalo (6\%) of matching mass there. They
+                are 3.5\,Rvir (median) from pkdgrav3's position but at the same distance from the bigger halo
+                (separation 1.03), so they are displaced along their orbit;
+          \item 18\% are a stripped remnant, 0.6\,dex lighter;
+          \item 30\% have no halo at all. Over the whole class the particles are spread over 5.7 times
+                pkdgrav3's $r_{50}$.
+        \end{itemize}
+        Truly missing or stripped are therefore 24\% of the near hosts, or 4.5\% of all hosts in the bin, and they
+        are among its most clustered. An estimate, not measured: if they have twice the bias of the bin, as halos
+        in the outskirts of bigger ones do, losing them lowers $b_1$ by about 5\%. That is the size of the deficit
+        of Rockstar on FastPM at $10^{10}$ (power 0.88).
+  \item \textbf{PGD does not put them back.} The closest power match shrinks $r_{50}$ by 4--13\% and raises keep by
+        0.02--0.08. It also pulls the small hosts into their bigger neighbour: the separation shrinks by 6--8\% for
+        hosts and by 17--19\% for subhalos. At $\alpha_\mathrm{id}$, 85--97\% of the pairs within 1.5\,Rvir of
+        the bigger halo move closer, by 14\,kpc/$h$ (0.27\,Rvir) at $10^{10}$--$10^{10.5}$ with $k_l=1$, $k_s=40$
+        (\code{tools/pgd_probe.py}, job 2539941; \code{results/pgd/pgdprobe}).
+\end{enumerate}
+
+\paragraph{Verdict: PGD is not adopted for halos.} Remapping cannot rebuild halos whose particles are spread over
+2--6 times pkdgrav3's radius, on scales below the force mesh. PGD only sharpens what FastPM already has, which means
+the big halos, and the in-run \code{pgdc} test of sweep~3 found the same. Three things can help:
+\begin{itemize}
+  \item force resolution: $B=3$ halves the deficit but needs two nodes (Section~\ref{sec:cost});
+  \item a nonlinear field-level emulator, for example a 3D network trained on the matched r3 pair to map FastPM's
+        displacements and velocities to pkdgrav3's. It needs GPUs, which pawna does not have, and would have to be
+        validated for each resolution;
+  \item on the catalogue: a mass map that uses the distance to the bigger neighbour (Section~\ref{sec:r3cam}) could
+        bring back the stripped remnants. They are only 37\% of the truly missing (1.7\% of the bin); the other
+        2.9\% are gone.
+\end{itemize}
+For the matter field alone PGD remains a cheap option: with $(k_l,k_s,\alpha)$ fitted per output it brings $P_F/P_P$
+at $k=1$--12 to within 7\% at $z=0$, though $r(k)$ at $k\ge8$ gets worse.
+
 %======================================================================
 \section{Operational notes}
 %======================================================================

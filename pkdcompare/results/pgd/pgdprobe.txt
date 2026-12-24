@@ -1,0 +1,26 @@
+pairs 16266 (host and its nearest bigger Rockstar halo, FastPM z = 0); q = d / Rvir_big quartiles [1.19 1.45 1.92]
+k_l 1 k_s 40 alpha 0.001256  log M 10.0-10.5  q 0.0-1.5  n   610: closer by  13.7 kpc/h [  7.7- 31.5], 0.099 of the separation, 0.27 Rvir; moving closer 0.93
+k_l 1 k_s 40 alpha 0.001256  log M 10.0-10.5  q 1.5-3.0  n   190: closer by   7.7 kpc/h [  3.7- 19.1], 0.029 of the separation, 0.16 Rvir; moving closer 0.83
+k_l 1 k_s 40 alpha 0.001256  log M 10.5-11.0  q 0.0-1.5  n   183: closer by  23.6 kpc/h [ 14.1- 42.2], 0.129 of the separation, 0.31 Rvir; moving closer 0.92
+k_l 1 k_s 40 alpha 0.001256  log M 10.5-11.0  q 1.5-3.0  n    41: closer by  14.5 kpc/h [  8.8- 29.5], 0.034 of the separation, 0.18 Rvir; moving closer 0.83
+k_l 1 k_s 40 alpha 0.001256  log M 11.0-12.0  q 0.0-1.5  n    91: closer by  41.9 kpc/h [ 26.1- 74.1], 0.151 of the separation, 0.39 Rvir; moving closer 0.92
+k_l 1 k_s 20 alpha 0.001392  log M 10.0-10.5  q 0.0-1.5  n   610: closer by   8.7 kpc/h [  3.5- 32.4], 0.063 of the separation, 0.17 Rvir; moving closer 0.95
+k_l 1 k_s 20 alpha 0.001392  log M 10.0-10.5  q 1.5-3.0  n   190: closer by   7.1 kpc/h [  3.3- 19.3], 0.026 of the separation, 0.14 Rvir; moving closer 0.89
+k_l 1 k_s 20 alpha 0.001392  log M 10.5-11.0  q 0.0-1.5  n   183: closer by  17.7 kpc/h [  8.2- 39.8], 0.093 of the separation, 0.23 Rvir; moving closer 0.94
+k_l 1 k_s 20 alpha 0.001392  log M 10.5-11.0  q 1.5-3.0  n    41: closer by  10.9 kpc/h [  5.8- 25.1], 0.030 of the separation, 0.14 Rvir; moving closer 0.88
+k_l 1 k_s 20 alpha 0.001392  log M 11.0-12.0  q 0.0-1.5  n    91: closer by  43.4 kpc/h [ 26.3- 75.1], 0.139 of the separation, 0.38 Rvir; moving closer 0.97
+k_l 2 k_s 20 alpha 0.00147  log M 10.0-10.5  q 0.0-1.5  n   610: closer by   8.5 kpc/h [  3.3- 28.0], 0.058 of the separation, 0.16 Rvir; moving closer 0.93
+k_l 2 k_s 20 alpha 0.00147  log M 10.0-10.5  q 1.5-3.0  n   190: closer by   5.7 kpc/h [  2.6- 13.4], 0.024 of the separation, 0.11 Rvir; moving closer 0.84
+k_l 2 k_s 20 alpha 0.00147  log M 10.5-11.0  q 0.0-1.5  n   183: closer by  17.6 kpc/h [  8.3- 37.8], 0.091 of the separation, 0.22 Rvir; moving closer 0.92
+k_l 2 k_s 20 alpha 0.00147  log M 10.5-11.0  q 1.5-3.0  n    41: closer by   8.8 kpc/h [  2.1- 17.5], 0.019 of the separation, 0.12 Rvir; moving closer 0.83
+k_l 2 k_s 20 alpha 0.00147  log M 11.0-12.0  q 0.0-1.5  n    91: closer by  39.7 kpc/h [ 24.0- 63.3], 0.131 of the separation, 0.33 Rvir; moving closer 0.90
+k_l 4 k_s 20 alpha 0.001719  log M 10.0-10.5  q 0.0-1.5  n   610: closer by   7.0 kpc/h [  3.1- 21.4], 0.054 of the separation, 0.14 Rvir; moving closer 0.89
+k_l 4 k_s 20 alpha 0.001719  log M 10.0-10.5  q 1.5-3.0  n   190: closer by   4.8 kpc/h [  1.7- 10.7], 0.023 of the separation, 0.09 Rvir; moving closer 0.78
+k_l 4 k_s 20 alpha 0.001719  log M 10.5-11.0  q 0.0-1.5  n   183: closer by  15.1 kpc/h [  8.0- 32.2], 0.090 of the separation, 0.19 Rvir; moving closer 0.91
+k_l 4 k_s 20 alpha 0.001719  log M 10.5-11.0  q 1.5-3.0  n    41: closer by   6.5 kpc/h [ -0.7- 11.5], 0.014 of the separation, 0.10 Rvir; moving closer 0.71
+k_l 4 k_s 20 alpha 0.001719  log M 11.0-12.0  q 0.0-1.5  n    91: closer by  33.4 kpc/h [ 20.8- 47.0], 0.112 of the separation, 0.28 Rvir; moving closer 0.88
+k_l 4 k_s 40 alpha 0.001389  log M 10.0-10.5  q 0.0-1.5  n   610: closer by  11.5 kpc/h [  6.7- 21.9], 0.095 of the separation, 0.23 Rvir; moving closer 0.87
+k_l 4 k_s 40 alpha 0.001389  log M 10.0-10.5  q 1.5-3.0  n   190: closer by   5.6 kpc/h [  0.6- 11.6], 0.021 of the separation, 0.11 Rvir; moving closer 0.76
+k_l 4 k_s 40 alpha 0.001389  log M 10.5-11.0  q 0.0-1.5  n   183: closer by  20.2 kpc/h [ 12.0- 31.3], 0.124 of the separation, 0.27 Rvir; moving closer 0.85
+k_l 4 k_s 40 alpha 0.001389  log M 10.5-11.0  q 1.5-3.0  n    41: closer by  11.0 kpc/h [ -0.2- 15.8], 0.023 of the separation, 0.17 Rvir; moving closer 0.73
+k_l 4 k_s 40 alpha 0.001389  log M 11.0-12.0  q 0.0-1.5  n    91: closer by  30.4 kpc/h [ 15.3- 51.2], 0.111 of the separation, 0.27 Rvir; moving closer 0.85

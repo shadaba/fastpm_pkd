@@ -1,0 +1,32 @@
+Where are the particles of pkdgrav3's small hosts in FastPM? (notes sec:pgd). Same ICs and IDs: for pkdgrav3
+Rockstar hosts of 10 <= log Mvir < 11 at z = 0, the particles within 0.5 Rvir of the centre (pkdgrav3 positions) are
+followed by ID into FastPM, where a shrinking sphere (from their median, down to 20% of them) gives their centre.
+Hosts within 2 Rvir of a bigger pkdgrav3 host are 'near' (all of them), the others 'far' (a random 2000). Per class
+of FastPM Rockstar counterpart at the pkdgrav3 position (host / sub / none: a FastPM halo within 1.5 Rvir with
+abundance-matched mass within 0.5 dex):
+  keep   fraction of the particles within 0.5 Rvir (pkdgrav3's) of their FastPM centre: matched hosts show what the
+         codes' differences alone do; a clump that held together keeps as many, one that dissolved has fewer;
+  off    distance of the FastPM centre from the pkdgrav3 centre / Rvir;
+  sep    near only: distance to the bigger host's centre (its particles within 0.3 Rvir, followed in the same way),
+         FastPM / pkdgrav3, for the same particles;
+  at     the FastPM Rockstar halo within 0.5 Rvir of the FastPM centre with abundance-matched mass closest to the
+         pkdgrav3 mass, if within 0.5 dex: host, sub; else none;
+  any    for at = none: the most massive FastPM Rockstar halo of any mass within 0.5 Rvir of the FastPM centre, its
+         abundance-matched mass - pkdgrav3's (dex): a stripped remnant (lighter), or nothing there.
+near host 10.0-10.5  1801: keep 0.32 [0.26-0.37]  off 0.58 [0.36-0.94]  sep F/P 1.02 [0.97-1.10]  at: host 0.95 sub 0.01 none 0.04
+      at = none (77): a FastPM halo of any mass there 0.22; its mass - pkdgrav3 mass -0.64 [-0.69--0.56] dex; lighter by > 0.5 dex 0.22, heavier by > 0.5 dex 0.00, nothing 0.78
+near host 10.5-11.0   753: keep 0.42 [0.36-0.47]  off 0.43 [0.25-0.71]  sep F/P 1.01 [0.97-1.07]  at: host 0.98 sub 0.01 none 0.01
+      at = none (9): a FastPM halo of any mass there 0.67; its mass - pkdgrav3 mass -0.80 [-1.05--0.72] dex; lighter by > 0.5 dex 0.67, heavier by > 0.5 dex 0.00, nothing 0.33
+near sub  10.0-10.5   106: keep 0.31 [0.23-0.36]  off 0.76 [0.42-1.24]  sep F/P 0.86 [0.73-0.95]  at: host 0.11 sub 0.77 none 0.11
+      at = none (12): a FastPM halo of any mass there 0.25; its mass - pkdgrav3 mass -0.57 [-0.63--0.57] dex; lighter by > 0.5 dex 0.25, heavier by > 0.5 dex 0.00, nothing 0.75
+near sub  10.5-11.0    39: keep 0.38 [0.31-0.45]  off 0.96 [0.50-1.40]  sep F/P 0.92 [0.79-1.15]  at: host 0.23 sub 0.72 none 0.05
+near none 10.0-10.5  1831: keep 0.17 [0.09-0.25]  off 3.54 [2.11-6.99]  sep F/P 1.03 [0.92-1.17]  at: host 0.46 sub 0.06 none 0.48
+      at = none (882): a FastPM halo of any mass there 0.37; its mass - pkdgrav3 mass -0.62 [-0.73--0.55] dex; lighter by > 0.5 dex 0.37, heavier by > 0.5 dex 0.00, nothing 0.63
+near none 10.5-11.0   453: keep 0.21 [0.12-0.30]  off 3.35 [2.02-5.91]  sep F/P 1.04 [0.92-1.16]  at: host 0.51 sub 0.08 none 0.41
+      at = none (187): a FastPM halo of any mass there 0.55; its mass - pkdgrav3 mass -0.67 [-0.89--0.60] dex; lighter by > 0.5 dex 0.55, heavier by > 0.5 dex 0.00, nothing 0.45
+far  host 10.0-10.5  1363: keep 0.35 [0.29-0.39]  off 0.36 [0.23-0.54]  at: host 0.97 sub 0.00 none 0.02
+      at = none (33): a FastPM halo of any mass there 0.45; its mass - pkdgrav3 mass -0.52 [-0.60--0.51] dex; lighter by > 0.5 dex 0.45, heavier by > 0.5 dex 0.00, nothing 0.55
+far  host 10.5-11.0   543: keep 0.45 [0.40-0.49]  off 0.23 [0.14-0.36]  at: host 0.99 sub 0.00 none 0.01
+far  none 10.0-10.5    87: keep 0.23 [0.12-0.29]  off 2.05 [1.61-3.49]  at: host 0.51 sub 0.02 none 0.47
+      at = none (41): a FastPM halo of any mass there 0.39; its mass - pkdgrav3 mass -0.65 [-0.70--0.56] dex; lighter by > 0.5 dex 0.39, heavier by > 0.5 dex 0.00, nothing 0.61
+far  none 10.5-11.0     7: keep 0.46 [0.37-0.48]  off 1.70 [1.54-2.36]  at: host 0.86 sub 0.00 none 0.14

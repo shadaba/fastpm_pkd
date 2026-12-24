@@ -1,0 +1,25 @@
+#!/bin/bash -l
+#PBS -N pgdclumps
+#PBS -l select=1:ncpus=8:mem=64gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Particles of pkdgrav3's small Rockstar hosts (10 <= log M < 11, z = 0, seed 63048) followed by ID into FastPM, with
+# and without the PGD displacement (tools/pgd_clumps.py; notes sec:pgd): does PGD make them as compact as in pkdgrav3,
+# and does it pull them into the bigger neighbour? alpha: the z = 0 fit (pgdfit.txt), alpha_id x 1 and x 1.5.
+# Read-only on both runs and the pipeline catalogues; writes $W/$OUT.{txt,npz,log}.
+set -u
+W=/storage/shadab/fastpm_dev/pgd
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+H=/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp
+OUT=${OUT:-pgdclumps_z0}
+PGD=${PGD:-1:40:0.001256,1:40:0.001884,1:20:0.002088,4:40:0.001389}
+cd $W
+echo "pgdclumps -> $OUT pgd $PGD on $(hostname) $(date)" | tee -a job.log
+/usr/bin/time -v $PYP $T/pgd_clumps.py --pp $PP --tools $T --fpm /storage/shadab/fastpm_dev/otf512/otf_s40_B2_r32/pkc \
+    --pkd /storage/shadab/fastpm_dev/ref/L50N512_s63048/compressed --rock-fpm $H/fpm512/r1 --rock-pkd $H/pkd512/r1 \
+    --pgd $PGD --npgd 1024 --workers 8 --step 2126 --snap 100 --out $W/$OUT > $OUT.log 2> $OUT.time
+rc=$?
+echo "pgdclumps $OUT rc=$rc $(grep -E 'Elapsed|Maximum resident' $OUT.time | tr -s ' ' | tr '\n' ' ') $(date)" | tee -a job.log
+exit $rc
