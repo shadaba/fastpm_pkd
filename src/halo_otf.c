@@ -85,7 +85,14 @@ static int cmp_u64(const void * a, const void * b) {
     uint64_t x = *(const uint64_t *) a, y = *(const uint64_t *) b;
     return x < y ? -1 : x > y;
 }
-typedef struct { uint64_t minid; int64_t parent, n, prev; double x[3], v[3]; } CoreRec;
+typedef struct { uint64_t minid; int64_t parent, n, prev; double x[3], v[3], s2; } CoreRec;
+/* split_vel: a core copy's partial sum of |v - v_core|^2, summed over the copies through the rank minid % NTask */
+typedef struct { uint64_t minid; double s; int32_t src; int32_t idx; } DRec;
+static int cmp_drec(const void * a, const void * b) {
+    const DRec * x = a, * y = b;
+    if(x->minid != y->minid) return x->minid < y->minid ? -1 : 1;
+    return x->src < y->src ? -1 : x->src > y->src;   /* fixed order of the partial sums: reproducible rounding */
+}
 static int cmp_core(const void * a_, const void * b_) {
     const CoreRec * x = a_, * y = b_;
     if(x->parent != y->parent) return x->parent < y->parent ? -1 : 1;
@@ -878,6 +885,42 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             for(a = 0; a < nb; a ++) nps[back[a].idx] = back[a].g;
             free(back);
         }
+        /* split_vel: 3D velocity dispersion of each core about its mean velocity (cores->v, global), from the
+         * partial sums of the local copies */
+        double * cs2 = calloc(nc2 + 1, sizeof(double));
+        if(P->split_vel || P->dump_cores) {
+            for(i = 0; i < p->np; i ++) {
+                ptrdiff_t c = head2[i];
+                if(c < 0) continue;
+                int d;
+                for(d = 0; d < 3; d ++) { double dv = (double) p->v[i][d] - cores->v[c][d]; cs2[c] += dv * dv; }
+            }
+            DRec * s = malloc(sizeof(DRec) * (nc2 + 1));
+            int * dest = malloc(sizeof(int) * (nc2 + 1));
+            for(i = 0; i < nc2; i ++) {
+                s[i].minid = cores->minid[i]; s[i].s = cs2[i]; s[i].src = ThisTask; s[i].idx = (int32_t) i;
+                dest[i] = (int) (cores->minid[i] % (uint64_t) NTask);
+            }
+            size_t nr;
+            DRec * r = exchange(s, dest, nc2, sizeof(DRec), &nr, comm);
+            free(s); free(dest);
+            qsort(r, nr, sizeof(DRec), cmp_drec);
+            size_t a = 0;
+            while(a < nr) {
+                size_t b = a, c;
+                double t = 0;
+                while(b < nr && r[b].minid == r[a].minid) t += r[b ++].s;
+                for(c = a; c < b; c ++) r[c].s = t;
+                a = b;
+            }
+            dest = malloc(sizeof(int) * (nr + 1));
+            for(a = 0; a < nr; a ++) dest[a] = r[a].src;
+            size_t nb;
+            DRec * back = exchange(r, dest, nr, sizeof(DRec), &nb, comm);
+            free(r); free(dest);
+            for(a = 0; a < nb; a ++) cs2[back[a].idx] = back[a].s / (cores->length[back[a].idx] > 0 ? cores->length[back[a].idx] : 1);
+            free(back);
+        }
         /* parent (b = 0.2 group, global index) of each local core copy, from one of its local particles */
         int64_t * par = malloc(sizeof(int64_t) * (nc2 + 1));
         for(i = 0; i < nc2; i ++) par[i] = -1;
@@ -895,6 +938,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             c->prev = 2 * nps[i] > c->n;
             int d;
             for(d = 0; d < 3; d ++) { c->x[d] = wrap(cores->x[i][d], L); c->v[d] = cores->v[i][d]; }
+            c->s2 = cs2[i];
             dest[ncr ++] = owner_of(par[i], offs, NTask);
         }
         size_t nrc;
@@ -905,6 +949,11 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         uint8_t * acc = calloc(nrc + 1, 1);
         uint8_t * vrt = calloc(nrc + 1, 1);   /* rejected cores of >= nmin particles: tracked (not written) */
         double * rad = calloc(nrc + 1, sizeof(double));   /* radius of the main core and of each split host */
+        /* dump_cores: d / r of the kept core that rejected a core (-1 none), whether that was a split host, and
+         * the group's N outside the other cores (main core only) */
+        double * ru = P->dump_cores ? malloc(sizeof(double) * (nrc + 1)) : NULL;
+        int8_t * rj = P->dump_cores ? calloc(nrc + 1, 1) : NULL;
+        int64_t * rnm = P->dump_cores ? calloc(nrc + 1, sizeof(int64_t)) : NULL;
         int64_t nsec = 0;
         {
             size_t a = 0;
@@ -920,6 +969,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 memcpy(kc[0], rc[a].x, sizeof(double) * 3);
                 kc[0][3] = rfac * cbrt(3 * nmain * mp / (4 * M_PI * rho200));
                 rad[a] = kc[0][3];
+                if(ru) { size_t q; for(q = a; q < b; q ++) ru[q] = -1; rnm[a] = nmain; }
                 nk = 1;
                 size_t c;
                 for(c = a + 1; c < b; c ++) {
@@ -930,7 +980,10 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                         double d2 = 0;
                         int d;
                         for(d = 0; d < 3; d ++) { double dd = periodic(rc[c].x[d] - kc[j][d], L); d2 += dd * dd; }
-                        if(d2 < f * f * kc[j][3] * kc[j][3]) ok = 0;
+                        if(d2 < f * f * kc[j][3] * kc[j][3]) {
+                            ok = 0;
+                            if(ru) { ru[c] = sqrt(d2) / kc[j][3]; rj[c] = j > 0; }
+                        }
                     }
                     if(!ok) { vrt[c] = P->track_cores != 0; continue; }
                     acc[c] = 1;
@@ -943,6 +996,33 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 a = b;
             }
             free(kc);
+        }
+        if(P->dump_cores) {   /* debug table, one file per rank */
+            char path[4096];
+            snprintf(path, sizeof path, "%s/cores_%d.%d.txt", P->prefix, snap, ThisTask);
+            FILE * fp = fopen(path, "w");
+            if(!fp) fastpm_raise(-1, "halo_otf: cannot write %s\n", path);
+            fprintf(fp, "# a %.6f; split cores of >= %d particles (pkdgrav3 frame, Mpc/h; km/s): x y z vx vy vz sigma3d n "
+                        "group_n parent status(0 main, 1 split host, 2 rejected, 3 below nmin) u_rej(d/r of the rejecting core) "
+                        "rej_by_split r_acc(Mpc/h, main: from nmain; split host: from n) nmain(main) minid\n", aout, P->nmin);
+            size_t a = 0;
+            while(a < nrc) {
+                size_t b = a, c;
+                while(b < nrc && rc[b].parent == rc[a].parent) b ++;
+                int64_t glen = H[rc[a].parent - myoff].length;
+                for(c = a; c < b; c ++) {
+                    int st = c == a ? 0 : acc[c] ? 1 : rc[c].n < P->nmin ? 3 : 2;
+                    fprintf(fp, "%.5f %.5f %.5f %.2f %.2f %.2f %.2f %ld %ld %ld %d %.4f %d %.5f %ld %lu\n",
+                            wrap(rc[c].x[0] + shift, L), wrap(rc[c].x[1] + shift, L), wrap(rc[c].x[2] + shift, L),
+                            rc[c].v[0], rc[c].v[1], rc[c].v[2], sqrt(rc[c].s2 > 0 ? rc[c].s2 : 0),
+                            (long) rc[c].n, (long) glen, (long) rc[c].parent, st, ru[c], (int) rj[c],
+                            st <= 1 ? rad[c] : rfac * cbrt(3 * rc[c].n * mp / (4 * M_PI * rho200)),
+                            (long) (c == a ? rnm[a] : 0), (unsigned long) rc[c].minid);
+                }
+                a = b;
+            }
+            fclose(fp);
+            free(ru); free(rj); free(rnm);
         }
         /* new numbering: each rank's groups, then its split hosts */
         {   /* tracked cores: numbered per rank in rc order */
@@ -987,7 +1067,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             }
         }
         /* kept cores of the groups that split (main core first, newid -1), in parent order, for the outskirts */
-        typedef struct { int64_t parent, newid; double x[3], r; } KRec;
+        typedef struct { int64_t parent, newid; double x[3], r, v[3], s2, m; } KRec;
         KRec * kl = malloc(sizeof(KRec) * (nrc + 1));
         size_t nkl = 0;
         {
@@ -1003,6 +1083,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                     KRec * e = &kl[nkl ++];
                     e->parent = rc[c].parent; e->newid = c == a ? -1 : myoff2 + j;
                     memcpy(e->x, rc[c].x, sizeof e->x); e->r = rad[c];
+                    memcpy(e->v, rc[c].v, sizeof e->v); e->s2 = rc[c].s2; e->m = rc[c].n * mp;
                     /* split_rsym: the main core in units of the radius of its own core particles, as a split
                      * host (rad[a], from the group's particles outside the other cores, still decides the split) */
                     if(c == a && P->split_rsym) e->r = rfac * cbrt(3 * rc[a].n * mp / (4 * M_PI * rho200));
@@ -1078,9 +1159,14 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
          * bound outskirts, not only its b = split_ll core, so its membership (and its merger links) does not follow
          * the core's noise. The radius is that of the core's own particles, about 0.7-0.8 of the host's Rvir. The
          * main core's is that of the group's particles outside the other cores (about 1.05-1.1 of its Rvir), or
-         * with split_rsym that of its own core particles, so that both sides are measured in comparable units. */
+         * with split_rsym that of its own core particles, so that both sides are measured in comparable units.
+         * split_vel: the nearest kept core in phase space, d^2/r^2 + |v - v_core|^2/sigma_core^2 (Rockstar's metric,
+         * sigma_core the core particles' 3D dispersion); a split host still needs d^2/r^2 < split_rout^2.
+         * split_bound: first, a particle within split_rout of split hosts and bound to one of their cores (point mass
+         * of the core particles, physical velocity with the Hubble flow, distance softened to the split linking
+         * length) goes to the nearest such host in units of the radius: subhalo first. */
         typedef struct { int64_t g; int32_t src, idx; } KQ;
-        typedef struct { int64_t newid; double x[3], r; int32_t idx; } KA;
+        typedef struct { int64_t newid; double x[3], r, v[3], s2, m; int32_t idx; } KA;
         KA * ka = NULL;
         size_t nka = 0;
         {
@@ -1107,6 +1193,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                     if(na == cap) { cap *= 2; ans = realloc(ans, sizeof(KA) * cap); dd = realloc(dd, sizeof(int) * cap); }
                     ans[na].newid = kl[lo].newid; memcpy(ans[na].x, kl[lo].x, sizeof ans[na].x);
                     ans[na].r = kl[lo].r; ans[na].idx = qr[a].idx;
+                    memcpy(ans[na].v, kl[lo].v, sizeof ans[na].v); ans[na].s2 = kl[lo].s2; ans[na].m = kl[lo].m;
                     dd[na ++] = qr[a].src;
                 }
             }
@@ -1134,20 +1221,35 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         for(a = 0; a < nka; a ++) hg2[nh + nc2 + a] = ka[a].newid;
         int64_t * kcnt = calloc(nka + 1, sizeof(int64_t));
         double rout2 = P->split_rout * P->split_rout;   /* 1 unless split_rout is set: as before */
+        /* split_bound: Hubble rate (km/s per Mpc/h comoving separation, times a for physical) and softening */
+        double Ha = 100 * sqrt(P->Om / (aout * aout * aout) + 1 - P->Om) * aout;
+        double eps2 = (P->split_ll * L / P->nc) * (P->split_ll * L / P->nc);
         for(i = 0; i < p->np; i ++) {
             if(head2[i] >= 0 && cg[head2[i]] >= 0) { head[i] = nh + head2[i]; continue; }
             ptrdiff_t h0 = head[i];
             if(h0 < 0 || kstart[h0 + 1] == kstart[h0]) continue;
-            double best = DBL_MAX;
-            int64_t bt = -1, t;
+            double best = DBL_MAX, bpos = DBL_MAX;   /* best metric; its position part, d^2 / r^2 */
+            double bbound = DBL_MAX;                 /* split_bound: d^2 / r^2 of the nearest split host binding it */
+            int64_t bt = -1, bb = -1, t;
             for(t = kstart[h0]; t < kstart[h0 + 1]; t ++) {
-                double d2 = 0;
+                double d2 = 0, dxv[3];
                 int d;
-                for(d = 0; d < 3; d ++) { double dx = periodic((double) p->x[i][d] - ka[t].x[d], L); d2 += dx * dx; }
-                double u = d2 / (ka[t].r * ka[t].r);
-                if(u < best) { best = u; bt = t; }
+                for(d = 0; d < 3; d ++) { double dx = periodic((double) p->x[i][d] - ka[t].x[d], L); dxv[d] = dx; d2 += dx * dx; }
+                double u = d2 / (ka[t].r * ka[t].r), up = u;
+                if(P->split_bound && ka[t].newid >= 0 && up < rout2 && up < bbound) {
+                    double dv2 = 0;   /* physical relative velocity: peculiar + Hubble flow */
+                    for(d = 0; d < 3; d ++) { double dv = (double) p->v[i][d] - ka[t].v[d] + Ha * dxv[d]; dv2 += dv * dv; }
+                    if(0.5 * dv2 * aout * sqrt(d2 > eps2 ? d2 : eps2) < G_NEWTON * ka[t].m) { bbound = up; bb = t; }
+                }
+                if(P->split_vel && ka[t].s2 > 0) {   /* Rockstar's phase-space metric */
+                    double dv2 = 0;
+                    for(d = 0; d < 3; d ++) { double dv = (double) p->v[i][d] - ka[t].v[d]; dv2 += dv * dv; }
+                    u += dv2 / ka[t].s2;
+                }
+                if(u < best) { best = u; bpos = up; bt = t; }
             }
-            if(bt >= 0 && ka[bt].newid >= 0 && best < rout2) { head[i] = nh + nc2 + bt; kcnt[bt] ++; }
+            if(bb >= 0) { head[i] = nh + nc2 + bb; kcnt[bb] ++; }
+            else if(bt >= 0 && ka[bt].newid >= 0 && bpos < rout2) { head[i] = nh + nc2 + bt; kcnt[bt] ++; }
         }
         /* move the outskirts' counts from the parents to the split hosts (same owner) */
         {
@@ -1173,7 +1275,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         }
         free(kcnt); free(kstart); free(ka);
 #undef REMAP
-        free(cg); free(par); free(nps);
+        free(cg); free(par); free(nps); free(cs2);
         fastpm_memory_free(p->mem, head2);
         fastpm_store_destroy(cores);
         free(hg); hg = hg2;
