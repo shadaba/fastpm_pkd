@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What the split did at the centre of each Rockstar host the in-run finder misses (fpm512, z = 0), from the core
 dump of a run with halo_otf_dump_cores (notes sec:psplit; the classes are rock_none_class.py's).
-  rock_core_diag.py OTFDIR ROCKDIR PKDDIR PP TOOLS CORES [SLOT]
+  rock_core_diag.py OTFDIR ROCKDIR PKDDIR PP TOOLS CORES [SLOT [SAVE.npz]]
 OTFDIR: the in-run catalogues the classes are taken from (out_<SLOT>.fofso); CORES: the directory holding
 cores_<SLOT>.<rank>.txt of a run whose cores and acceptance are those of OTFDIR's (the outskirt options change neither).
 For each unmatched host: the dumped cores (>= nmin particles) within 0.5 Rvir_rock of its centre, by decision:
@@ -11,7 +11,8 @@ For each unmatched host: the dumped cores (>= nmin particles) within 0.5 Rvir_ro
 For the rejected ones: d / r_acc (the test it failed), and the distance to the bigger Rockstar neighbour in that
 neighbour's Rvir (Rockstar calls it a host only if this is > 1). Then, for the main cores of groups with a split
 candidate matched to a Rockstar halo, r_acc and Rvir of the main core's own particles against Rockstar's Rvir: which
-split_racc makes the acceptance radius Rockstar's."""
+split_racc makes the acceptance radius Rockstar's. SAVE: per Rockstar host its centre, Rvir, masses, b1, class, what is
+at its centre, distance to the bigger neighbour, and that neighbour's centre and Rvir (for rock_none_particles.py)."""
 import glob
 import os
 import sys
@@ -20,6 +21,7 @@ from scipy.spatial import cKDTree
 
 otf, rock, pkd, pp, tools, cdir = sys.argv[1:7]
 slot = int(sys.argv[7]) if len(sys.argv) > 7 else 9
+save = sys.argv[8] if len(sys.argv) > 8 else None
 sys.path.insert(0, tools)
 sys.path.insert(0, pp)
 import cpaint, cam_twin, cam_mass, otf_rock_diag, step_test  # noqa: E402
@@ -105,6 +107,12 @@ for k in range(n):
         what[k] = 1
         crow[k] = nb[np.argmax(cn[nb])]
 
+if save:
+    bx = np.where(big_i[:, None] >= 0, R['x'][np.maximum(big_i, 0)], np.nan)
+    br = np.where(big_i >= 0, rv_all[np.maximum(big_i, 0)], np.nan)
+    np.savez(save, x=xr, rvir=rr, lm=lr, lm_am=lr_am, b1=b1r, cls=cls, what=what, drR=drR, big_q=big_q, big_x=bx,
+             big_rvir=br, big_lm=np.where(big_i >= 0, lra_all[np.maximum(big_i, 0)], np.nan),
+             core_n=np.where(crow >= 0, cn[np.maximum(crow, 0)], 0))
 names_c = ('absorbed', 'light', 'offset', 'absent', 'offset-')
 names_w = ('rejected', 'kept', 'none')
 for lo in (10.0, 10.5, 11.0, 11.5):
