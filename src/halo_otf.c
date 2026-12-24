@@ -954,6 +954,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         double * ru = P->dump_cores ? malloc(sizeof(double) * (nrc + 1)) : NULL;
         int8_t * rj = P->dump_cores ? calloc(nrc + 1, 1) : NULL;
         int64_t * rnm = P->dump_cores ? calloc(nrc + 1, sizeof(int64_t)) : NULL;
+        double * rak = P->dump_cores ? calloc(nrc + 1, sizeof(double)) : NULL;   /* acceptance radius of a main */
         int64_t nsec = 0;
         {
             size_t a = 0;
@@ -969,7 +970,11 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 memcpy(kc[0], rc[a].x, sizeof(double) * 3);
                 kc[0][3] = rfac * cbrt(3 * nmain * mp / (4 * M_PI * rho200));
                 rad[a] = kc[0][3];
-                if(ru) { size_t q; for(q = a; q < b; q ++) ru[q] = -1; rnm[a] = nmain; }
+                if(P->split_racc > 0) {   /* acceptance only: rad[a] keeps the group-based radius */
+                    double r1 = P->split_racc * rfac * cbrt(3 * rc[a].n * mp / (4 * M_PI * rho200));
+                    if(r1 < kc[0][3]) kc[0][3] = r1;
+                }
+                if(ru) { size_t q; for(q = a; q < b; q ++) ru[q] = -1; rnm[a] = nmain; rak[a] = kc[0][3]; }
                 nk = 1;
                 size_t c;
                 for(c = a + 1; c < b; c ++) {
@@ -1004,7 +1009,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             if(!fp) fastpm_raise(-1, "halo_otf: cannot write %s\n", path);
             fprintf(fp, "# a %.6f; split cores of >= %d particles (pkdgrav3 frame, Mpc/h; km/s): x y z vx vy vz sigma3d n "
                         "group_n parent status(0 main, 1 split host, 2 rejected, 3 below nmin) u_rej(d/r of the rejecting core) "
-                        "rej_by_split r_acc(Mpc/h, main: from nmain; split host: from n) nmain(main) minid\n", aout, P->nmin);
+                        "rej_by_split r_acc(Mpc/h; main: the acceptance radius used; others: from n) nmain(main) minid\n", aout, P->nmin);
             size_t a = 0;
             while(a < nrc) {
                 size_t b = a, c;
@@ -1016,13 +1021,13 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                             wrap(rc[c].x[0] + shift, L), wrap(rc[c].x[1] + shift, L), wrap(rc[c].x[2] + shift, L),
                             rc[c].v[0], rc[c].v[1], rc[c].v[2], sqrt(rc[c].s2 > 0 ? rc[c].s2 : 0),
                             (long) rc[c].n, (long) glen, (long) rc[c].parent, st, ru[c], (int) rj[c],
-                            st <= 1 ? rad[c] : rfac * cbrt(3 * rc[c].n * mp / (4 * M_PI * rho200)),
+                            st == 0 ? rak[c] : rfac * cbrt(3 * rc[c].n * mp / (4 * M_PI * rho200)),
                             (long) (c == a ? rnm[a] : 0), (unsigned long) rc[c].minid);
                 }
                 a = b;
             }
             fclose(fp);
-            free(ru); free(rj); free(rnm);
+            free(ru); free(rj); free(rnm); free(rak);
         }
         /* new numbering: each rank's groups, then its split hosts */
         {   /* tracked cores: numbered per rank in rc order */

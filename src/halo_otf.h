@@ -44,6 +44,7 @@ typedef struct {
     int split_vel;            /* split outskirts: kept core nearest in phase space, d^2/r^2 + |v - v_core|^2 / sigma_core^2 */
     int split_bound;          /* split outskirts: a particle bound to a split host's core (point mass) goes to it first */
     int dump_cores;           /* debug: write the split's cores of >= nmin particles and its decisions, cores_<snap>.<rank>.txt */
+    double split_racc;        /* > 0: the main's acceptance radius at most split_racc x Rvir(main core's own particles) */
     int so_excl;              /* SO step: particles of other halos of this output are not counted (needs hprev) */
     double coarse_c;          /* > 0: a scale R uses a grid of >= coarse_c L / R cells (tricubic readout); 0: all on pp_grid */
 } HaloOTFParams;

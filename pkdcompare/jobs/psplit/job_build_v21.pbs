@@ -3,11 +3,11 @@
 #PBS -l select=1:ncpus=16:mpiprocs=16:mem=16gb
 #PBS -l walltime=01:00:00
 #PBS -j oe
-# Lean build (float positions) with halo_otf_split_vel, _split_bound and _dump_cores (notes sec:psplit) into
+# Lean build (float positions) with halo_otf_split_vel, _split_bound, _split_racc and _dump_cores (notes sec:psplit) into
 # bin/v21/lean, on the node-local disk. Then a 64^3 check (soexcl/jobs/check64.lua, 4 ranks x 1 thread, 4 outputs):
 # with the new options off, v21 must write the same halo and link files as v20, byte for byte, with the y15 options
 # (so_excl, split_rout 1.5, split_rsym) and without; with dump_cores on as well, the same again plus the dump; with
-# split_vel on it must run. The local build passed the same check against the previous commit (1 thread; with 12 threads the PM sums
+# split_vel, and with split_racc 1.25, on they must run. The local build passed the same check against the previous commit (1 thread; with 12 threads the PM sums
 # differ in rounding from the second step, as for any two runs).
 set -u
 SRC=/storage/shadab/fastpm_dev/fastpm_pkd
@@ -37,13 +37,14 @@ cd $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt . || exit 1
 export OMP_NUM_THREADS=1
 rc=0
 Y15='halo_otf_so_excl = true\nhalo_otf_split_rout = 1.5\nhalo_otf_split_rsym = true\n'
-for run in old new oldy newy dump vel; do
+for run in old new oldy newy dump vel racc; do
     mkdir -p $run/halos
     sed "s#RUN/#$run/#g" $J/check64.lua > $run.lua
     b=$BIN/$v/fastpm; case $run in old|oldy) b=$OLD;; esac
-    case $run in oldy|newy|dump|vel) printf "$Y15" >> $run.lua;; esac
+    case $run in oldy|newy|dump|vel|racc) printf "$Y15" >> $run.lua;; esac
     [ $run = dump ] && echo 'halo_otf_dump_cores = true' >> $run.lua
     [ $run = vel ] && echo 'halo_otf_split_vel = true' >> $run.lua
+    [ $run = racc ] && printf 'halo_otf_split_racc = 1.25\nhalo_otf_dump_cores = true\n' >> $run.lua
     mpirun --bind-to none -np 4 $b $run.lua > $run.log 2>&1 || { log "check64 $run failed"; tail -5 $run.log; rc=1; }
 done
 n=0; d=0
@@ -53,6 +54,6 @@ for pair in old:new oldy:newy oldy:dump; do
         n=$((n + 1)); cmp -s $f $c/halos/$(basename $f) || { d=$((d + 1)); log "check64 $c differs: $(basename $f)"; }
     done
 done
-log "check64: $n halo/link file pairs, $d differ (v20 vs v21: options off; y15; y15 + dump); dump files $(ls dump/halos/cores_* | wc -l); vel files $(ls vel/halos | wc -l), rows $(cat dump/halos/cores_3.* | grep -vc '^#')"
+log "check64: $n halo/link file pairs, $d differ (v20 vs v21: options off; y15; y15 + dump); dump files $(ls dump/halos/cores_* | wc -l); vel files $(ls vel/halos | wc -l), racc split hosts at z = 0 $(cat racc/halos/cores_3.* | grep -v '^#' | awk '$11 == 1' | wc -l) (dump: $(cat dump/halos/cores_3.* | grep -v '^#' | awk '$11 == 1' | wc -l)), rows $(cat dump/halos/cores_3.* | grep -vc '^#')"
 [ $d -eq 0 ] && [ $rc -eq 0 ] || exit 1
 log "done"
