@@ -4476,6 +4476,73 @@ stores a group index per particle (\code{PKD_MODEL_GROUPS}): about 32\,GiB at $2
 over the 746\,GiB peak on a 755\,GiB node. It has no split either. It does not rescue the one-step-per-output idea
 (Section~\ref{sec:pkdfew}).
 
+\subsection{pkdgrav-coarse: FastPM's halo finder inside pkdgrav3}\label{sec:coarse}
+Branch \code{pkdgrav-coarse} of the pkdgrav3 fork (commit 811c510d, from the production commit a99f6142; approved
+2026-12-25) runs FastPM's in-run halo finder (\code{halo_otf}, ysl15 settings) at each output of a pkdgrav3 run, so
+that a run with coarse steps writes FastPM's halo tables (\code{out_<snap>.fofso}, \code{.links}; the Parquet converter
+reads them) without Rockstar or consistent-trees.
+
+\paragraph{Where and how.} In \code{NewTopStepKDK}, at an output, after the closing kick: positions, velocities and
+potentials are then in sync (no opening kick at an output). New code in \code{coarse/} (one pkdgrav3 service with five
+phases over the threads; serial host rule, links and tables on the master):
+\begin{enumerate}
+  \item pkdgrav3's own FOF (\code{NewFof}, $b=0.2$, $\ge20$ particles) over the existing tree;
+  \item each group is gathered on its home thread (members on other threads included) and goes through FastPM's
+        stage 1b exactly: cores at $b=0.1$, \code{split_ll2} fragments at $b=0.07$, the \code{split_so} acceptance,
+        outskirts with \code{split_rsym} and \code{split_rout} 1.5; then shrinking-sphere centres, $\phi_{\min}$ and
+        the link pairs;
+  \item split hosts get global indices, and every particle a 4-byte halo key (output slot, split bit, index), kept for
+        three outputs as FastPM's \code{hprev};
+  \item SO (five thresholds, two passes, other halos' particles left out) with a periodic ball search over all threads'
+        trees; Rockstar's host rule; links; tables.
+\end{enumerate}
+Memory: the halo key (4\,B/particle) plus the group index, velocity and potential fields the run may already have, and
+4\,B/particle of ephemeral memory for the FOF. Not ported yet: tracked cores, \code{link_fragments} (both on in the
+FastPM production runs; with \code{split_hyst} = 0 they change only the links), and the vahc, tens and vpot fields.
+
+\paragraph{Check on the same particles ($64^3$, $L=12.5\Mpch$, the 101 production outputs, 24 steps to $z=12$ and one
+per output after; Mac, 8 threads).}
+\begin{itemize}
+  \item pkdgrav3 writes HDF5 snapshots with double positions and velocities. It ignores \code{bDoublePos} and
+        \code{bDoubleVel} for tipsy files (\code{pst.cxx} passes only the checkpoint flag).
+        \code{tools/pkd_h5_to_raw.py} dumps them;
+  \item \code{src/otf-offline} runs FastPM's \code{halo_otf_run} on the dumps, carrying \code{hprev} by particle
+        order, in FastPM's units and frame;
+  \item \code{tools/compare_otf_port.py} matches halos by $N_{\rm fof}$ and centre and compares every column; the
+        link IDs are mapped through the matches.
+\end{itemize}
+The halo finder costs 5.3\,s over the 101 outputs (2.6\,s of it pkdgrav3's FOF), 4\% of the 145\,s run.
+
+\paragraph{A bug in FastPM's split, found by this check.} In a FOF group with two or more split hosts, the outskirts
+of all of them went to the group's first split host. In the list of kept cores every accepted core of a group got that
+host's index, because the counter moved only after the group's loop. The core particles were right. The port, written
+from the description, and an independent Python version of the split agree in every group at three outputs; FastPM
+did not in the groups with $\ge2$ split hosts. For example, at $z=0$ in a group of 4165 particles, the port's split
+hosts hold [554, 439, 247, 123, 94] particles and FastPM's [1033, 167, 149, 54, 54], where $1033 = 554 + (439-167) +
+(247-149) + (123-54) + (94-54)$. With \code{so_excl}, the outskirts then count as another halo's in the SO step. At
+$z=0$, 10 of the 410 halos (2.4\%), the second and later split hosts of such groups, had $M_{200b}$ 39--44\% low. The
+first split hosts had the others' outskirts in their $N_{\rm fof}$, with their SO masses unchanged. The bug dates
+from the outskirts commit de94fe2, so it is in every run since, including \code{bin/v22/lean}: the twins, the mass maps
+fitted on them and the $2048^3$ ysl15 run 2539997. It is fixed in \code{fastpm_pkd} cd60e25; \code{bin/v23/lean} is v22 plus
+the fix.
+
+A second, smaller issue was in both codes. In SO pass 1b and in \code{split_so}, the crossing bin always holds the root
+(the enclosed count is linear in $r^3$ within it), so a root outside the bin can come only from rounding. It fell back
+to the bin's inner edge: $-1.9\%$ in mass. This happened when pass 1 lands exactly on an integer count, which puts a
+pass-1b edge on the radius. The root is now clamped to the nearer edge.
+
+\paragraph{Result, after both fixes.}
+\begin{itemize}
+  \item All 41\,610 halos of the 101 outputs match one to one.
+  \item FOF groups, the split, centres (to the tables' float precision), $M_{200b}$, $R_{200b}$, $M_{\rm vir}$,
+        $R_{\rm vir}$, $V_{\max}$, $\phi_{\min}$, $r_s$, $v_{\rm rms}$, the half-mass radius and the flags are identical.
+  \item Seven critical-density masses (0.017\% of halos) differ by whole particles at rounding ties: the check takes
+        $a = 1/(1+z)$ from the HDF5 header, an ulp from pkdgrav3's. Three $R_{V\max}$ values are ties between bins a
+        factor 10 apart with equal $V_{\max}$.
+  \item 47\,389 of the 47\,393 link rows are the same. The other four are two exact ties in shared counts, which each
+        code breaks by its own halo order.
+\end{itemize}
+
 \section{Operational notes}
 %======================================================================
 \begin{itemize}
@@ -4687,6 +4754,14 @@ over the 746\,GiB peak on a 755\,GiB node. It has no split either. It does not r
     writes FastPM's tables; work has started (Section~\ref{sec:fasthalo}). Queued: pkdgrav3 512$^3$ at one step per
     output (c1, 2540037), two steps per output (c2, 2540038) and c1 with FOF (2540041), all with the production
     build.
+  \item[2026-12-25, 23:10] pkdgrav-coarse v1 is written, built and checked (Section~\ref{sec:coarse}; branch pushed,
+    811c510d). On the same particles at $64^3$ it reproduces FastPM's halo finder once a FastPM bug is fixed: in FOF
+    groups with two or more split hosts, all the outskirts went to the first split host, and the later split hosts had
+    $M_{200b}$ about 40\% low (2.4\% of halos at $z=0$ in the test). The bug is in every run since de94fe2, including
+    v22 and the running $2048^3$ ysl15 run 2539997. It is fixed in cd60e25, together with a rounding fallback in the SO
+    refinement. Submitted to node2: the v23 build (2540043: v22 plus the fixes, with byte-for-byte and count checks
+    against v22 at $64^3$) and the pkdgrav-coarse build (2540044: production configuration, plus a $64^3$ run with the
+    halo finder). c1, c2 and c1fof still wait for memory on node2.
 \end{description}
 
 \end{document}

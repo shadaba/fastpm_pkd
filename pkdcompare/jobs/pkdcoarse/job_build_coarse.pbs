@@ -1,0 +1,47 @@
+#!/bin/bash -l
+#PBS -N build_pkdc
+#PBS -l select=1:ncpus=16:mpiprocs=1:mem=10gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# Build pkdgrav3 branch pkdgrav-coarse (in-run halo finder, coarse/) with the configuration of the production build
+# (/storage/shadab/pkdgrav3_io/build: Release, system gcc, the production venv's python, no HDF5), on the node-local
+# disk, from the clone /storage/shadab/fastpm_dev/pkdgrav_coarse/src; binary to /storage/shadab/fastpm_dev/pkdgrav_coarse/bin.
+# The production install is only read (its environment script and venv). Then a 64^3 run (12.5 Mpc/h, the 101
+# production outputs, one step each after z = 12, bHaloOTF; the Mac check of the port), 16 threads: it must write
+# 101 .fofso tables (100 .links) and report the halo finder's cost.
+set -u
+SRC=/storage/shadab/fastpm_dev/pkdgrav_coarse/src
+OUT=/storage/shadab/fastpm_dev/pkdgrav_coarse/bin
+W=/storage/shadab/fastpm_dev/pkdgrav_coarse
+PROD=/storage/shadab/pkdgrav3_io/build
+TF=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/transfer_pkdgrav3.dat
+source /storage/shadab/pkdgrav3_io/pkdgrav3/bench/phase0/env_pawna.sh
+LOC=/var/tmp/shadab_pkdcb_${PBS_JOBID%%.*}
+trap 'cd / && rm -rf $LOC' EXIT
+log() { echo "build_coarse: $* $(date)" | tee -a $W/job.log; }
+mkdir -p $LOC $OUT
+log "node $(hostname) $LOC start; source $(cd $SRC && git rev-parse --short HEAD) $(cd $SRC && git status --short | grep -v '^??' | wc -l) modified"
+rsync -a --exclude build $SRC/ $LOC/src/
+cmake -S $LOC/src -B $LOC/build -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE=/storage/shadab/pkdgrav3_io/venv/bin/python \
+      > $LOC/cmake.log 2>&1 || { log "cmake failed"; tail -20 $LOC/cmake.log; exit 1; }
+# configuration against the production build (paths aside)
+diff <(grep -E '^[A-Za-z_0-9]+:(BOOL|STRING)=' $PROD/CMakeCache.txt | grep -v -E 'DIR|PATH|HOME|_FLAGS_|BINARY|SOURCE' | sort) \
+     <(grep -E '^[A-Za-z_0-9]+:(BOOL|STRING)=' $LOC/build/CMakeCache.txt | grep -v -E 'DIR|PATH|HOME|_FLAGS_|BINARY|SOURCE' | sort) \
+     > $W/cmake_vs_production.diff; log "CMakeCache entries differing from production: $(grep -c '^[<>]' $W/cmake_vs_production.diff)"
+t0=$(date +%s)
+cmake --build $LOC/build -j16 --target pkdgrav3 > $LOC/build.log 2>&1 || { log "build failed"; tail -30 $LOC/build.log; exit 1; }
+cp $LOC/build/pkdgrav3 $OUT/pkdgrav3 && cp $LOC/build.log $LOC/cmake.log $LOC/build/CMakeCache.txt $OUT/ || exit 1
+( cd $SRC && git rev-parse HEAD ) > $OUT/source_rev.txt
+log "built in $(( $(date +%s) - t0 )) s: $(md5sum $OUT/pkdgrav3 | cut -c1-32), warnings in coarse/: $(grep -c 'coarse/.*warning' $LOC/build.log)"
+# 64^3 run with the halo finder
+mkdir -p $LOC/t64/compressed $LOC/t64/checkpoints && cd $LOC/t64 || exit 1
+sed "s|^achTfFile .*|achTfFile       = \"$TF\"|" $W/test64/p.par > p.par
+t0=$(date +%s)
+/usr/bin/time -v mpirun --bind-to none -np 1 -x PYTHONPATH $OUT/pkdgrav3 -sz 16 p.par > run.log 2> time.log
+rc=$?
+log "t64: pkdgrav3 rc=$rc wall $(( $(date +%s) - t0 )) s, $(grep 'Maximum resident' time.log | tr -s ' '), tables: $(ls halos/*.fofso 2>/dev/null | wc -l) fofso, $(ls halos/*.links 2>/dev/null | wc -l) links"
+grep -a -E '^HaloOTF snap (0|52|100) ' run.log | tee -a $W/job.log
+awk '/^HaloOTF snap .* time/ { for (i = 1; i <= NF; i++) if ($i == "total") s += $(i + 1) } END { printf "t64: halo finder total over the outputs %.1f s\n", s }' run.log | tee -a $W/job.log
+mkdir -p $W/test64/out && cp run.log time.log $W/test64/out/ && tar -C $LOC/t64 -cf $W/test64/out/halos.tar halos
+[ $rc -eq 0 ] && [ "$(ls halos/*.fofso | wc -l)" = 101 ] || { log "t64 FAILED"; exit 1; }
+log "done"

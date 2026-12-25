@@ -1,0 +1,87 @@
+#!/bin/bash -l
+#PBS -N build_v23
+#PBS -l select=1:ncpus=16:mpiprocs=16:mem=10gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# Lean build v23 = v22 + the halo_otf fixes of fastpm_pkd cd60e25 (split outskirts of every split host of a group
+# went to its first split host; the SO root fell back one bin when rounding put it past its bin) into bin/v23/lean, on
+# the node-local disk, as job_build_v22.pbs. Checks at 64^3 (soexcl/jobs/check64.lua, 4 outputs):
+#   off   : split off: v22 and v23 write the same halo and link files, byte for byte;
+#   ysl15 : the production options (so_excl, split_rout 1.5, split_rsym, split_so 1, split_ll2 0.07): same halo rows,
+#           split hosts and particles in halos (sum Nfof) per output as v22; only the Nfof of split hosts in groups
+#           with two or more of them moves. Reported, not required: v23 on 1 rank against 4 ranks (halo and
+#           split-host counts; the evolution itself need not be bit-identical across rank counts).
+set -u
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+BIN=/storage/shadab/fastpm_dev/bin/v23
+OLD=/storage/shadab/fastpm_dev/bin/v22/lean/fastpm
+W=/storage/shadab/fastpm_dev/psplit
+J=/storage/shadab/fastpm_dev/soexcl/jobs
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+source $SRC/env_pawna.sh
+mkdir -p $W
+LOC=/var/tmp/shadab_build_${PBS_JOBID%%.*}
+trap 'cd / && rm -rf $LOC' EXIT
+log() { echo "build_v23: $* $(date)" | tee -a $W/job.log; }
+mkdir -p $LOC
+v=lean
+log "node $(hostname) $LOC start; halo_otf.c $(md5sum $SRC/src/halo_otf.c | cut -c1-32)"
+rsync -a --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+      --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/build_$v/
+sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/build_$v/Makefile.local
+( cd $LOC/build_$v && make -j16 > build.log 2>&1 ) || { log "build failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
+mkdir -p $BIN/$v && cp $LOC/build_$v/src/fastpm $LOC/build_$v/build.log $BIN/$v/
+( cd $LOC/build_$v && md5sum src/halo_otf.c src/halo_otf.h src/fastpm.c src/lua-runtime-fastpm.lua src/lua-config.c \
+    src/pkcwrite.cxx libfastpm/fof.c libfastpm/solver.c libfastpm/store.c ) > $BIN/$v/source_md5.txt
+diff <(cut -c1-32,34- /storage/shadab/fastpm_dev/bin/v22/lean/source_md5.txt) <(cut -c1-32,34- $BIN/$v/source_md5.txt) \
+    | grep '^>' | sed 's/^> /changed since v22: /' | tee -a $W/job.log
+log "built $(md5sum $BIN/$v/fastpm | cut -c1-32)"
+cd $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt . || exit 1
+export OMP_NUM_THREADS=1
+rc=0
+P15='halo_otf_so_excl = true\nhalo_otf_split_rout = 1.5\nhalo_otf_split_rsym = true\nhalo_otf_split_so = 1.0\nhalo_otf_split_ll2 = 0.07\nhalo_otf_dump_cores = true\n'
+for run in off_old off_new ysl_old ysl_new ysl_new1; do
+    mkdir -p $run/halos
+    sed "s#RUN/#$run/#g" $J/check64.lua > $run.lua
+    b=$BIN/$v/fastpm; case $run in *_old) b=$OLD;; esac
+    case $run in off_*) echo 'halo_otf_split_ll = 0' >> $run.lua;; ysl_*) printf "$P15" >> $run.lua;; esac
+    np=4; [ $run = ysl_new1 ] && np=1
+    mpirun --bind-to none -np $np $b $run.lua > $run.log 2>&1 || { log "check64 $run failed"; tail -5 $run.log; rc=1; }
+done
+n=0; d=0
+for f in off_old/halos/*; do
+    n=$((n + 1)); cmp -s $f off_new/halos/$(basename $f) || { d=$((d + 1)); log "check64 off differs: $(basename $f)"; }
+done
+log "check64 off (split off): $n halo/link files, $d differ between v22 and v23"
+[ $d -eq 0 ] || rc=1
+$PY - <<'EOF' 2>&1 | tee -a $W/job.log || rc=1
+import glob, json, re, sys
+import numpy as np
+def read(fn):
+    b = open(fn, 'rb').read()
+    i = b.index(b'#SAHYADRI-BINARY v1 ')
+    j = b.index(b'\n', i)
+    h = b[i:j].decode()
+    n = int(re.search(r'rows=(\d+)', h).group(1))
+    dt = np.dtype([tuple(x) for x in json.loads(h[h.index('dtype=') + 6:])])
+    return np.frombuffer(b[j + 1:j + 1 + n * dt.itemsize], dtype=dt)
+bad = 0
+for fo in sorted(glob.glob('ysl_old/halos/out_*.fofso')):
+    s = fo.split('_')[-1].split('.')[0]
+    A, B, C = read(fo), read('ysl_new/halos/out_%s.fofso' % s), read('ysl_new1/halos/out_%s.fofso' % s)
+    same_rows = A.size == B.size and (A['haloID'] == B['haloID']).all()
+    sp = lambda T: int((T['flags'] & 512 > 0).sum())
+    moved = A['Nfof'] != B['Nfof'] if same_rows else np.zeros(0, bool)
+    only_split = bool((B['flags'][moved] & 512 > 0).all()) if same_rows else False
+    dm = np.abs(B['M200b'] / np.where(A['M200b'] > 0, A['M200b'], 1) - 1) if same_rows else np.zeros(1)
+    r14 = '%d halos, %d split hosts, sum Nfof %d' % (C.size, sp(C), C['Nfof'].sum())
+    ok = same_rows and sp(A) == sp(B) and A['Nfof'].sum() == B['Nfof'].sum() and only_split
+    bad += not ok
+    print('check64 ysl15 out_%s: %d halos, %d split hosts (v22 %d), sum Nfof %d (v22 %d); %d halos changed Nfof, all split hosts: %s; '
+          'M200b changed (>1e-4) in %d, largest %.3f; v23 on 1 rank: %s -> %s'
+          % (s, B.size, sp(B), sp(A), B['Nfof'].sum(), A['Nfof'].sum(), moved.sum(), only_split, (dm > 1e-4).sum(), dm.max(),
+             r14, 'ok' if ok else 'FAILED'))
+sys.exit(1 if bad else 0)
+EOF
+[ $rc -eq 0 ] || { log "FAILED"; exit 1; }
+log "done"

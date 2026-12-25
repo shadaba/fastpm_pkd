@@ -9,11 +9,13 @@
 # The 101 outputs are the reference's, so the halo chain (jobs/pipe/job_pipe.pbs) numbers its snapshots the same way.
 # Options: MAXRUNG (iMaxRung, caps the substeps); FOF=1 (pkdgrav3's own FOF at every base step: bFindGroups,
 # dTau = 0.2/nGrid, nMinMembers 20; writes .fofstats). Runs on node-local disk; outputs copied to /storage after.
-# qsub -v NAME=c1_s63048,NLATE=1[,NEARLY=24][,MAXRUNG=3][,FOF=1] job_pkdcoarse.pbs
+# HOTF=1: the in-run halo finder of branch pkdgrav-coarse (bHaloOTF, FastPM halo_otf's ysl15 defaults; tables in
+# halos/, copied to $W/halos); needs BIN = that build (/storage/shadab/fastpm_dev/pkdgrav_coarse/bin/pkdgrav3).
+# qsub -v NAME=c1_s63048,NLATE=1[,NEARLY=24][,MAXRUNG=3][,FOF=1][,HOTF=1,BIN=...] job_pkdcoarse.pbs
 set -u
-NEARLY=${NEARLY:-24}; NLATE=${NLATE:-1}; MAXRUNG=${MAXRUNG:-}; FOF=${FOF:-0}; NT=32
+NEARLY=${NEARLY:-24}; NLATE=${NLATE:-1}; MAXRUNG=${MAXRUNG:-}; FOF=${FOF:-0}; HOTF=${HOTF:-0}; NT=32
 REF=/storage/shadab/fastpm_dev/ref/L50N512_s63048
-BIN=/storage/shadab/pkdgrav3_io/build/pkdgrav3
+BIN=${BIN:-/storage/shadab/pkdgrav3_io/build/pkdgrav3}
 W=/storage/shadab/fastpm_dev/pkdcoarse/$NAME
 LOC=/var/tmp/shadab_pkdc_${PBS_JOBID%%.*}
 mkdir -p $W $LOC || exit 1
@@ -24,6 +26,7 @@ sed -e "s|^nSteps .*|nSteps          = $L|" \
     -e "s|^achSimName .*|achSimName      = \"fastpm_dev/pkdcoarse/$NAME\"|" $REF/p.par > $W/p.par
 [ -n "$MAXRUNG" ] && echo "iMaxRung        = $MAXRUNG" >> $W/p.par
 [ "$FOF" = 1 ] && printf 'bFindGroups     = True\ndTau            = 0.2 / nGrid\nnMinMembers     = 20\n' >> $W/p.par
+[ "$HOTF" = 1 ] && printf 'bHaloOTF        = True\nachHaloOTFPath  = "halos"\n' >> $W/p.par
 n=$(grep '^nSteps' $W/p.par | tr -cd ',' | wc -c); m=$(grep '^dRedTo' $W/p.par | tr -cd ',' | wc -c)
 if [ "$n" != 100 ] || [ "$m" != 100 ]; then echo "$NAME: bad schedule ($n, $m commas)" | tee -a $W/job.log; exit 1; fi
 diff $REF/p.par $W/p.par > $W/p.par.diff
@@ -31,7 +34,7 @@ cp $W/p.par $LOC/ && cd $LOC || exit 1
 
 source /storage/shadab/pkdgrav3_io/pkdgrav3/bench/phase0/env_pawna.sh
 echo "$NAME: node $(hostname) $LOC steps $((NEARLY + 100 * NLATE)) (early $NEARLY, $NLATE per output)" \
-     "maxrung ${MAXRUNG:-none} fof $FOF threads $NT start $(date)" | tee -a $W/job.log
+     "maxrung ${MAXRUNG:-none} fof $FOF halo_otf $HOTF threads $NT start $(date)" | tee -a $W/job.log
 md5sum $BIN >> $W/job.log
 bash /storage/shadab/fastpm_dev/tools/memmon.sh $$ $W/mem.tsv 10 &
 t0=$(date +%s.%N)
@@ -56,6 +59,11 @@ sed 's/\x1b\[[0-9;]*m//g' run.log | awk -v name=$NAME '
 
 cp run.log time.log $W/ || exit 1
 find . -name '*fofstats*' | head -1 | grep -q . && { mkdir -p $W/fof && find . -name '*fofstats*' -exec cp {} $W/fof/ \; ; }
+if [ "$HOTF" = 1 ]; then
+  cp -r halos $W/ && echo "$NAME: halo tables $(ls halos/*.fofso | wc -l) fofso $(ls halos/*.links | wc -l) links, $(du -sh halos | cut -f1);" \
+       "halo finder $(awk '/^HaloOTF snap .* time/ { for (i = 1; i <= NF; i++) if ($i == "total") s += $(i + 1) } END { printf "%.0f", s }' run.log) s in all" | tee -a $W/job.log
+  grep -a -E '^HaloOTF snap (52|100) ' run.log >> $W/job.log
+fi
 if cp -r compressed $W/; then
   echo "$NAME: copied $(ls compressed | wc -l) files, $(du -sh compressed | cut -f1) $(date)" | tee -a $W/job.log
   cd / && rm -rf $LOC
