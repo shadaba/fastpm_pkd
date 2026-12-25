@@ -10,14 +10,17 @@
 # 16 ranks: the cluster has no 32 free cores (the 32-rank runs of the steptests take ~0.6x the time).
 #   qsub -v SEED=63048 job_twin512_ysl15.pbs        (seed 114160: np_alloc 8)
 #   TENS=1: also the tens table (halo_otf_tens), to test its conversion before the 2048^3 run needs it
+#   VER=v23: bin/v23/lean (v22 + the split-outskirts fix of cd60e25), into ysl15v23_all_s<seed> (default v22,
+#            ysl15_all_s<seed>)
 set -u
 SEED=${SEED:?}
 TENS=${TENS:-0}
-NAME=ysl15_all_s$SEED
+VER=${VER:-v22}
+NAME=ysl15_all_s$SEED; [ "$VER" != v22 ] && NAME=ysl15${VER}_all_s$SEED
 NPALLOC=3.0; [ "$SEED" = 114160 ] && NPALLOC=8.0
 W=/storage/shadab/fastpm_dev/twin512
 T=/storage/shadab/fastpm_dev/tools
-BIN=/storage/shadab/fastpm_dev/bin/v22/lean/fastpm
+BIN=/storage/shadab/fastpm_dev/bin/$VER/lean/fastpm
 SRC=/storage/shadab/fastpm_dev/fastpm_pkd
 PY=/storage/shadab/pkdgrav3_io/venv/bin/python
 PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only

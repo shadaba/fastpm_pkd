@@ -4521,10 +4521,25 @@ did not in the groups with $\ge2$ split hosts. For example, at $z=0$ in a group 
 hosts hold [554, 439, 247, 123, 94] particles and FastPM's [1033, 167, 149, 54, 54], where $1033 = 554 + (439-167) +
 (247-149) + (123-54) + (94-54)$. With \code{so_excl}, the outskirts then count as another halo's in the SO step. At
 $z=0$, 10 of the 410 halos (2.4\%), the second and later split hosts of such groups, had $M_{200b}$ 39--44\% low. The
-first split hosts had the others' outskirts in their $N_{\rm fof}$, with their SO masses unchanged. The bug dates
-from the outskirts commit de94fe2, so it is in every run since, including \code{bin/v22/lean}: the twins, the mass maps
-fitted on them and the $2048^3$ ysl15 run 2539997. It is fixed in \code{fastpm_pkd} cd60e25; \code{bin/v23/lean} is v22 plus
-the fix.
+first split hosts had the others' outskirts in their $N_{\rm fof}$ and, where these lie inside $R_{200b}$, in their
+SO masses. The bug dates from the outskirts commit de94fe2, so it is in every run since, including
+\code{bin/v22/lean}: the twins, the mass maps fitted on them and the $2048^3$ ysl15 run 2539997. It is fixed in
+\code{fastpm_pkd} cd60e25; \code{bin/v23/lean} is v22 plus the fix.
+
+\code{psplit/job_build_v23.pbs} (2540048) builds v23 and runs v22 and v23 on the same $64^3$ run:
+\code{soexcl/jobs/check64.lua}, $L=25\Mpch$, 40 steps, outputs at $z=1$, 0.5, 0.2 and 0, 4 ranks.
+\begin{itemize}
+  \item Split off: the same rows, $N_{\rm fof}$ and flags at all four outputs, and byte-identical link files. The SO
+        masses of 0, 2, 3 and 0 halos move by exactly one bin ($\times1.0190$), from the clamp below.
+  \item ysl15 options: the same rows, split hosts and $\sum N_{\rm fof}$; only split hosts change. At $z=0$, 18 of
+        the 486 halos (the later split hosts) get their outskirts back, and their $M_{200b}$ rises by factors 1.4--4.2
+        (median 2.2). Ten first split hosts lose the others' outskirts; five of them lose 0--9\% of $M_{200b}$. No
+        other halo's $M_{200b}$ moves. The factors reach 4.6 at $z=1$. They are larger than at $L=12.5\Mpch$
+        because the halos have fewer particles.
+  \item v23 on one rank gives the same numbers of halos and split hosts as on four.
+\end{itemize}
+The job's first run stalled for 30\,min reading the pfft sources (12\,000 files) over node2's loaded NFS. It now
+copies only the built libraries.
 
 A second, smaller issue was in both codes. In SO pass 1b and in \code{split_so}, the crossing bin always holds the root
 (the enclosed count is linear in $r^3$ within it), so a root outside the bin can come only from rounding. It fell back
@@ -4542,6 +4557,20 @@ pass-1b edge on the radius. The root is now clamped to the nearer edge.
   \item 47\,389 of the 47\,393 link rows are the same. The other four are two exact ties in shared counts, which each
         code breaks by its own halo order.
 \end{itemize}
+
+\paragraph{Build on pawna.} \code{pkdcoarse/job_build_coarse.pbs} (2540045) builds the branch at 811c510d, on the
+node-local disk of node2, with the production CMake configuration:
+\begin{itemize}
+  \item the CMake cache differs from production's only in \code{MPIEXEC_MAX_NUMPROCS} (32 against 192) and in three
+        FetchContent flags;
+  \item the compute nodes have no internet, so cpptrace, libdwarf and zstd come from the sources the production
+        build fetched;
+  \item it builds in 82\,s on 16 cores, with no warnings in \code{coarse/};
+  \item the $64^3$ run with the halo finder (16 threads) takes 117\,s and writes 101 fofso and 100 links tables. The
+        halo finder takes 6.5\,s in all; the peak resident memory is 3.1\,GB.
+\end{itemize}
+The binary is \code{fastpm_dev/pkdgrav_coarse/bin/pkdgrav3}; the production install is untouched. Test k1 (2540046)
+is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on the same particles and with pkd512.
 
 \section{Operational notes}
 %======================================================================
@@ -4762,6 +4791,18 @@ pass-1b edge on the radius. The root is now clamped to the nearer edge.
     refinement. Submitted to node2: the v23 build (2540043: v22 plus the fixes, with byte-for-byte and count checks
     against v22 at $64^3$) and the pkdgrav-coarse build (2540044: production configuration, plus a $64^3$ run with the
     halo finder). c1, c2 and c1fof still wait for memory on node2.
+  \item[2026-12-25, 23:50] Both builds pass (Section~\ref{sec:coarse}). The pkdgrav-coarse build needed the fetched
+    sources of the production build, because the nodes have no internet (2540045). k1 (2540046) is queued. v23
+    (2540048) agrees with v22 except where the fixes act: only split hosts in groups with two or more of them change,
+    plus one-bin SO moves in 0--3 halos per output. At $z=0$ in the $64^3$, $L=25$ check, 18 of 486 halos had
+    $M_{200b}$ low by factors 1.4--4.2.
+    \begin{itemize}
+      \item Submitted the v23 twins (512$^3$; 2540049 seed 63048, 2540050 seed 114160 with tens), for a mass map
+            without the bug and to measure its effect at $512^3$. The refit job \code{job_cpysl15v23.pbs} is ready.
+      \item The $2048^3$ run 2539997 (v22) continues. Stopping it now would give node4 to the queued pkdgrav3 sim\_13
+            (700\,GB, up to 7 days), so a v23 rerun could not start earlier. Its particles are unaffected. A v23 rerun
+            at $2048^3$ needs the user's approval.
+    \end{itemize}
 \end{description}
 
 \end{document}

@@ -22,7 +22,11 @@ log() { echo "build_coarse: $* $(date)" | tee -a $W/job.log; }
 mkdir -p $LOC $OUT
 log "node $(hostname) $LOC start; source $(cd $SRC && git rev-parse --short HEAD) $(cd $SRC && git status --short | grep -v '^??' | wc -l) modified"
 rsync -a --exclude build $SRC/ $LOC/src/
+# the compute nodes have no internet: FetchContent takes the sources the production build fetched (copied to $W/deps)
+rsync -a $W/deps/ $LOC/deps/
 cmake -S $LOC/src -B $LOC/build -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE=/storage/shadab/pkdgrav3_io/venv/bin/python \
+      -DFETCHCONTENT_SOURCE_DIR_CPPTRACE=$LOC/deps/cpptrace-src -DFETCHCONTENT_SOURCE_DIR_LIBDWARF=$LOC/deps/libdwarf-src \
+      -DFETCHCONTENT_SOURCE_DIR_ZSTD=$LOC/deps/zstd-src \
       > $LOC/cmake.log 2>&1 || { log "cmake failed"; tail -20 $LOC/cmake.log; exit 1; }
 # configuration against the production build (paths aside)
 diff <(grep -E '^[A-Za-z_0-9]+:(BOOL|STRING)=' $PROD/CMakeCache.txt | grep -v -E 'DIR|PATH|HOME|_FLAGS_|BINARY|SOURCE' | sort) \
