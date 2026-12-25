@@ -1,0 +1,209 @@
+#!/bin/bash -l
+#PBS -N fpm2048v23
+#PBS -l select=1:ncpus=128:mpiprocs=128:mem=750gb
+#PBS -l place=excl
+#PBS -l walltime=72:00:00
+#PBS -j oe
+# The rerun of job_fpm2048_r3_ysl15.pbs (2539997, stopped at snap 34 on 2026-12-26 by the user's request) with
+# bin/v23/lean: v22 plus the halo_otf fixes of fastpm_pkd cd60e25 (in a FOF group with two or more split hosts, the
+# outskirts of all of them went to the first; the SO root fell back one bin when rounding put it past its bin).
+# Checked against v22 by job_build_v23.pbs (2540048). Into $W/r3_ysl15v23, tables with the v23 mass map
+# (calib/cpaint_L200N2048_ysl15v23_hc.json, job_cpysl15v23.pbs on the v23 twins). A stopped job (qdel, walltime)
+# removes its node-local copy while FastPM runs (2539997 left 183 GB). Otherwise as described below.
+# FastPM L200N2048 with the r3 initial conditions (pkdgrav3 iSeed 63048, CLASS P(k) at z = 49, 2LPT at z = 49), one
+# pawna node, all 101 production outputs, the saving policy of 2026-12-20, and the candidate halo finder ysl15
+# (notes sec:psplit; approved by the user for this run, 2026-12-25): the run of job_fpm2048_r3.pbs (2539704) with
+#   - binary bin/v22/lean (v18's memory layout; halo finder options of v19-v22, all off by default and checked byte
+#     for byte against v21 with them off, job_build_v22.pbs);
+#   - halo_otf_so_excl, split_rout 1.5, split_rsym, split_so 1.0, split_ll2 0.07 (ysl15; at 512^3 the same time and
+#     memory per rank as the old finder, seeds 63048 and 114160);
+#   - halo_otf_tens = true (the tens table, as the production runs keep it; computed anyway for vahc, so no memory).
+# Not repeated from 2539704: the build, the FFT memory probe and the 512^3 byte check (same binary layout, process grid
+# and meshes; that run peaked at 758e6 kB of 783e6 kB available, in the force, which these options do not touch).
+# Layout: 128 MPI ranks (16 x 8 process grid), exclusive node. Outputs on the node-local disk, drained to $R every
+# 20 minutes (rate-limited), then copied in full and checked. Then, on this node from the local copy, if the ysl15
+# calibration exists (calib/cpaint_L200N2048_ysl15_hc.json, job_cpysl15.pbs): the Parquet tables (basic, extended,
+# vahc, tens; host rule 'cal'), copied to $R/pq and checked, and the comparisons with pkdgrav3 r3 of job_cmp2048.pbs
+# and job_pkbins.pbs (to $R/cmp2048, $R/pkbins_tables). The local copy is removed at the end (notes sec:r3ysl).
+# The production pkdgrav3 / Rockstar products (r3) and the shared inputs are read only.
+set -u
+B=2                      # pm_nc_factor
+POT=true                 # compute_potential (.vpot and .pkc potential at z <= 0.5, as production)
+TH=32                    # fof_kdtree_thresh: FOF 26 instead of 58 B per particle
+NR=128
+W=/storage/shadab/fastpm_dev/prod2048
+R=$W/r3_ysl15v23
+T=/storage/shadab/fastpm_dev/tools
+BIN=/storage/shadab/fastpm_dev/bin/v23/lean
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process                    # production code, read only
+S=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048                    # shared inputs, read only
+source $SRC/env_pawna.sh
+mkdir -p $R
+LOC=/var/tmp/shadab_fpm2048_${PBS_JOBID%%.*}
+log() { echo "$* $(date)" | tee -a $W/job.log $R/summary.txt; }
+# stopped while FastPM runs: remove the local copy (the drained part stays on NFS); after the run ($R/fastpm_rc
+# written) the copy is kept for a copy by hand
+trap 'if [ ! -e $R/fastpm_rc ]; then cd / && rm -rf $LOC; log "fpm2048v23: stopped, local copy removed"; fi; exit 143' TERM
+avail=$(df -B1 --output=avail /var/tmp | tail -1)
+log "fpm2048v23 node $(hostname) $LOC B=$B POT=$POT TH=$TH ranks=$NR bin=$BIN local_disk_avail=$avail start"
+free -g >> $R/summary.txt
+lscpu | grep -E "^CPU\(s\)|NUMA node" >> $R/summary.txt
+{ for k in dirty_ratio dirty_background_ratio dirty_bytes dirty_background_bytes overcommit_memory; do
+      echo "vm.$k = $(cat /proc/sys/vm/$k)"; done; echo "swap:"; cat /proc/swaps; echo "/var/tmp:"; ls /var/tmp; } >> $R/summary.txt 2>&1
+# outputs: ~490 GB as in 2539704, plus ~185 GB of .tens
+if [ "$avail" -lt 750000000000 ]; then log "less than 750 GB on the node-local disk: stop"; exit 1; fi
+mkdir -p $LOC && cd $LOC
+awk '!/^#/ {print $1, $2}' $S/class_pk_z49.dat > pk_z49.txt
+cp $BIN/source_md5.txt $R/source_md5.txt; md5sum $BIN/fastpm >> $R/source_md5.txt
+
+# configuration: that of 2539704, plus the ysl15 finder and the tens table
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 1024 200 2048 0.3137721 > tables.lua || { log "tables failed"; exit 1; }
+$PY $T/make_fastpm_lua.py --nc 2048 --box 200 --seed 63048 --pk pk_z49.txt --no-sort --no-snapshot --pkc --steps 40 \
+    --B $B --np-alloc 3.0 --outputs all --extra lean_store=true --extra force_realspace_gradient=true \
+    --extra store_trim_slack=0 --extra halo_otf=\"run/halos\" --outdir run > run.lua || { log "lua failed"; exit 1; }
+cat tables.lua >> run.lua        # production vahc constants (grid 1024^3, kmax_b1 = 0.1)
+cat >> run.lua <<LUA
+pkc_subsamples = {0.1, 0.2, 0.5, 99.2}
+pkc_write_percent = 0.8
+compute_potential = $POT
+pkc_pot_step = 100
+pkc_pot_maxz = 0.5
+halo_otf_split_ll = 0.1
+halo_otf_split_rfac = 1.0
+halo_otf_split_hyst = 0
+fof_kdtree_thresh = $TH
+pkc_sim_name = "fastpm_L200N2048_r3"
+-- ysl15 (notes sec:psplit)
+halo_otf_so_excl = true
+halo_otf_split_rout = 1.5
+halo_otf_split_rsym = true
+halo_otf_split_so = 1.0
+halo_otf_split_ll2 = 0.07
+-- the tens table (production keeps it)
+halo_otf_tens = true
+LUA
+cp run.lua tables.lua $R/
+mkdir -p run/halos
+
+# run; memory of the processes (PSS) every 10 s, of the node every second; outputs drained to NFS every 20 minutes
+export OMP_NUM_THREADS=1
+t0=$(date +%s.%N)
+/usr/bin/time -v mpirun --map-by numa:PE=1 --bind-to core --report-bindings -np $NR $BIN/fastpm run.lua > run.log 2> run.time &
+pid=$!
+bash $T/memmon.sh $pid mem.tsv 10 &
+# node memory (kB) every second, and a guard: more than 40 GB swapped out by this run stops it (a run that swaps
+# takes many times longer; the node is exclusive)
+swap0=$(awk '/^SwapFree:/ {print $2}' /proc/meminfo)
+( echo "# t_s MemAvailable_kB SwapFree_kB AnonPages_kB pswpin pswpout (SwapFree at the start $swap0)"
+  while kill -0 $pid 2>/dev/null; do
+      m=$(awk '/^MemAvailable:/ {a=$2} /^SwapFree:/ {s=$2} /^AnonPages:/ {n=$2} END {print a, s, n}' /proc/meminfo)
+      w=$(awk '/^pswpin / {i=$2} /^pswpout / {o=$2} END {print i, o}' /proc/vmstat)
+      echo "$(date +%s) $m $w"
+      sf=$(echo $m | cut -d' ' -f2)
+      if [ $((swap0 - sf)) -gt 40000000 ]; then
+          echo "# swap guard: $(( (swap0 - sf) / 1000000 )) GB swapped out by this run: stopping it $(date)"
+          pkill -TERM -P $pid mpirun
+          break
+      fi
+      sleep 1
+  done ) > meminfo.tsv 2>&1 &
+( while kill -0 $pid 2>/dev/null; do
+      sleep 1200
+      rsync -a --exclude '*.part' --bwlimit=30000 $LOC/run/ $R/run/
+      cp $LOC/run.log $LOC/mem.tsv $LOC/meminfo.tsv $R/ 2>/dev/null
+      echo "drain $(date) $(du -sb $R/run | cut -f1) bytes on NFS, local disk avail $(df -B1 --output=avail /var/tmp | tail -1)"
+  done ) > drain.log 2>&1 &
+dpid=$!
+wait $pid; rc=$?
+t1=$(date +%s.%N)
+kill $dpid 2>/dev/null; wait $dpid 2>/dev/null
+sleep 12
+peak=$(awk '!/^#/ && $3 > m {m = $3} END {printf "%.1f", m / 1e6}' mem.tsv)
+minav=$(awk '!/^#/ && (m == "" || $2 < m) {m = $2} END {printf "%.1f", m / 1e6}' meminfo.tsv)
+log "fastpm rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.0f", a-b}') peak_pss_GB=$peak min_MemAvailable_GB=$minav"
+grep "swap guard" meminfo.tsv | tee -a $R/summary.txt
+grep -a "halo_otf snap 100 \|halo_otf snap 52 \|halo_otf snap 0 " run.log >> $R/summary.txt
+grep -a "halo_otf memory snap 100 \|halo_otf memory snap 52 " run.log >> $R/summary.txt
+for e in fofso links vahc vpot tens cpaint; do
+    echo "$e $(ls run/halos/ | grep -c "\.$e$") files $(du -cb --apparent-size run/halos/*.$e 2>/dev/null | tail -1 | cut -f1) bytes"
+done >> $R/summary.txt
+echo "pkc $(ls run/ | grep -c '\.pkc$') files $(du -cb --apparent-size run/*.pkc 2>/dev/null | tail -1 | cut -f1) bytes" >> $R/summary.txt
+cp run.log run.time mem.tsv meminfo.tsv drain.log $R/
+echo "$rc $(hostname) $LOC" > $R/fastpm_rc
+
+# the whole run to NFS (no rate limit now), checked; the local copy is removed only when no copy differs
+t2=$(date +%s)
+rsync -a $LOC/run/ $R/run/
+n=$(rsync -a --dry-run --out-format='%n' $LOC/run/ $R/run/ | grep -v '/$' | wc -l)
+echo "run: local $(du -sb --apparent-size $LOC/run | cut -f1) bytes, NFS $(du -sb --apparent-size $R/run | cut -f1) bytes, $n files differ, final copy $(( $(date +%s) - t2 )) s" >> $R/summary.txt
+keep=0; [ "$n" -eq 0 ] || { keep=1; log "fpm2048v23: $n files differ in the copy of run/"; }
+cleanup() { if [ $keep = 0 ]; then cd / && rm -rf $LOC; log "fpm2048v23: local copy removed"
+            else log "fpm2048v23: local copy kept in $LOC on $(hostname)"; fi; }
+[ "$rc" -ne 0 ] && { log "fastpm failed"; cleanup; exit 1; }
+
+# halo tables and comparisons with pkdgrav3 r3, on this node from the local copy
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+CAL=/storage/shadab/fastpm_dev/calib/cpaint_L200N2048_ysl15v23_hc.json                 # job_cpysl15v23.pbs
+PKD_PQ=/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet   # read only
+PKD_PK=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/compressed # read only
+STEPS=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/output_steps.txt
+SNAPS=100,90,80,70,60,52,40,30,20,10
+run() { local d=$1 name=$2; shift 2; /usr/bin/time -v "$@" > $d/$name.log 2>&1
+        echo "$name rc=$? $(grep -E 'Elapsed|Maximum resident' $d/$name.log | tr -s ' ' | tr '\n' ' ') $(date)" | tee -a $R/summary.txt; }
+if [ ! -s $CAL ]; then log "no $CAL: tables and comparisons skipped"; cleanup; log "fpm2048v23 done"; exit 0; fi
+cd $LOC
+md5sum $T/otf_to_parquet.py $T/cpaint.py $T/meshpk.py $T/pk_pkc.py $T/halo_cmp_pq.py $T/cmp_pkc_subsample.py \
+    $T/halo_pk_bins.py $CAL >> $R/source_md5.txt
+export OMP_NUM_THREADS=1
+/usr/bin/time -v $PYP $T/otf_to_parquet.py --otf $LOC/run/halos --out $LOC/pq --pp $PP --cal $CAL --box 200 --npart 2048 \
+    --tables basic,extended,vahc,tens --nproc 28 --workers 2 > $R/convert.log 2>&1
+crc=$?
+log "convert rc=$crc $(grep -E 'Elapsed|Maximum resident' $R/convert.log | tr -s ' ' | tr '\n' ' ')"
+if [ $crc -eq 0 ]; then
+    for t in basic extended vahc tens; do
+        echo "pq $t $(ls $LOC/pq | grep -c "_$t\.parquet$") files $(du -cb --apparent-size $LOC/pq/*_$t.parquet | tail -1 | cut -f1) bytes"
+    done >> $R/summary.txt
+    # host rule 'cal': no host inside a bigger halo's Rvir of the tables (as job_convert_hc.pbs)
+    $PYP - $T $LOC/pq <<'PYEOF' 2>&1 | tee -a $R/summary.txt
+import sys
+import numpy as np
+import pyarrow.parquet as pq
+sys.path.insert(0, sys.argv[1])
+import cpaint
+for s in (100, 52, 20):
+    b = pq.read_table('%s/out_%d_basic.parquet' % (sys.argv[2], s), columns=['pid', 'Mvir', 'Rvir', 'x', 'y', 'z'])
+    t = {c: b.column(c).to_numpy() for c in b.column_names}
+    pr, _ = cpaint.host_parents(np.stack([t['x'], t['y'], t['z']], 1), t['Mvir'].astype(float),
+                                t['Rvir'].astype(float) / 1000.0, 200.0, workers=32)
+    host = (t['pid'] == -1) & (t['Mvir'] > 0)
+    print('check out_%d: hosts %d, inside a bigger halo\'s table Rvir %d' % (s, host.sum(), (host & (pr >= 0)).sum()),
+          flush=True)
+PYEOF
+    t2=$(date +%s)
+    mkdir -p $R/pq
+    rsync -a $LOC/pq/ $R/pq/
+    m=$(rsync -a --dry-run --out-format='%n' $LOC/pq/ $R/pq/ | grep -v '/$' | wc -l)
+    log "pq copied to NFS: $(du -sb --apparent-size $R/pq | cut -f1) bytes, $m files differ, $(( $(date +%s) - t2 )) s"
+    [ "$m" -eq 0 ] || keep=1
+    # comparisons (job_cmp2048.pbs: matter P(k), r(k), velocities; halos; job_pkbins.pbs: host power in mass bins)
+    C1=$R/cmp2048; C2=$R/pkbins_tables; mkdir -p $C1 $C2
+    P=()
+    run $C1 pkc_cmp_v2 $PYP $T/cmp_pkc_subsample.py --fpm $LOC/run --pkd $PKD_PK --pp $PP \
+        --steps 124,525,726,928,1167,1524,1928,2126 --out $C1/pkc_cmp_v2.json &
+    P+=($!)
+    run $C1 pk $PYP $T/pk_pkc.py --pp $PP --fpm $LOC/run --pkd $PKD_PK --steps 124,324,525,726,928,1167,1524,1928,2126 \
+        --ng 1024 --nproc 3 --workers 16 --out $C1/pk &
+    P+=($!)
+    run $C1 halo $PYP $T/halo_cmp_pq.py --pp $PP --fpm-pq $LOC/pq --pkd-pq $PKD_PQ --fpm-pkc $LOC/run --pkd-pkc $PKD_PK \
+        --steps $STEPS --snaps $SNAPS --ng 512 --nproc 5 --workers 8 --out $C1/halo &
+    P+=($!)
+    ( export OMP_NUM_THREADS=32
+      run $C2 pkbins $PYP $T/halo_pk_bins.py --pp $PP --fpm-pq $LOC/pq --pkd-pq $PKD_PQ --fpm-pkc $LOC/run \
+          --pkd-pkc $PKD_PK --steps $STEPS --snaps $SNAPS --ng 512 --workers 32 --out $C2/pkbins ) &
+    P+=($!)
+    wait "${P[@]}"
+fi
+cleanup
+log "fpm2048v23 done"

@@ -4327,6 +4327,22 @@ run with \code{cpaint_L200N2048_ysl15_hc.json} (tables basic, extended, vahc and
 r3, as in Sections~\ref{sec:r3cmp}--\ref{sec:r3hc}, is an out-of-sample test of the mass function. A map
 abundance-matched on r3 itself then checks the $512^3$ map at production scale, where the high-mass end is sampled.
 
+\paragraph{Stopped and rerun with v23 (2026-12-26).} The check of pkdgrav-coarse found the split-outskirts bug in
+v22 (Section~\ref{sec:coarse}). On the user's request, 2539997 was stopped at 00:47, at output 34 ($z=1.56$), after
+4.2\,h. Deleted: its node-local copy (183\,GB on node4) and the partial outputs drained to NFS (155\,GB). Its logs are
+kept in \code{prod2048/r3_ysl15_v22_stopped}. The rerun:
+\begin{itemize}
+  \item job \code{jobs/prod2048/job_fpm2048_r3_ysl15v23.pbs} (2540052) is 2539997's job with \code{bin/v23/lean},
+        output \code{prod2048/r3_ysl15v23} and the v23 mass map. It also removes its node-local copy if it is
+        stopped while FastPM runs;
+  \item the map: the v23 twins (2540049 and 2540050, \code{job_twin512_ysl15.pbs} with \code{VER=v23}) and their
+        refit, \code{job_cpysl15v23.pbs} (2540051, waiting for both twins). The refit writes
+        \code{calib/cpaint_\{L50N512,L200N2048\}_ysl15v23\{,_hc\}.json}. The v22 twins and maps stay, for a
+        comparison of v22 with v23 at $512^3$;
+  \item in the queue it is behind the pkdgrav3 production run sim\_13 (2540042), which also needs a whole node.
+        node4 went to the 512$^3$ jobs that were queued before sim\_13: c1, c2, c1fof, k1 and the twins.
+\end{itemize}
+
 
 
 %======================================================================
@@ -4803,6 +4819,10 @@ is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on 
             (700\,GB, up to 7 days), so a v23 rerun could not start earlier. Its particles are unaffected. A v23 rerun
             at $2048^3$ needs the user's approval.
     \end{itemize}
+  \item[2026-12-26, 00:55] On the user's request, 2539997 was stopped at output 34 and cleaned up (183\,GB node-local,
+    155\,GB on NFS; logs kept). It is resubmitted with v23 as 2540052 (Section~\ref{sec:r3ysl}). When node4 freed,
+    the jobs queued before sim\_13 started on it: c1, c2, c1fof, k1 and both v23 twins. The v23 refit (2540051) waits
+    for the twins.
 \end{description}
 
 \end{document}

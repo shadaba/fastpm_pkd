@@ -21,8 +21,8 @@
 #      extended, vahc and tens, as job_save512.pbs: merger-history test, comparison with pkdgrav3 pkd512s2, and the
 #      tens table against the production schema (r3 out_100_tens.parquet, read only)
 # The pkdgrav3 512^3 references (pipe/halos/fastpm_cmp/pkd512*) and the production code are read only.
-# NP (default 16): processes for the fit, remap and converter. WAIT=1: wait (up to 26 h) for the seed-114160 twin's
-# 'copied' line in twin512/job.log, so the job can be queued before the twin ends. Small, for a busy node:
+# NP (default 16): processes for the fit, remap and converter. WAIT=1: wait (up to 26 h) for both v23 twins' 'copied'
+# lines in twin512/job.log (they run at the same time), so the job can be queued before they end. Small, for a busy node:
 #   qsub -l select=1:ncpus=2:mem=22gb -l walltime=30:00:00 -v NP=2,WAIT=1 job_cpysl15v23.pbs
 set -u
 NP=${NP:-16}; WAIT=${WAIT:-0}
@@ -41,8 +41,9 @@ SN=100,95,90,80,70,60,52,45,40,30,20
 W=$F/cpysl15v23; mkdir -p $W; cd $W
 log() { echo "$* $(date)" | tee -a job.log; }
 if [ "$WAIT" = 1 ]; then
-    log "cpysl15v23 on $(hostname): waiting for the seed-114160 twin"
-    until grep -q "ysl15v23_all_s114160: copied:" $F/twin512/job.log || [ $SECONDS -gt 93600 ]; do sleep 300; done
+    log "cpysl15v23 on $(hostname): waiting for both v23 twins"
+    until { grep -q "ysl15v23_all_s63048: copied:" $F/twin512/job.log &&
+            grep -q "ysl15v23_all_s114160: copied:" $F/twin512/job.log; } || [ $SECONDS -gt 93600 ]; do sleep 300; done
     log "wait over after $SECONDS s"
 fi
 for d in $S1 $S2; do
