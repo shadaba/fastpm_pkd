@@ -1096,7 +1096,7 @@ split_so_radii(HaloOTFParams * P, const CoreRec * rc, size_t nrc, const OTFHalo 
             double v0 = x0 * x0 * x0, v1 = x1 * x1 * x1, c0 = cum[last], c1 = cum[last + 1];
             double slope = (c1 - c0) / (v1 - v0);
             double v = (c0 - slope * v0) / (nmain - slope);      /* c0 + slope (v - v0) = nmain v */
-            if(!(v >= v0 && v <= v1)) v = v0;
+            if(!(v >= v0)) v = v0; else if(!(v <= v1)) v = v1;   /* the root is in [v0, v1]: rounding only */
             R = cbrt(v) * mref[j];
         }
         rso[ma[j]] = R;
@@ -1490,11 +1490,12 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 size_t b = a, c;
                 int any = 0;
                 while(b < nrc && rc[b].parent == rc[a].parent) any |= acc[b ++];
+                int64_t jc = j;   /* index of each accepted core, in the order of the minid exchange below */
                 for(c = a; c < b; c ++) {
                     if(c > a && !acc[c]) continue;
                     if(!any) continue;
                     KRec * e = &kl[nkl ++];
-                    e->parent = rc[c].parent; e->newid = c == a ? -1 : myoff2 + j;
+                    e->parent = rc[c].parent; e->newid = c == a ? -1 : myoff2 + jc ++;
                     memcpy(e->x, rc[c].x, sizeof e->x); e->r = rad[c];
                     memcpy(e->v, rc[c].v, sizeof e->v); e->s2 = rc[c].s2; e->m = rc[c].n * mp;
                     /* split_rsym: the main core in units of the radius of its own core particles, as a split
@@ -2431,7 +2432,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 /* c0 + (c1 - c0) (v - v0) / (v1 - v0) = kk v */
                 double slope = (c1 - c0) / (v1 - v0);
                 double v = (c0 - slope * v0) / (kk - slope);
-                if(!(v >= v0 && v <= v1)) v = v0;
+                if(!(v >= v0)) v = v0; else if(!(v <= v1)) v = v1;   /* the root is in [v0, v1]: rounding only */
                 *rp[t] = cbrt(v);
                 *mpp[t] = kk * v;
             }
