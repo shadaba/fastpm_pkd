@@ -93,7 +93,7 @@ t0=$(date +%s.%N)
 rc=$?
 t1=$(date +%s.%N)
 log "fastpm rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.1f", a-b}') $(grep -E 'Maximum resident' run.time | tr -s ' ')"
-grep -a "halo_otf snap " run.log | sed 's/^.*halo_otf/  halo_otf/' >> $W/$NAME/summary.txt
+grep -a "halo_otf snap " run.log | sed -E 's/^.*\]: *(halo_otf snap )/  \1/; s/ *\[ *halo_otf\.c:[0-9]+ *\]$//' >> $W/$NAME/summary.txt
 cp run.lua run.log run.time $W/$NAME/
 cp -r run/halos $W/$NAME/
 mkdir -p $W/$NAME/pk && cp run/powerspec_*.txt $W/$NAME/pk/
