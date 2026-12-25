@@ -14,6 +14,8 @@ FASTPM_LUA_SOURCES = fastpm-lua.c param.c lua-main.c lua-runtime.c lua-config.c
 
 FASTPM_FOF_SOURCES = fastpm-fof.c param-mpi.c param.c lua-main.c lua-runtime.c lua-config.c stacktrace.c
 FASTPM_RFOF_SOURCES = fastpm-rfof.c param-mpi.c param.c prepare.c lua-main.c lua-runtime.c lua-config.c stacktrace.c
+# FastPM's halo finder on pkdgrav3 tipsy snapshots (check of the pkdgrav-coarse port; not in all)
+OTF_OFFLINE_SOURCES = otf-offline.c halo_otf.c
 
 # pkdgrav3 .pkc output (C++17 + zstd): src/pkcwrite.cxx, src/snapcomp/ (copied from pkdgrav3 io/snapcomp)
 CXX ?= mpicxx
@@ -50,6 +52,9 @@ fastpm-fof: $(FASTPM_FOF_SOURCES:%.c=.objs/%.o) ../lua/liblua.a $(LIBFASTPM_LIBS
 	$(CC) $(OPTIMIZE) $(OPENMP) -o $@ $^ $(LDFLAGS) $(GSL_LIBS) -lm
 
 fastpm-rfof: $(FASTPM_RFOF_SOURCES:%.c=.objs/%.o) ../lua/liblua.a $(LIBFASTPM_LIBS)
+	$(CC) $(OPTIMIZE) $(OPENMP) -o $@ $^ $(LDFLAGS) $(GSL_LIBS) -lm
+
+otf-offline: $(OTF_OFFLINE_SOURCES:%.c=.objs/%.o) $(LIBFASTPM_LIBS)
 	$(CC) $(OPTIMIZE) $(OPENMP) -o $@ $^ $(LDFLAGS) $(GSL_LIBS) -lm
 
 -include $(SOURCES:%.c=.deps/%.d)
