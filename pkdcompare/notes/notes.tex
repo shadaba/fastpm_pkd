@@ -4673,6 +4673,20 @@ over the 746\,GiB peak on a 755\,GiB node. It has no split either. It does not r
     busiest rank holds 1.6 times the mean particles. Threading and balancing it, coarse-grid fields, and SO and fields at
     only some outputs could make the $2048^3$ run 20--28 times cheaper than pkdgrav3. FOF alone (about 42 times) loses
     the hosts the split recovers. pkdgrav3's own FOF gives no trees and does not fit in memory at $2048^3$.
+  \item[2026-12-25, 21:50] The seed-114160 twin is done (2539996: 23\,804\,s, 101 sets of fofso, links, vahc and tens
+    tables). \code{job_cpysl15.pbs} (2540039, 2 cores on the busy node2) then fitted the ysl15 mass map:
+    \begin{itemize}
+      \item fit 412\,s, remap 203\,s, tests 144\,s;
+      \item conversion of all 101 outputs 3\,min (basic 1.2\,GB, extended 2.8\,GB, vahc 1.6\,GB, tens 2.5\,GB);
+      \item the merger-history test and \code{cmp_otf_parquet} pass;
+      \item the tens table has production's 43 columns, with the same names, types and order. It has the same halo
+            IDs, in the same order, as basic, and no non-finite values.
+    \end{itemize}
+    The $2048^3$ ysl15 run (2539997) started on node4 at 20:34 (128 ranks, 32 threads per rank), with the new map in
+    place. The user approved a pkdgrav3 branch, \code{pkdgrav-coarse}, with coarse steps and an in-run halo finder that
+    writes FastPM's tables; work has started (Section~\ref{sec:fasthalo}). Queued: pkdgrav3 512$^3$ at one step per
+    output (c1, 2540037), two steps per output (c2, 2540038) and c1 with FOF (2540041), all with the production
+    build.
 \end{description}
 
 \end{document}
