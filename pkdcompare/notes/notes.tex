@@ -4262,6 +4262,50 @@ it. What might work, none of it tried here:
 The in-run cost measured here still holds for any such model: about 230\,s per $2048^3$ output for S and 120\,s for XS
 on one pawna node.
 
+\subsection{The $2048^3$ r3 run with the ysl15 halo finder}\label{sec:r3ysl}
+\paragraph{Why.} The r3 run of Section~\ref{sec:r3run} has the halo finder of 2026-12-20 (\code{split_ll} 0.1,
+\code{split_rfac} 1, no hysteresis). ysl15 adds three things:
+\begin{itemize}
+  \item SO masses from each halo's own particles (Section~\ref{sec:soexcl});
+  \item split outskirts in comparable units (Section~\ref{sec:rsym});
+  \item the phase-space split (Section~\ref{sec:psplit}).
+\end{itemize}
+At $512^3$ it costs the same time and memory per rank. Two things remain open: its mass map must be refit, and the
+$512^3$ gain must be checked at production scale. The user approved one more $2048^3$ r3 run for this on 2026-12-25,
+this time keeping the tens table.
+
+\paragraph{The run} (\code{jobs/prod2048/job_fpm2048_r3_ysl15.pbs}, job 2539992, queued for a free node). The
+configuration is that of 2539704 with three changes:
+\begin{itemize}
+  \item binary \code{bin/v22/lean}: v18's memory layout. The halo-finder options of v19--v22 are off by default, and
+        with them off the output was checked byte for byte against v21;
+  \item ysl15: \code{halo_otf_so_excl}, \code{split_rout} 1.5, \code{split_rsym}, \code{split_so} 1,
+        \code{split_ll2} 0.07;
+  \item \code{halo_otf_tens = true}. halo\_otf computes the tens rows for the vahc in any case, so the table adds
+        about 185\,GB of output and no memory.
+\end{itemize}
+Not repeated: the build, the FFT memory probe and the $512^3$ byte check (same layout, process grid and meshes).
+
+Expected, from 2539704: about 18--20\,h on one node and the same peak (735\,GB PSS). The peak is in the force step,
+758e6\,kB of 783e6\,kB available, which these options do not touch; \code{so_excl} allocates its buffers in the SO
+stage, below the peak. At the end the job copies the whole run to NFS, checks the copy and removes the node-local
+copy.
+
+\paragraph{Mass map} (\code{jobs/prod2048/job_twin512_ysl15.pbs}, jobs 2539993--4; then \code{job_cpysl15.pbs}). The
+concentration model of the production calibration is fitted on pkdgrav3 alone. Only the per-output map from FastPM
+host mass to pkdgrav3-equivalent mass depends on the halo finder. The map is rebuilt as the packaged ones were:
+\begin{itemize}
+  \item two $512^3$ twins: seeds 63048 and 114160, the particle settings of the $2048^3$ run, ysl15, and halos at
+        all 101 outputs (16 ranks);
+  \item the L50N512 map fitted on the twins, copied into the production file, then refit on the hosts of the host
+        rule \code{cal}. This gives \code{calib/cpaint_L50N512_ysl15\{,_hc\}.json} and
+        \code{calib/cpaint_L200N2048_ysl15\{,_hc\}.json}.
+\end{itemize}
+The twins are independent of r3: the same seeds in a $50\Mpch$ box give different modes. So converting the $2048^3$
+run with \code{cpaint_L200N2048_ysl15_hc.json} (tables basic, extended, vahc and tens) and comparing it with pkdgrav3
+r3, as in Sections~\ref{sec:r3cmp}--\ref{sec:r3hc}, is an out-of-sample test of the mass function. A map
+abundance-matched on r3 itself then checks the $512^3$ map at production scale, where the high-mass end is sampled.
+
 
 
 %======================================================================
@@ -4275,6 +4319,10 @@ on one pawna node.
   \item Job scripts are written locally and copied with \code{scp}; heredocs inside
         \code{bash -lc} break escaping.
   \item Killed jobs leave \code{/var/tmp/shadab_fpm_<jobid>} on the node: clean them.
+  \item Disk (2026-12-25): the cleanup is \code{jobs/disk/cleanup_20261225.sh}, run through PBS. It deletes only
+        under \code{/storage/shadab/fastpm_dev} and refuses the kept paths (references, calibration twins, emulator
+        inputs and models, the new run). Its log, with each path, size and time, is
+        \code{fastpm_dev/disk/cleanup_20261225.log}.
   \item A job that others wait on with \code{depend=afterok} must exit with its tool's status. The first cap job
         (\code{job_cam.pbs}) failed in a second but exited 0, so its dependent spectra and comparison jobs ran
         and failed too; the script now ends with \code{exit \$RC}.
@@ -4432,6 +4480,19 @@ on one pawna node.
     0.58--0.61. The cause is noise at halo scales, about 70\,kpc/$h$ per axis. A zero-correction control keeps the halos.
     CPU inference at $2048^3$: S about 230\,s per output, XS 120\,s (bf16, channels-last). Not adopted; training of M
     stopped at 19\,000 steps.
+  \item[2026-12-25, 09:45] Second $2048^3$ r3 run, with ysl15 and the tens table, submitted (2539992; it waits for a
+    free node). The $512^3$ ysl15 twins for its mass map are running (2539993--4) (Section~\ref{sec:r3ysl}). Cleanup,
+    approved by the user, 1.47\,TB in all; 518\,GB remain in \code{fastpm_dev}:
+    \begin{itemize}
+      \item the old $2048^3$ r3 run, 1.06\,TB. Its files under 20\,MB are kept in
+            \code{prod2048/r3_old_records.tar.gz}; its records are in \code{results/prod2048};
+      \item the neural-correction intermediates: corrections and corrected particles, 27\,GB, and their Rockstar
+            runs, 10\,GB. The grid, snapshots and models are kept;
+      \item the particle and halo data of the superseded test runs, 368\,GB: \code{sweep256}, \code{f512},
+            \code{f512b}, \code{seed2}, \code{split512*}, \code{otf512b}, \code{links512} and \code{save512}.
+            Their logs and analysis files are kept.
+    \end{itemize}
+    ailab scratch is emptied (3.9\,GB); the training logs are in \code{results/emu/train}.
 \end{description}
 
 \end{document}

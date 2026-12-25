@@ -1,0 +1,118 @@
+#!/bin/bash -l
+#PBS -N cpysl15
+#PBS -l select=1:ncpus=16:mem=96gb
+#PBS -l walltime=08:00:00
+#PBS -j oe
+# Mass map for the ysl15 halo finder (notes sec:r3ysl). The concentration model of the production calibration
+# (normal scores fitted on pkdgrav3 r3, r4, r5) does not involve FastPM; only the per-output map of FastPM host Mvir
+# to pkdgrav3-equivalent Mvir does. As for the packaged maps (job_cpfinal.pbs, job_remap.pbs), with the ysl15 twins
+# (twin512/ysl15_all_s63048 and _s114160, job_twin512_ysl15.pbs) in place of sp10r and sp10s2:
+#   1. cpaint_fit.py: L50N512 calibration with the abundance-matched map of the in-run hosts
+#      -> calib/cpaint_L50N512_ysl15.json
+#   2. that map copied into the production calibration, as cpaint_fit.py --mmap-from does
+#      -> calib/cpaint_L200N2048_ysl15.json
+#   3. cpaint_remap.py: the map refit on hosts of the rule 'cal' -> calib/cpaint_L50N512_ysl15_hc.json, copied into
+#      calib/cpaint_L200N2048_ysl15_hc.json (for the production conversion, as cpaint_L200N2048_hc.json before)
+#   4. tests as job_cpfinal.pbs: both twins painted, compared with pkdgrav3, binned by own and by mapped mass
+#   5. the maps, old against ysl15, at 7 outputs
+# The pkdgrav3 512^3 references (pipe/halos/fastpm_cmp/pkd512*) and the production code are read only.
+set -u
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+F=/storage/shadab/fastpm_dev
+T=$F/tools
+C=$F/calib
+H=$F/pipe/halos/fastpm_cmp
+A=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048/outputs_a.txt
+S1=$F/twin512/ysl15_all_s63048/halos
+S2=$F/twin512/ysl15_all_s114160/halos
+SN=100,95,90,80,70,60,52,45,40,30,20
+W=$F/cpysl15; mkdir -p $W; cd $W
+log() { echo "$* $(date)" | tee -a job.log; }
+for d in $S1 $S2; do
+    n=$(ls $d | grep -c '\.fofso$'); [ "$n" -eq 101 ] || { log "$d has $n of 101 outputs: stop"; exit 1; }
+done
+log "cpysl15 on $(hostname)"
+md5sum $T/cpaint.py $T/cpaint_fit.py $T/cpaint_remap.py $T/cpaint_apply.py $T/cpaint_test.py $C/cpaint_L200N2048.json >> job.log
+
+# 1. L50N512 calibration on the ysl15 twins (in-run hosts)
+t0=$SECONDS
+$PYP $T/cpaint_fit.py --pp $PP --pkd $H/pkd512/r1,$H/pkd512s2/r1 --aout $A --box 50 --npart 512 --pp-grid 512 \
+    --label "L50N512 seeds 63048+114160, ysl15 twins" --shift $S1:$H/pkd512/r1,$S2:$H/pkd512s2/r1 --map am --resid emp \
+    --nproc 16 --out $C/cpaint_L50N512_ysl15.json > fit.log 2>&1 || { log "fit failed"; exit 1; }
+log "1. fit: $((SECONDS - t0)) s"
+
+# 2. its map into the production calibration
+$PYP - $T $C <<'PYEOF' 2>&1 | tee -a job.log || exit 1
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import cpaint
+C = sys.argv[2]
+src = cpaint.load(C + '/cpaint_L50N512_ysl15.json')
+dst = cpaint.load(C + '/cpaint_L200N2048.json')
+n = 0
+for s, e in dst['outputs'].items():
+    if 'use' in e:
+        continue
+    m = cpaint.model_for(src, int(s)).get('mmap')
+    if m is not None:
+        e['mmap'] = m
+        n += 1
+dst['map'] = src.get('map', 'none')
+dst['mmap_from'] = {'file': 'cpaint_L50N512_ysl15.json', 'label': src.get('label', ''), 'box': src.get('box'),
+                    'npart': src.get('npart'), 'shift_sources': src.get('shift_sources', [])}
+dst['label'] = dst.get('label', '') + '; mass map of the ysl15 halo finder'
+cpaint.save(C + '/cpaint_L200N2048_ysl15.json', dst)
+print('2. wrote cpaint_L200N2048_ysl15.json (%d output maps from cpaint_L50N512_ysl15.json)' % n)
+PYEOF
+
+# 3. the map on the rule's hosts
+t0=$SECONDS
+/usr/bin/time -v $PYP $T/cpaint_remap.py --pp $PP --cal $C/cpaint_L50N512_ysl15.json \
+    --twins $S1:$H/pkd512/r1,$S2:$H/pkd512s2/r1 --box 50 --out $C/cpaint_L50N512_ysl15_hc.json \
+    --copy $C/cpaint_L200N2048_ysl15.json:$C/cpaint_L200N2048_ysl15_hc.json --nproc 8 --workers 2 > remap.log 2> remap.time \
+    || { log "remap failed"; exit 1; }
+log "3. remap: $((SECONDS - t0)) s, $(grep -E 'Maximum resident' remap.time | tr -s ' ')"
+
+# 4. tests as job_cpfinal.pbs
+t0=$SECONDS
+P=()
+for r in s1:$S1:pkd512 s2:$S2:pkd512s2; do
+    IFS=: read n d k <<< "$r"
+    ( mkdir -p cp_$n
+      $PYP $T/cpaint_apply.py --pp $PP --cal $C/cpaint_L50N512_ysl15.json --otf $d --outdir cp_$n > apply_$n.log 2>&1
+      for b in own map; do
+          $PYP $T/cpaint_test.py --pp $PP --otf $d --cpdir cp_$n --pkd $H/$k/r1 --aout $A --box 50 --snaps $SN \
+              --bin $b > test_${n}_$b.log 2>&1
+      done ) &
+    P+=($!)
+done
+wait "${P[@]}"
+log "4. tests: $((SECONDS - t0)) s"
+rm -rf cp_s1 cp_s2
+
+# 5. the maps: dm (dex) = log10 of pkdgrav3-equivalent over FastPM Mvir
+$PYP - $T $C $A <<'PYEOF' > maps.txt 2>&1
+import sys
+import numpy as np
+sys.path.insert(0, sys.argv[1])
+import cpaint
+C = sys.argv[2]
+a = np.sort(np.loadtxt(sys.argv[3]))
+names = ['cpaint_L50N512', 'cpaint_L50N512_ysl15', 'cpaint_L50N512_hc', 'cpaint_L50N512_ysl15_hc']
+cals = [cpaint.load('%s/%s.json' % (C, n)) for n in names]
+LM = [10.0, 10.5, 11.0, 11.5, 12.0, 13.0, 14.0]
+print('mass map dm = log10(M_pkd-equivalent / M_fastpm) at log10 Mvir', LM)
+for s in (100, 90, 70, 52, 40, 30, 20):
+    print('\noutput %d (z = %.2f)' % (s, 1 / a[s] - 1))
+    for n, c in zip(names, cals):
+        e = cpaint.model_for(c, s)
+        if 'mmap' not in e:
+            print('  %-26s no map' % n)
+            continue
+        dm = np.interp(LM, cpaint.MKNOTS, np.asarray(e['mmap']['dm']))
+        print('  %-26s' % n + ' '.join('%+7.3f' % v for v in dm))
+PYEOF
+ls -la $C/*ysl15* | tee -a job.log
+log "cpysl15 done"

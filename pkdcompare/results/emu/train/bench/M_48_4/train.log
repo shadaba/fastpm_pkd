@@ -1,0 +1,2 @@
+22:59:18 device cuda NVIDIA H100 NVL MIG 1g.12gb; arch M chans (32, 64, 128, 256), 7.11M parameters, 472640 flop per voxel; crop 140 -> 52 (margin 44); data /scratch/shadab.alam/emu/bench/synth64 z=0.000
+22:59:39 bench: 0.394 s per step of 4 crops (140^3 -> 52^3), 6.47 GB peak GPU memory; 1.43e+06 output voxels/s

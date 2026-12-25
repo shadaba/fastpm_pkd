@@ -1,0 +1,8 @@
+GPU 0: NVIDIA H100 NVL (UUID: GPU-f06b9fee-7c67-67fa-1e02-bef58eabcf07)
+  MIG 1g.12gb     Device  0: (UUID: MIG-1dc38549-20c6-58ac-84bc-841798899b85)
+  MIG 1g.12gb     Device  1: (UUID: MIG-1cb4dbc1-bd64-549d-8fdc-2181b4842616)
+  MIG 1g.12gb     Device  2: (UUID: MIG-924b7558-246e-51f3-8901-7bb9190bbea8)
+  MIG 1g.12gb     Device  3: (UUID: MIG-c5f7295b-2b10-5522-a53a-9724aa0d5db9)
+  MIG 1g.12gb     Device  4: (UUID: MIG-f8f72780-a39f-5f46-ada2-71213f2df261)
+  MIG 1g.12gb     Device  5: (UUID: MIG-db5b0e71-dddf-5012-847f-ab066bb451d0)
+  MIG 1g.12gb     Device  6: (UUID: MIG-836b5473-f62b-5eab-abb6-d08653474f36)
