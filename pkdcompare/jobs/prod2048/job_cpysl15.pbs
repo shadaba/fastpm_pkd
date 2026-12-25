@@ -15,6 +15,9 @@
 #      calib/cpaint_L200N2048_ysl15_hc.json (for the production conversion, as cpaint_L200N2048_hc.json before)
 #   4. tests as job_cpfinal.pbs: both twins painted, compared with pkdgrav3, binned by own and by mapped mass
 #   5. the maps, old against ysl15, at 7 outputs
+#   6. the converter on the seed-114160 twin (run with halo_otf_tens) with cpaint_L50N512_ysl15_hc.json, tables basic,
+#      extended, vahc and tens, as job_save512.pbs: merger-history test, comparison with pkdgrav3 pkd512s2, and the
+#      tens table against the production schema (r3 out_100_tens.parquet, read only)
 # The pkdgrav3 512^3 references (pipe/halos/fastpm_cmp/pkd512*) and the production code are read only.
 set -u
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
@@ -115,4 +118,42 @@ for s in (100, 90, 70, 52, 40, 30, 20):
         print('  %-26s' % n + ' '.join('%+7.3f' % v for v in dm))
 PYEOF
 ls -la $C/*ysl15* | tee -a job.log
+
+# 6. the converter with the tens table at 512^3
+if ls $S2/out_100.tens > /dev/null 2>&1; then
+    t0=$SECONDS
+    LOC=/var/tmp/shadab_cpysl15_${PBS_JOBID%%.*}
+    trap 'cd / && rm -rf $LOC' EXIT
+    mkdir -p $LOC
+    /usr/bin/time -v $PYP $T/otf_to_parquet.py --otf $S2 --out $LOC/pq --pp $PP --cal $C/cpaint_L50N512_ysl15_hc.json \
+        --box 50 --npart 512 --nproc 16 --tables basic,extended,vahc,tens > convert.log 2>&1
+    log "6. convert rc=$? $(grep -E 'Elapsed|Maximum resident' convert.log | tr -s ' ' | tr '\n' ' ')"
+    for t in basic extended vahc tens; do
+        echo "   $t $(ls $LOC/pq/out_*_$t.parquet | wc -l) files $(cat $LOC/pq/out_*_$t.parquet | wc -c) bytes"
+    done | tee -a job.log
+    $PYP $T/test_otf_to_parquet.py --parquet $LOC/pq > test_conv.log 2>&1
+    log "   test_otf_to_parquet rc=$? ($(tail -1 test_conv.log))"
+    $PYP $T/cmp_otf_parquet.py --fpm $LOC/pq --pkd $H/pkd512s2/r1 --pp $PP --snaps 100,90,70,52,40,30 --out cmp_s2 \
+        > cmp_s2.log 2>&1
+    log "   cmp_otf_parquet rc=$?"
+    $PYP - $LOC/pq /storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet <<'PYEOF' 2>&1 | tee -a job.log
+import sys
+import numpy as np
+import pyarrow.parquet as pq
+d, prod = sys.argv[1], sys.argv[2]
+pn = [(f.name, str(f.type)) for f in pq.read_schema('%s/out_100_tens.parquet' % prod)]
+fn = [(f.name, str(f.type)) for f in pq.read_schema('%s/out_100_tens.parquet' % d)]
+print('   tens schema: production %d columns, FastPM %d, same names, types and order: %s; missing in FastPM: %s; '
+      'FastPM only: %s' % (len(pn), len(fn), pn == fn[:len(pn)], [n for n in pn if n not in fn],
+                           [n for n in fn if n not in pn]))
+for s in (100, 52, 20):
+    t = pq.read_table('%s/out_%d_tens.parquet' % (d, s))
+    b = pq.read_table('%s/out_%d_basic.parquet' % (d, s), columns=['id']).column('id').to_numpy()
+    x = np.stack([t.column(c).to_numpy().astype(float) for c in t.column_names[1:]], 1)
+    tr = x[:, 0::6] + x[:, 1::6] + x[:, 2::6]
+    print('   out_%d tens: %d rows, basic %d, same halo IDs in the same order: %s, non-finite values %d, median trace '
+          'per scale %s' % (s, t.num_rows, len(b), np.array_equal(t.column('haloID').to_numpy(), b), int((~np.isfinite(x)).sum()),
+                            np.round(np.median(tr, 0), 3).tolist()))
+PYEOF
+fi
 log "cpysl15 done"

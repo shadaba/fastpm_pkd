@@ -4274,7 +4274,7 @@ At $512^3$ it costs the same time and memory per rank. Two things remain open: i
 $512^3$ gain must be checked at production scale. The user approved one more $2048^3$ r3 run for this on 2026-12-25,
 this time keeping the tens table.
 
-\paragraph{The run} (\code{jobs/prod2048/job_fpm2048_r3_ysl15.pbs}, job 2539992, queued for a free node). The
+\paragraph{The run} (\code{jobs/prod2048/job_fpm2048_r3_ysl15.pbs}, job 2539997, queued for a free node). The
 configuration is that of 2539704 with three changes:
 \begin{itemize}
   \item binary \code{bin/v22/lean}: v18's memory layout. The halo-finder options of v19--v22 are off by default, and
@@ -4288,15 +4288,28 @@ Not repeated: the build, the FFT memory probe and the $512^3$ byte check (same l
 
 Expected, from 2539704: about 18--20\,h on one node and the same peak (735\,GB PSS). The peak is in the force step,
 758e6\,kB of 783e6\,kB available, which these options do not touch; \code{so_excl} allocates its buffers in the SO
-stage, below the peak. At the end the job copies the whole run to NFS, checks the copy and removes the node-local
-copy.
+stage, below the peak.
 
-\paragraph{Mass map} (\code{jobs/prod2048/job_twin512_ysl15.pbs}, jobs 2539993--4; then \code{job_cpysl15.pbs}). The
+After the run the job copies it to NFS and checks the copy. It then works on the node from the local copy, which needs
+no staging from NFS and no second wait in the queue:
+\begin{itemize}
+  \item it converts the halos with \code{cpaint_L200N2048_ysl15_hc.json} (tables basic, extended, vahc and tens,
+        28 processes);
+  \item it checks the host rule and copies the tables to NFS;
+  \item it runs the comparisons with pkdgrav3 r3 of \code{job_cmp2048.pbs} and \code{job_pkbins.pbs}.
+\end{itemize}
+Without that calibration file it skips these steps. For the old run the conversion took 1.5\,h and the comparisons
+22\,min.
+
+\paragraph{Mass map} (\code{jobs/prod2048/job_twin512_ysl15.pbs}, jobs 2539993 and 2539996; then
+\code{job_cpysl15.pbs}). The
 concentration model of the production calibration is fitted on pkdgrav3 alone. Only the per-output map from FastPM
 host mass to pkdgrav3-equivalent mass depends on the halo finder. The map is rebuilt as the packaged ones were:
 \begin{itemize}
   \item two $512^3$ twins: seeds 63048 and 114160, the particle settings of the $2048^3$ run, ysl15, and halos at
-        all 101 outputs (16 ranks);
+        all 101 outputs (16 ranks). The seed-114160 twin also writes the tens table: \code{job_cpysl15.pbs} converts
+        it with the new calibration and checks the tables before the $2048^3$ run needs them (merger-history test,
+        comparison with pkd512s2, and the tens columns against the production r3 schema);
   \item the L50N512 map fitted on the twins, copied into the production file, then refit on the hosts of the host
         rule \code{cal}. This gives \code{calib/cpaint_L50N512_ysl15\{,_hc\}.json} and
         \code{calib/cpaint_L200N2048_ysl15\{,_hc\}.json}.
@@ -4480,8 +4493,9 @@ abundance-matched on r3 itself then checks the $512^3$ map at production scale, 
     0.58--0.61. The cause is noise at halo scales, about 70\,kpc/$h$ per axis. A zero-correction control keeps the halos.
     CPU inference at $2048^3$: S about 230\,s per output, XS 120\,s (bf16, channels-last). Not adopted; training of M
     stopped at 19\,000 steps.
-  \item[2026-12-25, 09:45] Second $2048^3$ r3 run, with ysl15 and the tens table, submitted (2539992; it waits for a
-    free node). The $512^3$ ysl15 twins for its mass map are running (2539993--4) (Section~\ref{sec:r3ysl}). Cleanup,
+  \item[2026-12-25, 09:45] Second $2048^3$ r3 run, with ysl15 and the tens table, submitted (2539997, which converts
+    and compares on the node after the run; it waits for a free node). The $512^3$ ysl15 twins for its mass map are
+    running (2539993, then 2539996 with tens) (Section~\ref{sec:r3ysl}). Cleanup,
     approved by the user, 1.47\,TB in all; 518\,GB remain in \code{fastpm_dev}:
     \begin{itemize}
       \item the old $2048^3$ r3 run, 1.06\,TB. Its files under 20\,MB are kept in

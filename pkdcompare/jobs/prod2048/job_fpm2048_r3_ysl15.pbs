@@ -15,8 +15,10 @@
 # Not repeated from 2539704: the build, the FFT memory probe and the 512^3 byte check (same binary layout, process grid
 # and meshes; that run peaked at 758e6 kB of 783e6 kB available, in the force, which these options do not touch).
 # Layout: 128 MPI ranks (16 x 8 process grid), exclusive node. Outputs on the node-local disk, drained to $R every
-# 20 minutes (rate-limited), then copied in full, checked, and the local copy removed: the node is free when the job
-# ends. Calibration, Parquet tables and comparisons run afterwards from NFS (notes sec:r3ysl).
+# 20 minutes (rate-limited), then copied in full and checked. Then, on this node from the local copy, if the ysl15
+# calibration exists (calib/cpaint_L200N2048_ysl15_hc.json, job_cpysl15.pbs): the Parquet tables (basic, extended,
+# vahc, tens; host rule 'cal'), copied to $R/pq and checked, and the comparisons with pkdgrav3 r3 of job_cmp2048.pbs
+# and job_pkbins.pbs (to $R/cmp2048, $R/pkbins_tables). The local copy is removed at the end (notes sec:r3ysl).
 # The production pkdgrav3 / Rockstar products (r3) and the shared inputs are read only.
 set -u
 B=2                      # pm_nc_factor
@@ -122,12 +124,77 @@ echo "pkc $(ls run/ | grep -c '\.pkc$') files $(du -cb --apparent-size run/*.pkc
 cp run.log run.time mem.tsv meminfo.tsv drain.log $R/
 echo "$rc $(hostname) $LOC" > $R/fastpm_rc
 
-# the whole run to NFS (no rate limit now), checked; the local copy is removed only when nothing differs
+# the whole run to NFS (no rate limit now), checked; the local copy is removed only when no copy differs
 t2=$(date +%s)
 rsync -a $LOC/run/ $R/run/
 n=$(rsync -a --dry-run --out-format='%n' $LOC/run/ $R/run/ | grep -v '/$' | wc -l)
 echo "run: local $(du -sb --apparent-size $LOC/run | cut -f1) bytes, NFS $(du -sb --apparent-size $R/run | cut -f1) bytes, $n files differ, final copy $(( $(date +%s) - t2 )) s" >> $R/summary.txt
-if [ "$n" -eq 0 ]; then cd / && rm -rf $LOC; log "fpm2048ysl: copied to $R/run, local copy removed"
-else log "fpm2048ysl: $n files differ, local copy kept in $LOC on $(hostname)"; fi
-[ "$rc" -ne 0 ] && { log "fastpm failed"; exit 1; }
+keep=0; [ "$n" -eq 0 ] || { keep=1; log "fpm2048ysl: $n files differ in the copy of run/"; }
+cleanup() { if [ $keep = 0 ]; then cd / && rm -rf $LOC; log "fpm2048ysl: local copy removed"
+            else log "fpm2048ysl: local copy kept in $LOC on $(hostname)"; fi; }
+[ "$rc" -ne 0 ] && { log "fastpm failed"; cleanup; exit 1; }
+
+# halo tables and comparisons with pkdgrav3 r3, on this node from the local copy
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+CAL=/storage/shadab/fastpm_dev/calib/cpaint_L200N2048_ysl15_hc.json                    # job_cpysl15.pbs
+PKD_PQ=/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet   # read only
+PKD_PK=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/compressed # read only
+STEPS=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/output_steps.txt
+SNAPS=100,90,80,70,60,52,40,30,20,10
+run() { local d=$1 name=$2; shift 2; /usr/bin/time -v "$@" > $d/$name.log 2>&1
+        echo "$name rc=$? $(grep -E 'Elapsed|Maximum resident' $d/$name.log | tr -s ' ' | tr '\n' ' ') $(date)" | tee -a $R/summary.txt; }
+if [ ! -s $CAL ]; then log "no $CAL: tables and comparisons skipped"; cleanup; log "fpm2048ysl done"; exit 0; fi
+cd $LOC
+md5sum $T/otf_to_parquet.py $T/cpaint.py $T/meshpk.py $T/pk_pkc.py $T/halo_cmp_pq.py $T/cmp_pkc_subsample.py \
+    $T/halo_pk_bins.py $CAL >> $R/source_md5.txt
+export OMP_NUM_THREADS=1
+/usr/bin/time -v $PYP $T/otf_to_parquet.py --otf $LOC/run/halos --out $LOC/pq --pp $PP --cal $CAL --box 200 --npart 2048 \
+    --tables basic,extended,vahc,tens --nproc 28 --workers 2 > $R/convert.log 2>&1
+crc=$?
+log "convert rc=$crc $(grep -E 'Elapsed|Maximum resident' $R/convert.log | tr -s ' ' | tr '\n' ' ')"
+if [ $crc -eq 0 ]; then
+    for t in basic extended vahc tens; do
+        echo "pq $t $(ls $LOC/pq | grep -c "_$t\.parquet$") files $(du -cb --apparent-size $LOC/pq/*_$t.parquet | tail -1 | cut -f1) bytes"
+    done >> $R/summary.txt
+    # host rule 'cal': no host inside a bigger halo's Rvir of the tables (as job_convert_hc.pbs)
+    $PYP - $T $LOC/pq <<'PYEOF' 2>&1 | tee -a $R/summary.txt
+import sys
+import numpy as np
+import pyarrow.parquet as pq
+sys.path.insert(0, sys.argv[1])
+import cpaint
+for s in (100, 52, 20):
+    b = pq.read_table('%s/out_%d_basic.parquet' % (sys.argv[2], s), columns=['pid', 'Mvir', 'Rvir', 'x', 'y', 'z'])
+    t = {c: b.column(c).to_numpy() for c in b.column_names}
+    pr, _ = cpaint.host_parents(np.stack([t['x'], t['y'], t['z']], 1), t['Mvir'].astype(float),
+                                t['Rvir'].astype(float) / 1000.0, 200.0, workers=32)
+    host = (t['pid'] == -1) & (t['Mvir'] > 0)
+    print('check out_%d: hosts %d, inside a bigger halo\'s table Rvir %d' % (s, host.sum(), (host & (pr >= 0)).sum()),
+          flush=True)
+PYEOF
+    t2=$(date +%s)
+    mkdir -p $R/pq
+    rsync -a $LOC/pq/ $R/pq/
+    m=$(rsync -a --dry-run --out-format='%n' $LOC/pq/ $R/pq/ | grep -v '/$' | wc -l)
+    log "pq copied to NFS: $(du -sb --apparent-size $R/pq | cut -f1) bytes, $m files differ, $(( $(date +%s) - t2 )) s"
+    [ "$m" -eq 0 ] || keep=1
+    # comparisons (job_cmp2048.pbs: matter P(k), r(k), velocities; halos; job_pkbins.pbs: host power in mass bins)
+    C1=$R/cmp2048; C2=$R/pkbins_tables; mkdir -p $C1 $C2
+    P=()
+    run $C1 pkc_cmp_v2 $PYP $T/cmp_pkc_subsample.py --fpm $LOC/run --pkd $PKD_PK --pp $PP \
+        --steps 124,525,726,928,1167,1524,1928,2126 --out $C1/pkc_cmp_v2.json &
+    P+=($!)
+    run $C1 pk $PYP $T/pk_pkc.py --pp $PP --fpm $LOC/run --pkd $PKD_PK --steps 124,324,525,726,928,1167,1524,1928,2126 \
+        --ng 1024 --nproc 3 --workers 16 --out $C1/pk &
+    P+=($!)
+    run $C1 halo $PYP $T/halo_cmp_pq.py --pp $PP --fpm-pq $LOC/pq --pkd-pq $PKD_PQ --fpm-pkc $LOC/run --pkd-pkc $PKD_PK \
+        --steps $STEPS --snaps $SNAPS --ng 512 --nproc 5 --workers 8 --out $C1/halo &
+    P+=($!)
+    ( export OMP_NUM_THREADS=32
+      run $C2 pkbins $PYP $T/halo_pk_bins.py --pp $PP --fpm-pq $LOC/pq --pkd-pq $PKD_PQ --fpm-pkc $LOC/run \
+          --pkd-pkc $PKD_PK --steps $STEPS --snaps $SNAPS --ng 512 --workers 32 --out $C2/pkbins ) &
+    P+=($!)
+    wait "${P[@]}"
+fi
+cleanup
 log "fpm2048ysl done"

@@ -9,8 +9,10 @@
 # no particles, no tens). As sp10r / sp10s2, the twins of the packaged map (calib/cpaint_L50N512.json), with ysl15.
 # 16 ranks: the cluster has no 32 free cores (the 32-rank runs of the steptests take ~0.6x the time).
 #   qsub -v SEED=63048 job_twin512_ysl15.pbs        (seed 114160: np_alloc 8)
+#   TENS=1: also the tens table (halo_otf_tens), to test its conversion before the 2048^3 run needs it
 set -u
 SEED=${SEED:?}
+TENS=${TENS:-0}
 NAME=ysl15_all_s$SEED
 NPALLOC=3.0; [ "$SEED" = 114160 ] && NPALLOC=8.0
 W=/storage/shadab/fastpm_dev/twin512
@@ -45,7 +47,8 @@ halo_otf_split_rsym = true
 halo_otf_split_so = 1.0
 halo_otf_split_ll2 = 0.07
 LUA
-grep -E "^time_step|^kernel_type|^force_kernel_type|^halo_otf_split|^halo_otf_so" run.lua >> $W/$NAME/summary.txt
+[ "$TENS" = 1 ] && echo "halo_otf_tens = true" >> run.lua
+grep -E "^time_step|^kernel_type|^force_kernel_type|^halo_otf_split|^halo_otf_so|^halo_otf_tens" run.lua >> $W/$NAME/summary.txt
 mkdir -p run/halos
 export OMP_NUM_THREADS=1
 t0=$(date +%s.%N)
