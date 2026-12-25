@@ -4407,6 +4407,75 @@ production, short of the $10\times$ target. FastPM at $B=2$ is $14.7\times$ chea
 ($16.6\times$ with the halo chain), and its N-body part is $\approx100\times$ cheaper: the in-run halo finding is what
 limits it.
 
+\subsection{Cheaper halo finding}\label{sec:fasthalo}
+The question (user, 2026-12-25): can the halo finding be made cheaper, for example with FOF in the run and a
+calibration against a full-scale run for both halos and trees? FastPM already finds its halos in the run; at $2048^3$
+that is 86\% of the r3 run. Where the time goes (old r3 run, \code{results/prod2048/outputs.tsv}, 101 outputs):
+\begin{center}{\small
+\begin{tabular}{lrr}
+\toprule
+stage & time [s] & share\\
+\midrule
+FOF and the split into hosts (\code{fof+ids}) & 37\,653 & 68\%\\
+fields (vahc, tens) & 10\,423 & 19\%\\
+SO & 4\,606 & 8\%\\
+write & 1\,365 & 2\%\\
+links (the merger trees) & 549 & 1\%\\
+spheres, centres & 421 & 1\%\\
+total & 55\,019 & 15.3\,h\\
+\bottomrule
+\end{tabular}}
+\end{center}
+At $512^3$, $z=0$ (ysl15 twin, 16 ranks, from the log's timestamps), \code{fof+ids} is 129\,s: the first FOF
+($b=0.2$) 49\,s, the split's FOFs ($b=0.1$ and 0.07) 37\,s, the \code{split_ll2} fragments 10\,s and the split's
+bookkeeping 33\,s. The fields take 72\,s (55\,s of it inverse FFTs, 21 scales), SO 8\,s and the links 1\,s.
+
+Three facts limit the FOF:
+\begin{itemize}
+  \item load imbalance: before the FOF the busiest rank holds 1.6 times the mean number of particles at $2048^3$
+        ($1.07\times10^8$ against $6.7\times10^7$; 2.0 times at $512^3$). The FOF uses the PM domains as they are;
+  \item no threads: \code{libfastpm/fof.c} has no OpenMP, and the run uses 128 single-threaded ranks, so 64 of the
+        node's 192 cores are idle;
+  \item memory: the split peaks at 748\,GB (summed VmHWM), so moving particles to balance the load would need to be
+        done in pieces. Threads add no particle memory.
+\end{itemize}
+
+Options at $2048^3$ (estimates from the table, old r3 settings; ysl15 adds 10--20\% to the halo time; pkdgrav3 r3
+is 50\,000 core-hours):
+\begin{center}{\small\setlength{\tabcolsep}{4pt}
+\fitwidth{\begin{tabular}{lccccl}
+\toprule
+option & halo time & run & core-h & $\times$ cheaper & what changes\\
+\midrule
+now & 15.3\,h & 17.8\,h & 3\,410 & 14.7 & --\\
+threaded, balanced FOF and split ($1.5$--$2\times$), coarse-grid fields ($2\times$) & 8.6--10.3\,h & 11--13\,h &
+  2\,100--2\,500 & 20--23 & nothing\\
+\ldots{} and SO and fields at 30 of the 101 outputs & 6.7--8.4\,h & 9--11\,h & 1\,800--2\,100 & 24--28 &
+  no SO or fields at 71 outputs; trees kept\\
+FOF and links only & $\approx3.7$\,h & $\approx6.2$\,h & $\approx1\,200$ & $\approx42$ & no split, no SO, no fields\\
+\bottomrule
+\end{tabular}}}
+\end{center}
+FOF alone loses what the split gives: without it FOF has 16--40\% fewer hosts than pkdgrav3 at
+$10^{10.4}$--$10^{12}$ and matches 86\% of the $10^{12}$--$10^{13}$ hosts at $z=0$, against 97\% with it
+(Section~\ref{sec:split}). A calibration can restore the counts, but not the positions of the hosts FOF merges into
+their neighbours, which the host auto and cross power per mass bin needs. Painting the missing hosts into FOF groups
+from a model calibrated on r3 would be enough for the power at $k<0.3\,h$/Mpc, but not on smaller scales; it is not
+tested.
+
+\paragraph{Trees.} They are already cheap: the links are 1\% of the halo time. On the same particles they agree with
+consistent-trees (half-mass scale within 0.01; main branches of $10^{12}$ hosts span 99 of 101 outputs; Sections
+\ref{sec:links} and the OTF comparison before it). The full-scale calibration the user suggests is the matched r3
+pair: the new FastPM r3 run (links at all 101 outputs) against the production consistent-trees gives per-mass-bin
+corrections of the branch statistics, as \code{cpaint} does for the masses and concentrations.
+
+\paragraph{pkdgrav3's own FOF} (\code{bFindGroups}, \code{dTau}, \code{nMinMembers}; production source, read-only).
+It runs at every base step (\code{master.cxx}: \code{NewFof} when \code{!iKickRung}), so once per output only with one
+step per output. It writes \code{.fofstats}, the group properties without member lists, so it gives no trees. It
+stores a group index per particle (\code{PKD_MODEL_GROUPS}): about 32\,GiB at $2048^3$, against 9\,GiB of headroom
+over the 746\,GiB peak on a 755\,GiB node. It has no split either. It does not rescue the one-step-per-output idea
+(Section~\ref{sec:pkdfew}).
+
 \section{Operational notes}
 %======================================================================
 \begin{itemize}
@@ -4599,6 +4668,11 @@ limits it.
     not $4.4\times$ (Section~\ref{sec:target}). pkdgrav3 at one step per output, from the same logs: right on large
     scales, but 10--35 times FastPM's N-body cost, because pkdgrav3 recomputes all forces after every output and every
     substep rebuilds the tree (Section~\ref{sec:pkdfew}).
+  \item[2026-12-25, 16:30] Cheaper halo finding (Section~\ref{sec:fasthalo}). The in-run FOF and split are 68\% of the
+    halo time and the fields 19\%; the links (trees) 1\%. The FOF is single-threaded, leaves 64 cores idle, and its
+    busiest rank holds 1.6 times the mean particles. Threading and balancing it, coarse-grid fields, and SO and fields at
+    only some outputs could make the $2048^3$ run 20--28 times cheaper than pkdgrav3. FOF alone (about 42 times) loses
+    the hosts the split recovers. pkdgrav3's own FOF gives no trees and does not fit in memory at $2048^3$.
 \end{description}
 
 \end{document}
