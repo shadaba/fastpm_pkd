@@ -1,0 +1,65 @@
+#!/bin/bash -l
+#PBS -N pkdcoarse
+#PBS -l select=1:ncpus=32:mpiprocs=1:mem=48gb
+#PBS -l walltime=24:00:00
+#PBS -j oe
+# pkdgrav3 with coarse steps. The production build, unmodified (/storage/shadab/pkdgrav3_io/build/pkdgrav3), at
+# 512^3 / 50 Mpc/h, seed 63048, with the settings of the reference ref/L50N512_s63048 (production r3 settings, 2126
+# steps) except the step schedule: NEARLY steps from z = 49 to output 0 (z = 11.98), then NLATE per output interval.
+# The 101 outputs are the reference's, so the halo chain (jobs/pipe/job_pipe.pbs) numbers its snapshots the same way.
+# Options: MAXRUNG (iMaxRung, caps the substeps); FOF=1 (pkdgrav3's own FOF at every base step: bFindGroups,
+# dTau = 0.2/nGrid, nMinMembers 20; writes .fofstats). Runs on node-local disk; outputs copied to /storage after.
+# qsub -v NAME=c1_s63048,NLATE=1[,NEARLY=24][,MAXRUNG=3][,FOF=1] job_pkdcoarse.pbs
+set -u
+NEARLY=${NEARLY:-24}; NLATE=${NLATE:-1}; MAXRUNG=${MAXRUNG:-}; FOF=${FOF:-0}; NT=32
+REF=/storage/shadab/fastpm_dev/ref/L50N512_s63048
+BIN=/storage/shadab/pkdgrav3_io/build/pkdgrav3
+W=/storage/shadab/fastpm_dev/pkdcoarse/$NAME
+LOC=/var/tmp/shadab_pkdc_${PBS_JOBID%%.*}
+mkdir -p $W $LOC || exit 1
+
+# the schedule: [NEARLY, NLATE x 100] for the 101 dRedTo boundaries of the reference
+L="[$NEARLY$(printf ', %s' $(yes $NLATE | head -100))]"
+sed -e "s|^nSteps .*|nSteps          = $L|" \
+    -e "s|^achSimName .*|achSimName      = \"fastpm_dev/pkdcoarse/$NAME\"|" $REF/p.par > $W/p.par
+[ -n "$MAXRUNG" ] && echo "iMaxRung        = $MAXRUNG" >> $W/p.par
+[ "$FOF" = 1 ] && printf 'bFindGroups     = True\ndTau            = 0.2 / nGrid\nnMinMembers     = 20\n' >> $W/p.par
+n=$(grep '^nSteps' $W/p.par | tr -cd ',' | wc -c); m=$(grep '^dRedTo' $W/p.par | tr -cd ',' | wc -c)
+if [ "$n" != 100 ] || [ "$m" != 100 ]; then echo "$NAME: bad schedule ($n, $m commas)" | tee -a $W/job.log; exit 1; fi
+diff $REF/p.par $W/p.par > $W/p.par.diff
+cp $W/p.par $LOC/ && cd $LOC || exit 1
+
+source /storage/shadab/pkdgrav3_io/pkdgrav3/bench/phase0/env_pawna.sh
+echo "$NAME: node $(hostname) $LOC steps $((NEARLY + 100 * NLATE)) (early $NEARLY, $NLATE per output)" \
+     "maxrung ${MAXRUNG:-none} fof $FOF threads $NT start $(date)" | tee -a $W/job.log
+md5sum $BIN >> $W/job.log
+bash /storage/shadab/fastpm_dev/tools/memmon.sh $$ $W/mem.tsv 10 &
+t0=$(date +%s.%N)
+/usr/bin/time -v mpirun --bind-to none -np 1 -x PYTHONPATH $BIN -sz $NT p.par > run.log 2> time.log
+rc=$?
+t1=$(date +%s.%N)
+echo "$NAME: pkdgrav3 rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.0f", a-b}')" \
+     "$(grep 'Maximum resident' time.log | tr -s ' ') $(date)" | tee -a $W/job.log
+
+# where the time went: full (rung 0) and substep gravity calls, tree builds, domain decompositions, outputs
+sed 's/\x1b\[[0-9;]*m//g' run.log | awk -v name=$NAME '
+  /Calculating Gravity, Step:/ { r = $0; sub(/.*\(rung /, "", r); sub(/\).*/, "", r); rung = r + 0 }
+  /Gravity Calculated, Wallclock:/ { t = $0; sub(/.*Wallclock: /, "", t); t += 0
+      if (rung == 0) { n0++; g0 += t } else { n1++; g1 += t; if (rung > mx) mx = rung } }
+  /Domain Decomposition complete, Wallclock:/ { t = $0; sub(/.*Wallclock: /, "", t); dd += t; ndd++ }
+  /Tree built, Wallclock:/ { t = $0; sub(/.*Wallclock: /, "", t); tb += t; ntb++ }
+  /Output file has been successfully written, Wallclock:/ { t = $0; sub(/.*Wallclock: /, "", t); out += t; nout++ }
+  /Running FoF/ { nfof++ }
+  END { printf "%s: gravity rung 0: %d calls %.0f s; substeps: %d calls %.0f s, deepest rung %d; tree builds %d %.0f s;" \
+               " domain decompositions %d %.0f s; outputs %d %.0f s; FoF runs %d\n", name, n0, g0, n1, g1, mx, ntb, tb,
+               ndd, dd, nout, out, nfof }' | tee -a $W/job.log
+
+cp run.log time.log $W/ || exit 1
+find . -name '*fofstats*' | head -1 | grep -q . && { mkdir -p $W/fof && find . -name '*fofstats*' -exec cp {} $W/fof/ \; ; }
+if cp -r compressed $W/; then
+  echo "$NAME: copied $(ls compressed | wc -l) files, $(du -sh compressed | cut -f1) $(date)" | tee -a $W/job.log
+  cd / && rm -rf $LOC
+else
+  echo "$NAME: copy failed, $LOC kept" | tee -a $W/job.log
+fi
+exit $rc

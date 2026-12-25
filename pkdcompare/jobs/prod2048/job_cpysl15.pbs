@@ -19,7 +19,12 @@
 #      extended, vahc and tens, as job_save512.pbs: merger-history test, comparison with pkdgrav3 pkd512s2, and the
 #      tens table against the production schema (r3 out_100_tens.parquet, read only)
 # The pkdgrav3 512^3 references (pipe/halos/fastpm_cmp/pkd512*) and the production code are read only.
+# NP (default 16): processes for the fit, remap and converter. WAIT=1: wait (up to 26 h) for the seed-114160 twin's
+# 'copied' line in twin512/job.log, so the job can be queued before the twin ends. Small, for a busy node:
+#   qsub -l select=1:ncpus=2:mem=22gb -l walltime=30:00:00 -v NP=2,WAIT=1 job_cpysl15.pbs
 set -u
+NP=${NP:-16}; WAIT=${WAIT:-0}
+NR=$(( NP >= 8 ? 8 : NP )); NW=$(( NP >= 8 ? 2 : 1 ))
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
 PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
@@ -33,17 +38,22 @@ S2=$F/twin512/ysl15_all_s114160/halos
 SN=100,95,90,80,70,60,52,45,40,30,20
 W=$F/cpysl15; mkdir -p $W; cd $W
 log() { echo "$* $(date)" | tee -a job.log; }
+if [ "$WAIT" = 1 ]; then
+    log "cpysl15 on $(hostname): waiting for the seed-114160 twin"
+    until grep -q "ysl15_all_s114160: copied:" $F/twin512/job.log || [ $SECONDS -gt 93600 ]; do sleep 300; done
+    log "wait over after $SECONDS s"
+fi
 for d in $S1 $S2; do
     n=$(ls $d | grep -c '\.fofso$'); [ "$n" -eq 101 ] || { log "$d has $n of 101 outputs: stop"; exit 1; }
 done
-log "cpysl15 on $(hostname)"
+log "cpysl15 on $(hostname), $NP processes"
 md5sum $T/cpaint.py $T/cpaint_fit.py $T/cpaint_remap.py $T/cpaint_apply.py $T/cpaint_test.py $C/cpaint_L200N2048.json >> job.log
 
 # 1. L50N512 calibration on the ysl15 twins (in-run hosts)
 t0=$SECONDS
 $PYP $T/cpaint_fit.py --pp $PP --pkd $H/pkd512/r1,$H/pkd512s2/r1 --aout $A --box 50 --npart 512 --pp-grid 512 \
     --label "L50N512 seeds 63048+114160, ysl15 twins" --shift $S1:$H/pkd512/r1,$S2:$H/pkd512s2/r1 --map am --resid emp \
-    --nproc 16 --out $C/cpaint_L50N512_ysl15.json > fit.log 2>&1 || { log "fit failed"; exit 1; }
+    --nproc $NP --out $C/cpaint_L50N512_ysl15.json > fit.log 2>&1 || { log "fit failed"; exit 1; }
 log "1. fit: $((SECONDS - t0)) s"
 
 # 2. its map into the production calibration
@@ -74,7 +84,7 @@ PYEOF
 t0=$SECONDS
 /usr/bin/time -v $PYP $T/cpaint_remap.py --pp $PP --cal $C/cpaint_L50N512_ysl15.json \
     --twins $S1:$H/pkd512/r1,$S2:$H/pkd512s2/r1 --box 50 --out $C/cpaint_L50N512_ysl15_hc.json \
-    --copy $C/cpaint_L200N2048_ysl15.json:$C/cpaint_L200N2048_ysl15_hc.json --nproc 8 --workers 2 > remap.log 2> remap.time \
+    --copy $C/cpaint_L200N2048_ysl15.json:$C/cpaint_L200N2048_ysl15_hc.json --nproc $NR --workers $NW > remap.log 2> remap.time \
     || { log "remap failed"; exit 1; }
 log "3. remap: $((SECONDS - t0)) s, $(grep -E 'Maximum resident' remap.time | tr -s ' ')"
 
@@ -126,7 +136,7 @@ if ls $S2/out_100.tens > /dev/null 2>&1; then
     trap 'cd / && rm -rf $LOC' EXIT
     mkdir -p $LOC
     /usr/bin/time -v $PYP $T/otf_to_parquet.py --otf $S2 --out $LOC/pq --pp $PP --cal $C/cpaint_L50N512_ysl15_hc.json \
-        --box 50 --npart 512 --nproc 16 --tables basic,extended,vahc,tens > convert.log 2>&1
+        --box 50 --npart 512 --nproc $NP --tables basic,extended,vahc,tens > convert.log 2>&1
     log "6. convert rc=$? $(grep -E 'Elapsed|Maximum resident' convert.log | tr -s ' ' | tr '\n' ' ')"
     for t in basic extended vahc tens; do
         echo "   $t $(ls $LOC/pq/out_*_$t.parquet | wc -l) files $(cat $LOC/pq/out_*_$t.parquet | wc -c) bytes"
