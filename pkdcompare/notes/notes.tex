@@ -4823,6 +4823,34 @@ is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on 
     155\,GB on NFS; logs kept). It is resubmitted with v23 as 2540052 (Section~\ref{sec:r3ysl}). When node4 freed,
     the jobs queued before sim\_13 started on it: c1, c2, c1fof, k1 and both v23 twins. The v23 refit (2540051) waits
     for the twins.
+  \item[2026-12-26, 09:40] The v23 mass map is done (2540051, 2 cores):
+    \begin{itemize}
+      \item twins: 18\,281\,s (seed 63048) and 26\,569\,s (seed 114160, with tens), on 16 ranks;
+      \item fit 355\,s, remap 197\,s, tests 133\,s;
+      \item the seed-114160 twin converted with the new map in 2.8\,min. The merger-history test and
+            \code{cmp_otf_parquet} pass, and the tens table has production's 43 columns.
+    \end{itemize}
+    Painted twins against pkdgrav3, binned by mapped $M_{\rm vir}$, all outputs, v22 map $\to$ v23 map:
+    \begin{itemize}
+      \item $\chi^2$ of the concentration split of $b_1$ (44 values): 35.5 $\to$ 34.2 for seed 63048, 79.1 $\to$ 53.8
+            for seed 114160;
+      \item rms of the median $\log c$ difference: 0.014 $\to$ 0.015 and 0.019 $\to$ 0.015;
+      \item host counts per bin at $z=0$ within 2\%, as before (abundance-matched).
+    \end{itemize}
+    The rerun 2540052 uses this map once it gets a node; sim\_13 is ahead of it in the queue.
+
+    The coarse-step tests (production build, $512^3$, 32 threads):
+    \begin{itemize}
+      \item c1 (24 steps + 1 per output) took 29\,465\,s and c2 (24 + 2) 29\,684\,s, against 30\,167\,s for the 2\,126-step
+            reference on 48 threads. That is only about 1.5 times fewer core-hours;
+      \item two thirds of c1's time are adaptive substeps: 4\,481 substep force calls take 19\,677\,s, against
+            4\,515\,s for the 225 base force calls. The deepest rung is 6;
+      \item with coarse base steps pkdgrav3 moves particles to deeper rungs, so the number of force calculations
+            hardly falls. Larger gains need a cap on the rungs.
+    \end{itemize}
+    c1fof (the production FOF at every output) crashed with a segmentation fault in pkdgrav3's "Generating Group
+    statistics", after 47 outputs and 72 FOF runs (5.1\,h). The port does not use that step, and k1 has passed that
+    point. The Rockstar pipeline runs on c1 and c2 (2540055, 2540056), pinned to node4, which sim\_13 takes next.
 \end{description}
 
 \end{document}
