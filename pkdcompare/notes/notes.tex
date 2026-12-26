@@ -4851,6 +4851,22 @@ is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on 
     c1fof (the production FOF at every output) crashed with a segmentation fault in pkdgrav3's "Generating Group
     statistics", after 47 outputs and 72 FOF runs (5.1\,h). The port does not use that step, and k1 has passed that
     point. The Rockstar pipeline runs on c1 and c2 (2540055, 2540056), pinned to node4, which sim\_13 takes next.
+  \item[2026-12-26, 10:20] sim\_13 took node2 instead, once another session's Rockstar job there ended, so the $2048^3$
+    rerun 2540052 is now first in line for a whole node. It will most likely get node4, once my $512^3$ jobs and three of
+    the other session's jobs there end.
+    \begin{itemize}
+      \item c1r3 (user's request): c1 with the rungs capped at 3 (\code{iMaxRung = 3}, at most 8 substeps per base
+            step; the production build), 2540060 on node4 from 10:07.
+      \item k1 is done: the c1 schedule with the in-run halo finder (pkdgrav-coarse build), 33\,695\,s against
+            29\,465\,s for c1 (+14\%), peak RSS 24.8\,GB against 19.3\,GB (+28\%). Its forces are those of c1: 225
+            base force calls and 4\,481 substeps, deepest rung 6.
+      \item The halo finder took 3\,608\,s over the 101 outputs. At $z=0$ it found 176\,095 FOF groups and 186\,716
+            hosts (10\,621 split) in 85\,s: FOF 17\,s, groups 67\,s.
+      \item The group stage is limited by its busiest thread: 67\,s, against a mean of 7\,s over the 32 threads, and
+            at $z=0.79$ 34\,s against 4.3\,s. It and the +5.5\,GB of memory (41\,B per particle, which would not fit at
+            $2048^3$) are the next items for pkdgrav-coarse.
+      \item Rockstar pipeline on k1's particles: 2540061.
+    \end{itemize}
 \end{description}
 
 \end{document}
