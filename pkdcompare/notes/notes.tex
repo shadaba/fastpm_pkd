@@ -4328,7 +4328,7 @@ r3, as in Sections~\ref{sec:r3cmp}--\ref{sec:r3hc}, is an out-of-sample test of 
 abundance-matched on r3 itself then checks the $512^3$ map at production scale, where the high-mass end is sampled.
 
 \paragraph{Stopped and rerun with v23 (2026-12-26).} The check of pkdgrav-coarse found the split-outskirts bug in
-v22 (Section~\ref{sec:coarse}). On the user's request, 2539997 was stopped at 00:47, at output 34 ($z=1.56$), after
+v22 (Section~\ref{sec:pkdcoarse}). On the user's request, 2539997 was stopped at 00:47, at output 34 ($z=1.56$), after
 4.2\,h. Deleted: its node-local copy (183\,GB on node4) and the partial outputs drained to NFS (155\,GB). Its logs are
 kept in \code{prod2048/r3_ysl15_v22_stopped}. The rerun:
 \begin{itemize}
@@ -4423,6 +4423,82 @@ production, short of the $10\times$ target. FastPM at $B=2$ is $14.7\times$ chea
 ($16.6\times$ with the halo chain), and its N-body part is $\approx100\times$ cheaper: the in-run halo finding is what
 limits it.
 
+\paragraph{Measured: cost (2026-12-26).} The test above, run with the production build at $512^3$, $L=50\Mpch$,
+seed 63048, with production's step criterion (\code{bEpsAccStep}, \code{dEta} 0.3), on 32 threads of one node
+(\code{jobs/pkdcoarse/job_pkdcoarse.pbs}). Times are pkdgrav3's own wall-clock lines, summed by kind. Memory is the
+maximum resident set of \code{/usr/bin/time -v}. The reference (\code{ref/L50N512_s63048}) ran on 48 threads, so its
+core-hours are not at the same thread count.
+\begin{center}{\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+run & base steps & deepest & substep & substep & wall & core-h & peak RSS\\
+    &            & rung    & forces  & gravity (s) & (s) &   & (GB)\\
+\midrule
+reference (124 + $\approx$20) & 2\,126 & 2 & 2\,344 & 487 & 30\,167 & 402 & 21.8\\
+c1 (24 + 1) & 124 & 6 & 4\,481 & 19\,677 & 29\,465 & 262 & 19.3\\
+c2 (24 + 2) & 224 & 5 & 4\,381 & 17\,884 & 29\,684 & 264 & 19.3\\
+c1r3 (c1, \code{iMaxRung} 3) & 124 & 2 & 372 & 5\,491 & 10\,483 & 93 & 19.1\\
+k1 (c1 + halo finder) & 124 & 6 & 4\,481 & 19\,800 & 33\,695 & 300 & 24.8\\
+\bottomrule
+\end{tabular}}
+\end{center}
+\begin{itemize}
+  \item In the reference the substeps are nearly empty: 487\,s of 25\,662\,s of gravity. In c1 they take two thirds
+        of the wall time, and the 4\,807 tree builds another 3\,145\,s.
+  \item pkdgrav3 caps the gravity step's rungs at \code{iMaxRung}$-1$ (\code{gravity/grav2.cxx} passes \code{uMaxRung - 1}
+        to \code{pkdDtToRungInverse}). c1r3 therefore ran on rungs 0--2, at most four substeps per base
+        step, not eight as the log entry of 10:20 first said. Every one of its 124 base steps reached rung 2
+        ($372 = 3\times124$ substep forces).
+  \item The cap cuts the substep gravity by $3.6\times$ and the run by $2.8\times$. That is 4.3 times fewer
+        core-hours than the reference, 1.5 times for c1.
+\end{itemize}
+
+\paragraph{Measured: halos.} \code{tools/pkdcoarse_cmp.py} compares the Rockstar hosts of each run with the
+reference's (\code{pipe/halos/fastpm_cmp/pkd512/r1}). Both come from the same pipeline (Rockstar, consistent-trees,
+vahc; jobs 2540055, 2540056 and 2540061). The outputs are 20, 52, 70 and 100 ($z=2.82$, 0.79, 0.38 and 0). Each
+reference host above $10^{10}\,h^{-1}M_\odot$ (123 particles) is matched to the run's host that, among its 8 nearest,
+lies within $0.5R_{\rm vir}$ and is closest in mass, within a factor 2. The numbers below are medians of run over
+reference. Results: \code{results/pkdcoarse/cmp_c1_c2_k1.\{txt,json\}}. c1 at $z=0$:
+\begin{center}{\small
+\begin{tabular}{lrrrrr}
+\toprule
+$\log_{10} M_{\rm vir}$ (reference) & hosts & matched & $M_{\rm vir}$ & $c=R_{\rm vir}/r_s$ & $v_{\max}$\\
+\midrule
+10.0--10.5 & 19\,356 & 0.740 & $-2.8\%$ & $-21.7\%$ & $-9.0\%$\\
+10.5--11.0 & 7\,403 & 0.921 & $-2.5\%$ & $-21.3\%$ & $-8.1\%$\\
+11.0--11.5 & 2\,681 & 0.973 & $-1.7\%$ & $-16.3\%$ & $-6.2\%$\\
+11.5--12.0 & 988 & 0.990 & $-0.9\%$ & $-9.1\%$ & $-3.5\%$\\
+12.0--12.5 & 334 & 0.997 & $-0.4\%$ & $-4.4\%$ & $-1.9\%$\\
+12.5--13.0 & 128 & 1.000 & $-0.2\%$ & $-1.5\%$ & $-0.8\%$\\
+13.0--13.5 & 37 & 1.000 & $0.0\%$ & $-1.7\%$ & $-0.3\%$\\
+\bottomrule
+\end{tabular}}
+\end{center}
+\begin{itemize}
+  \item Host counts: $-2.4\%$ at $z=2.82$ and $-3.5\%$ at $z=0$ (129\,010 against 133\,758). Per 0.25\,dex the ratio
+        is 0.95--1.00 from $10^{10}$ to $10^{12}$.
+  \item The concentrations fall behind with time. At $10^{10}$--$10^{10.5}$ the offset is $+8.7\%$, $-7.2\%$,
+        $-13.3\%$ and $-21.7\%$ at the four outputs; at $10^{11}$--$10^{11.5}$ it is $+1.0\%$, $-8.4\%$, $-12.5\%$ and
+        $-16.3\%$.
+  \item c2, with two base steps per output, is the same to within 1\% (for example $c$ $-20.9\%$ at
+        $10^{10}$--$10^{10.5}$, $z=0$).
+  \item k1 runs the c1 schedule with the pkdgrav-coarse build. It agrees with c1 to 0.1\% in host counts (172\,356
+        against 172\,174 at $z=2.82$, 129\,021 against 129\,010 at $z=0$) and to 0.002\,dex in the matched medians:
+        the floor of this comparison.
+  \item Host clustering at fixed $M_{\rm vir}$, $z=0$ (\code{halo_pk512.one_sample_set}): the auto power ratio is
+        0.96--1.02 from $10^{10}$ to $10^{12}$ at $0.1<k<2\,h$/Mpc, with octant-jackknife errors of 1--5\%. $r$ is at
+        least 0.99 at $k<0.6$. The $10^{12}$--$10^{12.5}$ bin (334 hosts) is 4--14\% high in all three runs, both at
+        the same mass edges and abundance matched.
+\end{itemize}
+Why: in the reference the 2\,126 base steps are shorter than the criterion asks for almost every particle. With one
+step per output the criterion alone sets each particle's step, $\eta\sqrt{\epsilon/|a|}$ with $\eta=0.3$, to within
+the factor 2 of the rungs. The halo particles then step more coarsely than in the reference. This criterion is not
+converged for the inner parts of small halos: they puff up, which lowers $c$ and $v_{\max}$ (Power et al.\ 2003).
+More base steps do not help (c2). A stricter criterion (smaller $\eta$) would, but it adds substeps, which already
+take two thirds of c1's time. The cap (c1r3) goes the other way; Rockstar on it (2540064) waits for a node.
+If the $512^3$ ratios carry over to $2048^3$, c1 would cost $\approx33\,000$ core-hours and c1r3 $\approx12\,000$,
+against 50\,000 for production. Neither reaches the $10\times$ target, and the 32 against 48 threads favour both.
+
 \subsection{Cheaper halo finding}\label{sec:fasthalo}
 The question (user, 2026-12-25): can the halo finding be made cheaper, for example with FOF in the run and a
 calibration against a full-scale run for both halos and trees? FastPM already finds its halos in the run; at $2048^3$
@@ -4492,7 +4568,7 @@ stores a group index per particle (\code{PKD_MODEL_GROUPS}): about 32\,GiB at $2
 over the 746\,GiB peak on a 755\,GiB node. It has no split either. It does not rescue the one-step-per-output idea
 (Section~\ref{sec:pkdfew}).
 
-\subsection{pkdgrav-coarse: FastPM's halo finder inside pkdgrav3}\label{sec:coarse}
+\subsection{pkdgrav-coarse: FastPM's halo finder inside pkdgrav3}\label{sec:pkdcoarse}
 Branch \code{pkdgrav-coarse} of the pkdgrav3 fork (commit 811c510d, from the production commit a99f6142; approved
 2026-12-25) runs FastPM's in-run halo finder (\code{halo_otf}, ysl15 settings) at each output of a pkdgrav3 run, so
 that a run with coarse steps writes FastPM's halo tables (\code{out_<snap>.fofso}, \code{.links}; the Parquet converter
@@ -4799,7 +4875,7 @@ is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on 
     writes FastPM's tables; work has started (Section~\ref{sec:fasthalo}). Queued: pkdgrav3 512$^3$ at one step per
     output (c1, 2540037), two steps per output (c2, 2540038) and c1 with FOF (2540041), all with the production
     build.
-  \item[2026-12-25, 23:10] pkdgrav-coarse v1 is written, built and checked (Section~\ref{sec:coarse}; branch pushed,
+  \item[2026-12-25, 23:10] pkdgrav-coarse v1 is written, built and checked (Section~\ref{sec:pkdcoarse}; branch pushed,
     811c510d). On the same particles at $64^3$ it reproduces FastPM's halo finder once a FastPM bug is fixed: in FOF
     groups with two or more split hosts, all the outskirts went to the first split host, and the later split hosts had
     $M_{200b}$ about 40\% low (2.4\% of halos at $z=0$ in the test). The bug is in every run since de94fe2, including
@@ -4807,7 +4883,7 @@ is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on 
     refinement. Submitted to node2: the v23 build (2540043: v22 plus the fixes, with byte-for-byte and count checks
     against v22 at $64^3$) and the pkdgrav-coarse build (2540044: production configuration, plus a $64^3$ run with the
     halo finder). c1, c2 and c1fof still wait for memory on node2.
-  \item[2026-12-25, 23:50] Both builds pass (Section~\ref{sec:coarse}). The pkdgrav-coarse build needed the fetched
+  \item[2026-12-25, 23:50] Both builds pass (Section~\ref{sec:pkdcoarse}). The pkdgrav-coarse build needed the fetched
     sources of the production build, because the nodes have no internet (2540045). k1 (2540046) is queued. v23
     (2540048) agrees with v22 except where the fixes act: only split hosts in groups with two or more of them change,
     plus one-bin SO moves in 0--3 halos per output. At $z=0$ in the $64^3$, $L=25$ check, 18 of 486 halos had
@@ -4855,8 +4931,9 @@ is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on 
     rerun 2540052 is now first in line for a whole node. It will most likely get node4, once my $512^3$ jobs and three of
     the other session's jobs there end.
     \begin{itemize}
-      \item c1r3 (user's request): c1 with the rungs capped at 3 (\code{iMaxRung = 3}, at most 8 substeps per base
-            step; the production build), 2540060 on node4 from 10:07.
+      \item c1r3 (user's request): c1 with \code{iMaxRung = 3} (the production build), 2540060 on node4 from 10:07.
+            This allows rungs 0--2, at most 4 substeps per base step, not 8 as first written here
+            (Section~\ref{sec:pkdfew}).
       \item k1 is done: the c1 schedule with the in-run halo finder (pkdgrav-coarse build), 33\,695\,s against
             29\,465\,s for c1 (+14\%), peak RSS 24.8\,GB against 19.3\,GB (+28\%). Its forces are those of c1: 225
             base force calls and 4\,481 substeps, deepest rung 6.
@@ -4866,6 +4943,19 @@ is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on 
             at $z=0.79$ 34\,s against 4.3\,s. It and the +5.5\,GB of memory (41\,B per particle, which would not fit at
             $2048^3$) are the next items for pkdgrav-coarse.
       \item Rockstar pipeline on k1's particles: 2540061.
+    \end{itemize}
+  \item[2026-12-26, 18:10] c1r3 is done: 10\,483\,s against 29\,465\,s for c1, the same peak memory, rungs 0--2
+    (Section~\ref{sec:pkdfew}). Rockstar on it, 2540064, is queued. No node has 32 free cores: nodes 1--3 are full, and
+    the $2048^3$ rerun 2540052 took node4 at 16:03 (at $z=4.2$ after 1.2\,h).
+    \begin{itemize}
+      \item The Rockstar pipelines on c1, c2 and k1 are done (about 4.3\,h each).
+      \item Against the reference, at $z=0$, c1's hosts have $c$ 16--22\% low and $v_{\max}$ 6--9\% low below
+            $10^{11.5}$, $M_{\rm vir}$ 1--3\% low, and 3.5\% fewer of them. c2 is the same. Clustering at fixed mass
+            is within a few per cent (Section~\ref{sec:pkdfew}).
+      \item The reference's substeps are nearly empty. With one step per output, production's criterion
+            (\code{dEta} 0.3) sets the steps alone, and it is not converged for the inner parts of small halos.
+      \item New tool \code{tools/pkdcoarse_cmp.py}. The duplicate label \code{sec:coarse} is now \code{sec:pkdcoarse}
+            for the pkdgrav-coarse section.
     \end{itemize}
 \end{description}
 
