@@ -1,0 +1,5 @@
+# matter: FastPM 0.8 % subsample vs the same IDs in pkdgrav3 (Ng = 512, Poisson noise removed)
+# P_F/P_P at k [h/Mpc] =   0.1   0.3   1.0   2.0   3.0   5.0   8.0  |  r(k) at the same k
+# then: P_P/P_P1 (same-ID vs whole 1 %%) at k = 0.1 and 1; velocities: rms|v| F, P, rms|dv| (km/s), slope, corr; rms and p99 |dx| (kpc/h)
+step   928 z  1.239  ratio  0.999  0.996  0.958  0.884  0.813  0.773  0.773  |  r 1.0000 1.0000 0.9997 0.9975 0.9921 0.9860 0.9860
+    P_P/P_P1 0.9992 0.9999   v: 485.8 498.4 dv 191.2 slope 0.9016 corr 0.92484   dx 164.7 p99 676.4   (153 s)

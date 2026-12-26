@@ -4343,6 +4343,73 @@ kept in \code{prod2048/r3_ysl15_v22_stopped}. The rerun:
         node4 went to the 512$^3$ jobs that were queued before sim\_13: c1, c2, c1fof, k1 and the twins.
 \end{itemize}
 
+\paragraph{Progress and memory (2026-12-26, 21:30).} 2540052 started at 16:03 on node4 and wrote output 39 at
+17\,313\,s.
+\begin{itemize}
+  \item Each output comes within 1\% of v22's time (output 34: 14\,476 against 14\,385\,s).
+  \item The halo finder took 4\,618\,s for outputs 30--39, against 3\,944\,s in the old run 2539704 ($\times1.17$).
+        If that ratio holds for outputs 40--100 (old: 43\,048\,s), FastPM ends around midday on December 27, and the
+        job's own tables and comparisons follow.
+  \item Peak PSS so far: 730.8\,GB at 8\,349\,s (v22: 732.5\,GB; old run: 734.9\,GB).
+  \item Node4 (MemTotal 792\,GB) at 21:27 (\code{/proc/meminfo} and \code{/proc/vmstat}, read over ssh): 730\,GB of
+        anonymous pages, 50\,GB available, 52\,GB in swap. Over 30\,s, 28 pages were swapped in and none out, so the
+        swapped pages are cold.
+  \item The job's swap guard fired at 19:43, at 40\,GB swapped, but stopped nothing. It signals children named
+        \code{mpirun}, and OpenMPI's launcher runs as \code{prterun}. Its node-memory log ended there.
+  \item The halo finder's stage peaks (VmHWM summed over ranks) at output 39 are FOF 730\,GB, split 833\,GB and SO
+        642\,GB, against 717, 749 and 620\,GB in the old run. In the old run they stayed flat from output 39 to 100
+        (split 749 to 748\,GB), so this run should fit.
+\end{itemize}
+
+\paragraph{First look: output 40 ($z=1.24$).} No compute node was free, so the comparison ran on the Mac. It used
+FastPM's \code{out_40.fofso} and \code{.vahc}, pkdgrav3's \code{out_40} tables (basic, extended, vahc) and both
+codes' subsamples at step 928.
+\begin{itemize}
+  \item Conversion: \code{otf_to_parquet.py --snaps 40} with the v23 \code{_hc} map, 92\,s and 11.6\,GB.
+  \item Comparisons: \code{halo_cmp_pq.py}, \code{halo_pk_bins.py} and \code{pk_pkc.py}, all at $N_g=512$ (the job
+        uses 1024 for \code{pk_pkc.py}).
+  \item The production tables were written by pyarrow 25.0.1, which pyarrow 19.0 cannot read (``Repetition level
+        histogram size mismatch''). The runs used pyarrow 25.0.1, installed in a scratch folder.
+  \item Results: \code{results/prod2048/r3_ysl15v23_out40}.
+\end{itemize}
+Findings:
+\begin{itemize}
+  \item Matter: the particles are those of the old run. The velocity statistics against pkdgrav3 are the same to
+        four digits: rms $|v|$ 485.8 against pkdgrav3's 498.4\,km/s, and rms $|\Delta v|$ 191.2\,km/s, in both. $P_F/P_P$ is 0.999 at $k=0.1$, 0.996 at 0.3, 0.958 at 1
+        and 0.884 at $2\,h$/Mpc; the old run, at $N_g=1024$, gave 0.963 and 0.890 at $k=1$ and 2.
+  \item Hosts: 11.52 million, against pkdgrav3's 10.26 million (old run: 11.37 million). The calibrated mass
+        function per 0.5\,dex is 0.99--1.04 of pkdgrav3's from $10^{10}$ to $10^{13.5}$ (old: 1.00--1.05).
+  \item Matched hosts: the median $\log_{10}M_F/M_P$ is $-0.017$ to $+0.037$ (old: $-0.030$ to $+0.037$), but
+        the scatter is larger, 0.042--0.054\,dex against 0.035--0.045. The matched fractions are 0.8--2.4 points
+        lower.
+\end{itemize}
+Host bias $b_F/b_P$ ($P_{hm}/P_{mm}$, $k<0.1\,h$/Mpc) and host auto power $P_F/P_P$ (Poisson noise removed,
+$k<0.1$), on the same calibrated mass edges:
+\begin{center}{\small
+\begin{tabular}{lrrrr}
+\toprule
+$\log_{10}M_{\rm vir}$ & $b_F/b_P$ old & $b_F/b_P$ v23 & $P_F/P_P$ old & $P_F/P_P$ v23\\
+\midrule
+10.0--10.5 & 1.029 & 1.072 & 1.058 & 1.145\\
+10.5--11.0 & 1.098 & 1.081 & 1.195 & 1.160\\
+11.0--11.5 & 1.078 & 1.069 & 1.146 & 1.131\\
+11.5--12.0 & 1.055 & 1.047 & 1.105 & 1.085\\
+12.0--12.5 & 1.044 & 1.044 & 1.090 & 1.090\\
+12.5--13.0 & 1.003 & 0.990 & 1.005 & 0.969\\
+13.0--13.5 & 0.984 & 0.963 & 0.955 & 0.932\\
+\bottomrule
+\end{tabular}}
+\end{center}
+\begin{itemize}
+  \item From $10^{10.5}$ to $10^{12}$, v23 is 1--2 points better; at $10^{12}$--$10^{12.5}$ it is the same.
+  \item It is worse in the lowest bin ($+7.2\%$ against $+2.9\%$, and also with abundance matching: $+7.7\%$ against
+        $+3.2\%$) and at $10^{13}$--$10^{13.5}$ ($-3.7\%$ against $-1.6\%$).
+  \item The cross spectra between bins follow the autos: $P_{ij}^F/P_{ij}^P$ over $\sqrt{(P_{ii}^F/P_{ii}^P)
+        (P_{jj}^F/P_{jj}^P)}$ is 0.995--1.02 at $k<0.3$ for the bins below $10^{13}$.
+  \item More of FastPM's unmatched hosts lie inside a bigger pkdgrav3 halo: 29\% against 18\% at
+        $10^{11}$--$10^{11.5}$, and 52\% against 34\% at $10^{11.5}$--$10^{12}$.
+\end{itemize}
+
 
 
 %======================================================================
@@ -4956,6 +5023,13 @@ is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on 
             (\code{dEta} 0.3) sets the steps alone, and it is not converged for the inner parts of small halos.
       \item New tool \code{tools/pkdcoarse_cmp.py}. The duplicate label \code{sec:coarse} is now \code{sec:pkdcoarse}
             for the pkdgrav-coarse section.
+    \end{itemize}
+  \item[2026-12-26, 22:00] The $2048^3$ v23 run is at output 41 of 101 after 5.6\,h, at v22's pace. Its node is full
+    (52\,GB in swap, all of it cold), and its swap guard fired at 19:43 without stopping it (Section~\ref{sec:r3ysl}).
+    \begin{itemize}
+      \item First look at output 40, run on the Mac: the matter is unchanged from the old run. Host bias is 1--2
+            points better from $10^{10.5}$ to $10^{12}$ but worse in the lowest bin ($+7.2\%$ against $+2.9\%$).
+      \item The production tables need pyarrow 25 to read.
     \end{itemize}
 \end{description}
 
