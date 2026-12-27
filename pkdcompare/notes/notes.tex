@@ -5095,7 +5095,7 @@ largest clusters (at $z=0$ a $10^{15}\,h^{-1}M_\odot$ cluster holds $10^7$ parti
 Both changes are exact: at $64^3$ the default run is the baseline byte for byte, also with the grid on every split
 group (build with \code{-DOTF_KGRID=1}), and the threaded runs are the earlier threaded run byte for byte.
 
-Next: the same checks on pawna (bin/v24b, job 2540093), then $512^3$ timings with 32 ranks on 32, 48 and 96 cores.
+On pawna (bin/v24b, job 2540093) the same checks pass. Next: $512^3$ timings with 32 ranks on 32, 48 and 96 cores.
 At $512^3$ the default v24b run must give the v23 run's halos byte for byte (same N-body code, exact changes in the
 finder).
 
@@ -5545,6 +5545,11 @@ the port check found.
   \item[2026-12-28, 01:30] The wider rule works in the spectra (Table~\ref{tab:pklaw}): y15's host auto power within
     1--3\% in bias at every output from $z=2.82$ to 0 (mean score 0.014 against 0.046). Threads: v24a (timers) is
     v23 byte for byte; the slab FOF passes the $64^3$ checks on the laptop; pawna build v24b is job 2540092.
+  \item[2026-12-28, 01:45] bin/v24b (job 2540093; withdrawn 2540092 to include the threaded outskirts, then the
+    sources of the grid and the fragments while it was queued: \code{halo_otf.c} 1716e288) passes on pawna: the
+    default run is v23 byte for byte, threads 1 and 4 and cores 8 agree byte for byte, and against v23 the same
+    halos as at home. $512^3$ timings (ysl15 options, seed 63048, 40 steps, 32 ranks): 2540094 (32 cores, no FOF
+    threads; its halos must be v23's byte for byte), 2540095 (48 cores, \code{FOFCORES=48}), 2540096 (96 cores).
 \end{description}
 
 \end{document}
