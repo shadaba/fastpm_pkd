@@ -314,7 +314,7 @@ _fof_global_merge(
     /* initialize minid, used as a global tag of groups as we merge */
     for(i = 0; i < p->np; i ++) {
         /* assign unique ID to each particle; could use a better scheme with true offsets */
-        minid[i] = i + finder->priv->ThisTask * npmax;
+        minid[i] = finder->tags ? finder->tags[i] : i + finder->priv->ThisTask * npmax;
         #ifdef FASTPM_FOF_DEBUG
         /* for debugging, overwrite the previous unique ID with the true ID of particles */
         minid[i] = p->id[i];
@@ -1008,6 +1008,7 @@ fastpm_fof_allocate_halos(FastPMStore * halos,
     attributes |= COLUMN_MASK;
     attributes |= COLUMN_LENGTH | COLUMN_MINID | COLUMN_TASK;
     attributes |= COLUMN_RDISP | COLUMN_VDISP | COLUMN_RVDISP;
+    if(!(p->attributes & COLUMN_VEL)) attributes &= ~(COLUMN_VDISP | COLUMN_RVDISP);   /* a store without velocities */
     attributes |= COLUMN_ACC; /* ACC used as the first particle position offset */
     attributes &= ~COLUMN_POTENTIAL;
     attributes &= ~COLUMN_DENSITY;

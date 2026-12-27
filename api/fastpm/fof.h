@@ -19,6 +19,11 @@ typedef struct {
      * root is its smallest index, so the result does not depend on the number of threads. */
     int nthreads;
 
+    /* the merge's group tags of the local particles (unique over ranks), NULL for index + rank * (largest np);
+     * a FOF on a part of a store passes the tags its particles have in the whole store, so that groups, their minid
+     * and every order that depends on it are those of a mask on the whole store */
+    const uint64_t * tags;
+
 } FastPMFOFFinder;
 
 /* threads of this rank for work of the given load: nthreads if >= 0; if < 0, -nthreads cores per node shared by the
