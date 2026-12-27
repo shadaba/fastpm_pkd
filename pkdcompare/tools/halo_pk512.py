@@ -2,7 +2,8 @@
 """Host auto and cross power spectra in mass bins on the L50N512 twins: halo_otf variants (and Rockstar on FastPM
 particles) against pkdgrav3 + Rockstar, at matched initial conditions.
 
-  halo_pk512.py --runs NAME:FPM:PKD[,...] [--snaps 20,52,70,100] [--rules otf,cal] [--ng 256] [--nproc 4] --out PREFIX
+  halo_pk512.py --runs NAME:FPM:PKD[,...] [--snaps 20,52,70,100] [--rules otf,cal] [--C 0.4] [--ng 256] [--nproc 4]
+                --out PREFIX
 
 FPM: a halo_otf directory with outputs.txt (line i: the sahyadri output of run-local out_<i-1>), or, for a NAME that
 starts with 'rock', a pipeline directory of Rockstar + consistent-trees on FastPM particles (out_<snap>.trees, as PKD).
@@ -10,7 +11,9 @@ PKD: the pkdgrav3 twin (pipeline out_<snap>.trees + .vahc).
 
 Hosts. pkdgrav3 and 'rock': cpaint.read_hosts (pid = -1, Rockstar mvir). halo_otf: 'otf' = the in-run hosts (pid < 0),
 'cal' = Rockstar's rule at the calibrated Rvir with the mass map refitted on the rule's hosts (step_test.fit_rule, the
-converter's host rule). FastPM masses are abundance matched in sample to pkdgrav3's (cam_mass.am, mass only), as in
+converter's host rule), 'f<x>' = the same rule at x times the calibrated Rvir (step_test.py), 'law' = that rule with
+f = 1 + C (1 - a) snapped to the nearest of 1, 1.1, 1.2, 1.3 (as steptest_rms.py; the factor used is stored as 'f').
+FastPM masses are abundance matched in sample to pkdgrav3's (cam_mass.am, mass only), as in
 step_test.py, so a bin holds the same number of hosts in both codes up to the map's smoothing.
 
 Per 0.5-dex bin of the matched log10 Mvir (MEDGES) with >= NMIN hosts in both codes: auto P_ii (Poisson noise removed),
@@ -42,6 +45,16 @@ L = 50.0
 MEDGES = [10.0, 10.5, 11.0, 11.5, 12.0, 12.5, 13.0, 13.5]
 BANDS = [(0.1, 0.3), (0.3, 0.6), (0.6, 1.0), (1.0, 2.0)]
 NMIN = 50
+FAC = {'cal': 1.0, 'f1.1': 1.1, 'f1.2': 1.2, 'f1.3': 1.3}     # the rules of step_test.py and steptest_rms.py
+Z_OF = {10: 4.91, 20: 2.82, 30: 1.83, 40: 1.24, 52: 0.79, 60: 0.59, 70: 0.38, 80: 0.22, 90: 0.10, 100: 0.00}
+
+
+def rule_factor(rule, snap, C):
+    """radius factor f of a host rule: 'cal' 1, 'f<x>' x, 'law' 1 + C (1 - a) snapped to FAC (steptest_rms.law)"""
+    if rule == 'law':
+        f = 1 + C * (1 - 1 / (1 + Z_OF[snap]))
+        return FAC[min(FAC, key=lambda r: abs(FAC[r] - f))]
+    return 1.0 if rule == 'cal' else float(rule[1:])
 
 
 def kedges(L, kmax):
@@ -49,24 +62,27 @@ def kedges(L, kmax):
     return (np.arange(0.5, int(np.ceil(kmax / kf)) + 1.5) * kf).tolist()
 
 
-def fpm_hosts(name, fd, kd, snap, rules, names):
-    """{rule: (positions, matched log10 M)} for the FastPM side, and the pkdgrav3 hosts (P dict)"""
+def fpm_hosts(name, fd, kd, snap, rules, names, C=0.4):
+    """{rule: (positions, matched log10 M, radius factor)} for the FastPM side, and the pkdgrav3 hosts (P dict)"""
     P = cam_twin.read_pkd(kd, snap, names)
     out = {}
     if name.startswith('rock'):
         R = cam_twin.read_pkd(fd, snap, names)
         dm = cam_mass.am(R['lm'], P['lm'])
-        out['rock'] = (R['x'], R['lm'] + np.interp(R['lm'], cpaint.MKNOTS, dm))
+        out['rock'] = (R['x'], R['lm'] + np.interp(R['lm'], cpaint.MKNOTS, dm), None)
         return out, P
     outs = [int(x) for x in open(os.path.join(fd, 'outputs.txt')).read().split()]
     H = cam_twin.read_fpm_all(fd, outs.index(snap))
     if 'otf' in rules:
         F0 = cam_twin.table_hosts(H)
         dm0 = cam_mass.am(F0['lm_own'], P['lm'])
-        out['otf'] = (F0['x'], F0['lm_own'] + np.interp(F0['lm_own'], cpaint.MKNOTS, dm0))
-    if 'cal' in rules:
-        F, dm, _, _ = step_test.fit_rule(H, P, 1.0)
-        out['cal'] = (F['x'], F['lm_own'] + np.interp(F['lm_own'], cpaint.MKNOTS, dm))
+        out['otf'] = (F0['x'], F0['lm_own'] + np.interp(F0['lm_own'], cpaint.MKNOTS, dm0), None)
+    for rule in rules:
+        if rule == 'otf':
+            continue
+        f = rule_factor(rule, snap, C)
+        F, dm, _, _ = step_test.fit_rule(H, P, f)
+        out[rule] = (F['x'], F['lm_own'] + np.interp(F['lm_own'], cpaint.MKNOTS, dm), f)
     return out, P
 
 
@@ -116,16 +132,17 @@ def one_sample_set(xF, lF, xP, lP, S, workers):
     return dict(keys=keys, nF=nF, nP=nP, summary=summ)
 
 
-def one_run(name, fd, kd, snaps, rules, ng, workers, names):
+def one_run(name, fd, kd, snaps, rules, ng, workers, names, C=0.4):
     S = hpb.SubCube(L, ng, kedges(L, BANDS[-1][1]))
     res = []
     for snap in snaps:
         t0 = time.time()
-        F, P = fpm_hosts(name, fd, kd, snap, rules, names)
+        F, P = fpm_hosts(name, fd, kd, snap, rules, names, C)
         r = dict(snap=snap, hosts_P=int(len(P['lm'])), rules={})
-        for rule, (xF, lF) in F.items():
+        for rule, (xF, lF, f) in F.items():
             r['rules'][rule] = one_sample_set(xF, lF, P['x'], P['lm'], S, workers)
             r['rules'][rule]['hosts_F'] = int(len(lF))
+            r['rules'][rule]['f'] = f
         res.append(r)
         print('%s output %d done in %.0f s' % (name, snap, time.time() - t0), flush=True)
     return res
@@ -158,7 +175,7 @@ def combine(R):
                             v = np.array([x['summary'][bd][q][k][0] for x in rows])
                             e = np.array([x['summary'][bd][q][k][1] for x in rows])
                             cb[bd][q][k] = (float(v.mean()), float(np.sqrt((e ** 2).sum()) / len(v)))
-                out[var][snap][rule] = dict(keys=keys, n=len(rows), summary=cb)
+                out[var][snap][rule] = dict(keys=keys, n=len(rows), summary=cb, f=rows[0].get('f'))
     return out
 
 
@@ -169,7 +186,8 @@ def report(R, C):
     for var, D in C.items():
         for snap, rr in D.items():
             for rule, B in rr.items():
-                L_.append('=== %s (%d seeds), output %d, rule %s' % (var, B['n'], snap, rule))
+                L_.append('=== %s (%d seeds), output %d, rule %s' % (var, B['n'], snap, rule)
+                          + ('' if B.get('f') is None else ' (f %g)' % B['f']))
                 L_.append('  auto P_ii F/P (noise removed)')
                 for k in B['keys']:
                     L_.append('    %-9s ' % k + '  '.join('%.3f+-%.3f' % B['summary'][bd]['auto_ratio'][k]
@@ -202,7 +220,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--runs', required=True)
     ap.add_argument('--snaps', default='20,52,70,100')
-    ap.add_argument('--rules', default='otf,cal')
+    ap.add_argument('--rules', default='otf,cal', help="otf, cal, f<x> (e.g. f1.2), law")
+    ap.add_argument('--C', type=float, default=0.4, help="law: f = 1 + C (1 - a), snapped to 1, 1.1, 1.2, 1.3")
     ap.add_argument('--ng', type=int, default=256)
     ap.add_argument('--workers', type=int, default=4)
     ap.add_argument('--nproc', type=int, default=4)
@@ -214,7 +233,7 @@ def main():
     snaps = [int(s) for s in A.snaps.split(',')]
     rules = A.rules.split(',')
     jobs = [tuple(item.split(':')) for item in A.runs.split(',')]
-    args = [(n, fd, kd, snaps, rules, A.ng, A.workers, names) for n, fd, kd in jobs]
+    args = [(n, fd, kd, snaps, rules, A.ng, A.workers, names, A.C) for n, fd, kd in jobs]
     if A.nproc > 1:
         import multiprocessing as mp
         with mp.get_context('fork').Pool(min(A.nproc, len(jobs))) as pool:
@@ -225,7 +244,7 @@ def main():
     C = combine(R)
     with open(A.out + '.json', 'w') as f:
         json.dump(dict(runs=R, combined={v: {str(s): x for s, x in d.items()} for v, d in C.items()},
-                       MEDGES=MEDGES, BANDS=BANDS, NMIN=NMIN, ng=A.ng), f)
+                       MEDGES=MEDGES, BANDS=BANDS, NMIN=NMIN, ng=A.ng, rules=rules, C=A.C), f)
     txt = report(R, C)
     with open(A.out + '.txt', 'w') as f:
         f.write(txt + '\n')

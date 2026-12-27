@@ -10,6 +10,9 @@ Time stepping (FastPM steps are independent of the output times):
                              (total N)
   --scheme linlog            --nlin steps linear in a from a_start to --a-switch, then uniform in log a to 1
                              (total N; more steps per dynamical time at high z than lin at the same N)
+  --scheme outputs           one step per interval of ALL the outputs in --outputs-file (whatever --outputs
+                             writes), after --nlin steps linear in a from a_start to the first output (default
+                             --nlin 0: the median output spacing, 6 steps for the Sahyadri outputs); --steps ignored
 Example:
   make_fastpm_lua.py --nc 256 --box 25 --seed 63048 --steps 40 --B 2 --outdir out \
       --outputs 18,27,46,64,100 > run.lua
@@ -34,9 +37,10 @@ def main():
     ap.add_argument('--zinit', type=float, default=None,
                     help='redshift of the first FastPM step (2LPT ICs there); default = zstart')
     ap.add_argument('--steps', type=int, default=40)
-    ap.add_argument('--scheme', choices=['lin', 'loglin', 'linlog'], default='lin')
+    ap.add_argument('--scheme', choices=['lin', 'loglin', 'linlog', 'outputs'], default='lin')
     ap.add_argument('--nlog', type=int, default=0)
-    ap.add_argument('--nlin', type=int, default=0, help='linlog: steps linear in a before --a-switch')
+    ap.add_argument('--nlin', type=int, default=0,
+                    help='linlog: steps linear in a before --a-switch; outputs: steps before the first output')
     ap.add_argument('--a-switch', type=float, default=0.1)
     ap.add_argument('--B', type=float, default=2.0, help='pm_nc_factor')
     ap.add_argument('--np-alloc', type=float, default=1.5)
@@ -67,6 +71,10 @@ def main():
     a0 = 1 / (1 + (a.zstart if a.zinit is None else a.zinit))
     if a.scheme == 'lin':
         ts = np.linspace(a0, 1, a.steps + 1)
+    elif a.scheme == 'outputs':
+        aall = np.sort(np.loadtxt(a.outputs_file))
+        nl = a.nlin if a.nlin > 0 else max(1, int(round((aall[0] - a0) / np.median(np.diff(aall)))))
+        ts = np.concatenate([np.linspace(a0, aall[0], nl + 1), aall[1:]])
     elif a.scheme == 'linlog':
         if not 0 < a.nlin < a.steps or not a0 < a.a_switch < 1:
             raise SystemExit('linlog needs 0 < --nlin < --steps and a_start < --a-switch < 1')
