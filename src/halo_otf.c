@@ -29,6 +29,7 @@
 #include <float.h>
 #include <limits.h>
 #include <mpi.h>
+#include <sys/mman.h>
 
 #include <fastpm/libfastpm.h>
 #include <fastpm/logging.h>
@@ -36,6 +37,23 @@
 #include "../libfastpm/pmpfft.h"
 #include "../libfastpm/pmghosts.h"
 #include "halo_otf.h"
+
+/* temporary per-particle arrays of the split from anonymous maps, unmapped when done: glibc's malloc keeps freed
+ * blocks below its (dynamic) mmap threshold in the heap, resident (bin/v24e at 512^3: 0.2-0.3 GB summed after
+ * split_ll2) */
+static void *
+otf_map(size_t n)
+{
+    void * p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if(p == MAP_FAILED) fastpm_raise(-1, "halo_otf: mmap of %zu bytes failed\n", n);
+    return p;
+}
+
+static void
+otf_unmap(void * p, size_t n)
+{
+    munmap(p, n);
+}
 
 #define RHO_CRIT 2.77519737e11     /* (Msun/h) / (Mpc/h)^3, as Rockstar */
 #define G_NEWTON 4.30091727e-9     /* Mpc (km/s)^2 / Msun */
@@ -797,14 +815,16 @@ split_fragments(HaloOTFParams * P, FastPMFOFFinder * fof, FastPMStore * p, FastP
      * FOF's linking length: the same particles and ghosts, in the same order, as the mask on the full store gave, so
      * the same tree, groups and group order; but the FOF's arrays (26 B per particle and ghost: head, minid, the
      * halo offsets) scale with these particles, not with all (at 2048^3 split_ll2 held the run's memory peak) */
-    int32_t * cidx = malloc(sizeof(int32_t) * (p->np + 1));   /* index in the store, -1 if not in it */
+    size_t ncidx = sizeof(int32_t) * (p->np + 1);
+    int32_t * cidx = otf_map(ncidx);   /* index in the store, -1 if not in it */
     ptrdiff_t nca = 0;
     for(i = 0; i < p->np; i ++)
         cidx[i] = head2[i] >= 0 && cores->length[head2[i]] >= 2 * nmin2 ? (int32_t) nca ++ : -1;
     /* the merge's tags of these particles in the whole store (fof.c: index + rank * the largest np) */
     uint64_t npmax = p->np;
     MPI_Allreduce(MPI_IN_PLACE, &npmax, 1, MPI_UINT64_T, MPI_MAX, comm);
-    uint64_t * ctag = malloc(sizeof(uint64_t) * (nca + 1));
+    size_t nctag = sizeof(uint64_t) * (nca + 1);
+    uint64_t * ctag = otf_map(nctag);
     FastPMStore cp[1];
     fastpm_store_init(cp, "OTFll2", nca + 1, COLUMN_POS | COLUMN_ID, FASTPM_MEMORY_STACK);
     for(i = 0; i < p->np; i ++) {
@@ -825,6 +845,8 @@ split_fragments(HaloOTFParams * P, FastPMFOFFinder * fof, FastPMStore * p, FastP
     FastPMStore sub[1];
     fastpm_store_set_name(sub, "OTFsub");
     ptrdiff_t * hc = fastpm_fof_execute(&f2, P->split_ll2 * L / P->nc, sub, NULL);   /* top of the memory stack */
+    otf_unmap(ctag, nctag);   /* read by the FOF's merge only */
+    f2.tags = NULL;
 #define HEAD3(i) (cidx[i] >= 0 ? hc[cidx[i]] : -1)
     ptrdiff_t ns = sub->np;
     /* 2. each finer core (primary copy) to the rank of its core's key, which keeps the cores holding two or more */
@@ -913,7 +935,8 @@ split_fragments(HaloOTFParams * P, FastPMFOFFinder * fof, FastPMStore * p, FastP
     double (*fsx)[3] = calloc(nfa + 1, sizeof(double) * 3);
     double (*fsv)[3] = calloc(nfa + 1, sizeof(double) * 3);
     if(nfa >= INT32_MAX) fastpm_raise(-1, "halo_otf split_ll2: %zu fragment entries on a rank\n", nfa);
-    int32_t * pf = malloc(sizeof(int32_t) * (p->np + 1));   /* the fragment entry of each particle, -1 none */
+    size_t npf = sizeof(int32_t) * (p->np + 1);
+    int32_t * pf = otf_map(npf);   /* the fragment entry of each particle, -1 none */
     double * w = malloc(sizeof(double) * (nfa + 1));
     for(a = 0; a < nfa; a ++) w[a] = pow((double) fa[a].n, -2.0 / 3);
     /* a particle's finer core among its core's entries: binary search in (key, entry) (the first entry of that key
@@ -968,8 +991,7 @@ split_fragments(HaloOTFParams * P, FastPMFOFFinder * fof, FastPMStore * p, FastP
     fastpm_memory_free(cp->mem, hc);
     fastpm_fof_destroy(&f2);
     fastpm_store_destroy(cp);
-    free(ctag);
-    free(cidx);
+    otf_unmap(cidx, ncidx);
     fastpm_store_destroy(sub);
     /* 5. reduce each fragment at the rank key % NTask: size, centre of mass, mean velocity; the first copy in
      * (rank, index) order is primary */
@@ -1039,7 +1061,7 @@ split_fragments(HaloOTFParams * P, FastPMFOFFinder * fof, FastPMStore * p, FastP
         head2[i] = pf[i] >= 0 ? newf[pf[i]] : newc[head2[i]];
         if(head2[i] < 0) fastpm_raise(-1, "halo_otf split_ll2: particle %td lost its fragment\n", i);
     }
-    free(pf); free(newc); free(newf); free(fstart); free(fa);
+    otf_unmap(pf, npf); free(newc); free(newf); free(fstart); free(fa);
     int64_t tot[2] = {ncut, nfrag};
     MPI_Allreduce(MPI_IN_PLACE, tot, 2, MPI_INT64_T, MPI_SUM, comm);
     fastpm_info("halo_otf split_ll2: %ld cores cut into %ld fragments around finer cores (b = %g, >= %d particles); %.2f s\n",
