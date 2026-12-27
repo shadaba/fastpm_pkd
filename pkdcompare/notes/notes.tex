@@ -4711,10 +4711,50 @@ How it is measured:
         power. The deficit that Section~\ref{sec:pgd} put in the particles is still there for Rockstar, but the
         in-run hosts' share of it was the bug.
 \end{itemize}
-Not yet checked: the auto power, the matched fraction and the mass function with the host rule at $f\,R_\mathrm{vir}$
-(\code{halo_pk512.py} has only \code{otf} and \code{cal}); the same on the $2048^3$ v23 tables, which needs the
-converter, a mass-map refit and the comparisons but no new run; and whether to keep \code{split_so} and
-\code{split_ll2}, which only a $2048^3$ comparison can settle.
+\paragraph{Host power with the wider rule (job \code{pk512_law}, 2540086).} \code{halo_pk512.py} now takes the rules
+\code{f1.1}, \code{f1.2}, \code{f1.3} and \code{law} ($f=1+C\,(1-a)$, \code{--C}, default 0.4, taken to the nearest of
+1, 1.1, 1.2 and 1.3); the mass map is refitted on each rule's hosts. It ran on both seeds' 40-step v23 runs at six
+outputs (11:50 wall, 0.56\,GB). Table~\ref{tab:pklaw} gives \code{pk512_rms.py}'s score: the rms over
+$10^{10}$--$10^{11.5}$ of $\sqrt{P_{ii}\ \mathrm{ratio}}-1$, $k=0.1$--0.3\,$h$/Mpc, i.e.\ the bias error if $r=1$.
+\begin{itemize}
+  \item \textbf{The law brings the host auto power to 1--3\% in bias at every output.} y15: 0.009--0.026 from
+        $z=2.82$ to 0 (mean 0.014, against 0.046 at $f=1$); ysl15 0.010--0.030 (0.017 against 0.055); the old
+        finder 0.017--0.047 (0.031 against 0.061). The power spectra confirm what $b_1$ showed (above), and y15
+        stays slightly ahead of ysl15.
+  \item \textbf{$r$ barely changes.} The cross-correlation of FastPM and pkdgrav3 hosts in each bin moves by at
+        most 0.003 below $k=1$ and by about 0.01 at 1--2 (y15, $z=0.79$, $10^{10}$: 0.997 and 0.912 at $f=1$, 0.996
+        and 0.926 with the law, at $k=0.1$--0.3 and 1--2). The cross
+        spectra between bins move with the auto spectra (y15, $z=0.79$, $10^{10}\times10^{10.5}$: 1.098 at $f=1$,
+        0.946 with the law).
+  \item \textbf{$z=0.79$ is the worst output}: its lowest bin goes from 1.094 to 0.917 in power (y15), from 4.6\%
+        too high to 4.2\% too low in bias. There the law gives $f=1.18$, which the test rounds to 1.2. An in-run
+        rule would use $f$ itself.
+\end{itemize}
+Still open: the same on the $2048^3$ v23 tables, which needs the converter with the rule, a mass-map refit and the
+comparisons but no new run; and whether to keep \code{split_so} and \code{split_ll2}, which only a $2048^3$
+comparison can settle. Data: \code{results/steps512/pk512_law/} (\code{rms_cal.txt}, \code{rms_law.txt}).
+
+\begin{table}[ht]
+\centering
+\caption{L50N512, v23 runs (40 steps, two seeds): score of the host auto power (rms over $10^{10}$--$10^{11.5}$ of
+$\sqrt{P_{ii}\ \mathrm{ratio}}-1$, $k=0.1$--0.3\,$h$/Mpc) with Rockstar's host rule at the calibrated $R_\mathrm{vir}$
+($f=1$) and at $f\,R_\mathrm{vir}$, $f=1+0.4(1-a)$ taken to the nearest of 1, 1.1, 1.2 and 1.3 (column $f$).}
+\label{tab:pklaw}
+\begin{tabular}{llcccccc}
+\toprule
+ & & \multicolumn{2}{c}{old finder (v23base)} & \multicolumn{2}{c}{y15} & \multicolumn{2}{c}{ysl15} \\
+$z$ & $f$ & $f=1$ & law & $f=1$ & law & $f=1$ & law \\
+\midrule
+2.82 & 1.3 & 0.049 & 0.017 & 0.056 & 0.015 & 0.064 & 0.017 \\
+1.83 & 1.3 & 0.064 & 0.022 & 0.065 & 0.012 & 0.082 & 0.010 \\
+1.24 & 1.2 & 0.079 & 0.025 & 0.067 & 0.012 & 0.082 & 0.013 \\
+0.79 & 1.2 & 0.064 & 0.037 & 0.048 & 0.026 & 0.049 & 0.030 \\
+0.38 & 1.1 & 0.060 & 0.036 & 0.030 & 0.013 & 0.042 & 0.018 \\
+0 & 1 & 0.047 & 0.047 & 0.009 & 0.009 & 0.012 & 0.012 \\
+\midrule mean & & 0.061 & 0.031 & 0.046 & 0.014 & 0.055 & 0.017 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{figure}[ht]
 \centering
@@ -4983,6 +5023,57 @@ step per output. It writes \code{.fofstats}, the group properties without member
 stores a group index per particle (\code{PKD_MODEL_GROUPS}): about 32\,GiB at $2048^3$, against 9\,GiB of headroom
 over the 746\,GiB peak on a 755\,GiB node. It has no split either. It does not rescue the one-step-per-output idea
 (Section~\ref{sec:pkdfew}).
+
+\subsection{The FOF steps on threads}\label{sec:threads}
+Approved 2026-12-28 (step 1 of the plan after the $2048^3$ v23 run): threads for the FOF steps of \code{halo_otf}, to
+use the 64 cores the $2048^3$ run leaves idle and to give the busiest ranks more of them.
+
+\paragraph{Where the time goes at $512^3$.} The v23 runs (32 ranks, $z=0$, from the logs' timestamps on rank 0):
+\code{fof+ids} is 118\,s with ysl15, 89\,s with y15 and 92\,s with the old finder. With ysl15: the first FOF ($b=0.2$)
+40\,s, the split's FOF ($b=0.1$) 20\,s, the \code{split_ll2} FOF ($b=0.07$) 10.5\,s and its fragments 10\,s, the rest
+of the split 33\,s. Before the first FOF the busiest rank holds 2.9 times the mean number of particles
+($1.23\times10^7$ against $4.19\times10^6$). The FOF of \code{libfastpm/fof.c} (kdcount's \code{kd_fof}) runs on one
+thread per rank.
+
+\paragraph{Timers (bin/v24a, job 2540091).} \code{fastpm_fof_execute} now logs its tree build, local FOF, merge across
+ranks and the rest, and the split logs 13 parts, each as the maximum and the mean over ranks (a part whose maximum is
+far above its mean is unbalanced). v24a is v23 plus these timers: at $64^3$ (\code{soexcl/jobs/check64.lua}, ysl15
+options, 4 ranks) its 8 halo and link files are those of v23, byte for byte.
+
+\paragraph{Design (\code{libfastpm/fof_slabs.c}).} A rank's particles in the FOF (local ones and ghosts; with a mask
+only the active ones) are cut into slabs along the longest side of its domain, the axis the mesh does not split
+(at $2048^3$ with 128 ranks the domain is $12.5\times25\times200\Mpch$). Each slab gets its own kd-tree and
+\code{kd_fof}, the slabs go to threads (8 slabs per thread, the largest first, dynamic schedule). An edge between
+two slabs has both ends within one linking length of a boundary of their own slab, so one more \code{kd_fof} on just
+those particles, followed by a union-find join, gives exactly the groups of the single tree. Then every group's root
+is set to its smallest index, which makes the result independent of the numbers of threads and slabs; halos are
+numbered in the order of their roots, so their order (and haloID) differs from that of the serial code, which keeps
+\code{kd_fof}'s roots. No particle memory is added: the slabs reorder the tree's index array in place, the trees of
+the slabs in flight hold $T/S$ of the nodes of the single tree, and the boundary particles (a few per cent) get a
+compact copy.
+
+Options: \code{halo_otf_fof_threads} = $n$ ($n$ threads per rank; 0, the default, is the old code) or
+\code{halo_otf_fof_cores} = $n$ ($n$ cores per node shared by the node's ranks in proportion to their particles,
+every rank at least one; \code{MPI_Comm_split_type}). It applies to all three FOFs of \code{halo_otf} (the first, the
+split's and \code{split_ll2}'s). The ranks must not be bound to single cores: the $512^3$ jobs use
+\code{--bind-to none}; the $2048^3$ job's \code{--map-by numa:PE=1 --bind-to core} has to change (to
+\code{--bind-to numa}, for instance).
+
+\paragraph{Checks at $64^3$ (laptop, float positions as on pawna, ysl15 options).}
+\begin{itemize}
+  \item Option off: the 8 halo and link files are those of the baseline (HEAD), byte for byte.
+  \item Option on: \code{halo_otf_fof_threads} 1 and 4 and \code{halo_otf_fof_cores} 8 (4 ranks) give the same
+        files, byte for byte; so do 1 and 6 threads on one rank (48 slabs; boundary particles 15--30\% of the tree in
+        a $25\Mpch$ box, a few per cent at $50\Mpch$ and $512^3$).
+  \item Option on against off (\code{tools/cmp_halo_sets.py}, rows matched by their values): the same halos at all
+        four outputs (Nfof, centre, SO masses and radii of every halo). On one rank every column is the same except
+        the progenitors of the halos whose largest progenitor share is tied: 1 at the third output and 3 at the
+        fourth, the counts of such ties; the tie goes to the lower halo index, and the indices differ. On 4 ranks
+        also the centres of mass and mean velocities of halos on several ranks differ at $10^{-7}$ (their pieces
+        are summed in another order), and through \code{so_excl} the moments within $R_\mathrm{vir}$ of 1--2 halos
+        per output.
+\end{itemize}
+Next: the same checks on pawna (bin/v24b, job 2540092), then $512^3$ timings with 32 ranks on 32, 48 and 96 cores.
 
 \subsection{pkdgrav-coarse: FastPM's halo finder inside pkdgrav3}\label{sec:pkdcoarse}
 Branch \code{pkdgrav-coarse} of the pkdgrav3 fork (commit 811c510d, from the production commit a99f6142; approved
@@ -5420,6 +5511,16 @@ the port check found.
   \item[2026-12-27, 22:15] The user closed the coarse-step pkdgrav3 line (Section~\ref{sec:pkdcoarse}); the work goes
     back to FastPM. Its data on pawna stay until the user decides: 465\,GB of snapshots (c1, c2, c1fof, k1, c1r3) in
     \code{fastpm_dev/pkdcoarse} and 119\,GB of Rockstar catalogues in \code{pipe/halos/fastpm_cmp/pkd*_s63048}.
+  \item[2026-12-28, 01:00] On the user's approval (``go ahead with step 1 and 2, keep 3 for later''): step 1, threads
+    for the FOF steps (Section~\ref{sec:threads}); step 2, the host power with the wider rule (job \code{pk512_law},
+    2540086); step 3, deleting the coarse-step data, waits. The user also asked whether to run one step per output
+    (106 steps): the $512^3$ test of December (old finder) gave most of the gain at $10^{10.5}$--$10^{12}$ and
+    $z\ge0.79$, none at $10^{10}$ at low $z$, for 2.9--3.8\,h more at $2048^3$ (13--18\%). Rerun with the v23 finder:
+    \code{v23y15o106} and \code{v23ysl15o106} on both seeds (2540087--90, \code{SCHEME=outputs}:
+    \code{make_fastpm_lua.py --scheme outputs}, 6 steps to the first output and one step per output after it).
+  \item[2026-12-28, 01:30] The wider rule works in the spectra (Table~\ref{tab:pklaw}): y15's host auto power within
+    1--3\% in bias at every output from $z=2.82$ to 0 (mean score 0.014 against 0.046). Threads: v24a (timers) is
+    v23 byte for byte; the slab FOF passes the $64^3$ checks on the laptop; pawna build v24b is job 2540092.
 \end{description}
 
 \end{document}
