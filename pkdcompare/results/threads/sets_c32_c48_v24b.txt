@@ -1,0 +1,19 @@
+out_0: 124254 / 124254 halos; centres in both 124254; only A 0 (Nfof []), only B 0 (Nfof []); Nfof differs 0 (|dN| max 0, median -); Mvir differs 0 (max |rel| 0)
+out_1: 187135 / 187135 halos; centres in both 187135; only A 0 (Nfof []), only B 0 (Nfof []); Nfof differs 0 (|dN| max 0, median -); Mvir differs 0 (max |rel| 0)
+out_2: 197605 / 197605 halos; centres in both 197605; only A 0 (Nfof []), only B 0 (Nfof []); Nfof differs 2 (|dN| max 1, median 1.0); Mvir differs 2 (max |rel| 0.0067)
+    Nfof 149 -> 148, Mvir 1.208e+10 -> 1.2e+10, pid 1 -> 1, flags 4608 -> 4608
+    Nfof 2129 -> 2130, Mvir 1.74e+11 -> 1.74e+11, pid 0 -> 0, flags 512 -> 512
+out_3: 193541 / 193541 halos; centres in both 193540; only A 1 (Nfof [4151]), only B 1 (Nfof [4150]); Nfof differs 1 (|dN| max 1, median 1.0); Mvir differs 1 (max |rel| 1.6e-05)
+    Nfof 15733 -> 15734, Mvir 7.202e+11 -> 7.202e+11, pid 0 -> 0, flags 0 -> 0
+out_4: 184247 / 184247 halos; centres in both 184247; only A 0 (Nfof []), only B 0 (Nfof []); Nfof differs 0 (|dN| max 0, median -); Mvir differs 0 (max |rel| 0)
+out_5: 178981 / 178981 halos; centres in both 178981; only A 0 (Nfof []), only B 0 (Nfof []); Nfof differs 3 (|dN| max 4, median 3.0); Mvir differs 3 (max |rel| 0.0019)
+    Nfof 50208 -> 50212, Mvir 3.367e+12 -> 3.367e+12, pid 0 -> 0, flags 0 -> 0
+    Nfof 15016 -> 15013, Mvir 1.226e+12 -> 1.226e+12, pid 1 -> 1, flags 4608 -> 4608
+    Nfof 535 -> 534, Mvir 4.347e+10 -> 4.339e+10, pid 1 -> 1, flags 4608 -> 4608
+out_6: 172751 / 172751 halos; centres in both 172751; only A 0 (Nfof []), only B 0 (Nfof []); Nfof differs 0 (|dN| max 0, median -); Mvir differs 0 (max |rel| 0)
+out_7: 165951 / 165951 halos; centres in both 165950; only A 1 (Nfof [4183]), only B 1 (Nfof [4181]); Nfof differs 1 (|dN| max 2, median 2.0); Mvir differs 1 (max |rel| 9.1e-05)
+    Nfof 12007 -> 12009, Mvir 9.451e+11 -> 9.452e+11, pid 0 -> 0, flags 0 -> 0
+out_8: 162216 / 162216 halos; centres in both 162216; only A 0 (Nfof []), only B 0 (Nfof []); Nfof differs 0 (|dN| max 0, median -); Mvir differs 0 (max |rel| 0)
+out_9: 159415 / 159415 halos; centres in both 159415; only A 0 (Nfof []), only B 0 (Nfof []); Nfof differs 2 (|dN| max 1, median 1.0); Mvir differs 2 (max |rel| 0.0014)
+    Nfof 250 -> 249, Mvir 1.898e+10 -> 1.9e+10, pid 0 -> 0, flags 512 -> 512
+    Nfof 679 -> 680, Mvir 4.129e+10 -> 4.132e+10, pid 0 -> 0, flags 0 -> 0

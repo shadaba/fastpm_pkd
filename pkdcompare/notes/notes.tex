@@ -5095,9 +5095,50 @@ largest clusters (at $z=0$ a $10^{15}\,h^{-1}M_\odot$ cluster holds $10^7$ parti
 Both changes are exact: at $64^3$ the default run is the baseline byte for byte, also with the grid on every split
 group (build with \code{-DOTF_KGRID=1}), and the threaded runs are the earlier threaded run byte for byte.
 
-On pawna (bin/v24b, job 2540093) the same checks pass. Next: $512^3$ timings with 32 ranks on 32, 48 and 96 cores.
-At $512^3$ the default v24b run must give the v23 run's halos byte for byte (same N-body code, exact changes in the
-finder).
+On pawna (bin/v24b, job 2540093) the same checks pass.
+
+\paragraph{$512^3$ timings (bin/v24b).} Seed 63048, 40 steps, ysl15 options, 32 ranks on node4 (shared with other
+jobs), \code{steps512/job_steps512.pbs} with \code{--bind-to none}; times from \code{tools/fof_timers.py} (max over
+ranks), wall and peak RSS from \code{/usr/bin/time}:
+\begin{center}{\small
+\begin{tabular}{lrrrrrr}
+\toprule
+run & cores & FOF $b=0.2$ & split FOF & ll2 FOF & fof+ids ($z=0$) & wall\\
+\midrule
+v23 (2540067) & 32 & -- & -- & -- & 118.0\,s & 1\,556\,s\\
+v24b, no threads (2540094) & 32 & 39.2\,s & 19.4\,s & 9.7\,s & 91.7\,s & 1\,444\,s\\
+v24b, \code{FOFCORES=48} (2540095) & 48 & 26.1\,s & 13.9\,s & 7.8\,s & 55.8\,s & 1\,255\,s\\
+v24b, \code{FOFCORES=96} (2540096) & 96 & 19.9\,s & 8.3\,s & 4.9\,s & 39.8\,s & 1\,042\,s\\
+\bottomrule
+\end{tabular}}
+\end{center}
+FOF columns: the local FOF of the busiest rank at $z=0$. Over the 10 outputs fof+ids sums to 620\,s (v23), 516\,s,
+317\,s and 205\,s. Without threads the exact changes save 22\%: the outskirts fall from about 25\,s to 0.7\,s and the
+fragment assignment from about 10\,s to 2.4\,s at $z=0$. Checks: v23 and v24b without threads write the same 31 halo
+files byte for byte; 48 and 96 cores agree byte for byte; against 32 cores the halo counts are the same at every
+output, and at most 3 of 160\,000--200\,000 halos per output differ, by 1--4 particles (twice a centre moved to a
+neighbouring particle): ties broken differently after the cross-rank sums, as at $64^3$.
+
+The busiest rank holds 2.9 times the mean number of particles and gets 4 threads with 48 cores, 8 with 96; its
+slab FOF ran 1.5 and 2.2 times faster. With slabs of equal width a cluster's dense core, where \code{kd_fof} spends
+its time, lies in one slab. bin/v24c (commit 2489c0d) cuts the slabs at equal particle counts (a histogram along the
+axis, bins of width $l$; every slab still at least $4l$ wide), runs the densest slabs first, and stitches the cuts
+on threads, one layer of particles within $l$ of each cut (an edge between two slabs crosses one cut). At $64^3$ it
+gives the earlier threaded output byte for byte, also in a stress build with slabs from 500 particles (up to 55
+slabs per rank, 37\% of the particles in layers, in all three FOFs).
+
+\paragraph{Memory.} At $512^3$ the summed peak of the split stage rose from 13.6\,GB to 14.0 (48 cores) and 14.3\,GB
+(96 cores), the busiest rank's from 1.11 to 1.37 and 1.45\,GB, and the resident memory after the stage by 0.45\,GB:
+malloc keeps the freed node blocks of each thread's arena. bin/v24d (commit 8d1d0f3) maps and unmaps these blocks,
+and logs the memory after the split's FOF (\code{splitfof}) and after \code{split_ll2} (\code{ll2}). This matters at
+$2048^3$: the split stage is the memory peak at every one of the 101 outputs of the v23 run (summed VmHWM 828\,GB on
+average, 834\,GB at most; the first FOF 724\,GB), and the node's own record (\code{meminfo.tsv}, every second for
+the first 13\,000\,s) shows MemAvailable down to 9--13\,GiB, with 728--734\,GiB of anonymous memory, before many of
+the early outputs: briefly, during the split's FOF calls, and with 38\,MB swapped out once. The split adds about
+38\,B per particle to the 58\,B between stages: every FOF call holds \code{head}, a \code{minid} buffer and the
+halo assignment's offsets and flags for every particle and ghost (26\,B), whatever the mask, and during
+\code{split_ll2} the first FOF's and the split's \code{head} arrays (8\,B each) are held too. A FOF on the active
+particles only (compact store) would cut this most at high redshift, where few particles are active.
 
 \subsection{pkdgrav-coarse: FastPM's halo finder inside pkdgrav3}\label{sec:pkdcoarse}
 Branch \code{pkdgrav-coarse} of the pkdgrav3 fork (commit 811c510d, from the production commit a99f6142; approved
