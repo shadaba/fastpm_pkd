@@ -5080,6 +5080,14 @@ node-local disk of node2, with the production CMake configuration:
 The binary is \code{fastpm_dev/pkdgrav_coarse/bin/pkdgrav3}; the production install is untouched. Test k1 (2540046)
 is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on the same particles and with pkd512.
 
+\paragraph{Line closed (2026-12-27).} After the c1r3 result (Section~\ref{sec:pkdfew}) the user closed the
+coarse-step pkdgrav3 line. With few steps pkdgrav3 loses the accuracy that makes it the reference: c1's
+concentrations are 22\% low at $10^{10}$, and a rung cap destroys the small halos. The saving is also small: c1 takes
+$\approx1.5$ times fewer core-hours than the reference at $512^3$. The work returns to FastPM. Dropped without being
+done: k1's in-run tables against Rockstar, and the port of tracked cores, \code{link_fragments} and the vahc, tens and
+vpot tables. The branch stays on the fork. Its lasting result is FastPM's split-outskirts fix (\code{cd60e25}), which
+the port check found.
+
 \section{Operational notes}
 %======================================================================
 \begin{itemize}
@@ -5409,6 +5417,9 @@ is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on 
     (Section~\ref{sec:pkdfew}). c1r3 has 38--62\% of the reference's hosts and 41--68\% of its $10^{10}$ mass
     function, and its matched $10^{10}$ halos have concentrations 3--4.6 times low. Its 2.8-fold saving comes from
     the substeps that the small halos need.
+  \item[2026-12-27, 22:15] The user closed the coarse-step pkdgrav3 line (Section~\ref{sec:pkdcoarse}); the work goes
+    back to FastPM. Its data on pawna stay until the user decides: 465\,GB of snapshots (c1, c2, c1fof, k1, c1r3) in
+    \code{fastpm_dev/pkdcoarse} and 119\,GB of Rockstar catalogues in \code{pipe/halos/fastpm_cmp/pkd*_s63048}.
 \end{description}
 
 \end{document}
