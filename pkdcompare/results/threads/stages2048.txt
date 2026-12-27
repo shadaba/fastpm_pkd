@@ -1,0 +1,12 @@
+# mem.tsv 3318 samples (PSS summed over the run's processes), meminfo.tsv 12665 samples to t = 13164 s; run.log t = monitor t - 3.0 s
+stage       n PSS max GB  at snap PSS mean of max VmHWM sum max MemAvail min GiB
+force      41      749.4       -1           744.9           nan             20.5
+before    101      749.4       97           595.7         807.0             20.5
+fof       101      700.5       35           696.4         730.6             88.1
+split     101      725.1       29           676.9         833.8              9.1
+links     101      593.4       12           549.0         614.6            241.3
+centre    101      583.4        7           529.9         541.5            232.7
+SO        101      576.6        1           516.4         644.5            179.3
+spheres   101      499.6       55           493.2         533.4            257.2
+fields    101      511.9       65           503.9         553.5            260.0
+write     101      501.8       37           479.3         510.7            293.4

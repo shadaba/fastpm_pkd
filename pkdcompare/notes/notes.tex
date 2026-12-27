@@ -4454,9 +4454,10 @@ total & 63\,942 & 77\,484 \\
 Memory:
 \begin{itemize}
   \item Peak PSS, summed over the run's processes and sampled by the job about every 24\,s (\code{mem.tsv}),
-        731.8\,GB (old run: 734.9\,GB).
-  \item The lowest MemAvailable in the job's 1\,s node log is 9.5\,GB (old run: 20.1\,GB). That log covers only the
-        first 3.7\,h: it stopped when the swap guard fired at 19:43.
+        $731.8\times10^6$\,kB, i.e.\ 749\,GB or 698\,GiB (old run: $734.9\times10^6$\,kB). \textbf{Corrected
+        on 2026-12-28}: these were given as GB; the halo stages' peaks below are in GB ($10^9$ bytes).
+  \item The lowest MemAvailable in the job's 1\,s node log is $9.5\times10^6$\,kB, 9.1\,GiB (old run:
+        $20.1\times10^6$\,kB). That log covers only the first 3.7\,h: it stopped when the swap guard fired at 19:43.
   \item Swap on node4 at about 11:05 on December 27: 54\,GB used. Over 30\,s, 26 pages were swapped in and none out. The PM
         part took the same time as in the old run (8\,490 against 8\,488\,s), so the swapped pages cost no
         measurable time.
@@ -5127,18 +5128,84 @@ on threads, one layer of particles within $l$ of each cut (an edge between two s
 gives the earlier threaded output byte for byte, also in a stress build with slabs from 500 particles (up to 55
 slabs per rank, 37\% of the particles in layers, in all three FOFs).
 
+\paragraph{$512^3$ timings (bin/v24c, v24d).} The same runs as above (\code{tools/fof_timers.py}; fof+ids also
+summed over the ten outputs; 48 and 96 cores with \code{FOFCORES}, 32 without FOF threads):
+\begin{center}{\small
+\begin{tabular}{llrrrrrrr}
+\toprule
+run & job & cores & FOF $b=0.2$ & split FOF & ll2 FOF & fof+ids ($z=0$) & fof+ids (sum) & wall\\
+\midrule
+v23 & 2540067 & 32 & -- & -- & -- & 118.0\,s & 620\,s & 1\,556\,s\\
+v24d & 2540105 & 32 & 35.2\,s & 17.5\,s & 8.8\,s & 82.2\,s & 486\,s & 1\,394\,s\\
+v24b & 2540095 & 48 & 26.1\,s & 13.9\,s & 7.8\,s & 55.8\,s & 317\,s & 1\,255\,s\\
+v24c & 2540102 & 48 & 11.8\,s & 5.9\,s & 3.0\,s & 28.8\,s & 187\,s & 1\,098\,s\\
+v24d & 2540106 & 48 & 10.7\,s & 5.3\,s & 2.6\,s & 25.7\,s & 169\,s & 1\,038\,s\\
+v24b & 2540096 & 96 & 19.9\,s & 8.3\,s & 4.9\,s & 39.8\,s & 205\,s & 1\,042\,s\\
+v24c & 2540103 & 96 & 6.2\,s & 2.8\,s & 1.4\,s & 17.3\,s & 107\,s & 956\,s\\
+\bottomrule
+\end{tabular}}
+\end{center}
+With cuts at equal counts the busiest rank's FOFs run 2.2--2.6 times faster than with v24b's equal widths on 4
+threads (48 cores) and 3.0--3.5 times on 8--10 (96 cores). The halo steps take 169--187\,s over the ten outputs
+on 48 cores and 107\,s on 96, against 620\,s for v23 on 32: 3.3--3.7 and 5.8 times less.
+The layers now hold 20\% of the busiest rank's particles (v24b 2--3\%), and its stitch takes 1.7\,s. In the
+first FOF the largest slab of any rank still takes 8.9\,s, against 36.4\,s summed over the busiest rank's slabs:
+a quarter of that rank's work on one thread. This is the dense core of a cluster, which a slab at least $4l$ wide
+cannot cut. Without threads v24d is 6\% faster than v24b
+(486 against 516\,s); node4 was shared, so part of this is noise.
+
 \paragraph{Memory.} At $512^3$ the summed peak of the split stage rose from 13.6\,GB to 14.0 (48 cores) and 14.3\,GB
 (96 cores), the busiest rank's from 1.11 to 1.37 and 1.45\,GB, and the resident memory after the stage by 0.45\,GB:
 malloc keeps the freed node blocks of each thread's arena. bin/v24d (commit 8d1d0f3) maps and unmaps these blocks,
-and logs the memory after the split's FOF (\code{splitfof}) and after \code{split_ll2} (\code{ll2}). This matters at
-$2048^3$: the split stage is the memory peak at every one of the 101 outputs of the v23 run (summed VmHWM 828\,GB on
-average, 834\,GB at most; the first FOF 724\,GB), and the node's own record (\code{meminfo.tsv}, every second for
-the first 13\,000\,s) shows MemAvailable down to 9--13\,GiB, with 728--734\,GiB of anonymous memory, before many of
-the early outputs: briefly, during the split's FOF calls, and with 38\,MB swapped out once. The split adds about
-38\,B per particle to the 58\,B between stages: every FOF call holds \code{head}, a \code{minid} buffer and the
-halo assignment's offsets and flags for every particle and ghost (26\,B), whatever the mask, and during
-\code{split_ll2} the first FOF's and the split's \code{head} arrays (8\,B each) are held too. A FOF on the active
-particles only (compact store) would cut this most at high redshift, where few particles are active.
+and logs the memory after the split's FOF (\code{splitfof}) and after \code{split_ll2} (\code{ll2}). With it the
+threads cost no memory: at $z=0$ the summed peaks (GB) are
+\begin{center}{\small
+\begin{tabular}{lrrrrrr}
+\toprule
+run & before & FOF & split FOF & \code{split_ll2} & rest of split & peak RSS\\
+\midrule
+v24d, no threads (2540105) & 14.12 & 12.89 & 12.54 & 13.65 & 10.76 & 650\,MB\\
+v24d, \code{FOFCORES=48} (2540106) & 13.98 & 12.51 & 12.44 & 13.57 & 10.71 & 608\,MB\\
+\bottomrule
+\end{tabular}}
+\end{center}
+(``before'' is the stage since the last output, with the force steps; peak RSS: \code{/usr/bin/time}, largest
+process). At $512^3$ the force steps set the peak at every output (13.8--14.2\,GB), and \code{split_ll2} adds
+1.1--1.2\,GB to the split's FOF at every output, also at $z=4.91$, where few particles are in cores that can hold two:
+every FOF call holds \code{head}, a \code{minid} buffer and the halo assignment's offsets and flags (26\,B) for
+every particle and ghost of the store, whatever the mask, and during \code{split_ll2} the first FOF's and the split's
+\code{head} arrays are held too. Data: \code{results/threads/mem_v24d.txt} (\code{memck.py}).
+
+At $2048^3$ the margin is small. In the v23 run (\code{prod2048/r3_ysl15v23}: \code{mem.tsv}, PSS summed over the
+run's processes, 3\,318 samples, about every 23\,s; \code{meminfo.tsv}, the node's MemAvailable every second, first 13\,164\,s only;
+stages from the log's memory checkpoints, \code{results/threads/stages2048.py}):
+\begin{center}{\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{PSS [GB]} & summed VmHWM [GB] & MemAvailable [GiB]\\
+stage & max & mean of the outputs' max & max & min\\
+\midrule
+force steps (41) & 749.4 & 744.9 & -- & 20.5\\
+FOF & 700.5 & 696.4 & 730.6 & 70--88\\
+split & 725.1 & 676.9 & 833.8 & 9.1\\
+links, centre, SO & $\le593$ & & 644.5 & $\ge179$\\
+fields, write & $\le512$ & & 553.5 & $\ge260$\\
+\bottomrule
+\end{tabular}}
+\end{center}
+The force steps hold the most memory for longest (the 698\,GiB peak, 71\,600--71\,720\,s, is the force step at
+$a=0.9755$); the split's peaks are brief (they show in the summed VmHWM and the 1\,s MemAvailable, not in the
+PSS samples) and came closest to the node's limit: 9.1\,GiB available, at early outputs, during the split's FOF
+calls, with 38\,MB swapped out once. The 9--13\,GiB minima of the earlier outputs were all in the split.
+
+bin/v24e (commit a295f0e) runs \code{split_ll2} on a store of its own: the particles of the cores that can hold
+two (positions and IDs, in their order), with ghosts within the first FOF's linking length. These are the particles
+and ghosts that the mask selected, in the same order, and the merge takes their tags in the whole store (new
+\code{FastPMFOFFinder} field \code{tags}), so the groups, their \code{minid} and every order that depends on it are
+unchanged: at $64^3$ the default run, the threaded runs (1, 4 threads, 8 cores, the stress build) and the
+one-rank runs are the earlier output byte for byte, and on pawna (job 2540107) the default run is v24d's byte for
+byte. The FOF's arrays then scale with these particles; the fragment index of each particle is now 4 bytes.
+$512^3$ check: jobs 2540109 (32 cores) and 2540110 (48 cores).
 
 \subsection{pkdgrav-coarse: FastPM's halo finder inside pkdgrav3}\label{sec:pkdcoarse}
 Branch \code{pkdgrav-coarse} of the pkdgrav3 fork (commit 811c510d, from the production commit a99f6142; approved

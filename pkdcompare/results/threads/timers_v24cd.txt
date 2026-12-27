@@ -1,0 +1,204 @@
+# v24cysl15c48_s63048/run.log
+snap 0 (z = 4.91): 124254 halos; fof+ids 5.8 s, total 44.4 s
+  FOF b=0.2  tree  0.06/ 0.05 local   3.50/  2.59 merge  1.76/ 1.08 rest  0.26/ 0.25 n 5.13e+06/4.2e+06 | threads 2/1.5 slabs 16/8 bnd 0.015; s: slabs 3.48/2.46 stitch 0.13/0.06 maxslab 3.48 slabsum 4.60/3.41 maxlayer 0.01
+  split FOF  tree  0.03/ 0.03 local   0.28/  0.19 merge  0.35/ 0.24 rest  0.15/ 0.14 n 4.68e+05/2.64e+05 | threads 2/1.5 slabs 16/8 bnd 0.029; s: slabs 0.23/0.16 stitch 0.02/0.01 maxslab 0.23 slabsum 0.44/0.24 maxlayer 0.00
+  ll2 FOF    tree  0.03/ 0.02 local   0.03/  0.02 merge  0.15/ 0.14 rest  0.11/ 0.11 n 2.67e+04/1.17e+04 | threads 1/1.0 slabs 1/1 bnd 0.000; s: slabs 0.02/0.01 stitch 0.00/0.00 maxslab 0.02 slabsum 0.02/0.01 maxlayer 0.00
+  split parts (max/mean): fof 0.68/0.68 frag 0.45/0.45 hyst+vel 0.00/0.00 cores 0.00/0.00 so 0.01/0.01 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.01/0.01 query 0.01/0.00 kstart 0.01/0.01 outskirts 0.01/0.01 counts 0.03/0.02
+snap 1 (z = 2.82): 187135 halos; fof+ids 7.1 s, total 46.4 s
+  FOF b=0.2  tree  0.06/ 0.05 local   3.79/  2.82 merge  1.96/ 1.15 rest  0.41/ 0.41 n 5.54e+06/4.2e+06 | threads 2/1.5 slabs 16/8 bnd 0.021; s: slabs 3.77/2.71 stitch 0.13/0.05 maxslab 3.77 slabsum 5.74/3.84 maxlayer 0.03
+  split FOF  tree  0.04/ 0.03 local   0.95/  0.57 merge  0.88/ 0.55 rest  0.18/ 0.18 n 1.37e+06/7.51e+05 | threads 2/1.5 slabs 16/8 bnd 0.032; s: slabs 0.86/0.53 stitch 0.04/0.01 maxslab 0.71 slabsum 1.70/0.79 maxlayer 0.00
+  ll2 FOF    tree  0.03/ 0.02 local   0.10/  0.07 merge  0.23/ 0.19 rest  0.12/ 0.12 n 2.08e+05/1.08e+05 | threads 3/1.5 slabs 24/8 bnd 0.043; s: slabs 0.09/0.06 stitch 0.01/0.00 maxslab 0.09 slabsum 0.20/0.09 maxlayer 0.00
+  split parts (max/mean): fof 1.42/1.42 frag 0.56/0.56 hyst+vel 0.00/0.00 cores 0.01/0.01 so 0.02/0.02 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.01/0.01 query 0.01/0.00 kstart 0.01/0.01 outskirts 0.03/0.02 counts 0.04/0.03
+snap 2 (z = 1.83): 197605 halos; fof+ids 10.2 s, total 53.2 s
+  FOF b=0.2  tree  0.07/ 0.06 local   5.03/  3.61 merge  2.93/ 1.63 rest  0.60/ 0.60 n 6.06e+06/4.2e+06 | threads 2/1.5 slabs 16/8 bnd 0.037; s: slabs 4.73/3.48 stitch 0.21/0.06 maxslab 4.73 slabsum 9.34/5.08 maxlayer 0.05
+  split FOF  tree  0.05/ 0.04 local   1.77/  1.11 merge  1.49/ 0.86 rest  0.31/ 0.31 n 2.35e+06/1.13e+06 | threads 3/1.5 slabs 24/8 bnd 0.056; s: slabs 1.64/1.05 stitch 0.10/0.02 maxslab 1.56 slabsum 3.76/1.58 maxlayer 0.01
+  ll2 FOF    tree  0.04/ 0.03 local   0.48/  0.30 merge  0.57/ 0.38 rest  0.20/ 0.19 n 7.12e+05/3.17e+05 | threads 3/1.5 slabs 24/8 bnd 0.057; s: slabs 0.42/0.26 stitch 0.05/0.01 maxslab 0.42 slabsum 1.02/0.40 maxlayer 0.00
+  split parts (max/mean): fof 2.42/2.42 frag 1.11/1.11 hyst+vel 0.00/0.00 cores 0.01/0.01 so 0.03/0.03 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.01/0.01 query 0.01/0.01 kstart 0.01/0.01 outskirts 0.05/0.03 counts 0.06/0.05
+snap 3 (z = 1.24): 193541 halos; fof+ids 13.6 s, total 54.8 s
+  FOF b=0.2  tree  0.07/ 0.05 local   6.95/  3.84 merge  5.04/ 3.32 rest  0.78/ 0.78 n 7.24e+06/4.2e+06 | threads 2/1.5 slabs 16/8 bnd 0.054; s: slabs 6.40/3.69 stitch 0.37/0.08 maxslab 4.94 slabsum 12.81/5.49 maxlayer 0.13
+  split FOF  tree  0.05/ 0.04 local   2.26/  1.37 merge  1.94/ 1.11 rest  0.41/ 0.41 n 3.58e+06/1.4e+06 | threads 3/1.5 slabs 24/8 bnd 0.083; s: slabs 1.96/1.29 stitch 0.18/0.03 maxslab 1.96 slabsum 5.83/1.99 maxlayer 0.03
+  ll2 FOF    tree  0.05/ 0.03 local   0.79/  0.46 merge  0.84/ 0.53 rest  0.24/ 0.23 n 1.29e+06/4.68e+05 | threads 3/1.5 slabs 24/8 bnd 0.112; s: slabs 0.66/0.41 stitch 0.07/0.01 maxslab 0.63 slabsum 1.96/0.64 maxlayer 0.01
+  split parts (max/mean): fof 3.05/3.05 frag 1.54/1.54 hyst+vel 0.00/0.00 cores 0.01/0.01 so 0.04/0.04 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.02/0.01 query 0.01/0.01 kstart 0.01/0.01 outskirts 0.06/0.03 counts 0.08/0.05
+snap 4 (z = 0.79): 184247 halos; fof+ids 16.2 s, total 57.0 s
+  FOF b=0.2  tree  0.07/ 0.06 local   6.91/  4.20 merge  5.10/ 3.03 rest  1.06/ 1.06 n 8.54e+06/4.2e+06 | threads 3/1.5 slabs 24/8 bnd 0.128; s: slabs 6.48/4.02 stitch 0.68/0.10 maxslab 6.10 slabsum 17.36/6.12 maxlayer 0.17
+  split FOF  tree  0.06/ 0.04 local   2.85/  1.75 merge  2.50/ 1.36 rest  0.63/ 0.63 n 5.02e+06/1.64e+06 | threads 4/1.5 slabs 32/8 bnd 0.169; s: slabs 2.64/1.65 stitch 0.36/0.05 maxslab 2.56 slabsum 8.88/2.58 maxlayer 0.05
+  ll2 FOF    tree  0.05/ 0.04 local   1.28/  0.60 merge  1.35/ 0.94 rest  0.37/ 0.36 n 2.42e+06/6.11e+05 | threads 4/1.5 slabs 32/8 bnd 0.185; s: slabs 0.97/0.54 stitch 0.18/0.02 maxslab 0.82 slabsum 3.83/0.88 maxlayer 0.02
+  split parts (max/mean): fof 3.92/3.92 frag 2.92/2.92 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.06/0.06 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.03/0.01 query 0.03/0.02 kstart 0.01/0.01 outskirts 0.07/0.04 counts 0.08/0.05
+snap 5 (z = 0.59): 178981 halos; fof+ids 17.6 s, total 63.8 s
+  FOF b=0.2  tree  0.09/ 0.06 local   7.66/  4.50 merge  5.97/ 3.45 rest  1.17/ 1.17 n 9.37e+06/4.2e+06 | threads 3/1.5 slabs 24/8 bnd 0.139; s: slabs 7.15/4.30 stitch 0.76/0.11 maxslab 5.52 slabsum 19.57/6.63 maxlayer 0.20
+  split FOF  tree  0.06/ 0.05 local   3.16/  1.89 merge  2.84/ 1.55 rest  0.69/ 0.68 n 5.77e+06/1.76e+06 | threads 4/1.5 slabs 32/8 bnd 0.160; s: slabs 2.80/1.78 stitch 0.39/0.05 maxslab 2.80 slabsum 9.98/2.82 maxlayer 0.05
+  ll2 FOF    tree  0.07/ 0.05 local   1.34/  0.74 merge  1.45/ 0.90 rest  0.41/ 0.40 n 2.48e+06/7.01e+05 | threads 4/1.5 slabs 32/8 bnd 0.167; s: slabs 1.07/0.67 stitch 0.19/0.02 maxslab 1.02 slabsum 3.99/1.08 maxlayer 0.02
+  split parts (max/mean): fof 4.32/4.32 frag 2.98/2.98 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.07/0.06 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.03/0.01 query 0.02/0.02 kstart 0.01/0.01 outskirts 0.10/0.04 counts 0.12/0.08
+snap 6 (z = 0.38): 172751 halos; fof+ids 29.5 s, total 80.9 s
+  FOF b=0.2  tree  0.17/ 0.12 local  13.24/  6.13 merge 11.29/ 7.53 rest  1.76/ 1.75 n 1.07e+07/4.2e+06 | threads 3/1.5 slabs 24/8 bnd 0.164; s: slabs 11.25/5.82 stitch 1.57/0.18 maxslab 9.16 slabsum 33.09/9.10 maxlayer 0.52
+  split FOF  tree  0.10/ 0.07 local   5.35/  2.55 merge  5.09/ 3.23 rest  1.09/ 1.08 n 6.98e+06/1.88e+06 | threads 4/1.5 slabs 32/8 bnd 0.182; s: slabs 4.12/2.39 stitch 0.85/0.08 maxslab 3.57 slabsum 15.92/3.83 maxlayer 0.09
+  ll2 FOF    tree  0.10/ 0.06 local   2.25/  1.15 merge  2.37/ 1.50 rest  0.82/ 0.82 n 3.77e+06/8.48e+05 | threads 5/1.5 slabs 36/8 bnd 0.183; s: slabs 1.79/1.04 stitch 0.30/0.04 maxslab 1.72 slabsum 8.23/1.69 maxlayer 0.05
+  split parts (max/mean): fof 7.13/7.13 frag 5.30/5.30 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.08/0.07 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.03/0.01 query 0.03/0.02 kstart 0.02/0.02 outskirts 0.10/0.05 counts 0.12/0.08
+snap 7 (z = 0.22): 165951 halos; fof+ids 28.0 s, total 79.4 s
+  FOF b=0.2  tree  0.11/ 0.08 local  13.07/  5.86 merge 11.56/ 7.58 rest  1.79/ 1.79 n 1.14e+07/4.2e+06 | threads 3/1.5 slabs 24/8 bnd 0.175; s: slabs 10.98/5.57 stitch 1.68/0.20 maxslab 7.72 slabsum 32.40/8.83 maxlayer 0.66
+  split FOF  tree  0.09/ 0.06 local   5.13/  2.59 merge  4.85/ 2.93 rest  1.08/ 1.07 n 7.57e+06/1.99e+06 | threads 4/1.5 slabs 32/8 bnd 0.182; s: slabs 4.09/2.43 stitch 0.68/0.08 maxslab 3.44 slabsum 15.96/3.91 maxlayer 0.12
+  ll2 FOF    tree  0.08/ 0.05 local   2.15/  1.22 merge  2.23/ 1.29 rest  0.69/ 0.68 n 3.88e+06/9.49e+05 | threads 5/1.5 slabs 37/8 bnd 0.194; s: slabs 1.90/1.12 stitch 0.29/0.04 maxslab 1.89 slabsum 7.55/1.80 maxlayer 0.05
+  split parts (max/mean): fof 6.85/6.85 frag 4.48/4.48 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.09/0.09 accept 0.00/0.00 dump 0.00/0.00 number 0.01/0.00 tracked 0.03/0.01 query 0.03/0.02 kstart 0.02/0.02 outskirts 0.12/0.05 counts 0.13/0.09
+snap 8 (z = 0.10): 162216 halos; fof+ids 29.9 s, total 82.8 s
+  FOF b=0.2  tree  0.10/ 0.07 local  13.58/  6.34 merge 11.83/ 7.62 rest  1.77/ 1.77 n 1.19e+07/4.2e+06 | threads 3/1.5 slabs 24/8 bnd 0.189; s: slabs 11.27/6.02 stitch 1.85/0.22 maxslab 9.58 slabsum 33.37/9.53 maxlayer 0.61
+  split FOF  tree  0.09/ 0.06 local   5.42/  2.85 merge  5.15/ 3.04 rest  1.08/ 1.08 n 7.94e+06/2.07e+06 | threads 4/1.5 slabs 32/8 bnd 0.196; s: slabs 4.65/2.67 stitch 0.73/0.09 maxslab 4.22 slabsum 16.79/4.31 maxlayer 0.11
+  ll2 FOF    tree  0.08/ 0.05 local   2.60/  1.38 merge  2.72/ 1.64 rest  0.69/ 0.68 n 3.9e+06/1.02e+06 | threads 4/1.5 slabs 31/7 bnd 0.185; s: slabs 2.32/1.27 stitch 0.33/0.04 maxslab 2.32 slabsum 7.99/2.05 maxlayer 0.05
+  split parts (max/mean): fof 7.24/7.24 frag 5.07/5.07 hyst+vel 0.00/0.00 cores 0.03/0.03 so 0.10/0.10 accept 0.00/0.00 dump 0.00/0.00 number 0.01/0.01 tracked 0.04/0.01 query 0.04/0.03 kstart 0.02/0.02 outskirts 0.13/0.05 counts 0.15/0.10
+snap 9 (z = 0.00): 159415 halos; fof+ids 28.8 s, total 82.6 s
+  FOF b=0.2  tree  0.10/ 0.07 local  11.78/  6.52 merge 10.03/ 5.69 rest  1.85/ 1.84 n 1.23e+07/4.2e+06 | threads 4/1.5 slabs 28/8 bnd 0.201; s: slabs 11.07/6.19 stitch 1.70/0.23 maxslab 8.91 slabsum 36.35/9.84 maxlayer 0.79
+  split FOF  tree  0.10/ 0.06 local   5.92/  2.94 merge  5.57/ 3.41 rest  1.11/ 1.11 n 8.38e+06/2.14e+06 | threads 4/1.5 slabs 32/8 bnd 0.214; s: slabs 4.55/2.76 stitch 0.90/0.09 maxslab 4.45 slabsum 17.50/4.43 maxlayer 0.14
+  ll2 FOF    tree  0.08/ 0.05 local   2.99/  1.49 merge  3.01/ 1.87 rest  0.75/ 0.74 n 4.28e+06/1.1e+06 | threads 4/1.5 slabs 30/8 bnd 0.194; s: slabs 2.41/1.38 stitch 0.43/0.05 maxslab 2.11 slabsum 8.91/2.24 maxlayer 0.06
+  split parts (max/mean): fof 7.73/7.73 frag 5.47/5.47 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.08/0.08 accept 0.00/0.00 dump 0.00/0.00 number 0.01/0.01 tracked 0.03/0.01 query 0.03/0.02 kstart 0.02/0.02 outskirts 0.12/0.05 counts 0.14/0.09
+# v24cysl15c96_s63048/run.log
+snap 0 (z = 4.91): 124254 halos; fof+ids 3.9 s, total 41.7 s
+  FOF b=0.2  tree  0.04/ 0.04 local   1.80/  1.45 merge  0.87/ 0.53 rest  0.23/ 0.23 n 5.13e+06/4.2e+06 | threads 4/3.0 slabs 32/24 bnd 0.027; s: slabs 1.55/1.23 stitch 0.12/0.10 maxslab 0.31 slabsum 4.94/3.64 maxlayer 0.01
+  split FOF  tree  0.03/ 0.02 local   0.16/  0.12 merge  0.25/ 0.20 rest  0.11/ 0.11 n 4.68e+05/2.64e+05 | threads 5/3.0 slabs 40/24 bnd 0.067; s: slabs 0.10/0.08 stitch 0.02/0.01 maxslab 0.07 slabsum 0.45/0.23 maxlayer 0.00
+  ll2 FOF    tree  0.02/ 0.02 local   0.03/  0.02 merge  0.17/ 0.17 rest  0.10/ 0.09 n 2.67e+04/1.17e+04 | threads 1/1.0 slabs 1/1 bnd 0.000; s: slabs 0.02/0.01 stitch 0.00/0.00 maxslab 0.02 slabsum 0.02/0.01 maxlayer 0.00
+  split parts (max/mean): fof 0.56/0.56 frag 0.47/0.47 hyst+vel 0.00/0.00 cores 0.00/0.00 so 0.01/0.01 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.01/0.01 query 0.01/0.00 kstart 0.01/0.01 outskirts 0.01/0.01 counts 0.02/0.02
+snap 1 (z = 2.82): 187135 halos; fof+ids 4.5 s, total 42.8 s
+  FOF b=0.2  tree  0.05/ 0.04 local   1.89/  1.56 merge  0.91/ 0.50 rest  0.40/ 0.39 n 5.54e+06/4.2e+06 | threads 4/3.0 slabs 32/24 bnd 0.044; s: slabs 1.69/1.38 stitch 0.12/0.08 maxslab 0.37 slabsum 6.16/4.11 maxlayer 0.03
+  split FOF  tree  0.03/ 0.03 local   0.46/  0.33 merge  0.45/ 0.30 rest  0.16/ 0.16 n 1.37e+06/7.51e+05 | threads 5/3.0 slabs 40/24 bnd 0.069; s: slabs 0.35/0.28 stitch 0.05/0.02 maxslab 0.26 slabsum 1.72/0.83 maxlayer 0.01
+  ll2 FOF    tree  0.02/ 0.02 local   0.06/  0.05 merge  0.18/ 0.16 rest  0.12/ 0.12 n 2.08e+05/1.08e+05 | threads 5/3.0 slabs 40/23 bnd 0.072; s: slabs 0.04/0.03 stitch 0.01/0.00 maxslab 0.03 slabsum 0.19/0.09 maxlayer 0.00
+  split parts (max/mean): fof 0.91/0.91 frag 0.50/0.50 hyst+vel 0.00/0.00 cores 0.01/0.01 so 0.02/0.02 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.01/0.01 query 0.01/0.00 kstart 0.01/0.01 outskirts 0.02/0.01 counts 0.03/0.02
+snap 2 (z = 1.83): 197605 halos; fof+ids 6.2 s, total 45.6 s
+  FOF b=0.2  tree  0.05/ 0.04 local   2.57/  1.81 merge  1.57/ 0.95 rest  0.55/ 0.55 n 6.06e+06/4.2e+06 | threads 4/3.0 slabs 32/24 bnd 0.067; s: slabs 2.21/1.61 stitch 0.20/0.10 maxslab 0.52 slabsum 8.70/4.83 maxlayer 0.05
+  split FOF  tree  0.04/ 0.03 local   0.79/  0.57 merge  0.69/ 0.42 rest  0.31/ 0.31 n 2.35e+06/1.13e+06 | threads 6/3.0 slabs 48/24 bnd 0.112; s: slabs 0.64/0.49 stitch 0.10/0.04 maxslab 0.49 slabsum 3.37/1.48 maxlayer 0.01
+  ll2 FOF    tree  0.03/ 0.03 local   0.24/  0.16 merge  0.31/ 0.24 rest  0.17/ 0.17 n 7.12e+05/3.17e+05 | threads 6/3.0 slabs 48/23 bnd 0.119; s: slabs 0.16/0.13 stitch 0.03/0.01 maxslab 0.13 slabsum 0.93/0.39 maxlayer 0.00
+  split parts (max/mean): fof 1.43/1.43 frag 0.77/0.77 hyst+vel 0.00/0.00 cores 0.01/0.01 so 0.03/0.03 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.01/0.01 query 0.01/0.01 kstart 0.01/0.01 outskirts 0.04/0.02 counts 0.05/0.03
+snap 3 (z = 1.24): 193541 halos; fof+ids 7.9 s, total 47.5 s
+  FOF b=0.2  tree  0.06/ 0.05 local   3.04/  1.99 merge  2.04/ 1.23 rest  0.77/ 0.77 n 7.24e+06/4.2e+06 | threads 5/3.0 slabs 40/24 bnd 0.134; s: slabs 2.62/1.78 stitch 0.35/0.11 maxslab 0.64 slabsum 11.97/5.41 maxlayer 0.12
+  split FOF  tree  0.04/ 0.04 local   1.08/  0.72 merge  0.89/ 0.56 rest  0.41/ 0.41 n 3.58e+06/1.4e+06 | threads 7/3.0 slabs 54/23 bnd 0.172; s: slabs 0.80/0.62 stitch 0.18/0.04 maxslab 0.60 slabsum 5.05/1.88 maxlayer 0.03
+  ll2 FOF    tree  0.04/ 0.03 local   0.39/  0.23 merge  0.42/ 0.33 rest  0.24/ 0.24 n 1.29e+06/4.68e+05 | threads 7/3.0 slabs 50/23 bnd 0.159; s: slabs 0.25/0.19 stitch 0.06/0.02 maxslab 0.18 slabsum 1.72/0.58 maxlayer 0.01
+  split parts (max/mean): fof 1.83/1.83 frag 1.06/1.06 hyst+vel 0.00/0.00 cores 0.01/0.01 so 0.04/0.04 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.02/0.01 query 0.02/0.01 kstart 0.01/0.01 outskirts 0.05/0.03 counts 0.05/0.04
+snap 4 (z = 0.79): 184247 halos; fof+ids 10.0 s, total 49.6 s
+  FOF b=0.2  tree  0.06/ 0.05 local   3.56/  2.13 merge  2.66/ 1.67 rest  1.04/ 1.03 n 8.54e+06/4.2e+06 | threads 6/3.0 slabs 43/24 bnd 0.191; s: slabs 2.71/1.88 stitch 0.54/0.13 maxslab 1.21 slabsum 15.96/5.84 maxlayer 0.17
+  split FOF  tree  0.05/ 0.04 local   1.52/  0.90 merge  1.11/ 0.85 rest  0.63/ 0.62 n 5.02e+06/1.64e+06 | threads 8/3.0 slabs 54/23 bnd 0.239; s: slabs 1.00/0.77 stitch 0.29/0.06 maxslab 0.77 slabsum 7.66/2.39 maxlayer 0.05
+  ll2 FOF    tree  0.05/ 0.03 local   0.63/  0.33 merge  0.66/ 0.53 rest  0.33/ 0.32 n 2.42e+06/6.11e+05 | threads 10/3.0 slabs 58/22 bnd 0.256; s: slabs 0.35/0.26 stitch 0.14/0.03 maxslab 0.23 slabsum 3.31/0.82 maxlayer 0.02
+  split parts (max/mean): fof 2.54/2.54 frag 1.66/1.66 hyst+vel 0.00/0.00 cores 0.01/0.01 so 0.05/0.05 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.02/0.01 query 0.02/0.01 kstart 0.01/0.01 outskirts 0.05/0.03 counts 0.06/0.04
+snap 5 (z = 0.59): 178981 halos; fof+ids 11.0 s, total 53.1 s
+  FOF b=0.2  tree  0.06/ 0.05 local   4.05/  2.27 merge  3.20/ 2.02 rest  1.15/ 1.14 n 9.37e+06/4.2e+06 | threads 6/3.0 slabs 44/24 bnd 0.226; s: slabs 3.00/2.01 stitch 0.69/0.15 maxslab 1.29 slabsum 17.39/6.27 maxlayer 0.19
+  split FOF  tree  0.06/ 0.04 local   1.61/  1.00 merge  1.27/ 0.87 rest  0.66/ 0.66 n 5.77e+06/1.76e+06 | threads 9/3.0 slabs 62/23 bnd 0.269; s: slabs 1.14/0.85 stitch 0.36/0.07 maxslab 0.81 slabsum 8.56/2.65 maxlayer 0.05
+  ll2 FOF    tree  0.05/ 0.03 local   0.69/  0.40 merge  0.74/ 0.54 rest  0.35/ 0.35 n 2.48e+06/7.01e+05 | threads 9/3.0 slabs 58/22 bnd 0.242; s: slabs 0.41/0.32 stitch 0.14/0.03 maxslab 0.39 slabsum 3.43/1.00 maxlayer 0.02
+  split parts (max/mean): fof 2.72/2.72 frag 1.76/1.76 hyst+vel 0.00/0.00 cores 0.02/0.01 so 0.06/0.06 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.02/0.01 query 0.02/0.02 kstart 0.01/0.01 outskirts 0.07/0.03 counts 0.08/0.05
+snap 6 (z = 0.38): 172751 halos; fof+ids 14.1 s, total 63.2 s
+  FOF b=0.2  tree  0.10/ 0.07 local   5.27/  2.73 merge  4.42/ 2.85 rest  1.39/ 1.38 n 1.07e+07/4.2e+06 | threads 7/3.0 slabs 47/24 bnd 0.258; s: slabs 3.75/2.40 stitch 1.06/0.20 maxslab 1.89 slabsum 25.38/7.58 maxlayer 0.44
+  split FOF  tree  0.07/ 0.05 local   2.07/  1.21 merge  1.72/ 1.15 rest  0.89/ 0.89 n 6.98e+06/1.88e+06 | threads 10/3.0 slabs 63/23 bnd 0.283; s: slabs 1.34/1.04 stitch 0.47/0.09 maxslab 0.92 slabsum 12.05/3.25 maxlayer 0.08
+  ll2 FOF    tree  0.06/ 0.04 local   0.99/  0.51 merge  1.04/ 0.76 rest  0.57/ 0.56 n 3.77e+06/8.48e+05 | threads 11/3.0 slabs 61/22 bnd 0.250; s: slabs 0.57/0.41 stitch 0.22/0.04 maxslab 0.41 slabsum 6.05/1.32 maxlayer 0.04
+  split parts (max/mean): fof 3.47/3.47 frag 2.39/2.39 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.07/0.07 accept 0.00/0.00 dump 0.00/0.00 number 0.01/0.00 tracked 0.03/0.01 query 0.03/0.02 kstart 0.02/0.02 outskirts 0.07/0.03 counts 0.08/0.05
+snap 7 (z = 0.22): 165951 halos; fof+ids 15.9 s, total 62.0 s
+  FOF b=0.2  tree  0.09/ 0.06 local   5.88/  3.08 merge  5.08/ 3.13 rest  1.53/ 1.53 n 1.14e+07/4.2e+06 | threads 7/3.0 slabs 46/24 bnd 0.264; s: slabs 4.22/2.70 stitch 1.15/0.24 maxslab 2.03 slabsum 29.13/8.62 maxlayer 0.61
+  split FOF  tree  0.08/ 0.06 local   2.40/  1.38 merge  2.04/ 1.35 rest  0.99/ 0.98 n 7.57e+06/1.99e+06 | threads 10/3.0 slabs 62/22 bnd 0.281; s: slabs 1.62/1.18 stitch 0.55/0.11 maxslab 1.02 slabsum 14.10/3.75 maxlayer 0.12
+  ll2 FOF    tree  0.07/ 0.05 local   1.16/  0.66 merge  1.18/ 0.83 rest  0.63/ 0.63 n 3.88e+06/9.49e+05 | threads 11/3.0 slabs 60/21 bnd 0.247; s: slabs 0.76/0.54 stitch 0.24/0.06 maxslab 0.41 slabsum 7.23/1.74 maxlayer 0.05
+  split parts (max/mean): fof 3.95/3.95 frag 2.82/2.82 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.08/0.08 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.03/0.01 query 0.03/0.02 kstart 0.02/0.02 outskirts 0.08/0.04 counts 0.09/0.06
+snap 8 (z = 0.10): 162216 halos; fof+ids 16.3 s, total 63.0 s
+  FOF b=0.2  tree  0.09/ 0.06 local   5.68/  3.29 merge  4.86/ 2.73 rest  1.58/ 1.57 n 1.19e+07/4.2e+06 | threads 8/3.0 slabs 48/23 bnd 0.274; s: slabs 4.26/2.88 stitch 1.15/0.26 maxslab 2.68 slabsum 31.34/9.19 maxlayer 0.49
+  split FOF  tree  0.08/ 0.05 local   2.54/  1.50 merge  2.16/ 1.40 rest  1.00/ 0.99 n 7.94e+06/2.07e+06 | threads 10/3.0 slabs 63/22 bnd 0.310; s: slabs 1.79/1.28 stitch 0.61/0.12 maxslab 1.00 slabsum 14.46/4.02 maxlayer 0.10
+  ll2 FOF    tree  0.07/ 0.04 local   1.26/  0.72 merge  1.31/ 0.89 rest  0.62/ 0.62 n 3.9e+06/1.02e+06 | threads 10/3.0 slabs 56/22 bnd 0.242; s: slabs 0.82/0.59 stitch 0.25/0.06 maxslab 0.44 slabsum 7.35/1.92 maxlayer 0.05
+  split parts (max/mean): fof 4.13/4.13 frag 2.92/2.92 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.07/0.07 accept 0.00/0.00 dump 0.00/0.00 number 0.01/0.01 tracked 0.04/0.01 query 0.03/0.03 kstart 0.02/0.02 outskirts 0.10/0.04 counts 0.11/0.08
+snap 9 (z = 0.00): 159415 halos; fof+ids 17.3 s, total 65.7 s
+  FOF b=0.2  tree  0.09/ 0.06 local   6.19/  3.43 merge  5.13/ 3.11 rest  1.69/ 1.68 n 1.23e+07/4.2e+06 | threads 8/3.0 slabs 47/23 bnd 0.281; s: slabs 4.36/3.02 stitch 1.27/0.27 maxslab 3.17 slabsum 34.03/9.66 maxlayer 0.71
+  split FOF  tree  0.08/ 0.06 local   2.75/  1.56 merge  2.34/ 1.56 rest  1.05/ 1.04 n 8.38e+06/2.14e+06 | threads 10/3.0 slabs 61/22 bnd 0.310; s: slabs 1.76/1.34 stitch 0.66/0.12 maxslab 1.07 slabsum 15.80/4.25 maxlayer 0.13
+  ll2 FOF    tree  0.07/ 0.04 local   1.40/  0.78 merge  1.39/ 0.96 rest  0.70/ 0.69 n 4.28e+06/1.1e+06 | threads 10/3.0 slabs 54/21 bnd 0.248; s: slabs 0.87/0.64 stitch 0.29/0.06 maxslab 0.48 slabsum 8.22/2.09 maxlayer 0.06
+  split parts (max/mean): fof 4.42/4.42 frag 3.16/3.16 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.08/0.08 accept 0.00/0.00 dump 0.00/0.00 number 0.01/0.01 tracked 0.04/0.01 query 0.03/0.03 kstart 0.02/0.02 outskirts 0.12/0.04 counts 0.14/0.10
+# v24dysl15c32_s63048/run.log
+snap 0 (z = 4.91): 124254 halos; fof+ids 7.4 s, total 45.3 s
+  FOF b=0.2  tree  0.88/ 0.87 local   4.16/  3.04 merge  2.26/ 1.30 rest  0.24/ 0.24 n 5.13e+06/4.2e+06
+  split FOF  tree  0.13/ 0.13 local   0.37/  0.18 merge  0.47/ 0.33 rest  0.13/ 0.12 n 4.68e+05/2.64e+05
+  ll2 FOF    tree  0.03/ 0.03 local   0.02/  0.01 merge  0.14/ 0.14 rest  0.09/ 0.09 n 2.67e+04/1.17e+04
+  split parts (max/mean): fof 0.85/0.85 frag 0.39/0.39 hyst+vel 0.00/0.00 cores 0.00/0.00 so 0.01/0.01 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.01/0.00 query 0.00/0.00 kstart 0.00/0.00 outskirts 0.01/0.01 counts 0.02/0.02
+snap 1 (z = 2.82): 187135 halos; fof+ids 10.2 s, total 48.5 s
+  FOF b=0.2  tree  0.70/ 0.69 local   5.34/  3.42 merge  3.71/ 2.11 rest  0.37/ 0.37 n 5.54e+06/4.2e+06
+  split FOF  tree  0.23/ 0.23 local   1.62/  0.71 merge  1.61/ 1.09 rest  0.17/ 0.17 n 1.37e+06/7.51e+05
+  ll2 FOF    tree  0.06/ 0.06 local   0.18/  0.08 merge  0.32/ 0.26 rest  0.11/ 0.10 n 2.08e+05/1.08e+05
+  split parts (max/mean): fof 2.29/2.29 frag 0.64/0.64 hyst+vel 0.00/0.00 cores 0.00/0.00 so 0.02/0.02 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.01/0.01 query 0.01/0.00 kstart 0.00/0.00 outskirts 0.05/0.02 counts 0.06/0.05
+snap 2 (z = 1.83): 197605 halos; fof+ids 16.5 s, total 56.2 s
+  FOF b=0.2  tree  0.81/ 0.81 local   8.12/  4.23 merge  6.51/ 4.10 rest  0.51/ 0.51 n 6.06e+06/4.2e+06
+  split FOF  tree  0.39/ 0.38 local   3.39/  1.32 merge  3.23/ 2.26 rest  0.26/ 0.26 n 2.35e+06/1.13e+06
+  ll2 FOF    tree  0.14/ 0.14 local   0.93/  0.34 merge  1.02/ 0.75 rest  0.14/ 0.14 n 7.12e+05/3.17e+05
+  split parts (max/mean): fof 4.32/4.32 frag 1.76/1.76 hyst+vel 0.00/0.00 cores 0.01/0.01 so 0.03/0.03 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.01/0.01 query 0.01/0.01 kstart 0.00/0.00 outskirts 0.10/0.03 counts 0.11/0.09
+snap 3 (z = 1.24): 193541 halos; fof+ids 28.0 s, total 75.2 s
+  FOF b=0.2  tree  1.12/ 1.10 local  13.00/  5.30 merge 11.35/ 8.00 rest  0.76/ 0.76 n 7.24e+06/4.2e+06
+  split FOF  tree  0.68/ 0.65 local   6.33/  2.00 merge  6.14/ 4.62 rest  0.42/ 0.42 n 3.58e+06/1.4e+06
+  ll2 FOF    tree  0.30/ 0.29 local   2.13/  0.63 merge  2.27/ 1.75 rest  0.25/ 0.25 n 1.29e+06/4.68e+05
+  split parts (max/mean): fof 7.81/7.81 frag 3.83/3.83 hyst+vel 0.00/0.00 cores 0.01/0.01 so 0.04/0.04 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.02/0.01 query 0.02/0.01 kstart 0.00/0.00 outskirts 0.16/0.04 counts 0.18/0.15
+snap 4 (z = 0.79): 184247 halos; fof+ids 54.0 s, total 97.5 s
+  FOF b=0.2  tree  1.58/ 1.56 local  19.86/  6.41 merge 18.06/13.78 rest  1.07/ 1.07 n 8.54e+06/4.2e+06
+  split FOF  tree  1.06/ 1.04 local  11.05/  2.73 merge 10.79/ 8.66 rest  0.67/ 0.66 n 5.02e+06/1.64e+06
+  ll2 FOF    tree  0.57/ 0.55 local   4.88/  0.96 merge  5.00/ 4.20 rest  0.35/ 0.34 n 2.42e+06/6.11e+05
+  split parts (max/mean): fof 13.25/13.25 frag 16.68/16.68 hyst+vel 0.00/0.00 cores 0.02/0.01 so 0.05/0.05 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.03/0.01 query 0.02/0.02 kstart 0.00/0.00 outskirts 0.15/0.04 counts 0.16/0.13
+snap 5 (z = 0.59): 178981 halos; fof+ids 55.3 s, total 105.8 s
+  FOF b=0.2  tree  1.67/ 1.66 local  21.96/  6.89 merge 20.40/15.42 rest  1.21/ 1.21 n 9.37e+06/4.2e+06
+  split FOF  tree  1.26/ 1.25 local  12.05/  2.98 merge 11.91/ 9.49 rest  0.72/ 0.71 n 5.77e+06/1.76e+06
+  ll2 FOF    tree  0.54/ 0.52 local   4.78/  1.13 merge  4.94/ 3.96 rest  0.40/ 0.40 n 2.48e+06/7.01e+05
+  split parts (max/mean): fof 14.60/14.60 frag 14.02/14.02 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.07/0.07 accept 0.00/0.00 dump 0.00/0.00 number 0.01/0.01 tracked 0.03/0.01 query 0.03/0.02 kstart 0.00/0.00 outskirts 0.33/0.06 counts 0.34/0.29
+snap 6 (z = 0.38): 172751 halos; fof+ids 75.9 s, total 127.4 s
+  FOF b=0.2  tree  1.97/ 1.94 local  31.07/  7.75 merge 29.60/23.74 rest  1.39/ 1.38 n 1.07e+07/4.2e+06
+  split FOF  tree  1.41/ 1.39 local  15.76/  3.33 merge 15.66/12.86 rest  0.95/ 0.95 n 6.98e+06/1.88e+06
+  ll2 FOF    tree  0.77/ 0.75 local   8.33/  1.51 merge  8.53/ 7.21 rest  0.64/ 0.63 n 3.77e+06/8.48e+05
+  split parts (max/mean): fof 18.72/18.72 frag 20.72/20.72 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.07/0.07 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.03/0.01 query 0.03/0.02 kstart 0.00/0.00 outskirts 0.36/0.06 counts 0.37/0.32
+snap 7 (z = 0.22): 165951 halos; fof+ids 77.8 s, total 128.2 s
+  FOF b=0.2  tree  2.07/ 2.05 local  32.65/  8.21 merge 31.30/24.83 rest  1.38/ 1.37 n 1.14e+07/4.2e+06
+  split FOF  tree  1.48/ 1.46 local  16.53/  3.60 merge 16.38/13.33 rest  0.91/ 0.91 n 7.57e+06/1.99e+06
+  ll2 FOF    tree  0.85/ 0.83 local   8.18/  1.67 merge  8.39/ 6.90 rest  0.60/ 0.60 n 3.88e+06/9.49e+05
+  split parts (max/mean): fof 19.49/19.49 frag 20.25/20.25 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.07/0.07 accept 0.00/0.00 dump 0.00/0.00 number 0.01/0.00 tracked 0.03/0.01 query 0.03/0.02 kstart 0.00/0.00 outskirts 0.38/0.06 counts 0.40/0.35
+snap 8 (z = 0.10): 162216 halos; fof+ids 79.2 s, total 126.3 s
+  FOF b=0.2  tree  2.10/ 2.08 local  33.11/  8.49 merge 31.83/25.04 rest  1.49/ 1.48 n 1.19e+07/4.2e+06
+  split FOF  tree  1.62/ 1.58 local  17.08/  3.78 merge 17.05/13.79 rest  0.94/ 0.93 n 7.94e+06/2.07e+06
+  ll2 FOF    tree  0.84/ 0.81 local   8.04/  1.83 merge  8.25/ 6.63 rest  0.59/ 0.58 n 3.9e+06/1.02e+06
+  split parts (max/mean): fof 20.28/20.28 frag 19.75/19.75 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.07/0.07 accept 0.00/0.00 dump 0.00/0.00 number 0.01/0.00 tracked 0.03/0.01 query 0.03/0.02 kstart 0.00/0.00 outskirts 0.59/0.06 counts 0.60/0.55
+snap 9 (z = 0.00): 159415 halos; fof+ids 82.2 s, total 128.0 s
+  FOF b=0.2  tree  2.04/ 2.02 local  35.20/  8.58 merge 33.92/27.02 rest  1.48/ 1.48 n 1.23e+07/4.2e+06
+  split FOF  tree  1.55/ 1.53 local  17.46/  3.84 merge 17.31/14.04 rest  0.96/ 0.96 n 8.38e+06/2.14e+06
+  ll2 FOF    tree  0.87/ 0.85 local   8.81/  1.94 merge  8.95/ 7.26 rest  0.63/ 0.63 n 4.28e+06/1.1e+06
+  split parts (max/mean): fof 20.57/20.57 frag 20.73/20.73 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.08/0.08 accept 0.00/0.00 dump 0.00/0.00 number 0.01/0.01 tracked 0.03/0.01 query 0.03/0.02 kstart 0.00/0.00 outskirts 0.59/0.07 counts 0.60/0.54
+# v24dysl15c48_s63048/run.log
+snap 0 (z = 4.91): 124254 halos; fof+ids 5.9 s, total 46.4 s
+  FOF b=0.2  tree  0.05/ 0.05 local   3.67/  2.73 merge  1.83/ 1.10 rest  0.23/ 0.23 n 5.13e+06/4.2e+06 | threads 2/1.5 slabs 16/8 bnd 0.015; s: slabs 3.66/2.61 stitch 0.15/0.06 maxslab 3.66 slabsum 4.87/3.61 maxlayer 0.02
+  split FOF  tree  0.03/ 0.03 local   0.29/  0.19 merge  0.36/ 0.25 rest  0.14/ 0.13 n 4.68e+05/2.64e+05 | threads 2/1.5 slabs 16/8 bnd 0.029; s: slabs 0.24/0.17 stitch 0.02/0.01 maxslab 0.23 slabsum 0.47/0.24 maxlayer 0.00
+  ll2 FOF    tree  0.03/ 0.02 local   0.03/  0.02 merge  0.15/ 0.15 rest  0.10/ 0.10 n 2.67e+04/1.17e+04 | threads 1/1.0 slabs 1/1 bnd 0.000; s: slabs 0.02/0.01 stitch 0.00/0.00 maxslab 0.02 slabsum 0.02/0.01 maxlayer 0.00
+  split parts (max/mean): fof 0.68/0.68 frag 0.44/0.44 hyst+vel 0.00/0.00 cores 0.00/0.00 so 0.01/0.01 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.01/0.01 query 0.00/0.00 kstart 0.01/0.01 outskirts 0.01/0.01 counts 0.02/0.02
+snap 1 (z = 2.82): 187135 halos; fof+ids 7.5 s, total 49.2 s
+  FOF b=0.2  tree  0.05/ 0.04 local   4.16/  3.07 merge  2.15/ 1.27 rest  0.37/ 0.36 n 5.54e+06/4.2e+06 | threads 2/1.5 slabs 16/8 bnd 0.021; s: slabs 4.13/2.96 stitch 0.22/0.05 maxslab 4.13 slabsum 6.28/4.19 maxlayer 0.04
+  split FOF  tree  0.04/ 0.03 local   0.98/  0.60 merge  0.90/ 0.55 rest  0.16/ 0.16 n 1.37e+06/7.51e+05 | threads 2/1.5 slabs 16/8 bnd 0.032; s: slabs 0.89/0.56 stitch 0.05/0.01 maxslab 0.76 slabsum 1.77/0.84 maxlayer 0.01
+  ll2 FOF    tree  0.03/ 0.03 local   0.11/  0.08 merge  0.25/ 0.20 rest  0.15/ 0.15 n 2.08e+05/1.08e+05 | threads 3/1.5 slabs 24/8 bnd 0.043; s: slabs 0.11/0.07 stitch 0.01/0.00 maxslab 0.11 slabsum 0.21/0.10 maxlayer 0.00
+  split parts (max/mean): fof 1.44/1.44 frag 0.62/0.62 hyst+vel 0.00/0.00 cores 0.01/0.01 so 0.02/0.02 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.01/0.01 query 0.01/0.00 kstart 0.01/0.01 outskirts 0.03/0.02 counts 0.04/0.03
+snap 2 (z = 1.83): 197605 halos; fof+ids 9.8 s, total 51.0 s
+  FOF b=0.2  tree  0.05/ 0.04 local   4.93/  3.54 merge  2.83/ 1.59 rest  0.50/ 0.50 n 6.06e+06/4.2e+06 | threads 2/1.5 slabs 16/8 bnd 0.037; s: slabs 4.70/3.42 stitch 0.21/0.06 maxslab 4.70 slabsum 9.16/4.99 maxlayer 0.05
+  split FOF  tree  0.04/ 0.03 local   1.78/  1.09 merge  1.53/ 0.88 rest  0.26/ 0.26 n 2.35e+06/1.13e+06 | threads 3/1.5 slabs 24/8 bnd 0.056; s: slabs 1.65/1.03 stitch 0.10/0.03 maxslab 1.56 slabsum 3.70/1.56 maxlayer 0.01
+  ll2 FOF    tree  0.03/ 0.03 local   0.46/  0.28 merge  0.53/ 0.35 rest  0.16/ 0.16 n 7.12e+05/3.17e+05 | threads 3/1.5 slabs 24/8 bnd 0.057; s: slabs 0.40/0.25 stitch 0.03/0.01 maxslab 0.40 slabsum 0.98/0.39 maxlayer 0.00
+  split parts (max/mean): fof 2.36/2.36 frag 1.02/1.02 hyst+vel 0.00/0.00 cores 0.01/0.01 so 0.03/0.03 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.01/0.01 query 0.01/0.01 kstart 0.01/0.01 outskirts 0.05/0.03 counts 0.06/0.04
+snap 3 (z = 1.24): 193541 halos; fof+ids 13.1 s, total 53.1 s
+  FOF b=0.2  tree  0.06/ 0.05 local   6.83/  3.76 merge  4.86/ 3.26 rest  0.68/ 0.68 n 7.24e+06/4.2e+06 | threads 2/1.5 slabs 16/8 bnd 0.054; s: slabs 6.34/3.62 stitch 0.34/0.07 maxslab 4.98 slabsum 12.64/5.39 maxlayer 0.13
+  split FOF  tree  0.05/ 0.04 local   2.20/  1.35 merge  1.84/ 1.04 rest  0.36/ 0.36 n 3.58e+06/1.4e+06 | threads 3/1.5 slabs 24/8 bnd 0.083; s: slabs 1.93/1.28 stitch 0.17/0.03 maxslab 1.93 slabsum 5.74/1.97 maxlayer 0.03
+  ll2 FOF    tree  0.04/ 0.03 local   0.77/  0.44 merge  0.82/ 0.52 rest  0.20/ 0.20 n 1.29e+06/4.68e+05 | threads 3/1.5 slabs 24/8 bnd 0.112; s: slabs 0.64/0.40 stitch 0.08/0.01 maxslab 0.61 slabsum 1.90/0.62 maxlayer 0.01
+  split parts (max/mean): fof 2.90/2.90 frag 1.47/1.47 hyst+vel 0.00/0.00 cores 0.01/0.01 so 0.04/0.04 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.02/0.01 query 0.01/0.01 kstart 0.01/0.01 outskirts 0.06/0.03 counts 0.07/0.05
+snap 4 (z = 0.79): 184247 halos; fof+ids 15.4 s, total 55.9 s
+  FOF b=0.2  tree  0.06/ 0.05 local   6.82/  4.15 merge  4.93/ 2.90 rest  0.92/ 0.92 n 8.54e+06/4.2e+06 | threads 3/1.5 slabs 24/8 bnd 0.128; s: slabs 6.43/3.99 stitch 0.67/0.10 maxslab 6.02 slabsum 16.96/6.05 maxlayer 0.17
+  split FOF  tree  0.05/ 0.04 local   2.76/  1.70 merge  2.36/ 1.28 rest  0.57/ 0.57 n 5.02e+06/1.64e+06 | threads 4/1.5 slabs 32/8 bnd 0.169; s: slabs 2.56/1.61 stitch 0.33/0.04 maxslab 2.47 slabsum 8.42/2.51 maxlayer 0.05
+  ll2 FOF    tree  0.05/ 0.04 local   1.21/  0.59 merge  1.25/ 0.85 rest  0.30/ 0.30 n 2.42e+06/6.11e+05 | threads 4/1.5 slabs 32/8 bnd 0.185; s: slabs 0.92/0.54 stitch 0.17/0.02 maxslab 0.81 slabsum 3.67/0.87 maxlayer 0.02
+  split parts (max/mean): fof 3.72/3.72 frag 2.73/2.73 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.06/0.06 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.03/0.01 query 0.02/0.02 kstart 0.01/0.01 outskirts 0.07/0.04 counts 0.08/0.05
+snap 5 (z = 0.59): 178981 halos; fof+ids 16.5 s, total 59.2 s
+  FOF b=0.2  tree  0.06/ 0.05 local   7.41/  4.32 merge  5.69/ 3.33 rest  1.01/ 1.01 n 9.37e+06/4.2e+06 | threads 3/1.5 slabs 24/8 bnd 0.139; s: slabs 6.99/4.14 stitch 0.79/0.11 maxslab 5.47 slabsum 18.73/6.38 maxlayer 0.20
+  split FOF  tree  0.06/ 0.04 local   3.05/  1.86 merge  2.73/ 1.46 rest  0.61/ 0.61 n 5.77e+06/1.76e+06 | threads 4/1.5 slabs 32/8 bnd 0.160; s: slabs 2.74/1.76 stitch 0.37/0.05 maxslab 2.74 slabsum 9.68/2.78 maxlayer 0.05
+  ll2 FOF    tree  0.05/ 0.03 local   1.23/  0.70 merge  1.29/ 0.78 rest  0.33/ 0.33 n 2.48e+06/7.01e+05 | threads 4/1.5 slabs 32/8 bnd 0.167; s: slabs 1.02/0.65 stitch 0.16/0.02 maxslab 0.98 slabsum 3.78/1.04 maxlayer 0.02
+  split parts (max/mean): fof 4.12/4.12 frag 2.67/2.67 hyst+vel 0.00/0.00 cores 0.02/0.01 so 0.06/0.06 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.02/0.01 query 0.02/0.02 kstart 0.02/0.02 outskirts 0.10/0.04 counts 0.11/0.07
+snap 6 (z = 0.38): 172751 halos; fof+ids 23.2 s, total 68.8 s
+  FOF b=0.2  tree  0.08/ 0.06 local  10.90/  5.08 merge  9.19/ 6.18 rest  1.27/ 1.27 n 1.07e+07/4.2e+06 | threads 3/1.5 slabs 24/8 bnd 0.164; s: slabs 9.23/4.84 stitch 1.35/0.15 maxslab 7.56 slabsum 27.07/7.57 maxlayer 0.44
+  split FOF  tree  0.09/ 0.07 local   4.20/  2.21 merge  3.90/ 2.34 rest  0.83/ 0.83 n 6.98e+06/1.88e+06 | threads 4/1.5 slabs 32/8 bnd 0.182; s: slabs 3.34/2.08 stitch 0.56/0.07 maxslab 3.06 slabsum 13.24/3.32 maxlayer 0.08
+  ll2 FOF    tree  0.09/ 0.06 local   1.85/  0.98 merge  1.92/ 1.19 rest  0.54/ 0.54 n 3.77e+06/8.48e+05 | threads 5/1.5 slabs 36/8 bnd 0.183; s: slabs 1.48/0.89 stitch 0.26/0.03 maxslab 1.45 slabsum 6.76/1.44 maxlayer 0.04
+  split parts (max/mean): fof 5.61/5.61 frag 3.80/3.80 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.07/0.07 accept 0.00/0.00 dump 0.00/0.00 number 0.01/0.01 tracked 0.03/0.01 query 0.03/0.02 kstart 0.02/0.02 outskirts 0.08/0.04 counts 0.09/0.06
+snap 7 (z = 0.22): 165951 halos; fof+ids 25.0 s, total 71.7 s
+  FOF b=0.2  tree  0.09/ 0.06 local  11.83/  5.48 merge 10.18/ 6.66 rest  1.33/ 1.33 n 1.14e+07/4.2e+06 | threads 3/1.5 slabs 24/8 bnd 0.175; s: slabs 9.96/5.21 stitch 1.50/0.18 maxslab 7.12 slabsum 29.27/8.24 maxlayer 0.58
+  split FOF  tree  0.07/ 0.05 local   4.64/  2.42 merge  4.32/ 2.54 rest  0.87/ 0.86 n 7.57e+06/1.99e+06 | threads 4/1.5 slabs 32/8 bnd 0.182; s: slabs 3.73/2.28 stitch 0.60/0.08 maxslab 3.19 slabsum 14.58/3.66 maxlayer 0.12
+  ll2 FOF    tree  0.06/ 0.04 local   2.07/  1.15 merge  2.13/ 1.24 rest  0.56/ 0.56 n 3.88e+06/9.49e+05 | threads 5/1.5 slabs 37/8 bnd 0.194; s: slabs 1.83/1.06 stitch 0.28/0.04 maxslab 1.83 slabsum 7.02/1.71 maxlayer 0.05
+  split parts (max/mean): fof 6.06/6.06 frag 4.07/4.07 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.07/0.07 accept 0.00/0.00 dump 0.00/0.00 number 0.00/0.00 tracked 0.03/0.01 query 0.03/0.02 kstart 0.02/0.02 outskirts 0.11/0.04 counts 0.12/0.08
+snap 8 (z = 0.10): 162216 halos; fof+ids 26.5 s, total 73.3 s
+  FOF b=0.2  tree  0.09/ 0.06 local  12.25/  5.72 merge 10.63/ 6.86 rest  1.46/ 1.46 n 1.19e+07/4.2e+06 | threads 3/1.5 slabs 24/8 bnd 0.189; s: slabs 10.14/5.43 stitch 1.71/0.20 maxslab 8.61 slabsum 29.89/8.61 maxlayer 0.55
+  split FOF  tree  0.08/ 0.06 local   4.84/  2.55 merge  4.54/ 2.65 rest  0.86/ 0.86 n 7.94e+06/2.07e+06 | threads 4/1.5 slabs 32/8 bnd 0.196; s: slabs 4.21/2.39 stitch 0.66/0.08 maxslab 3.79 slabsum 14.86/3.87 maxlayer 0.13
+  ll2 FOF    tree  0.07/ 0.04 local   2.36/  1.26 merge  2.43/ 1.45 rest  0.56/ 0.56 n 3.9e+06/1.02e+06 | threads 4/1.5 slabs 31/7 bnd 0.185; s: slabs 2.10/1.17 stitch 0.30/0.04 maxslab 2.10 slabsum 7.18/1.87 maxlayer 0.05
+  split parts (max/mean): fof 6.29/6.29 frag 4.49/4.49 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.07/0.07 accept 0.00/0.00 dump 0.00/0.00 number 0.01/0.01 tracked 0.03/0.01 query 0.03/0.02 kstart 0.02/0.02 outskirts 0.11/0.05 counts 0.12/0.08
+snap 9 (z = 0.00): 159415 halos; fof+ids 25.7 s, total 72.8 s
+  FOF b=0.2  tree  0.09/ 0.06 local  10.73/  5.97 merge  9.05/ 5.07 rest  1.49/ 1.48 n 1.23e+07/4.2e+06 | threads 4/1.5 slabs 28/8 bnd 0.201; s: slabs 10.08/5.68 stitch 1.64/0.21 maxslab 8.01 slabsum 33.22/9.03 maxlayer 0.71
+  split FOF  tree  0.08/ 0.06 local   5.28/  2.68 merge  4.95/ 2.98 rest  1.02/ 1.02 n 8.38e+06/2.14e+06 | threads 4/1.5 slabs 32/8 bnd 0.214; s: slabs 4.12/2.53 stitch 0.80/0.08 maxslab 4.06 slabsum 15.74/4.06 maxlayer 0.15
+  ll2 FOF    tree  0.07/ 0.04 local   2.64/  1.34 merge  2.66/ 1.64 rest  0.62/ 0.62 n 4.28e+06/1.1e+06 | threads 4/1.5 slabs 30/8 bnd 0.194; s: slabs 2.17/1.24 stitch 0.38/0.04 maxslab 1.90 slabsum 7.90/2.01 maxlayer 0.06
+  split parts (max/mean): fof 6.93/6.93 frag 4.80/4.80 hyst+vel 0.00/0.00 cores 0.02/0.02 so 0.08/0.08 accept 0.00/0.00 dump 0.00/0.00 number 0.01/0.01 tracked 0.03/0.01 query 0.03/0.02 kstart 0.02/0.02 outskirts 0.11/0.05 counts 0.13/0.09
