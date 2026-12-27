@@ -21,6 +21,11 @@ typedef struct {
 
 } FastPMFOFFinder;
 
+/* threads of this rank for work of the given load: nthreads if >= 0; if < 0, -nthreads cores per node shared by the
+ * node's ranks in proportion to load, every rank at least one (collective over comm; libfastpm/fof_slabs.c) */
+int
+fastpm_fof_thread_count(int nthreads, double load, MPI_Comm comm);
+
 /* linking length is in absolute units (aka not b, but b * mean_sep)*/
 void
 fastpm_fof_init(FastPMFOFFinder * finder,

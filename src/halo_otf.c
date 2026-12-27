@@ -1653,7 +1653,18 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         /* split_bound: Hubble rate (km/s per Mpc/h comoving separation, times a for physical) and softening */
         double Ha = 100 * sqrt(P->Om / (aout * aout * aout) + 1 - P->Om) * aout;
         double eps2 = (P->split_ll * L / P->nc) * (P->split_ll * L / P->nc);
+        /* with FOF threads (halo_otf_fof_threads / _cores) this loop runs on threads too, as many as the rank's share
+         * of the node by its work (particles times the kept cores of their groups); each particle is decided alone,
+         * so the result does not depend on the threads */
+        int nth_out = 1;
+        if(fof.nthreads != 0) {
+            double wl = 0;
+            for(i = 0; i < p->np; i ++) if(head[i] >= 0) wl += (double) (kstart[head[i] + 1] - kstart[head[i]]);
+            nth_out = fastpm_fof_thread_count(fof.nthreads, wl, comm);
+            if(nth_out < 1) nth_out = 1;
+        }
         SLAP(10);
+#pragma omp parallel for schedule(dynamic, 256) num_threads(nth_out) if(nth_out > 1)
         for(i = 0; i < p->np; i ++) {
             if(head2[i] >= 0 && cg[head2[i]] >= 0) { head[i] = nh + head2[i]; continue; }
             ptrdiff_t h0 = head[i];
@@ -1678,8 +1689,15 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 }
                 if(u < best) { best = u; bpos = up; bt = t; }
             }
-            if(bb >= 0) { head[i] = nh + nc2 + bb; kcnt[bb] ++; }
-            else if(bt >= 0 && ka[bt].newid >= 0 && bpos < rout2) { head[i] = nh + nc2 + bt; kcnt[bt] ++; }
+            if(bb >= 0) {
+                head[i] = nh + nc2 + bb;
+#pragma omp atomic
+                kcnt[bb] ++;
+            } else if(bt >= 0 && ka[bt].newid >= 0 && bpos < rout2) {
+                head[i] = nh + nc2 + bt;
+#pragma omp atomic
+                kcnt[bt] ++;
+            }
         }
         SLAP(11);
         /* move the outskirts' counts from the parents to the split hosts (same owner) */
