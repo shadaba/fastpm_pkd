@@ -5073,7 +5073,31 @@ split's and \code{split_ll2}'s). The ranks must not be bound to single cores: th
         are summed in another order), and through \code{so_excl} the moments within $R_\mathrm{vir}$ of 1--2 halos
         per output.
 \end{itemize}
-Next: the same checks on pawna (bin/v24b, job 2540092), then $512^3$ timings with 32 ranks on 32, 48 and 96 cores.
+
+\paragraph{The split's loops at $2048^3$.} The v23 run's log at $z=0$ (fof+ids 1\,195\,s; rank 0's timestamps): the
+first FOF 298\,s, the split's FOF 151\,s, \code{split_ll2}'s FOF 84\,s, its fragments 230\,s and the rest of the split
+365\,s. Two of these are loops over particles times the cores of their group, which grow with the size of the
+largest clusters (at $z=0$ a $10^{15}\,h^{-1}M_\odot$ cluster holds $10^7$ particles and thousands of cores):
+\begin{itemize}
+  \item \textbf{Outskirts} (in the 365\,s). Each particle of a group that split is compared with every kept core of
+        its group. Now a group with at least 16 kept cores gets a grid of its cores' spheres (radius
+        $r\times$\code{split_rout}; about $K^{1/3}$ cells per side), and a particle tests only the cores listed in
+        its cell, in the same order. Without \code{split_vel} a particle joins a split host only inside its sphere,
+        and the nearest core in units of the radius is then also one whose sphere holds it, so the decisions are
+        those of the full loop; \code{split_vel} keeps the full loop. The loop also runs on threads, as many as the
+        rank's share of the node by its work (particles times kept cores).
+  \item \textbf{\code{split_ll2} fragments} (230\,s). A particle in a finer core found its fragment by a scan of
+        its core's entries; now by a binary search. The assignment runs on threads; the sums of the fragments
+        (centre of mass, mean velocity) are then made in particle order, so their rounding is unchanged. A particle
+        outside every finer core still compares all finer cores of its core (the metric $d^2n^{-2/3}$ has no
+        cutoff).
+\end{itemize}
+Both changes are exact: at $64^3$ the default run is the baseline byte for byte, also with the grid on every split
+group (build with \code{-DOTF_KGRID=1}), and the threaded runs are the earlier threaded run byte for byte.
+
+Next: the same checks on pawna (bin/v24b, job 2540093), then $512^3$ timings with 32 ranks on 32, 48 and 96 cores.
+At $512^3$ the default v24b run must give the v23 run's halos byte for byte (same N-body code, exact changes in the
+finder).
 
 \subsection{pkdgrav-coarse: FastPM's halo finder inside pkdgrav3}\label{sec:pkdcoarse}
 Branch \code{pkdgrav-coarse} of the pkdgrav3 fork (commit 811c510d, from the production commit a99f6142; approved
