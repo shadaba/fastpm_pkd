@@ -771,6 +771,14 @@ static int cmp_fragsum(const void * a_, const void * b_) {
     return x->idx < y->idx ? -1 : x->idx > y->idx;   /* fixed order of the partial sums: reproducible rounding */
 }
 
+/* split_ll2: (key, entry) of the finer cores of the local copies, sorted by key, to find a particle's finer core */
+typedef struct { uint64_t key; int64_t t; } KeyIdx;
+static int cmp_keyidx(const void * a_, const void * b_) {
+    const KeyIdx * x = a_, * y = b_;
+    if(x->key != y->key) return x->key < y->key ? -1 : 1;
+    return x->t < y->t ? -1 : x->t > y->t;
+}
+
 /* split_ll2 (see the option's help). cores, head2: the split_ll FOF store and the core of each local particle (local
  * copy, -1 none). Builds cs; on return head2 indexes cs. Collective. */
 static void
@@ -885,25 +893,49 @@ split_fragments(HaloOTFParams * P, FastPMFOFFinder * fof, FastPMStore * p, FastP
     int64_t * pf = malloc(sizeof(int64_t) * (p->np + 1));
     double * w = malloc(sizeof(double) * (nfa + 1));
     for(a = 0; a < nfa; a ++) w[a] = pow((double) fa[a].n, -2.0 / 3);
+    /* a particle's finer core among its core's entries: binary search in (key, entry) (the first entry of that key
+     * in the core's range, as a scan of the range would find) */
+    KeyIdx * ki = malloc(sizeof(KeyIdx) * (nfa + 1));
+    for(a = 0; a < nfa; a ++) { ki[a].key = fa[a].key; ki[a].t = (int64_t) a; }
+    qsort(ki, nfa, sizeof(KeyIdx), cmp_keyidx);
+    /* with FOF threads: the assignment on threads (the rank's share of the node by its work); the sums below stay in
+     * particle order, so the result does not depend on the threads */
+    int nth = 1;
+    if(fof->nthreads != 0) {
+        double wl = 0;
+        for(i = 0; i < p->np; i ++) if(head2[i] >= 0) wl += (double) (fstart[head2[i] + 1] - fstart[head2[i]]);
+        nth = fastpm_fof_thread_count(fof->nthreads, wl, comm);
+        if(nth < 1) nth = 1;
+    }
+#pragma omp parallel for schedule(dynamic, 256) num_threads(nth) if(nth > 1)
     for(i = 0; i < p->np; i ++) {
         pf[i] = -1;
-        c = head2[i];
-        if(c < 0 || fstart[c + 1] == fstart[c]) continue;
+        ptrdiff_t ci = head2[i];
+        if(ci < 0 || fstart[ci + 1] == fstart[ci]) continue;
         int64_t t, bt = -1;
         if(head3[i] >= 0) {
             uint64_t k3 = sub->minid[head3[i]];
-            for(t = fstart[c]; t < fstart[c + 1]; t ++) if(fa[t].key == k3) { bt = t; break; }
+            size_t lo = 0, hi = nfa;
+            while(lo < hi) { size_t mid = (lo + hi) / 2; if(ki[mid].key < k3) lo = mid + 1; else hi = mid; }
+            for(; lo < nfa && ki[lo].key == k3; lo ++)
+                if(ki[lo].t >= fstart[ci] && ki[lo].t < fstart[ci + 1]) { bt = ki[lo].t; break; }
         }
         int d;
         if(bt < 0) {
             double best = DBL_MAX;
-            for(t = fstart[c]; t < fstart[c + 1]; t ++) {
+            for(t = fstart[ci]; t < fstart[ci + 1]; t ++) {
                 double d2 = 0;
                 for(d = 0; d < 3; d ++) { double dx = periodic((double) p->x[i][d] - fa[t].x[d], L); d2 += dx * dx; }
                 if(d2 * w[t] < best) { best = d2 * w[t]; bt = t; }
             }
         }
         pf[i] = bt;
+    }
+    free(ki);
+    for(i = 0; i < p->np; i ++) {
+        int64_t bt = pf[i];
+        if(bt < 0) continue;
+        int d;
         fcnt[bt] ++;
         for(d = 0; d < 3; d ++) { fsx[bt][d] += periodic((double) p->x[i][d] - fa[bt].x[d], L); fsv[bt][d] += p->v[i][d]; }
     }
@@ -1102,6 +1134,102 @@ split_so_radii(HaloOTFParams * P, const CoreRec * rc, size_t nrc, const OTFHalo 
         rso[ma[j]] = R;
     }
     free(cnt); free(ma); free(mref); free(mnm);
+}
+
+/* split outskirts: a grid of the spheres (radius r rout) of one group's kept cores. A particle can only go to a
+ * split host whose sphere holds it, and only a core whose sphere holds it can be the nearest in units of the
+ * radius when that host is (without split_vel), so the cores listed in the particle's cell (ascending, as the full
+ * loop visits them) decide the same as all of them. Offsets are periodic about the main core's centre. */
+#ifndef OTF_KGRID
+#define OTF_KGRID 16   /* groups with at least this many kept cores get a grid */
+#endif
+typedef struct { double x0[3], lo[3], h; int n[3]; int64_t * start, * list; } CoreGrid;
+
+static CoreGrid *
+coregrid_build(const double (*cx)[3], const double * rad, int64_t K, double rout, double L)
+{
+    CoreGrid * g = calloc(1, sizeof(CoreGrid));
+    int d;
+    int64_t t;
+    double lo[3], hi[3];
+    for(d = 0; d < 3; d ++) { g->x0[d] = cx[0][d]; lo[d] = DBL_MAX; hi[d] = -DBL_MAX; }
+    for(t = 0; t < K; t ++) {
+        double sr = rad[t] * rout * (1 + 1e-6) + 1e-12;
+        for(d = 0; d < 3; d ++) {
+            double o = periodic(cx[t][d] - g->x0[d], L);
+            if(o - sr < lo[d]) lo[d] = o - sr;
+            if(o + sr > hi[d]) hi[d] = o + sr;
+        }
+    }
+    /* about cbrt(K) cells per side (at most 64): the main core's sphere covers them all, a small core a few */
+    int G = (int) ceil(cbrt((double) K));
+    if(G < 2) G = 2;
+    if(G > 64) G = 64;
+    double ext = 0;
+    for(d = 0; d < 3; d ++) if(hi[d] - lo[d] > ext) ext = hi[d] - lo[d];
+    g->h = ext / G * (1 + 1e-9);
+    for(d = 0; d < 3; d ++) {
+        g->lo[d] = lo[d];
+        g->n[d] = (int) floor((hi[d] - lo[d]) / g->h) + 1;
+        if(g->n[d] > G) g->n[d] = G;
+    }
+    int64_t nc = (int64_t) g->n[0] * g->n[1] * g->n[2];
+    g->start = calloc(nc + 1, sizeof(int64_t));
+    int pass;
+    for(pass = 0; pass < 2; pass ++) {
+        int64_t * fill = NULL;
+        if(pass == 1) {
+            int64_t c;
+            for(c = 0; c < nc; c ++) g->start[c + 1] += g->start[c];
+            g->list = malloc(sizeof(int64_t) * (g->start[nc] + 1));
+            fill = malloc(sizeof(int64_t) * (nc + 1));
+            memcpy(fill, g->start, sizeof(int64_t) * nc);
+        }
+        for(t = 0; t < K; t ++) {
+            double sr = rad[t] * rout * (1 + 1e-6) + 1e-12;
+            int a0[3], a1[3];
+            for(d = 0; d < 3; d ++) {
+                double o = periodic(cx[t][d] - g->x0[d], L);
+                a0[d] = (int) floor((o - sr - g->lo[d]) / g->h);
+                a1[d] = (int) floor((o + sr - g->lo[d]) / g->h);
+                if(a0[d] < 0) a0[d] = 0;
+                if(a1[d] > g->n[d] - 1) a1[d] = g->n[d] - 1;
+            }
+            int ix, iy, iz;
+            for(ix = a0[0]; ix <= a1[0]; ix ++)
+            for(iy = a0[1]; iy <= a1[1]; iy ++)
+            for(iz = a0[2]; iz <= a1[2]; iz ++) {
+                int64_t c = ((int64_t) ix * g->n[1] + iy) * g->n[2] + iz;
+                if(pass == 0) g->start[c + 1] ++;
+                else g->list[fill[c] ++] = t;   /* t ascending within each cell */
+            }
+        }
+        free(fill);
+    }
+    return g;
+}
+
+/* the cell list of position x (cores t of the group, ascending), or 0 entries if no sphere reaches x */
+static int64_t
+coregrid_cell(const CoreGrid * g, const double x[3], double L, const int64_t ** list)
+{
+    int d, ic[3];
+    for(d = 0; d < 3; d ++) {
+        double o = periodic(x[d] - g->x0[d], L);
+        double f = floor((o - g->lo[d]) / g->h);
+        if(f < 0 || f >= g->n[d]) return 0;
+        ic[d] = (int) f;
+    }
+    int64_t c = ((int64_t) ic[0] * g->n[1] + ic[1]) * g->n[2] + ic[2];
+    *list = g->list + g->start[c];
+    return g->start[c + 1] - g->start[c];
+}
+
+static void
+coregrid_free(CoreGrid * g)
+{
+    if(!g) return;
+    free(g->start); free(g->list); free(g);
 }
 
 void
@@ -1664,6 +1792,22 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             if(nth_out < 1) nth_out = 1;
         }
         SLAP(10);
+        /* grids of the groups with many kept cores (not with split_vel, whose metric needs every core) */
+        CoreGrid ** grid = calloc(nh + 1, sizeof(CoreGrid *));
+        if(!P->split_vel) {
+            ptrdiff_t gi;
+#pragma omp parallel for schedule(dynamic, 1) num_threads(nth_out) if(nth_out > 1)
+            for(gi = 0; gi < nh; gi ++) {
+                int64_t K = kstart[gi + 1] - kstart[gi];
+                if(K < OTF_KGRID) continue;
+                double (*cx)[3] = malloc(sizeof(double) * 3 * K);
+                double * rad = malloc(sizeof(double) * K);
+                int64_t u;
+                for(u = 0; u < K; u ++) { memcpy(cx[u], ka[kstart[gi] + u].x, sizeof cx[u]); rad[u] = ka[kstart[gi] + u].r; }
+                grid[gi] = coregrid_build((const double (*)[3]) cx, rad, K, P->split_rout, L);
+                free(cx); free(rad);
+            }
+        }
 #pragma omp parallel for schedule(dynamic, 256) num_threads(nth_out) if(nth_out > 1)
         for(i = 0; i < p->np; i ++) {
             if(head2[i] >= 0 && cg[head2[i]] >= 0) { head[i] = nh + head2[i]; continue; }
@@ -1672,7 +1816,14 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             double best = DBL_MAX, bpos = DBL_MAX;   /* best metric; its position part, d^2 / r^2 */
             double bbound = DBL_MAX;                 /* split_bound: d^2 / r^2 of the nearest split host binding it */
             int64_t bt = -1, bb = -1, t;
-            for(t = kstart[h0]; t < kstart[h0 + 1]; t ++) {
+            const int64_t * cand = NULL;            /* with a grid: the group's cores listed in this particle's cell */
+            int64_t nt = kstart[h0 + 1] - kstart[h0], e;
+            if(grid[h0]) {
+                double xi[3] = {p->x[i][0], p->x[i][1], p->x[i][2]};
+                nt = coregrid_cell(grid[h0], xi, L, &cand);
+            }
+            for(e = 0; e < nt; e ++) {
+                t = kstart[h0] + (cand ? cand[e] : e);
                 double d2 = 0, dxv[3];
                 int d;
                 for(d = 0; d < 3; d ++) { double dx = periodic((double) p->x[i][d] - ka[t].x[d], L); dxv[d] = dx; d2 += dx * dx; }
@@ -1699,6 +1850,8 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 kcnt[bt] ++;
             }
         }
+        for(i = 0; i < nh; i ++) coregrid_free(grid[i]);
+        free(grid);
         SLAP(11);
         /* move the outskirts' counts from the parents to the split hosts (same owner) */
         {
