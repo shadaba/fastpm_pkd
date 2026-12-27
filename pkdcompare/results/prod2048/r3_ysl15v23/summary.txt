@@ -65,3 +65,18 @@ tens 101 files 188104096503 bytes
 cpaint 0 files 0 bytes
 pkc 38784 files 70072034088 bytes
 run: local 686427388252 bytes, NFS 686434425180 bytes, 0 files differ, final copy 30 s
+convert rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:32:34 	Maximum resident set size (kbytes): 265154904  Sun Dec 27 15:08:36 IST 2026
+pq basic 101 files 62266678009 bytes
+pq extended 101 files 152846861597 bytes
+pq vahc 101 files 71958058518 bytes
+pq tens 101 files 90298999907 bytes
+check out_100: hosts 8800468, inside a bigger halo's table Rvir 0
+check out_52: hosts 10893543, inside a bigger halo's table Rvir 0
+check out_20: hosts 11443576, inside a bigger halo's table Rvir 0
+pq copied to NFS: 377370637316 bytes, 0 files differ, 1657 s Sun Dec 27 15:37:02 IST 2026
+pk rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 12:33.19 	Maximum resident set size (kbytes): 37102984  Sun Dec 27 15:49:35 IST 2026
+halo rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 12:43.44 	Maximum resident set size (kbytes): 24246372  Sun Dec 27 15:49:45 IST 2026
+pkc_cmp_v2 rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 16:20.44 	Maximum resident set size (kbytes): 38112548  Sun Dec 27 15:53:22 IST 2026
+pkbins rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 36:49.17 	Maximum resident set size (kbytes): 19296668  Sun Dec 27 16:13:51 IST 2026
+fpm2048v23: local copy removed Sun Dec 27 16:15:00 IST 2026
+fpm2048v23 done Sun Dec 27 16:15:00 IST 2026

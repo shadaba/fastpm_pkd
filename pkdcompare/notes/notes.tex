@@ -4468,6 +4468,80 @@ Output on NFS: 686\,GB (fofso 214, tens 188, vahc 128, \code{.pkc} 70, links 48,
 node-local disk with no file differing; the final copy took 30\,s. The job then converts the tables and runs the
 comparisons on the node.
 
+\paragraph{Comparison with pkdgrav3 r3 (2026-12-27).} The job's post-processing held the node from 13:35 to 16:15
+(2\,h\,40\,min), using few of its cores for most of that time:
+\begin{itemize}
+  \item conversion (\code{otf_to_parquet.py}, tables basic, extended, vahc and tens, 28 processes): 1\,h\,33\,min,
+        peak RSS 265\,GB. Most of it (4\,832\,s) is the merger-tree step, which runs in one process. 377\,GB of
+        tables: basic 62, extended 153, vahc 72 and tens 90\,GB;
+  \item host-rule check: no host inside a bigger halo's table $R_\mathrm{vir}$ at outputs 100, 52 and 20;
+  \item copy of the tables to NFS: 1\,657\,s, no file differing;
+  \item the comparisons, which run in parallel and take 12.6\,min (\code{pk_pkc.py}), 12.7\,min
+        (\code{halo_cmp_pq.py}), 16.3\,min (\code{cmp_pkc_subsample.py}) and 36.8\,min (\code{halo_pk_bins.py}). The tools are the same files
+        (same md5 sums) as for the old run's comparisons, in \code{results/prod2048}: \code{cmp2048_hc} and
+        \code{pkbins/hc}.
+\end{itemize}
+Results: \code{results/prod2048/r3_ysl15v23/\{cmp2048,pkbins_tables\}}. Findings:
+\begin{itemize}
+  \item Matter: \code{pk.txt} and \code{pkc_cmp_v2.log} are the old run's to every printed digit. The particles are
+        the same; only the halo finder differs. At $z=0$, $P_F/P_P$ is 0.999, 0.993, 0.940 and 0.861 at $k=0.1$,
+        0.3, 1 and $2\,h$/Mpc.
+  \item Mass function at $z=0$ (calibrated $M_\mathrm{vir}$): 0.99--1.04 of pkdgrav3's per 0.5\,dex up to
+        $10^{15}$. The old run had 0.99--1.02 up to $10^{14}$, then 0.92 and 0.85.
+  \item Matched hosts at $z=0$: more of them above $10^{12}$ (97.2--99.1\% against 96.4--98.1\%). The median
+        $\log_{10}M_F/M_P$ is $-0.007$ to $+0.008$ (old: $-0.023$ to $+0.001$), with a scatter 0.001--0.004\,dex
+        larger.
+  \item Host bias (Fig.~\ref{fig:r3biasv23} and the table below): ysl15 is better at $z\le0.6$, the same at
+        $z=0.8$--1.2 and worse at $z\ge1.8$.
+        \begin{itemize}
+          \item At $z=0$ the lowest bin moves from 0.939 to 0.984 and $10^{11}$--$10^{11.5}$ from 1.050 to 1.024.
+                From $10^{11.5}$ to $10^{13.5}$ both runs give 1.03--1.06.
+          \item At every output ysl15 raises the lowest bin's bias: by 0.04--0.06 up to $z=2.8$ ($+0.045$ at $z=0$,
+                $+0.048$ at 0.79, $+0.059$ at 2.82) and by 0.03 at 4.9. That helps at low $z$, where the old finder's was too low, and hurts at
+                high $z$, where it was already too high (1.052 becomes 1.111 at $z=2.82$).
+          \item At $z\ge1.8$ it also lowers the bias above $10^{11.5}$. At $z=2.82$: 0.965, 0.907 and 0.948 for
+                $10^{11.5}$--$10^{13}$, against 1.009, 0.973 and 0.976.
+          \item Binned by rank (abundance matching) the values are the same to 0.01, so this comes from the
+                finder, not from the mass map.
+        \end{itemize}
+  \item Cross spectra: $P_{ij}^F/P_{ij}^P$ over $\sqrt{(P_{ii}^F/P_{ii}^P)(P_{jj}^F/P_{jj}^P)}$, for the 15 pairs of
+        bins below $10^{13}$ at $k<0.1$, is 0.993--1.016 at $z=0$, 0.79 and 1.83 in both runs. At $z=2.82$ it is
+        1.000--1.055 (old 0.996--1.026), and $r_{FP}$ drops to 0.928 (old 0.963).
+\end{itemize}
+\begin{center}{\small
+\begin{tabular}{lrrrr}
+\toprule
+$z$ & $b_F/b_P$, old & $b_F/b_P$, v23 & $P_F/P_P$, old & $P_F/P_P$, v23\\
+\midrule
+0.000 & 0.044 & 0.034 & 0.077 & 0.059\\
+0.100 & 0.043 & 0.039 & 0.080 & 0.072\\
+0.224 & 0.045 & 0.036 & 0.080 & 0.062\\
+0.384 & 0.046 & 0.042 & 0.086 & 0.079\\
+0.588 & 0.051 & 0.046 & 0.096 & 0.088\\
+0.794 & 0.055 & 0.053 & 0.107 & 0.104\\
+1.239 & 0.056 & 0.056 & 0.109 & 0.110\\
+1.827 & 0.052 & 0.066 & 0.103 & 0.135\\
+2.823 & 0.047 & 0.073 & 0.093 & 0.153\\
+4.909 & 0.029 & 0.057 & 0.089 & 0.142\\
+\bottomrule
+\end{tabular}}
+\end{center}
+The table gives the rms over the mass bins of $b_F/b_P-1$ and of $P_F/P_P-1$ (Poisson noise removed), at
+$k<0.1\,h$/Mpc, binned by calibrated mass. The rms runs over the 0.5\,dex bins from $10^{10}$ to $10^{13.5}$ that
+have at least 100 hosts in both runs: 7 bins up to $z=1.83$, 6 at 2.82 and 5 at 4.91.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/r3_bias_v23.pdf}
+\caption{The $2048^3$ r3 runs against pkdgrav3 r3: host bias ratio $b_F/b_P$ ($P_{hm}/P_{mm}$, $k<0.1\,h$/Mpc)
+in bins of calibrated $M_\mathrm{vir}$. Solid: v23 with ysl15 (2540052). Dashed: the old finder (2539704, tables
+\code{pq_hc}). (a) Against mass at four outputs, with octant-jackknife errors for v23. Grey band: $\pm2\%$.
+(b) The rms of $b_F/b_P-1$ over the bins, against $z$, at all ten compared outputs. Data:
+\code{results/prod2048/r3_ysl15v23/pkbins_tables} and \code{pkbins/hc}; script: \code{tools/plot_bias_runs.py}.
+The auto spectra against $k$ are in \code{fig/r3pk_v23_auto.pdf} (\code{tools/plot_pkbins.py}).}
+\label{fig:r3biasv23}
+\end{figure}
+
 
 
 %======================================================================
@@ -5093,6 +5167,10 @@ is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on 
     finder: 17.8\,h). All of the extra time is in the halo finder, mostly ysl15's second split pass. 4\,133
     core-hours, $13.7\times$ cheaper than pkdgrav3 with its halo chain (old run $16.6\times$). Peak PSS 731.8\,GB; it
     fits on one node, with 54\,GB of cold pages in swap (Section~\ref{sec:r3ysl}). The job is converting the tables.
+  \item[2026-12-27, 16:30] The job ended at 16:15; its post-processing held the node for 2\,h\,40\,min, mostly on one
+    core. Against pkdgrav3 r3 at ten outputs: the matter is the old run's to every digit. The mass function is within
+    4\% up to $10^{15}$ at $z=0$. The host bias is better than the old finder's at $z\le0.6$, the same at 0.8--1.2
+    and worse at $z\ge1.8$ (Fig.~\ref{fig:r3biasv23}).
 \end{description}
 
 \end{document}
