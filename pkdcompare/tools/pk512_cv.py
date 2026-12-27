@@ -4,7 +4,8 @@
 For each variant, output and host rule: the score of each seed, rms over the bins 10.0-11.5 of (sqrt(P_ii ratio) - 1)
 in one k band (pk512_rms.py's score, there on the seeds combined), and their mean. Then per output the rule picked on
 one seed and scored on the other (cv, mean of the two ways), and the law f = 1 + C (1 - a) taken to the nearest rule
-that the files hold for that output (scored per seed, mean of the seeds). Several JSON files are merged by run name
+that the files hold for that output (scored per seed, mean of the seeds). The in-run hosts (otf) are shown, not picked.
+Several JSON files are merged by run name
 and rule (e.g. pk512_o106.json with otf, cal, law and pk512_o106f.json with f0.9, f1.1, f1.2; 'law' is then f of
 rule_factor(law) at that output, so f1.3 at z >= 1.83).
 
@@ -53,6 +54,9 @@ def main():
             for o in outs:
                 snap = o['snap']
                 for rule, e in o['rules'].items():
+                    if rule == 'otf':
+                        S.setdefault(var, {}).setdefault(seed, {}).setdefault(snap, {})['otf'] = score(e, a.band)
+                        continue
                     if rule in FAC:
                         f = FAC[rule]
                     elif rule == 'law':
@@ -66,9 +70,11 @@ def main():
           f'both ways); law C = f = 1 + C (1 - a) taken to the nearest factor held')
     for var in a.vars.split(','):
         snaps = sorted(set.intersection(*[set(S[var][s]) for s in seeds]))
-        fs = sorted(set().union(*[set(S[var][seeds[0]][sn]) for sn in snaps]))
+        fs = sorted(set().union(*[set(S[var][seeds[0]][sn]) for sn in snaps]) - {'otf'})
+        has_otf = all('otf' in S[var][s][sn] for s in seeds for sn in snaps)
         print(f'=== {var}')
-        print('     z ' + ''.join('%8s' % ('f%.1f' % f) for f in fs) + '      cv picks     ' +
+        print('     z ' + ('%8s' % 'otf' if has_otf else '') + ''.join('%8s' % ('f%.1f' % f) for f in fs) +
+              '      cv picks     ' +
               ''.join('%11s' % ('law %.2f' % C) for C in Cs))
         rows = {}
         for sn in snaps:
@@ -85,13 +91,16 @@ def main():
             for C in Cs:
                 f = min(held, key=lambda x: abs(x - law_factor(Z_OF[sn], C)))
                 laws.append((f, mean[f]))
-            rows[sn] = dict(z=Z_OF[sn], mean={str(f): mean[f] for f in held}, cv=cvm, picks=picks,
+            otf = sum(S[var][s][sn]['otf'] for s in seeds) / len(seeds) if has_otf else None
+            rows[sn] = dict(z=Z_OF[sn], mean={str(f): mean[f] for f in held}, cv=cvm, picks=picks, otf=otf,
                             law={str(C): dict(f=f, score=v) for C, (f, v) in zip(Cs, laws)})
-            print('%6.2f ' % Z_OF[sn] + ''.join('%8.3f' % mean[f] if f in mean else '%8s' % '-' for f in fs) +
+            print('%6.2f ' % Z_OF[sn] + ('%8.3f' % otf if has_otf else '') + ''.join('%8.3f' % mean[f] if f in mean else '%8s' % '-' for f in fs) +
                   '   %6.3f %-11s' % (cvm, '/'.join('%.1f' % f for f in picks)) +
                   ''.join('%6.3f(%.1f)' % (v, f) for f, v in laws))
         n = len(snaps)
-        print('  mean ' + ''.join('%8s' % '' for f in fs) + '   %6.3f %-11s' % (sum(r['cv'] for r in rows.values()) / n, '') +
+        mo = sum(r['mean'].get('1.0', float('nan')) for r in rows.values()) / n
+        print('  mean ' + ('%8.3f' % (sum(r['otf'] for r in rows.values()) / n) if has_otf else '') +
+              ''.join('%8s' % ('%.3f' % mo if f == 1.0 else '') for f in fs) + '   %6.3f %-11s' % (sum(r['cv'] for r in rows.values()) / n, '') +
               ''.join('%11.3f' % (sum(r['law'][str(C)]['score'] for r in rows.values()) / n) for C in Cs))
         out[var] = rows
     if a.jout:

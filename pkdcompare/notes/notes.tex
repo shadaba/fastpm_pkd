@@ -4774,6 +4774,56 @@ taken to the nearest of 1, 1.1, 1.2 and 1.3. Data: \code{results/steps512/parts_
 
 
 %======================================================================
+\subsection{FastPM with one step per output}\label{sec:o106}
+The user asked whether FastPM should take a step per output, since the halo finder took most of the time. Runs
+\code{v23y15o106} and \code{v23ysl15o106} (2540087--90; bin/v23, both seeds, 32 ranks; \code{SCHEME=outputs}:
+\code{make_fastpm_lua.py --scheme outputs}, 6 steps linear in $a$ from $z=49$ to the first output, then one step per
+output interval, 106 in all) against the 40-step \code{v23y15} and \code{v23ysl15}. The steps are 0.009--0.010 in $a$
+throughout, 2.5--3 times finer than the 40 linear steps (0.0245), also near $z=0$. Scores: $b_1$ from
+\code{step_test.py} (job \code{steptest_o106}, 2540100; \code{tools/steptest_rms.py}, rms over $10^{10}$--$10^{11.5}$
+of $b_1$ ratio $-1$, per seed, mean of the seeds, nine outputs $z=2.82$--0) and host auto power from
+\code{halo_pk512.py} (\code{pk512_o106}, 2540101: rules otf, $f=1$, law, \code{lawc}; \code{pk512_o106f}, 2540108:
+$f=0.9$, 1.1, 1.2; \code{tools/pk512_cv.py}, the score of Table~\ref{tab:pklaw} per seed, mean of the seeds, six
+outputs $z=2.82$--0). ``Own law'': $f=1+C(1-a)$ taken to the nearest factor, with $C=0.4$ for 40 steps and the best
+$C$ for 106 (0.1 in $b_1$, 0.15 in power); ``cv'': the factor picked per output on one seed and scored on the other.
+\begin{center}{\small
+\begin{tabular}{llrrrrrrr}
+\toprule
+ & & \multicolumn{4}{c}{$b_1$ score} & \multicolumn{3}{c}{power score} \\
+finder & steps & in-run & $f=1$ & own law & $z=4.91$ (in-run) & in-run & $f=1$ & own law (cv) \\
+\midrule
+y15 & 40 & 0.060 & 0.048 & 0.030 & 0.122 & 0.062 & 0.049 & 0.018 (0.021)\\
+y15 & 106 & 0.033 & 0.031 & 0.026 & 0.035 & 0.031 & 0.028 & 0.018 (0.017)\\
+ysl15 & 40 & 0.072 & 0.051 & 0.027 & 0.145 & 0.082 & 0.057 & 0.019 (0.019)\\
+ysl15 & 106 & 0.040 & 0.037 & 0.029 & 0.055 & 0.043 & 0.037 & 0.021 (0.016)\\
+\bottomrule
+\end{tabular}}
+\end{center}
+\begin{itemize}
+  \item \textbf{FastPM's own halos are much better with 106 steps.} The in-run hosts' errors halve, in $b_1$ and in
+        power, and at $z=4.91$, where the 40 linear steps have taken six steps, the $b_1$ error falls from 12--15\%
+        to 3.5--5.5\%. FastPM's masses come closer to pkdgrav3's above $10^{11}$: the mass offset at equal abundance
+        at $10^{12}$ falls from 0.083 to 0.023\,dex and at $10^{11}$ from 0.082 to 0.057, but not at $10^{10}$
+        (0.16\,dex either way). The calibrated mass map corrects these offsets in both runs.
+  \item \textbf{After the host rule, 106 steps gain little at $z\le2.82$.} With each schedule's own law the scores
+        are equal within the seeds' spread: $b_1$ 0.030 against 0.026 (y15) and 0.027 against 0.029 (ysl15); power
+        0.018 against 0.018 and 0.019 against 0.021. The 106-step halos need a smaller factor: 1.2 at $z\ge1.8$, 1.1
+        at 0.8--1.2 and 1 at 0.4 (40 steps: 1.3, 1.2 and 1.1).
+  \item \textbf{At $z=0$ the 106-step runs are worse.} The hosts' $b_1$ is 4.6--4.9\% low at
+        $10^{10.5}$--$10^{11}$ (y15; 40 steps: $-0.7$ to $-1.7\%$), and the power score is 0.038 at $f=1$ against
+        0.018. A smaller radius helps ($f=0.9$: 0.028, and ysl15 0.015), so a rule for 106 steps would need $f<1$ at
+        $z=0$, a second parameter. The finder's options (\code{so_excl}, \code{split_rout}) were chosen at 40 steps.
+  \item \textbf{Cost.} At $512^3$ the 66 extra steps add 749--767\,s to 1\,412--1\,556\,s (seed 63048; +48--54\%). At
+        $2048^3$ a step took 187\,s in the v23 run (force 177\,s, kick and drift 10\,s; \code{run.log}), so +3.4\,h:
+        +16\% of that run's 21.5\,h, and a larger share once the halo steps run on threads
+        (Section~\ref{sec:threads}).
+\end{itemize}
+So 106 steps are not worth their cost for the host clustering at $z\le3$ once the host rule is calibrated; they
+are for the halos at $z\gtrsim4$ and for FastPM's own (uncalibrated) masses. A schedule with a step per output above
+$z=2$ and the 40-step spacing below has 61 steps (+21, about +1.1\,h at $2048^3$; above $z=1.5$: 66 steps, +1.4\,h)
+and would keep most of the high-redshift gain; not tested. Data: \code{results/steps512/steptest_o106/}
+(\code{steptest_rms_C.txt}) and \code{results/steps512/pk512_o106/} (\code{cv_o106.txt}).
+
 \subsection{pkdgrav3 with one step per output?}\label{sec:pkdfew}
 The question (user, 2026-12-25): would pkdgrav3 with about 100 steps, one per output, in place of 2\,126, be
 cheaper and more accurate than FastPM? Everything here is measured from the logs of the production r3 run (read-only)
@@ -5658,6 +5708,15 @@ the port check found.
     default run is v23 byte for byte, threads 1 and 4 and cores 8 agree byte for byte, and against v23 the same
     halos as at home. $512^3$ timings (ysl15 options, seed 63048, 40 steps, 32 ranks): 2540094 (32 cores, no FOF
     threads; its halos must be v23's byte for byte), 2540095 (48 cores, \code{FOFCORES=48}), 2540096 (96 cores).
+  \item[2026-12-28, 03:45] Threads, step 1 (Section~\ref{sec:threads}): v24c (equal-count cuts) and v24d (mmap
+    arenas, memory checkpoints in the split) take the halo steps of the ten $512^3$ outputs from 620\,s (v23, 32
+    cores) to 169--187\,s on 48 cores and 107\,s on 96, with no extra memory. In the $2048^3$ v23 run the force steps
+    hold the most memory (PSS 749\,GB) and the split comes closest to the limit (MemAvailable 9.1\,GiB). v24e
+    (a295f0e) runs \code{split_ll2} on its own particles: at $512^3$ that stage's peak falls by 1.75--2.5\,GB (of
+    13--13.5); v24f (3b7e433, job 2540111) maps the split's scratch arrays, which glibc kept resident after v24e's
+    \code{split_ll2} (0.2--0.3\,GB). One step per output (Section~\ref{sec:o106}): FastPM's own halos much better,
+    but after each schedule's host rule no gain at $z\le2.82$, a loss at $z=0$ and a large gain at $z=4.91$; +3.4\,h
+    at $2048^3$.
 \end{description}
 
 \end{document}
