@@ -5255,7 +5255,26 @@ and ghosts that the mask selected, in the same order, and the merge takes their 
 unchanged: at $64^3$ the default run, the threaded runs (1, 4 threads, 8 cores, the stress build) and the
 one-rank runs are the earlier output byte for byte, and on pawna (job 2540107) the default run is v24d's byte for
 byte. The FOF's arrays then scale with these particles; the fragment index of each particle is now 4 bytes.
-$512^3$ check: jobs 2540109 (32 cores) and 2540110 (48 cores).
+At $512^3$ (job 2540110, 48 cores; \code{results/threads/mem_v24e.txt}) the peak of \code{split_ll2} falls from
+13.0--13.6\,GB to 10.5--12.3\,GB: by 2.6\,GB at $z=4.91$, where few particles are linked, and by 1.3\,GB at $z=0$.
+The split's peak is now its first FOF's (\code{splitfof}, 11.8--12.4\,GB), level with the first FOF of the output
+(11.7--12.5\,GB); the force steps (13.9--14.1\,GB) and the other stages are unchanged, and so is the time (halo
+steps 178\,s over the ten outputs, against 169\,s for v24d; node4 shared). After \code{split_ll2} the ranks kept
+0.2--0.3\,GB more resident than with v24d: the new tag array (8\,B per particle of the store, about 9\,MB per rank)
+falls below glibc's dynamic mmap threshold and stays in the heap after \code{free}. bin/v24f (commit 3b7e433) takes
+the store index, the tags and the fragment index from \code{mmap} and unmaps them when done (the tags right after
+the FOF, whose merge alone reads them); same output byte for byte at $64^3$ (laptop and pawna, job 2540111). At
+$512^3$ (2540112, 48 cores; \code{mem_v24f.txt}) the ranks keep 9.7--10.5\,GB after \code{split_ll2} (v24e
+10.1--10.8, v24d 9.8--10.7), the other stages are 0.1--0.6\,GB below v24e's and the force steps 0.1\,GB; the peak of
+\code{split_ll2} itself is 0.2--0.3\,GB above v24e's (10.8--12.6\,GB), whose scratch arrays reused heap pages that
+were already resident, and still 1.0--2.3\,GB below v24d's. Halo steps 175\,s, wall 1\,080\,s.
+
+Byte checks at $512^3$ (\code{threads/job_md5.pbs}, 2540113; \code{results/threads/md5halos_v24.txt}): the 31 halo
+and link files of v23, v24b, v24d and v24e without FOF threads are the same, and so are those of v24b, v24c, v24d,
+v24e and v24f on 48 cores and of v24b and v24c on 96. Against no threads 29 files differ, by the ties described
+above. At $2048^3$ the split stood 14\% above the first FOF in summed VmHWM (834 against 731\,GB);
+if its excess there is \code{split_ll2}'s, as at $512^3$, the split now peaks near the first FOF, about 100\,GB
+lower and below the force steps (807\,GB summed VmHWM). A $2048^3$ run would show it.
 
 \subsection{pkdgrav-coarse: FastPM's halo finder inside pkdgrav3}\label{sec:pkdcoarse}
 Branch \code{pkdgrav-coarse} of the pkdgrav3 fork (commit 811c510d, from the production commit a99f6142; approved

@@ -1,0 +1,17 @@
+#!/bin/bash -l
+#PBS -N md5halos
+#PBS -l select=1:ncpus=1:mem=2gb
+#PBS -l walltime=00:30:00
+#PBS -j oe
+# md5 of the halo and link files of steps512 runs (byte checks between finder builds, notes sec:threads), so that
+# they need not be copied: RUNS (':'-separated run names in steps512), OUT (file in threads/).
+set -u
+S=/storage/shadab/fastpm_dev/steps512
+OUT=/storage/shadab/fastpm_dev/threads/${OUT:-md5halos.txt}
+cd $S
+: > $OUT.tmp
+for r in $(echo $RUNS | tr ':' ' '); do
+    for f in $r/halos/*; do md5sum $f >> $OUT.tmp; done
+done
+mv $OUT.tmp $OUT
+echo "md5halos $RUNS -> $OUT: $(wc -l < $OUT) files $(date)"
