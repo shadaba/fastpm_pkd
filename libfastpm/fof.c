@@ -11,6 +11,7 @@
 
 #include <fastpm/fof.h>
 #include "pmghosts.h"
+#include "fof_slabs.h"
 
 //#define FASTPM_FOF_DEBUG
 
@@ -80,7 +81,7 @@ static
 KDNode *
 _create_kdtree (KDTree * tree, int thresh,
     FastPMStore ** stores, int nstore,
-    double boxsize[], int use_mask)
+    double boxsize[], int use_mask, int build)
 {
     /* if boxsize is NULL the tree will be non-periodic. */
     /* the allocator; started empty. */
@@ -167,6 +168,7 @@ _create_kdtree (KDTree * tree, int thresh,
     tree->boxsize = boxsize;
 
     fastpm_info("Creating KDTree for %td particles\n", tree->ind_size);
+    if(!build) return NULL;   /* the input only: fof_slabs.c builds its own trees */
     KDNode * root = kd_build(tree);
     fastpm_info("Created KDTree with %td nodes for %td particles\n", tree->size, tree->ind_size);
     return root;
@@ -175,7 +177,7 @@ _create_kdtree (KDTree * tree, int thresh,
 void 
 _free_kdtree (KDTree * tree, KDNode * root)
 {
-    kd_free(root);
+    if(root) kd_free(root);
     struct KDTreeNodeBuffer * buffer, *q, **pbuffer = tree->userdata;
 
     for(buffer = *pbuffer; buffer; buffer = q) {
@@ -1043,6 +1045,19 @@ fastpm_fof_allocate_halos(FastPMStore * halos,
     }
 }
 
+/* the slab axis of fof_slabs.c: the longest side of this rank's domain (the axis the mesh does not split) */
+static int
+_fof_slab_axis(PM * pm)
+{
+    PMRegion * r = pm_i_region(pm);
+    ptrdiff_t * nm = pm_nmesh(pm);
+    double * bs = pm_boxsize(pm);
+    int d, best = 2;
+    for(d = 1; d >= 0; d --)
+        if(r->size[d] * bs[d] / nm[d] > r->size[best] * bs[best] / nm[best]) best = d;
+    return best;
+}
+
 ptrdiff_t *
 fastpm_fof_execute(FastPMFOFFinder * finder,
     double linkinglength,
@@ -1070,9 +1085,14 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
 
     FastPMStore * stores[2] = {p, pgd->p};
 
+    /* timers of this call (tree, local FOF, merge across ranks, the rest), logged as max and mean over ranks */
+    double tt[5];
+    tt[0] = MPI_Wtime();
+    /* nthreads != 0: the local FOF on threads (fof_slabs.c), group roots made canonical */
+    int threaded = finder->nthreads != 0;
     finder->priv->root = _create_kdtree(&finder->priv->tree,
                                         finder->kdtree_thresh,
-                                        stores, 2, finder->priv->boxsize, use_mask);
+                                        stores, 2, finder->priv->boxsize, use_mask, !threaded);
 
     ptrdiff_t i;
     /* kdcount will only modify the head of active particles.
@@ -1081,7 +1101,17 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
         head[i] = i;
     }
     /* local find of p and the ghosts */
-    kd_fof(finder->priv->root, linkinglength, head);
+    tt[1] = MPI_Wtime();
+    double ntree = (double) finder->priv->tree.ind_size;   /* the particles linked (active ones only, with a mask) */
+    FastPMFOFSlabStats sst = {.threads = 1, .slabs = 1};
+    if(threaded) {
+        int nth = fastpm_fof_thread_count(finder->nthreads, ntree, finder->priv->comm);
+        fastpm_fof_slabs(&finder->priv->tree, linkinglength, head, nth, _fof_slab_axis(finder->pm), &sst);
+        fastpm_fof_canonical_roots(head, np_and_ghosts);
+    } else {
+        kd_fof(finder->priv->root, linkinglength, head);
+    }
+    tt[2] = MPI_Wtime();
 
     /* nothing below uses the tree: free it (index 8 bytes per particle and the nodes, 112 bytes each) before the
      * merge allocates its own per-particle arrays, so the two never add up (stack order: the tree is on top) */
@@ -1092,6 +1122,7 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
     fastpm_store_init(savebuff, p->name, np_and_ghosts, COLUMN_MINID, FASTPM_MEMORY_STACK);
 
     _fof_global_merge (finder, p, pgd, savebuff->minid, head);
+    tt[3] = MPI_Wtime();
 
     /* assign halo attr entries. This will keep only candidates that can possibly reach to nmin */
     size_t nsegments = _assign_halo_attr(finder, pgd, head, p->np, pgd->p->np, finder->nmin);
@@ -1124,6 +1155,27 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
 
     /* restore mask */
     finder->p->mask = old_mask;
+
+    tt[4] = MPI_Wtime();
+    {
+        double v[5] = {tt[1] - tt[0], tt[2] - tt[1], tt[3] - tt[2], tt[4] - tt[3], ntree};
+        double mx[5], sm[5];
+        MPI_Allreduce(v, mx, 5, MPI_DOUBLE, MPI_MAX, finder->priv->comm);
+        MPI_Allreduce(v, sm, 5, MPI_DOUBLE, MPI_SUM, finder->priv->comm);
+        int nt = finder->priv->NTask;
+        fastpm_info("FOF timers (s, max/mean over ranks): tree %.2f/%.2f local %.2f/%.2f merge %.2f/%.2f rest %.2f/%.2f; "
+                    "particles in the tree (with ghosts) %.4g/%.4g\n", mx[0], sm[0] / nt, mx[1], sm[1] / nt, mx[2], sm[2] / nt,
+                    mx[3], sm[3] / nt, mx[4], sm[4] / nt);
+        if(threaded) {
+            double u[6] = {sst.threads, sst.slabs, ntree > 0 ? sst.nboundary / ntree : 0, sst.tsort, sst.tslabs, sst.tstitch};
+            double ux[6], us[6];
+            MPI_Allreduce(u, ux, 6, MPI_DOUBLE, MPI_MAX, finder->priv->comm);
+            MPI_Allreduce(u, us, 6, MPI_DOUBLE, MPI_SUM, finder->priv->comm);
+            fastpm_info("FOF threads (max/mean over ranks): threads %g/%.2f slabs %g/%.1f boundary fraction %.4f/%.4f; "
+                        "s: sort %.2f/%.2f slabs %.2f/%.2f stitch %.2f/%.2f\n", ux[0], us[0] / nt, ux[1], us[1] / nt,
+                        ux[2], us[2] / nt, ux[3], us[3] / nt, ux[4], us[4] / nt, ux[5], us[5] / nt);
+        }
+    }
 
     /* halos stores halos that spans to this rank, with duplication.
      * only those where mask==1 are primary

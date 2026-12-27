@@ -44,6 +44,7 @@ LIBSOURCES = libfastpm.c \
     pmapi.c \
     string.c \
     fof.c \
+    fof_slabs.c \
     rfof.c \
     version.c \
     thermalvelocity.c \

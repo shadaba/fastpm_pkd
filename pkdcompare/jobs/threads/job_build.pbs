@@ -1,0 +1,71 @@
+#!/bin/bash -l
+#PBS -N build_thr
+#PBS -l select=1:ncpus=16:mpiprocs=16:mem=10gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Lean FastPM build for the threaded halo finder work (notes sec:threads) into bin/$VER/lean, on the node-local disk
+# (as psplit/job_build_v23.pbs), then the 64^3 check against $OLD (soexcl/jobs/check64.lua, 4 outputs, ysl15 options,
+# 4 ranks): with the default options every halo and link file the same, byte for byte, unless EXPECT=differ.
+#   qsub -v VER=v24a[,OLD=/storage/shadab/fastpm_dev/bin/v23/lean/fastpm][,EXPECT=same][,THREADS=1] job_build.pbs
+# THREADS=1 (builds with halo_otf_fof_threads): also halo_otf_fof_threads = 1 and 4 and halo_otf_fof_cores = 8 (4 ranks),
+# which must agree byte for byte; against $OLD they hold the same halos in another order (cmp_halo_sets.py, reported:
+# rounding in the sums of halos on several ranks and ties of progenitors may differ).
+set -u
+VER=${VER:?}; OLD=${OLD:-/storage/shadab/fastpm_dev/bin/v23/lean/fastpm}; EXPECT=${EXPECT:-same}; THREADS=${THREADS:-0}
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+BIN=/storage/shadab/fastpm_dev/bin/$VER
+W=/storage/shadab/fastpm_dev/threads
+J=/storage/shadab/fastpm_dev/soexcl/jobs
+source $SRC/env_pawna.sh
+mkdir -p $W
+LOC=/var/tmp/shadab_build_${PBS_JOBID%%.*}
+trap 'cd / && rm -rf $LOC' EXIT
+log() { echo "build $VER: $* $(date)" | tee -a $W/job.log; }
+mkdir -p $LOC
+v=lean
+log "node $(hostname) $LOC start; halo_otf.c $(md5sum $SRC/src/halo_otf.c | cut -c1-32) fof.c $(md5sum $SRC/libfastpm/fof.c | cut -c1-32)"
+rsync -a --exclude '/depends/src' --exclude '/depends/double' --exclude '/depends/single' --exclude '/depends/download' \
+      --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+      --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/build_$v/
+sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/build_$v/Makefile.local
+( cd $LOC/build_$v && make -j16 > build.log 2>&1 ) || { log "build failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
+mkdir -p $BIN/$v && cp $LOC/build_$v/src/fastpm $LOC/build_$v/build.log $BIN/$v/
+( cd $LOC/build_$v && md5sum src/halo_otf.c src/halo_otf.h src/fastpm.c src/lua-runtime-fastpm.lua src/lua-config.c \
+    src/pkcwrite.cxx libfastpm/fof.c libfastpm/fof_slabs.c libfastpm/solver.c libfastpm/store.c 2>/dev/null ) > $BIN/$v/source_md5.txt
+log "built $(md5sum $BIN/$v/fastpm | cut -c1-32)"
+cd $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt . || exit 1
+export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive
+rc=0
+P15='halo_otf_so_excl = true\nhalo_otf_split_rout = 1.5\nhalo_otf_split_rsym = true\nhalo_otf_split_so = 1.0\nhalo_otf_split_ll2 = 0.07\n'
+runs="old new"; [ "$THREADS" = 1 ] && runs="old new t1 t4 c8"
+for run in $runs; do
+    mkdir -p $run/halos
+    sed "s#RUN/#$run/#g" $J/check64.lua > $run.lua
+    printf "$P15" >> $run.lua
+    b=$BIN/$v/fastpm; [ $run = old ] && b=$OLD
+    [ $run = t1 ] && echo 'halo_otf_fof_threads = 1' >> $run.lua
+    [ $run = t4 ] && echo 'halo_otf_fof_threads = 4' >> $run.lua
+    [ $run = c8 ] && echo 'halo_otf_fof_cores = 8' >> $run.lua
+    t0=$(date +%s.%N)
+    mpirun --bind-to none -np 4 $b $run.lua > $run.log 2>&1 || { log "check64 $run failed"; tail -5 $run.log; rc=1; }
+    log "check64 $run: $(awk -v a=$(date +%s.%N) -v b=$t0 'BEGIN{printf "%.1f", a-b}') s"
+done
+n=0; d=0
+for f in old/halos/*; do n=$((n + 1)); cmp -s $f new/halos/$(basename $f) || { d=$((d + 1)); log "check64 old/new differ: $(basename $f)"; }; done
+log "check64 ysl15 old against new: $n halo/link files, $d differ (expected: $EXPECT)"
+[ "$EXPECT" = same ] && [ $d -ne 0 ] && rc=1
+if [ "$THREADS" = 1 ]; then
+    for run in t4 c8; do
+        n=0; d=0
+        for f in t1/halos/*; do n=$((n + 1)); cmp -s $f $run/halos/$(basename $f) || { d=$((d + 1)); log "check64 t1/$run differ: $(basename $f)"; }; done
+        log "check64 fof_threads 1 against $run: $n halo/link files, $d differ (must be 0)"
+        [ $d -ne 0 ] && rc=1
+    done
+    log "check64 old against t1 as sets (cmp_halo_sets.py, reported):"
+    /storage/shadab/pkdgrav3_io/venv/bin/python /storage/shadab/fastpm_dev/tools/cmp_halo_sets.py old/halos t1/halos 2>&1 \
+        | cut -c1-220 | tee -a $W/job.log
+    grep -a "FOF threads" t4.log | head -3 | sed 's/^.*FOF threads/FOF threads/' | tee -a $W/job.log
+fi
+rm -rf $W/check64_$VER && mkdir -p $W/check64_$VER && cp -r $runs *.lua *.log $W/check64_$VER/
+[ $rc -eq 0 ] || { log "FAILED"; exit 1; }
+log "done"

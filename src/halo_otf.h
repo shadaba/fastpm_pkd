@@ -18,6 +18,8 @@ typedef struct {
     double ll;              /* FOF linking length in mean particle separations */
     int nmin;               /* minimum FOF group size */
     int kdtree_thresh;
+    int fof_threads;        /* FOF steps on threads: threads per rank (0: one, as before) */
+    int fof_cores;          /* > 0: cores per node for the FOF steps, shared by load (overrides fof_threads) */
     const char * prefix;    /* directory of the out_<snap>.* files */
     int nc;
     double boxsize;

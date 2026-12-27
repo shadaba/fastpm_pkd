@@ -1126,7 +1126,8 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     /* ---------------- 1. FOF */
     FastPMStore halos[1];
     fastpm_store_set_name(halos, "OTF");
-    FastPMFOFFinder fof = { .periodic = 1, .nmin = P->nmin, .kdtree_thresh = P->kdtree_thresh };
+    FastPMFOFFinder fof = { .periodic = 1, .nmin = P->nmin, .kdtree_thresh = P->kdtree_thresh,
+                            .nthreads = P->fof_cores > 0 ? -P->fof_cores : P->fof_threads };
     double ll = P->ll * L / P->nc;
     fastpm_fof_init(&fof, ll, p, fastpm->basepm);
     ptrdiff_t i, k;
@@ -1225,6 +1226,10 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
      * group particles outside the cores go to the split host whose sphere holds them. */
     if(P->split_ll > 0) {
         double tsplit = MPI_Wtime();
+        /* profile of the split's parts on this rank (wall time, waits in exchanges included), logged as max and mean
+         * over ranks at the end of the split: a part whose max is far above its mean is unbalanced local work */
+        double tsp[13] = {0}, tsl = tsplit;
+#define SLAP(k) do { double _t = MPI_Wtime(); tsp[k] += _t - tsl; tsl = _t; } while(0)
         double a3s = aout * aout * aout, Omas = P->Om / a3s / (P->Om / a3s + 1 - P->Om), xs = Omas - 1;
         double rvf = cbrt(200.0 / ((18 * M_PI * M_PI + 82 * xs - 39 * xs * xs) / Omas));   /* Rvir / R200b at equal N */
         double rfac = P->split_rfac * rvf;
@@ -1240,6 +1245,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         for(i = 0; i < p->np; i ++) act[i] = head[i] >= 0 && halos->length[head[i]] >= 2 * P->nmin;
         ptrdiff_t * head2 = fastpm_fof_execute(&fof, P->split_ll * L / P->nc, cores, act);
         free(act);
+        SLAP(0);
         /* the split's cores: the FOF's, or with split_ll2 the cores not cut and the fragments of those cut */
         CoreSet cset[1];
         if(P->split_ll2 > 0) split_fragments(P, &fof, p, cores, head2, cset, comm);
@@ -1247,6 +1253,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             coreset_alloc(cset, cores->np);
             for(i = 0; i < cores->np; i ++) coreset_copy(cset, i, cores, i);
         }
+        SLAP(1);
         ptrdiff_t nc2 = cset->n;
         /* hysteresis: particles of each core that were in a split host at the previous output (hprev bit 29),
          * summed over the core's copies through the rank minid % NTask */
@@ -1319,6 +1326,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             for(a = 0; a < nb; a ++) cs2[back[a].idx] = back[a].s / (cset->length[back[a].idx] > 0 ? cset->length[back[a].idx] : 1);
             free(back);
         }
+        SLAP(2);
         /* parent (b = 0.2 group, global index) of each local core copy, from one of its local particles */
         int64_t * par = malloc(sizeof(int64_t) * (nc2 + 1));
         for(i = 0; i < nc2; i ++) par[i] = -1;
@@ -1345,11 +1353,13 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         free(cs); free(dest);
         /* sort by parent, then size (descending), then minid */
         qsort(rc, nrc, sizeof(CoreRec), cmp_core);
+        SLAP(3);
         /* split_so: the main's SO radius, for the groups with another core of >= nmin */
         double * rso = calloc(nrc + 1, sizeof(double));
         if(P->split_so > 0)
             split_so_radii(P, rc, nrc, H, myoff, offs, p, head, hg, halos->length, nh,
                            rvf * cbrt(3 * mp / (4 * M_PI * rho200)), rso, comm);
+        SLAP(4);
         uint8_t * acc = calloc(nrc + 1, 1);
         uint8_t * vrt = calloc(nrc + 1, 1);   /* rejected cores of >= nmin particles: tracked (not written) */
         double * rad = calloc(nrc + 1, sizeof(double));   /* radius of the main core and of each split host */
@@ -1409,6 +1419,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             free(kc);
         }
         free(rso);
+        SLAP(5);
         if(P->dump_cores) {   /* debug table, one file per rank */
             char path[4096];
             snprintf(path, sizeof path, "%s/cores_%d.%d.txt", P->prefix, snap, ThisTask);
@@ -1437,6 +1448,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             fclose(fp);
             free(ru); free(rj); free(rnm); free(rak);
         }
+        SLAP(6);
         /* new numbering: each rank's groups, then its split hosts */
         {   /* tracked cores: numbered per rank in rc order */
             size_t a;
@@ -1559,6 +1571,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             else cg[back[a].idx] = g;
         }
         free(back);
+        SLAP(7);
         /* local particles in tracked cores (their hprev is set to the core after the centre step) */
         for(i = 0; i < p->np; i ++) if(head2[i] >= 0 && cvg[head2[i]] >= 0) nvp ++;
         vpi = malloc(sizeof(ptrdiff_t) * (nvp + 1));
@@ -1567,6 +1580,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         for(i = 0; i < p->np; i ++)
             if(head2[i] >= 0 && cvg[head2[i]] >= 0) { vpi[nvp] = i; vgid[nvp ++] = cvg[head2[i]]; }
         free(cvg);
+        SLAP(8);
         /* outskirts: every local copy of a group that split asks its owner for the kept cores; a member particle
          * not in a core goes to the split host whose sphere (radius as above, times split_rout) contains it, the
          * nearest in units of the radius, unless the main core is nearer in the same units. A host then holds its
@@ -1616,6 +1630,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             free(ans); free(dd);
         }
         free(kl);
+        SLAP(9);
         /* per local copy, its range of kept cores in ka */
         int64_t * kstart = calloc(nh + 2, sizeof(int64_t));
         for(a = 0; a < nka; a ++) kstart[ka[a].idx + 1] ++;
@@ -1638,6 +1653,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         /* split_bound: Hubble rate (km/s per Mpc/h comoving separation, times a for physical) and softening */
         double Ha = 100 * sqrt(P->Om / (aout * aout * aout) + 1 - P->Om) * aout;
         double eps2 = (P->split_ll * L / P->nc) * (P->split_ll * L / P->nc);
+        SLAP(10);
         for(i = 0; i < p->np; i ++) {
             if(head2[i] >= 0 && cg[head2[i]] >= 0) { head[i] = nh + head2[i]; continue; }
             ptrdiff_t h0 = head[i];
@@ -1665,6 +1681,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             if(bb >= 0) { head[i] = nh + nc2 + bb; kcnt[bb] ++; }
             else if(bt >= 0 && ka[bt].newid >= 0 && bpos < rout2) { head[i] = nh + nc2 + bt; kcnt[bt] ++; }
         }
+        SLAP(11);
         /* move the outskirts' counts from the parents to the split hosts (same owner) */
         {
             typedef struct { int64_t newid, parent, n; } KN;
@@ -1703,6 +1720,20 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         MPI_Allreduce(MPI_IN_PLACE, &nsec_all, 1, MPI_INT64_T, MPI_SUM, comm);
         fastpm_info("halo_otf: %ld FOF groups split off %ld hosts (cores at b = %g, %ld in all); split %.2f s\n",
                     (long) (ntot - nsec_all), (long) nsec_all, P->split_ll, (long) ntot, MPI_Wtime() - tsplit);
+        SLAP(12);
+#undef SLAP
+        {
+            static const char * nm[13] = {"fof", "frag", "hyst+vel", "cores", "so", "accept", "dump", "number",
+                                          "tracked", "query", "kstart", "outskirts", "counts"};
+            double mx[13], sm[13];
+            MPI_Allreduce(tsp, mx, 13, MPI_DOUBLE, MPI_MAX, comm);
+            MPI_Allreduce(tsp, sm, 13, MPI_DOUBLE, MPI_SUM, comm);
+            char buf[1024];
+            int o = 0, q;
+            for(q = 0; q < 13; q ++)
+                o += snprintf(buf + o, sizeof buf - o, " %s %.2f/%.2f", nm[q], mx[q], sm[q] / NTask);
+            fastpm_info("halo_otf split timers (s, max/mean over ranks):%s\n", buf);
+        }
     }
     LAP(0);
     otf_mem(comm, snap, "split");

@@ -14,6 +14,11 @@ typedef struct {
 
     FastPMFOFFinderPrivate * priv;
 
+    /* the local FOF on threads (libfastpm/fof_slabs.c): 0 as before (one thread); n > 0: n threads per rank;
+     * n < 0: -n cores per node, shared by its ranks in proportion to their particles. With n != 0 every group's
+     * root is its smallest index, so the result does not depend on the number of threads. */
+    int nthreads;
+
 } FastPMFOFFinder;
 
 /* linking length is in absolute units (aka not b, but b * mean_sep)*/
