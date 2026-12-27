@@ -1,0 +1,23 @@
+	Command being timed: "/user/shadab/sahyadri_prod/codes/venv/bin/python /storage/shadab/fastpm_dev/tools/step_test.py --runs s40_s63048:/storage/shadab/fastpm_dev/steps512/s40_s63048/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1,s40_s114160:/storage/shadab/fastpm_dev/steps512/s40_s114160/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512s2/r1,v23base_s63048:/storage/shadab/fastpm_dev/steps512/v23base_s63048/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1,v23base_s114160:/storage/shadab/fastpm_dev/steps512/v23base_s114160/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512s2/r1,y15_s63048:/storage/shadab/fastpm_dev/steps512/y15_s63048/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1,y15_s114160:/storage/shadab/fastpm_dev/steps512/y15_s114160/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512s2/r1,v23y15_s63048:/storage/shadab/fastpm_dev/steps512/v23y15_s63048/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1,v23y15_s114160:/storage/shadab/fastpm_dev/steps512/v23y15_s114160/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512s2/r1,v23ys15_s63048:/storage/shadab/fastpm_dev/steps512/v23ys15_s63048/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1,v23ys15_s114160:/storage/shadab/fastpm_dev/steps512/v23ys15_s114160/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512s2/r1,v23yl15_s63048:/storage/shadab/fastpm_dev/steps512/v23yl15_s63048/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1,v23yl15_s114160:/storage/shadab/fastpm_dev/steps512/v23yl15_s114160/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512s2/r1,ysl15_s63048:/storage/shadab/fastpm_dev/steps512/ysl15_s63048/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1,ysl15_s114160:/storage/shadab/fastpm_dev/steps512/ysl15_s114160/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512s2/r1,v23ysl15_s63048:/storage/shadab/fastpm_dev/steps512/v23ysl15_s63048/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512/r1,v23ysl15_s114160:/storage/shadab/fastpm_dev/steps512/v23ysl15_s114160/halos:/storage/shadab/fastpm_dev/pipe/halos/fastpm_cmp/pkd512s2/r1 --nproc 8 --out /storage/shadab/fastpm_dev/steps512/steptest_v23parts"
+	User time (seconds): 1317.04
+	System time (seconds): 32.59
+	Percent of CPU this job got: 1095%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:03.17
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 348544
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 859
+	Minor (reclaiming a frame) page faults: 6615773
+	Voluntary context switches: 173149
+	Involuntary context switches: 4914
+	Swaps: 0
+	File system inputs: 21899000
+	File system outputs: 3216
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
