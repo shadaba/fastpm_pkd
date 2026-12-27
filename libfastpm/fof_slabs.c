@@ -1,11 +1,12 @@
 /* The local friends-of-friends of fastpm_fof_execute (fof.c) on threads.
  *
  * kdcount's kd_fof runs on one thread. Here a rank's particles (local and ghosts, the active ones of the tree) are cut
- * into slabs along one axis; each slab gets its own kd-tree and kd_fof, the slabs spread over threads. Groups that
- * cross a slab boundary are then joined: an edge (a pair closer than the linking length) between two slabs has both
- * ends within one linking length of a boundary of their own slab, so one more kd_fof on just those particles finds
- * every such edge. The groups are exactly those of the single tree (FOF groups are the connected components of the
- * edges; no edge is lost or added).
+ * into slabs along one axis, at about equal particle counts (a cluster's dense core, where kd_fof spends most of its
+ * time, then spans several slabs; each slab is at least 4 linking lengths wide); each slab gets its own kd-tree and
+ * kd_fof, the slabs spread over threads. Groups that cross a cut are then joined: an edge (a pair closer than the
+ * linking length) between two slabs crosses one cut and has both ends within one linking length of it, so a kd_fof on
+ * the particles near each cut (one layer per cut, the layers on threads) finds every such edge. The groups are exactly
+ * those of the single tree (FOF groups are the connected components of the edges; no edge is lost or added).
  *
  * Group roots: kd_fof's root of a group depends on the order of the traversal. fastpm_fof_canonical_roots makes every
  * group's root its smallest index, in this path and in the single-tree path alike, so the result is the same for any
@@ -33,9 +34,13 @@
 
 #include "fof_slabs.h"
 
+#ifndef SLABS_PER_THREAD
 #define SLABS_PER_THREAD 8          /* slabs per thread: several, so that dynamic scheduling evens out dense slabs */
-#define SLAB_MIN_WIDTH_LL 4.0       /* slab width >= 4 linking lengths */
-#define SLAB_MIN_PARTICLES 50000    /* fewer particles in the tree: one tree, no threads */
+#endif
+#define SLAB_MIN_WIDTH_LL 4.0       /* slab width >= 4 linking lengths (> 2: a particle is near one cut at most) */
+#ifndef SLAB_MIN_PARTICLES
+#define SLAB_MIN_PARTICLES 50000    /* fewer particles in the tree: one tree, no threads (tests set it lower) */
+#endif
 
 /* a node allocator per tree: blocks of plain malloc, released together */
 typedef struct SlabArena {
@@ -154,13 +159,65 @@ fastpm_fof_thread_count(int nthreads, double load, MPI_Comm comm)
     return T;
 }
 
+/* slab s holds cuts[s] <= z < cuts[s + 1] (cuts[0] = z0, cuts[S] = z1); values outside go to the end slabs */
 static inline int
-slab_of(double z, double z0, double scale, int S)
+slab_find(double z, const double * cuts, int S)
 {
-    int s = (int) floor((z - z0) * scale);
-    if(s < 0) s = 0;
-    if(s >= S) s = S - 1;
-    return s;
+    int lo = 0, hi = S - 1;
+    while(lo < hi) {
+        int mid = (lo + hi + 1) / 2;
+        if(cuts[mid] <= z) lo = mid;
+        else hi = mid - 1;
+    }
+    return lo;
+}
+
+/* cuts at about equal particle counts, so that a dense region (a cluster's core, whose FOF costs the most) is shared by
+ * several slabs: a histogram along axis with bins of width ll (at least S, at most 2^22 bins); a cut at the first bin
+ * edge where the count reaches j n / S, unless it would leave a slab narrower than minw. Returns the number of slabs. */
+static int
+slab_cuts(KDArray * in, const ptrdiff_t * ind, ptrdiff_t n, int axis, double z0, double z1, int S, double ll,
+          double minw, double * cuts)
+{
+    double ext = z1 - z0;
+    double fb = ceil(ext / ll);
+    ptrdiff_t NB = fb > (double) (1 << 22) ? (1 << 22) : (ptrdiff_t) fb;
+    if(NB < S) NB = S;
+    double bscale = NB / ext;
+    ptrdiff_t * h = calloc(NB, sizeof(ptrdiff_t));
+    ptrdiff_t k, b;
+    for(k = 0; k < n; k ++) {
+        double f = floor((kd_array_get(in, ind[k], axis) - z0) * bscale);
+        b = f < 0 ? 0 : (f >= NB ? NB - 1 : (ptrdiff_t) f);
+        h[b] ++;
+    }
+    int m = 0, j = 1;
+    double last = z0;
+    ptrdiff_t cum = 0;
+    cuts[m ++] = z0;
+    for(b = 0; b < NB - 1 && j < S; b ++) {
+        cum += h[b];
+        if((double) cum * S < (double) j * n) continue;
+        double edge = z0 + (b + 1) / bscale;
+        if(edge - last >= minw && z1 - edge >= minw) {
+            cuts[m ++] = edge;
+            last = edge;
+        }
+        while(j < S && (double) cum * S >= (double) j * n) j ++;
+    }
+    cuts[m] = z1;
+    free(h);
+    return m;
+}
+
+static double
+wtime(void)
+{
+#ifdef _OPENMP
+    return omp_get_wtime();
+#else
+    return MPI_Wtime();
+#endif
 }
 
 void
@@ -190,39 +247,46 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
     }
     int T = nthreads > 1 && n >= SLAB_MIN_PARTICLES ? nthreads : 1;
     int S = T * SLABS_PER_THREAD;
-    int Smax = (int) floor((z1 - z0) / (SLAB_MIN_WIDTH_LL * ll));
+    double minw = SLAB_MIN_WIDTH_LL * ll;
+    int Smax = (int) floor((z1 - z0) / minw);
     if(S > Smax) S = Smax;
+    double * cuts = NULL;
+    double t0 = MPI_Wtime();
+    if(S >= 2 && T >= 2) {
+        cuts = malloc(sizeof(double) * (S + 1));
+        S = slab_cuts(in, ind, n, axis, z0, z1, S, ll, minw, cuts);
+    }
     if(S < 2 || T < 2) {
         /* one tree */
+        free(cuts);
         SlabArena * ar = NULL;
         KDTree t = *tree;
         t.malloc = slab_malloc;
         t.free = slab_free;
         t.userdata = &ar;
-        double t0 = MPI_Wtime();
+        double ts = MPI_Wtime();
         KDNode * root = kd_build(&t);
         kd_fof(root, ll, head);
         slab_release(ar);
         stats->threads = 1;
         stats->slabs = 1;
-        stats->tslabs = MPI_Wtime() - t0;
+        stats->tsort = ts - t0;
+        stats->tslabs = MPI_Wtime() - ts;
+        stats->tslabmax = stats->tslabsum = stats->tslabs;
         return;
     }
-    double scale = S / (z1 - z0);
-    double w = (z1 - z0) / S;
 
-    double t0 = MPI_Wtime();
     /* the active indices, grouped by slab in place (cycle leader): ind[st[s] .. st[s + 1]) are slab s */
     ptrdiff_t * st = calloc(S + 1, sizeof(ptrdiff_t));
     ptrdiff_t * nx = malloc(sizeof(ptrdiff_t) * S);
-    for(k = 0; k < n; k ++) st[slab_of(kd_array_get(in, ind[k], axis), z0, scale, S) + 1] ++;
+    for(k = 0; k < n; k ++) st[slab_find(kd_array_get(in, ind[k], axis), cuts, S) + 1] ++;
     int s;
     for(s = 0; s < S; s ++) st[s + 1] += st[s];
     for(s = 0; s < S; s ++) nx[s] = st[s];
     for(s = 0; s < S; s ++) {
         while(nx[s] < st[s + 1]) {
             ptrdiff_t v = ind[nx[s]];
-            int b = slab_of(kd_array_get(in, v, axis), z0, scale, S);
+            int b = slab_find(kd_array_get(in, v, axis), cuts, S);
             if(b == s) {
                 nx[s] ++;
             } else {
@@ -232,24 +296,29 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
         }
     }
     free(nx);
-    /* the largest slabs first */
+    /* the densest slabs first (count / width; the counts are about equal), so that dynamic scheduling ends evenly */
     int * order = malloc(sizeof(int) * S);
-    for(s = 0; s < S; s ++) order[s] = s;
+    double * key = malloc(sizeof(double) * S);
+    for(s = 0; s < S; s ++) {
+        order[s] = s;
+        key[s] = (double) (st[s + 1] - st[s]) * (st[s + 1] - st[s]) / (cuts[s + 1] - cuts[s]);
+    }
     {
         int a, b;
         for(a = 1; a < S; a ++) {   /* insertion sort, S is small */
             int x = order[a];
-            ptrdiff_t nxs = st[x + 1] - st[x];
-            for(b = a; b > 0 && st[order[b - 1] + 1] - st[order[b - 1]] < nxs; b --) order[b] = order[b - 1];
+            for(b = a; b > 0 && key[order[b - 1]] < key[x]; b --) order[b] = order[b - 1];
             order[b] = x;
         }
     }
     double t1 = MPI_Wtime();
 
+    double * tsl = calloc(S, sizeof(double));
     int q;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(T)
     for(q = 0; q < S; q ++) {
         int sl = order[q];
+        double tq = wtime();
         SlabArena * ar = NULL;
         KDTree t = *tree;
         t.ind = ind + st[sl];
@@ -262,68 +331,113 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
             kd_fof(root, ll, head);
         }
         slab_release(ar);
+        tsl[sl] = wtime() - tq;
     }
-    free(order);
     double t2 = MPI_Wtime();
 
-    /* the particles within ll of a boundary of their slab (both boundaries in a periodic box, where the last slab
-     * meets the first; the outer two are not boundaries without a box) */
-    ptrdiff_t nb = 0;
-    int pass;
+    /* the particles within ll of a cut, in layers by cut: layer c holds those of cut c (cuts[c]; c = 0 is where the
+     * last slab meets the first in a periodic box, and is empty without a box). An edge between two slabs crosses a
+     * cut and has both ends in that cut's layer; a slab is wider than 2 ll, so a particle is in at most one layer. */
     double llb = ll * (1 + 1e-6);   /* a margin for rounding: an edge shorter than ll has both ends within llb */
+    ptrdiff_t * lofs = calloc(S + 1, sizeof(ptrdiff_t));
     double * bx = NULL;
     ptrdiff_t * bidx = NULL;
+    int pass;
     for(pass = 0; pass < 2; pass ++) {
-        nb = 0;
+        ptrdiff_t * fill = NULL;
+        if(pass == 1) {
+            for(s = 0; s < S; s ++) lofs[s + 1] += lofs[s];
+            bx = malloc(sizeof(double) * 3 * (lofs[S] + 1));
+            bidx = malloc(sizeof(ptrdiff_t) * (lofs[S] + 1));
+            fill = malloc(sizeof(ptrdiff_t) * S);
+            memcpy(fill, lofs, sizeof(ptrdiff_t) * S);
+        }
         for(s = 0; s < S; s ++) {
-            double lo = z0 + s * w, hi = z0 + (s + 1) * w;
+            double lo = cuts[s], hi = cuts[s + 1];
             int uselo = periodic || s > 0, usehi = periodic || s < S - 1;
             for(k = st[s]; k < st[s + 1]; k ++) {
                 ptrdiff_t i = ind[k];
                 double z = kd_array_get(in, i, axis);
-                if(!((uselo && z - lo < llb) || (usehi && hi - z < llb))) continue;
-                if(pass == 1) {
+                int c;
+                if(uselo && z - lo < llb) c = s;
+                else if(usehi && hi - z < llb) c = (s + 1) % S;
+                else continue;
+                if(pass == 0) {
+                    lofs[c + 1] ++;
+                } else {
+                    ptrdiff_t e = fill[c] ++;
                     int d;
-                    for(d = 0; d < 3; d ++) bx[3 * nb + d] = kd_array_get(in, i, d);
-                    bidx[nb] = i;
+                    for(d = 0; d < 3; d ++) bx[3 * e + d] = kd_array_get(in, i, d);
+                    bidx[e] = i;
                 }
-                nb ++;
             }
         }
-        if(pass == 0) {
-            bx = malloc(sizeof(double) * 3 * (nb + 1));
-            bidx = malloc(sizeof(ptrdiff_t) * (nb + 1));
-        }
+        free(fill);
     }
+    ptrdiff_t nb = lofs[S];
     free(st);
+    free(order);
+    free(key);
+    free(cuts);
+    /* the layers on threads, the largest first; the joins afterwards on this thread */
+    double * tly = calloc(S, sizeof(double));
     if(nb > 0) {
         ptrdiff_t * head2 = malloc(sizeof(ptrdiff_t) * nb);
         ptrdiff_t * bind = malloc(sizeof(ptrdiff_t) * nb);
-        for(k = 0; k < nb; k ++) bind[k] = k;
-        SlabArena * ar = NULL;
-        KDTree tb = {0};
-        tb.input.buffer = (char *) bx;
-        tb.input.dims[0] = nb;
-        tb.input.dims[1] = 3;
-        tb.input.strides[0] = 3 * sizeof(double);
-        tb.input.strides[1] = sizeof(double);
-        tb.input.elsize = sizeof(double);
-        tb.input.cast = NULL;
-        tb.ind = bind;
-        tb.ind_size = nb;
-        tb.thresh = tree->thresh;
-        tb.boxsize = tree->boxsize;
-        tb.malloc = slab_malloc;
-        tb.free = slab_free;
-        tb.userdata = &ar;
-        KDNode * root = kd_build(&tb);
-        kd_fof(root, ll, head2);
-        slab_release(ar);
-        for(k = 0; k < nb; k ++)
-            if(head2[k] != k) uf_unite(head, bidx[k], bidx[head2[k]]);
+        int * lorder = malloc(sizeof(int) * S);
+        int c;
+        for(c = 0; c < S; c ++) {
+            lorder[c] = c;
+            for(k = lofs[c]; k < lofs[c + 1]; k ++) bind[k] = k - lofs[c];
+        }
+        {
+            int a, b;
+            for(a = 1; a < S; a ++) {
+                int x = lorder[a];
+                ptrdiff_t nl = lofs[x + 1] - lofs[x];
+                for(b = a; b > 0 && lofs[lorder[b - 1] + 1] - lofs[lorder[b - 1]] < nl; b --) lorder[b] = lorder[b - 1];
+                lorder[b] = x;
+            }
+        }
+#pragma omp parallel for schedule(dynamic, 1) num_threads(T)
+        for(q = 0; q < S; q ++) {
+            int cl = lorder[q];
+            ptrdiff_t nl = lofs[cl + 1] - lofs[cl];
+            if(nl == 0) continue;
+            double tq = wtime();
+            SlabArena * ar = NULL;
+            KDTree tb = {0};
+            tb.input.buffer = (char *) (bx + 3 * lofs[cl]);
+            tb.input.dims[0] = nl;
+            tb.input.dims[1] = 3;
+            tb.input.strides[0] = 3 * sizeof(double);
+            tb.input.strides[1] = sizeof(double);
+            tb.input.elsize = sizeof(double);
+            tb.input.cast = NULL;
+            tb.ind = bind + lofs[cl];
+            tb.ind_size = nl;
+            tb.thresh = tree->thresh;
+            tb.boxsize = tree->boxsize;
+            tb.malloc = slab_malloc;
+            tb.free = slab_free;
+            tb.userdata = &ar;
+            KDNode * root = kd_build(&tb);
+            kd_fof(root, ll, head2 + lofs[cl]);
+            slab_release(ar);
+            tly[cl] = wtime() - tq;
+        }
+        for(c = 0; c < S; c ++) {
+            ptrdiff_t * h2 = head2 + lofs[c];
+            const ptrdiff_t * bi = bidx + lofs[c];
+            ptrdiff_t nl = lofs[c + 1] - lofs[c];
+            for(k = 0; k < nl; k ++)
+                if(h2[k] != k) uf_unite(head, bi[k], bi[h2[k]]);
+        }
+        free(lorder);
         free(bind);
         free(head2);
     }
+    free(lofs);
     free(bidx);
     free(bx);
     double t3 = MPI_Wtime();
@@ -334,4 +448,11 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
     stats->tsort = t1 - t0;
     stats->tslabs = t2 - t1;
     stats->tstitch = t3 - t2;
+    for(s = 0; s < S; s ++) {
+        stats->tslabsum += tsl[s];
+        if(tsl[s] > stats->tslabmax) stats->tslabmax = tsl[s];
+        if(tly[s] > stats->tlayermax) stats->tlayermax = tly[s];
+    }
+    free(tsl);
+    free(tly);
 }

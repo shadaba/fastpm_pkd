@@ -1167,13 +1167,16 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
                     "particles in the tree (with ghosts) %.4g/%.4g\n", mx[0], sm[0] / nt, mx[1], sm[1] / nt, mx[2], sm[2] / nt,
                     mx[3], sm[3] / nt, mx[4], sm[4] / nt);
         if(threaded) {
-            double u[6] = {sst.threads, sst.slabs, ntree > 0 ? sst.nboundary / ntree : 0, sst.tsort, sst.tslabs, sst.tstitch};
-            double ux[6], us[6];
-            MPI_Allreduce(u, ux, 6, MPI_DOUBLE, MPI_MAX, finder->priv->comm);
-            MPI_Allreduce(u, us, 6, MPI_DOUBLE, MPI_SUM, finder->priv->comm);
+            double u[9] = {sst.threads, sst.slabs, ntree > 0 ? sst.nboundary / ntree : 0, sst.tsort, sst.tslabs, sst.tstitch,
+                           sst.tslabmax, sst.tslabsum, sst.tlayermax};
+            double ux[9], us[9];
+            MPI_Allreduce(u, ux, 9, MPI_DOUBLE, MPI_MAX, finder->priv->comm);
+            MPI_Allreduce(u, us, 9, MPI_DOUBLE, MPI_SUM, finder->priv->comm);
             fastpm_info("FOF threads (max/mean over ranks): threads %g/%.2f slabs %g/%.1f boundary fraction %.4f/%.4f; "
-                        "s: sort %.2f/%.2f slabs %.2f/%.2f stitch %.2f/%.2f\n", ux[0], us[0] / nt, ux[1], us[1] / nt,
-                        ux[2], us[2] / nt, ux[3], us[3] / nt, ux[4], us[4] / nt, ux[5], us[5] / nt);
+                        "s: sort %.2f/%.2f slabs %.2f/%.2f stitch %.2f/%.2f maxslab %.2f/%.2f slabsum %.2f/%.2f "
+                        "maxlayer %.2f/%.2f\n", ux[0], us[0] / nt, ux[1], us[1] / nt,
+                        ux[2], us[2] / nt, ux[3], us[3] / nt, ux[4], us[4] / nt, ux[5], us[5] / nt, ux[6], us[6] / nt,
+                        ux[7], us[7] / nt, ux[8], us[8] / nt);
         }
     }
 

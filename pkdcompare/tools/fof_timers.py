@@ -65,6 +65,9 @@ def show(fn, outs, snaps):
             if th:
                 s += ' | threads %g/%.1f slabs %g/%.0f bnd %.3f; s: slabs %.2f/%.2f stitch %.2f/%.2f' % (
                     th['threads'] + th['slabs'] + (th['boundary fraction'][0],) + th['t_slabs'] + th['t_stitch'])
+                if 't_maxslab' in th:   # from bin/v24c: the longest slab, all slabs (thread time), the longest layer
+                    s += ' maxslab %.2f slabsum %.2f/%.2f maxlayer %.2f' % (
+                        (th['t_maxslab'][0],) + th['t_slabsum'] + (th['t_maxlayer'][0],))
             print(s)
         if o['split']:
             sp = o['split']

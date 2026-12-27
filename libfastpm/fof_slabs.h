@@ -12,7 +12,10 @@ typedef struct {
     ptrdiff_t nboundary;    /* particles within a linking length of a slab boundary */
     double tsort;           /* grouping the particles by slab */
     double tslabs;          /* trees and kd_fof of the slabs (on threads) */
-    double tstitch;         /* the FOF of the boundary particles and the joins */
+    double tstitch;         /* the FOF of the boundary particles (by cut, on threads) and the joins */
+    double tslabmax;        /* the longest slab (its tree and kd_fof) */
+    double tslabsum;        /* all slabs together (thread time) */
+    double tlayermax;       /* the longest layer of the stitch */
 } FastPMFOFSlabStats;
 
 /* link the active particles of tree (input, ind, boxsize and thresh set; not built; ind is reordered) at linking
