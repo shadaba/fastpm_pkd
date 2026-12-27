@@ -4542,6 +4542,32 @@ The auto spectra against $k$ are in \code{fig/r3pk_v23_auto.pdf} (\code{tools/pl
 \label{fig:r3biasv23}
 \end{figure}
 
+\paragraph{Which part of ysl15? A $512^3$ test (2026-12-27).} The user approved a $512^3$ test of the finder's parts.
+The earlier $512^3$ tests do not settle it, for two reasons:
+\begin{itemize}
+  \item They stepped from x15 or y15, which already hold \code{so_excl} and the outskirt rules (Sections
+        \ref{sec:rsym} and \ref{sec:psplit}), not from the old finder of the $2048^3$ run.
+  \item They ran v20--v22, with the split-outskirts bug fixed in v23 (\code{cd60e25}). The bug dates from
+        \code{de94fe2} (2026-12-18), so the old $2048^3$ run has it too. Without \code{so_excl} it changes only
+        $N_\mathrm{fof}$ of the second and later split hosts of a group, because SO counts every particle within the
+        radius. With \code{so_excl} it also lowers their SO mass, so every earlier ysl15 test has it and the $2048^3$
+        v23 run does not.
+\end{itemize}
+At $10^{10}$ and $z=2.82$, those tests found no change from y15 to ysl15 ($b_1$ 1.000 and 1.000), while the
+$2048^3$ runs differ by $+0.059$ there. The test therefore repeats the steps with v23 on both seeds, in
+\code{job_steps512.pbs} (40 steps, $B=2$, 32 ranks, the ten compared outputs; jobs 2540067--76):
+\begin{itemize}
+  \item \code{v23base}: the old finder (\code{split_ll} 0.1, \code{split_rfac} 1, no hysteresis);
+  \item \code{v23y15}: + \code{so_excl}, \code{split_rout} 1.5, \code{split_rsym};
+  \item \code{v23ys15}: y15 + \code{split_so} 1;
+  \item \code{v23yl15}: y15 + \code{split_ll2} 0.07;
+  \item \code{v23ysl15}: y15 + both, the finder of the $2048^3$ v23 run.
+\end{itemize}
+With the existing runs on the same particles, s40 (v18, old finder), y15 (v20) and ysl15 (v22), this also gives
+the bug's effect: s40 against \code{v23base} and ysl15 against \code{v23ysl15}. Analyses: \code{job_steptest.pbs}
+(mean $b_1$ ratio per bin) and \code{job_pk512.pbs} (host auto power, outputs 20, 30, 40, 52, 70 and 100), with
+masses abundance-matched in sample, so the mass map plays no part.
+
 
 
 %======================================================================
@@ -5171,6 +5197,10 @@ is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on 
     core. Against pkdgrav3 r3 at ten outputs: the matter is the old run's to every digit. The mass function is within
     4\% up to $10^{15}$ at $z=0$. The host bias is better than the old finder's at $z\le0.6$, the same at 0.8--1.2
     and worse at $z\ge1.8$ (Fig.~\ref{fig:r3biasv23}).
+  \item[2026-12-27, 16:50] On the user's approval, a $512^3$ test of ysl15's parts with the fixed v23 binary on both
+    seeds (2540067--76): old finder, y15, y15 + \code{split_so}, y15 + \code{split_ll2}, and ysl15. The earlier
+    $512^3$ tests all carried the split-outskirts bug, which \code{so_excl} turns into a mass error
+    (Section~\ref{sec:r3ysl}).
 \end{description}
 
 \end{document}
