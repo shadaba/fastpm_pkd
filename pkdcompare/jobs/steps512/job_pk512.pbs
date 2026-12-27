@@ -7,7 +7,8 @@
 # steps512 (VARS, ':'-separated, both seeds) and Rockstar on FastPM particles (fpm512, seed 63048), each against
 # pkdgrav3 + Rockstar; in-run hosts and Rockstar's rule at the calibrated Rvir; masses abundance matched in sample.
 # Env: VARS (s40:x1:x15), SNAPS (20:52:70:100), OUT (pk512), SEEDS (63048:114160; twins pkd512 and pkd512s2),
-# RULES (otf:cal; also f<x>, e.g. f1.2, and law), C (0.4: the law's f = 1 + C (1 - a), snapped to 1, 1.1, 1.2, 1.3).
+# RULES (otf:cal; also f<x>, e.g. f1.2, law and lawc), C (0.4: the law's f = 1 + C (1 - a), snapped to 1, 1.1, 1.2, 1.3;
+#   lawc: not snapped).
 set -u
 W=/storage/shadab/fastpm_dev/steps512
 T=/storage/shadab/fastpm_dev/tools

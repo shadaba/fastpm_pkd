@@ -12,7 +12,8 @@ PKD: the pkdgrav3 twin (pipeline out_<snap>.trees + .vahc).
 Hosts. pkdgrav3 and 'rock': cpaint.read_hosts (pid = -1, Rockstar mvir). halo_otf: 'otf' = the in-run hosts (pid < 0),
 'cal' = Rockstar's rule at the calibrated Rvir with the mass map refitted on the rule's hosts (step_test.fit_rule, the
 converter's host rule), 'f<x>' = the same rule at x times the calibrated Rvir (step_test.py), 'law' = that rule with
-f = 1 + C (1 - a) snapped to the nearest of 1, 1.1, 1.2, 1.3 (as steptest_rms.py; the factor used is stored as 'f').
+f = 1 + C (1 - a) snapped to the nearest of 1, 1.1, 1.2, 1.3 (as steptest_rms.py; the factor used is stored as 'f'),
+'lawc' = the same law without snapping (as a production rule would use it; a from the output's z in Z_OF).
 FastPM masses are abundance matched in sample to pkdgrav3's (cam_mass.am, mass only), as in
 step_test.py, so a bin holds the same number of hosts in both codes up to the map's smoothing.
 
@@ -50,10 +51,11 @@ Z_OF = {10: 4.91, 20: 2.82, 30: 1.83, 40: 1.24, 52: 0.79, 60: 0.59, 70: 0.38, 80
 
 
 def rule_factor(rule, snap, C):
-    """radius factor f of a host rule: 'cal' 1, 'f<x>' x, 'law' 1 + C (1 - a) snapped to FAC (steptest_rms.law)"""
-    if rule == 'law':
+    """radius factor f of a host rule: 'cal' 1, 'f<x>' x, 'law' 1 + C (1 - a) snapped to FAC (steptest_rms.law),
+    'lawc' 1 + C (1 - a)"""
+    if rule in ('law', 'lawc'):
         f = 1 + C * (1 - 1 / (1 + Z_OF[snap]))
-        return FAC[min(FAC, key=lambda r: abs(FAC[r] - f))]
+        return f if rule == 'lawc' else FAC[min(FAC, key=lambda r: abs(FAC[r] - f))]
     return 1.0 if rule == 'cal' else float(rule[1:])
 
 
@@ -220,8 +222,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--runs', required=True)
     ap.add_argument('--snaps', default='20,52,70,100')
-    ap.add_argument('--rules', default='otf,cal', help="otf, cal, f<x> (e.g. f1.2), law")
-    ap.add_argument('--C', type=float, default=0.4, help="law: f = 1 + C (1 - a), snapped to 1, 1.1, 1.2, 1.3")
+    ap.add_argument('--rules', default='otf,cal', help="otf, cal, f<x> (e.g. f1.2), law, lawc")
+    ap.add_argument('--C', type=float, default=0.4, help="law: f = 1 + C (1 - a), snapped to 1, 1.1, 1.2, 1.3 "
+                    "(lawc: not snapped)")
     ap.add_argument('--ng', type=int, default=256)
     ap.add_argument('--workers', type=int, default=4)
     ap.add_argument('--nproc', type=int, default=4)
