@@ -1374,6 +1374,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         ptrdiff_t * head2 = fastpm_fof_execute(&fof, P->split_ll * L / P->nc, cores, act);
         free(act);
         SLAP(0);
+        otf_mem(comm, snap, "splitfof");   /* the split's memory in parts: its FOF, split_ll2, the rest ("split") */
         /* the split's cores: the FOF's, or with split_ll2 the cores not cut and the fragments of those cut */
         CoreSet cset[1];
         if(P->split_ll2 > 0) split_fragments(P, &fof, p, cores, head2, cset, comm);
@@ -1382,6 +1383,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             for(i = 0; i < cores->np; i ++) coreset_copy(cset, i, cores, i);
         }
         SLAP(1);
+        if(P->split_ll2 > 0) otf_mem(comm, snap, "ll2");
         ptrdiff_t nc2 = cset->n;
         /* hysteresis: particles of each core that were in a split host at the previous output (hprev bit 29),
          * summed over the core's copies through the rank minid % NTask */

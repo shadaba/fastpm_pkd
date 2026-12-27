@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <math.h>
 #include <mpi.h>
+#include <sys/mman.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -42,12 +43,14 @@
 #define SLAB_MIN_PARTICLES 50000    /* fewer particles in the tree: one tree, no threads (tests set it lower) */
 #endif
 
-/* a node allocator per tree: blocks of plain malloc, released together */
+/* a node allocator per tree: blocks mapped with mmap and unmapped together, so the memory goes back to the system
+ * at once (malloc keeps freed blocks of a thread's arena, which raised the peak of the busiest rank by 20-30% at
+ * 512^3 with equal-width slabs) */
 typedef struct SlabArena {
     struct SlabArena * prev;
     size_t used;
     size_t size;
-    size_t pad;
+    size_t mapped;
     char mem[];
 } SlabArena;
 
@@ -60,14 +63,17 @@ slab_malloc(void * userdata, size_t size)
     if(a == NULL || a->used + size > a->size) {
         size_t n = (size_t) 8 << 20;
         if(n < size) n = size;
-        SlabArena * b = malloc(sizeof(SlabArena) + n);
-        if(b == NULL) {
+        size_t bytes = sizeof(SlabArena) + n;
+        void * m = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if(m == MAP_FAILED) {
             fprintf(stderr, "fof_slabs: out of memory (%zu bytes for kd-tree nodes)\n", n);
             abort();
         }
+        SlabArena * b = (SlabArena *) m;
         b->prev = a;
         b->used = 0;
         b->size = n;
+        b->mapped = bytes;
         *pa = b;
         a = b;
     }
@@ -87,7 +93,7 @@ slab_release(SlabArena * a)
 {
     while(a) {
         SlabArena * p = a->prev;
-        free(a);
+        munmap(a, a->mapped);
         a = p;
     }
 }
