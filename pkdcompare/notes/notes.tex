@@ -4882,9 +4882,38 @@ step per output the criterion alone sets each particle's step, $\eta\sqrt{\epsil
 the factor 2 of the rungs. The halo particles then step more coarsely than in the reference. This criterion is not
 converged for the inner parts of small halos: they puff up, which lowers $c$ and $v_{\max}$ (Power et al.\ 2003).
 More base steps do not help (c2). A stricter criterion (smaller $\eta$) would, but it adds substeps, which already
-take two thirds of c1's time. The cap (c1r3) goes the other way; Rockstar on it (2540064) waits for a node.
+take two thirds of c1's time. The cap (c1r3) goes the other way; its halos are below.
 If the $512^3$ ratios carry over to $2048^3$, c1 would cost $\approx33\,000$ core-hours and c1r3 $\approx12\,000$,
 against 50\,000 for production. Neither reaches the $10\times$ target, and the 32 against 48 threads favour both.
+
+\paragraph{Halos of c1r3 (2026-12-27).} Rockstar's pipeline on c1r3 (2540064: Rockstar 5\,713\,s,
+consistent-trees 1\,032\,s, vahc 7\,915\,s, each with status 0) and the same comparison, run on the laptop on copies
+of the four outputs (\code{results/pkdcoarse/cmp_c1r3.\{txt,json\}}, 50\,s). c1 was run again with it and gives
+the table above to the last digit. The pipeline configuration of c1r3 differs from c1's only in its paths, and the
+run's parameters only in \code{iMaxRung} 3. The cap destroys the small halos and heats the rest:
+\begin{center}{\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccccc}
+\toprule
+ & & \multicolumn{3}{c}{mass function, run/reference} & \multicolumn{3}{c}{matched, $10^{10}$--$10^{10.5}$} &
+ $c$, $10^{11}$--$10^{11.5}$\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-9}
+$z$ & hosts & $10^{10}$ & $10^{10.5}$ & $10^{11}$ & fraction & $M_{\rm vir}$ & $c$ & \\
+\midrule
+2.82 & 0.378 & 0.405 & 0.625 & 0.814 & 0.421 & $-37\%$ & $-70\%$ & $-55\%$\\
+0.79 & 0.526 & 0.560 & 0.737 & 0.849 & 0.578 & $-28\%$ & $-78\%$ & $-56\%$\\
+0.38 & 0.581 & 0.616 & 0.761 & 0.859 & 0.535 & $-22\%$ & $-73\%$ & $-55\%$\\
+0 & 0.622 & 0.684 & 0.806 & 0.877 & 0.429 & $-16\%$ & $-67\%$ & $-54\%$\\
+\bottomrule
+\end{tabular}}
+\end{center}
+(Mass function per 0.25\,dex bin starting at the given mass; matched medians as above.) For c1 the same columns
+are 0.96--0.98 in hosts, 0.95--1.02 in the mass function and at most $-2.8\%$ in $M_{\rm vir}$. Above $10^{11.5}$
+c1r3's mass function is 0.93--1.02 and its masses are within 4\%. Its hosts at $10^{10}$ cluster too little:
+the abundance-matched auto power ratio is 0.77--0.85 ($0.1\le k<0.3\,h$/Mpc). With at most four substeps per base
+step, the inner parts of halos are integrated far too coarsely. They gain energy and expand, the
+concentrations fall by factors of 2--4.6, and halos below $10^{10.5}$ dissolve, most at high $z$ where a base step
+is longest in units of the Hubble time. A rung cap is not a way to make coarse steps cheap: the deep rungs that cost
+c1 two thirds of its time are needed.
 
 \subsection{Cheaper halo finding}\label{sec:fasthalo}
 The question (user, 2026-12-25): can the halo finding be made cheaper, for example with FOF in the run and a
@@ -5376,6 +5405,10 @@ is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on 
       \item Watchers: two background checks read \code{qstat} without a login shell or with two job ids at once
             and fired early. Fixed: one id per call, in \code{bash -l}.
     \end{itemize}
+  \item[2026-12-27, 20:45] Rockstar on c1r3 (2540064) is done, and the rung cap fails
+    (Section~\ref{sec:pkdfew}). c1r3 has 38--62\% of the reference's hosts and 41--68\% of its $10^{10}$ mass
+    function, and its matched $10^{10}$ halos have concentrations 3--4.6 times low. Its 2.8-fold saving comes from
+    the substeps that the small halos need.
 \end{description}
 
 \end{document}
