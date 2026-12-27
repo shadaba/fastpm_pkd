@@ -4410,6 +4410,64 @@ $\log_{10}M_{\rm vir}$ & $b_F/b_P$ old & $b_F/b_P$ v23 & $P_F/P_P$ old & $P_F/P_
         $10^{11}$--$10^{11.5}$, and 52\% against 34\% at $10^{11.5}$--$10^{12}$.
 \end{itemize}
 
+\paragraph{Result (2026-12-27).} FastPM ended at 13:35 with exit status 0 after 77\,484\,s (21\,h\,31\,min, from the
+job's timer around \code{mpirun} and from \code{/usr/bin/time}): 41 force steps, 101 outputs, 10\,246\,603 halos at
+$z=0$ and $1.07\times10^9$ halo rows in all. The times by part come from \code{run.log}: halo\_otf's own per-output
+stage times (summed by \code{tools/otf_times_tsv.py} into \code{results/prod2048/r3_ysl15v23/outputs.tsv}), the
+time stamp of the 2LPT line for the IC, the slowest rank of each subsample write, and PM as the rest. The old run
+2539704 is measured the same way:
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+part & old, 2539704 (s) & v23, 2540052 (s) \\
+\midrule
+IC (noise, 2LPT at $z=49$) & 198 & 201 \\
+PM: 41 forces, kicks, drifts, decompositions, power spectra & 8\,488 & 8\,490 \\
+\code{.pkc} subsamples, 101 outputs (slowest rank) & 237 & 236 \\
+in-run halos, 101 outputs & 55\,019 & 68\,557 \\
+\quad FOF, split and particle IDs & 37\,653 & 50\,135 \\
+\quad\quad of which the second split pass (\code{split_ll2}) & -- & 10\,804 \\
+\quad vahc fields & 10\,423 & 10\,423 \\
+\quad SO & 4\,606 & 4\,962 \\
+\quad write, links, spheres, centre & 2\,335 & 3\,032 \\
+\midrule
+total & 63\,942 & 77\,484 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item All of the extra 3.8\,h is in the halo finder. Most of it (10\,804 of the 12\,482\,s added to FOF and
+        split) is ysl15's second split pass, which cuts the cores at $b=0.07$ into fragments: 16\,s at $z=12$,
+        52\,s at output 40 and 330\,s at $z=0$. The FOF-and-split stage therefore takes $\times1.21$ the old time at $z=12$, $\times1.23$ at
+        $z=1.24$ and $\times1.57$ at $z=0$ (1\,195 against 761\,s). Writing takes $\times1.44$ (the tens table adds 188\,GB).
+  \item The vahc fields take the same time at every output (91--118\,s): their cost is in the meshes, not in the
+        halos.
+  \item Cost, counted as in Section~\ref{sec:r3run} (a whole 192-core node $\times$ wall time): 4\,133 core-hours
+        for the run, against 3\,410 for the old one. That is $13.7\times$ cheaper than pkdgrav3 with its halo chain
+        ($\approx56\,600$ core-hours; old run $16.6\times$) and $12.1\times$ cheaper than pkdgrav3's simulation alone
+        ($\approx50\,000$). The job's conversion and comparisons come on top. The N-body part (IC, PM and
+        subsamples: 2.48\,h, 476 core-hours) is unchanged, $\approx105\times$ cheaper than pkdgrav3; the halo
+        finder is 88.5\% of the run.
+\end{itemize}
+Memory:
+\begin{itemize}
+  \item Peak PSS, summed over the run's processes and sampled by the job about every 24\,s (\code{mem.tsv}),
+        731.8\,GB (old run: 734.9\,GB).
+  \item The lowest MemAvailable in the job's 1\,s node log is 9.5\,GB (old run: 20.1\,GB). That log covers only the
+        first 3.7\,h: it stopped when the swap guard fired at 19:43.
+  \item Swap on node4 at about 11:05 on December 27: 54\,GB used. Over 30\,s, 26 pages were swapped in and none out. The PM
+        part took the same time as in the old run (8\,490 against 8\,488\,s), so the swapped pages cost no
+        measurable time.
+  \item The halo stages' peaks (VmHWM summed over ranks) at $z=0$: split 831, FOF 727, SO 639 and fields 551\,GB,
+        against 748, 714, 620 and 537\,GB in the old run. The largest over the run is the split's 833.8\,GB (old
+        749.7). A sum of VmHWM can exceed the node's 792\,GB because the ranks do not peak at the same moment.
+  \item So the $2048^3$ run with ysl15 fits on one node, but with less margin than the old finder: the split stage
+        needs $\approx84$\,GB more (VmHWM sum), and the kernel moved 54\,GB of cold pages to swap instead of 6.
+\end{itemize}
+Output on NFS: 686\,GB (fofso 214, tens 188, vahc 128, \code{.pkc} 70, links 48, vpot 38\,GB), copied from the
+node-local disk with no file differing; the final copy took 30\,s. The job then converts the tables and runs the
+comparisons on the node.
+
 
 
 %======================================================================
@@ -5031,6 +5089,10 @@ is the c1 schedule at $512^3$ with the halo finder, to compare with Rockstar on 
             points better from $10^{10.5}$ to $10^{12}$ but worse in the lowest bin ($+7.2\%$ against $+2.9\%$).
       \item The production tables need pyarrow 25 to read.
     \end{itemize}
+  \item[2026-12-27, 14:00] The $2048^3$ v23 run's FastPM ended at 13:35 with exit status 0, after 21.5\,h (old
+    finder: 17.8\,h). All of the extra time is in the halo finder, mostly ysl15's second split pass. 4\,133
+    core-hours, $13.7\times$ cheaper than pkdgrav3 with its halo chain (old run $16.6\times$). Peak PSS 731.8\,GB; it
+    fits on one node, with 54\,GB of cold pages in swap (Section~\ref{sec:r3ysl}). The job is converting the tables.
 \end{description}
 
 \end{document}
