@@ -20,6 +20,7 @@
 # SCHEME=outlin,ASW=0.3333334 on both seeds, then job_cpysl15v24fh.pbs), skipped if it does not exist when FastPM ends.
 # Expected: ~12.5 h for FastPM (2540052: 77,484 s, of which fof+ids 50,135 s; +21 force steps of ~187 s), memory as
 # 2540052 in the force (PSS 749 GB), lower in the split.
+# Approved by the user on 2026-12-28 ("Yes submit these jobs"), with the twins and the map refit.
 # Layout: 128 MPI ranks (16 x 8 process grid), 192 cores for the FOF threads, exclusive node. Outputs on the
 # node-local disk, drained to $R every 20 minutes (rate-limited), then copied in full and checked. Then, on this node
 # from the local copy, if the mass map above exists: the Parquet tables (basic, extended, vahc, tens; host rule

@@ -4824,6 +4824,21 @@ $z=2$ and the 40-step spacing below has 61 steps (+21, about +1.1\,h at $2048^3$
 and would keep most of the high-redshift gain; not tested. Data: \code{results/steps512/steptest_o106/}
 (\code{steptest_rms_C.txt}) and \code{results/steps512/pk512_o106/} (\code{cv_o106.txt}).
 
+\paragraph{The combined $2048^3$ run.} On the user's request (2026-12-28) the threaded halo finder and this schedule
+are tested together in one $2048^3$ r3 run, job 2540119. Its script is
+\code{jobs/prod2048/job_fpm2048_r3_ysl15h.pbs} and its output \code{prod2048/r3_ysl15h}. It uses bin/v24f with \code{halo_otf_fof_cores = 192} and the ranks bound to their NUMA domain
+(\code{--map-by numa --bind-to numa}, 64 ranks on each 96-core domain; checked by job 2540118 with Open MPI 5.0.1),
+and the steps of \code{make_fastpm_lua.py --scheme outlin --steps 40 --a-switch 0.3333334}: 61 steps, a step per output above
+$z=2$ and at $z\le2$ the step points of the 40-step v23 run. The threads leave the halos unchanged
+(Section~\ref{sec:threads}), so the v23 run is its 40-step reference, and the timers separate the halo steps from the
+force steps. The schedule changes FastPM's masses, so its tables need a mass map from $512^3$ twins of the same
+schedule (\code{job_twin512_ysl15.pbs} with \code{VER=v24f}, \code{SCHEME=outlin}, \code{FOFCORES=24}: jobs 2540120
+and 2540121, then \code{job_cpysl15v24fh.pbs}); the twins also give the two-seed test of the schedule. Expected: about
+12.5\,h (v23's 77\,484\,s with the FOF steps 3.67 times faster, as at $512^3$ with 1.5 cores per rank, and 21 more
+steps of 187\,s), memory as v23 in the force steps and lower in the split. The job's swap guard now acts on the
+swap-in rate (more than 6\,GB in 120\,s): v23's fired on 40\,GB of cold pages swapped out, which did no harm, and
+its \code{pkill} named \code{mpirun}, where the launcher is \code{prterun}, so it stopped nothing.
+
 \subsection{pkdgrav3 with one step per output?}\label{sec:pkdfew}
 The question (user, 2026-12-25): would pkdgrav3 with about 100 steps, one per output, in place of 2\,126, be
 cheaper and more accurate than FastPM? Everything here is measured from the logs of the production r3 run (read-only)
@@ -5736,6 +5751,9 @@ the port check found.
     \code{split_ll2} (0.2--0.3\,GB). One step per output (Section~\ref{sec:o106}): FastPM's own halos much better,
     but after each schedule's host rule no gain at $z\le2.82$, a loss at $z=0$ and a large gain at $z=4.91$; +3.4\,h
     at $2048^3$.
+  \item[2026-12-28, 12:15] On the user's request, the threads and a step per output above $z=2$ in one $2048^3$ r3
+    run (Section~\ref{sec:o106}): job 2540119, queued (all four nodes busy); its $512^3$ twins 2540120 and 2540121
+    running on node4 since 12:09; the mass-map refit (\code{job_cpysl15v24fh.pbs}) follows them.
 \end{description}
 
 \end{document}
