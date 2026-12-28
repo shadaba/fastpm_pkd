@@ -6107,6 +6107,11 @@ the port check found.
     (2540146) is held until 2540159 runs (otherwise it takes node4's memory, or node1's spare cores), and so is the
     manager's restart of \code{sim_15} when it is submitted (the user: it must not come first); a guard on the Mac releases
     both holds when 2540159 starts.
+  \item[2026-12-29, 04:55] \code{sim_15} stopped at 03:15, three hours before its limit; \code{sidm_2node} ran
+    03:15--04:51 on node1 and node4; the run manager's restart of \code{sim_15} (2540161, submitted 03:16) was held
+    by the guard 32\,s later. 2540159 started at 04:51:51 on node1 (128 ranks bound to their NUMA domains, the
+    67-step schedule of the $512^3$ ramp runs exactly); the guard released \code{rs50_15} (running on node4 from
+    04:53) and the restart (queued for a whole node).
 \end{description}
 
 \end{document}
