@@ -4,6 +4,9 @@
 #include <fftw3.h>
 #include <fftw3-mpi.h>
 #include <pfft.h>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 #include <fastpm/libfastpm.h>
 #include <fastpm/logging.h>
@@ -59,13 +62,20 @@ pm_module_init()
     }
 }
 
-/* Threads of the FFT plans created from now on (pfft_plan_with_nthreads; one without OpenMP). pfft also sets the
- * OpenMP default thread count. Returns the previous count, with which the caller restores both. */
+/* Threads of the FFT plans created from now on (pfft_plan_with_nthreads; one without OpenMP); returns the previous
+ * count. The OpenMP default team, which pfft_plan_with_nthreads also sets, is left as it was: FFTW and PFFT run a
+ * plan's threaded loops with the default team, so the caller sets it (omp_set_num_threads) where the plans execute. */
 int
 pm_set_fft_threads(int n)
 {
     int prev = _pfft_get_nthreads();
+#ifdef _OPENMP
+    int omp = omp_get_max_threads();
+#endif
     _pfft_plan_with_nthreads(n);
+#ifdef _OPENMP
+    omp_set_num_threads(omp);
+#endif
     return prev;
 }
 

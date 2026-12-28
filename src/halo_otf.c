@@ -3036,6 +3036,9 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     double * b1 = calloc(nown + 1, sizeof(double));
     int * allowed = calloc(nown + 1, sizeof(int));
     for(k = 0; k < nown; k ++) allowed[k] = (float) H[k].m200b > P->mmin;   /* as the float32 column */
+#ifdef _OPENMP
+    int omp_prev = omp_get_max_threads();
+#endif
     if(P->vahc) {
         vals = calloc((size_t) (nown + 1) * NF, sizeof(float));
         /* requests: NGP cell of every allowed halo; 8 CIC corners for b1 of every halo */
@@ -3088,6 +3091,11 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         FastPMFloat * Bpot = with_pot ? pm_alloc(pp) : NULL;
         PMGhostData * pgd = pm_ghosts_create(pp, p, COLUMN_POS | (with_pot ? COLUMN_POTENTIAL : 0), 4);
         pm_ghosts_send(pgd, COLUMN_POS | (with_pot ? COLUMN_POTENTIAL : 0));
+#ifdef _OPENMP
+        /* FFTW and PFFT run their threaded loops with the default OpenMP team: nthf from here (after the ghosts,
+         * which pm_ghosts_create orders by atomic increments on that team) to the end of the step */
+        if(nthf > 1) omp_set_num_threads(nthf);
+#endif
         int pass;
         for(pass = 0; pass < (with_pot ? 2 : 1); pass ++) {
             pm_clear(pp, work);
@@ -3643,6 +3651,9 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         }
         free(Gs); free(Kcorner); free(Kall);
     }
+#ifdef _OPENMP
+    if(nthf > 1) omp_set_num_threads(omp_prev);
+#endif
     fastpm_free_pm(pp);
     LAP(5);
     otf_mem(comm, snap, "fields");

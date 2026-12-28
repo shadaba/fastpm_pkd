@@ -1,0 +1,109 @@
+#!/bin/bash -l
+#PBS -N fftw_opt
+#PBS -l select=1:ncpus=32:mpiprocs=16:mem=160gb
+#PBS -l walltime=03:00:00
+#PBS -j oe
+# Optimised FFTW (notes sec:fftw). The bundled FFTW 3.3.7 / PFFT 1.0.8 of the pawna tree were configured with CFLAGS=
+# (empty) and no PFFT_CONFIGURE_FLAGS (pawna's Makefile.local sets neither): FFTW then adds none of its own
+# optimisation flags (CFLAGS is set, if empty) and builds no SIMD kernels. This job builds two lean trees (as
+# job_build.pbs) on the node-local disk from $SRC: "old" with the existing depends/install, "new" with PFFT and FFTW
+# rebuilt with PFFT_CFLAGS="$FFTW_CFLAGS" and PFFT_CONFIGURE_FLAGS="$FFTW_SIMD" (single precision: --enable-sse for
+# --enable-sse2, depends/Makefile.pfft). Then
+#   1. tools/fftbench.c in both: pm_r2c_inplace and pm_c2r on 16 ranks, Nmesh 1024 (the cells per rank of the 1024^3
+#      field grid of the 2048^3 run on 128 ranks) and 2048 (those of its 4096^3 force mesh), FFT threads 1 and 2;
+#   2. the new binary into bin/$VER/lean, its depends/install and libfastpm-dep.a into deps/pfft_$VER (for later
+#      builds: copy into a tree's depends/);
+#   3. the 64^3 check of job_build.pbs FIELDS=1 (fields on, 128^3 field grid) with $OLD and the new binary: other FFT
+#      kernels round differently, so not byte for byte: halo sets (cmp_halo_sets.py), P(k) of every step (largest
+#      relative difference), value-added columns of matched halos (cmp_vahc.py, reported).
+#   qsub -v VER=v24h,OLD=/storage/shadab/fastpm_dev/bin/v24g/lean/fastpm job_fftw.pbs
+set -u
+VER=${VER:?}; OLD=${OLD:?}
+FFTW_CFLAGS=${FFTW_CFLAGS:--O3 -march=native}
+FFTW_SIMD=${FFTW_SIMD:---enable-sse2 --enable-avx --enable-avx2 --enable-avx512}
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+BIN=/storage/shadab/fastpm_dev/bin/$VER
+DEPS=/storage/shadab/fastpm_dev/deps/pfft_$VER
+W=/storage/shadab/fastpm_dev/threads
+J=/storage/shadab/fastpm_dev/soexcl/jobs
+T=/storage/shadab/fastpm_dev/tools
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+source $SRC/env_pawna.sh
+mkdir -p $W
+LOC=/var/tmp/shadab_fftw_${PBS_JOBID%%.*}
+trap 'cd / && rm -rf $LOC' EXIT
+log() { echo "fftw $VER: $* $(date)" | tee -a $W/job.log; }
+mkdir -p $LOC
+log "node $(hostname) $LOC start; FFTW_CFLAGS '$FFTW_CFLAGS' FFTW_SIMD '$FFTW_SIMD'; $(mpicc --version | head -1)"
+for t in old new; do
+    rsync -a --exclude '/depends/src' --exclude '/depends/double' --exclude '/depends/single' \
+          --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+          --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpm/libfastpmio.a' $SRC/ $LOC/$t/
+    sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/$t/Makefile.local
+done
+ls $LOC/new/depends/download/pfft-*.tar.gz > /dev/null || { log "no PFFT tarball in depends/download"; exit 1; }
+rm -f $LOC/new/depends/libfastpm-dep.a $LOC/new/depends/install/lib/libfftw3* $LOC/new/depends/install/lib/libpfft* \
+      $LOC/new/depends/pfft-*.log
+printf 'PFFT_CONFIGURE_FLAGS = %s\nPFFT_CFLAGS = %s\n' "$FFTW_SIMD" "$FFTW_CFLAGS" >> $LOC/new/Makefile.local
+for t in old new; do
+    t0=$(date +%s)
+    ( cd $LOC/$t && make -j16 > build.log 2>&1 ) || { log "$t: build failed"; tail -30 $LOC/$t/build.log; exit 1; }
+    ( cd $LOC/$t && make -C tests -f $T/fftbench.mk FFTBENCH_SRC=$T/fftbench.c fftbench >> build.log 2>&1 ) \
+        || { log "$t: fftbench build failed"; tail -20 $LOC/$t/build.log; exit 1; }
+    log "$t: built in $(( $(date +%s) - t0 )) s, fastpm $(md5sum $LOC/$t/src/fastpm | cut -c1-32)"
+done
+grep -m1 "^CFLAGS =" $LOC/new/depends/single/fftw3/Makefile | tee -a $W/job.log
+grep -E "^(SSE2|AVX|AVX2|AVX512)_CFLAGS =" $LOC/new/depends/single/fftw3/Makefile | tr '\n' ';' | tee -a $W/job.log; echo | tee -a $W/job.log
+grep -E "define HAVE_(SSE2|AVX|AVX2|AVX512) " $LOC/new/depends/single/fftw3/config.h | tr '\n' ';' | tee -a $W/job.log; echo | tee -a $W/job.log
+mkdir -p $BIN/lean $DEPS
+cp $LOC/new/src/fastpm $LOC/new/build.log $BIN/lean/
+( cd $LOC/new && md5sum src/halo_otf.c src/halo_otf.h src/fastpm.c src/lua-runtime-fastpm.lua src/lua-config.c \
+    src/pkcwrite.cxx libfastpm/fof.c libfastpm/fof_slabs.c libfastpm/solver.c libfastpm/store.c libfastpm/pmpfft.c \
+    depends/libfastpm-dep.a 2>/dev/null ) > $BIN/lean/source_md5.txt
+echo "PFFT_CONFIGURE_FLAGS = $FFTW_SIMD; PFFT_CFLAGS = $FFTW_CFLAGS" >> $BIN/lean/source_md5.txt
+rm -rf $DEPS/install && cp -r $LOC/new/depends/install $DEPS/ && cp $LOC/new/depends/libfastpm-dep.a $LOC/new/depends/pfft-*.log $DEPS/
+log "installed $BIN/lean/fastpm $(md5sum $BIN/lean/fastpm | cut -c1-32), depends in $DEPS"
+export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive
+cd $LOC
+for n in 1024 2048; do
+    for run in old:1 old:2 new:1 new:2; do
+        t=${run%%:*}; th=${run#*:}
+        out=$(mpirun --bind-to none -np 16 $LOC/$t/tests/fftbench $n 5 $th 2>&1 | grep -a "^fftbench" | sed 's/^fftbench: //')
+        log "fftbench $t: $out"
+    done
+done
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 128 25 64 0.3137721 > tables128.lua || { log "tables failed"; exit 1; }
+cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt .
+P15='halo_otf_so_excl = true\nhalo_otf_split_rout = 1.5\nhalo_otf_split_rsym = true\nhalo_otf_split_so = 1.0\nhalo_otf_split_ll2 = 0.07\n'
+rc=0
+for run in vold vnew; do
+    mkdir -p $run/halos
+    sed -e "s#RUN/#$run/#g" -e 's/^halo_otf_vahc = false/halo_otf_vahc = true/' $J/check64.lua > $run.lua
+    printf "$P15" >> $run.lua
+    cat tables128.lua >> $run.lua
+    printf 'halo_otf_kmax_b1 = 0.6\nhalo_otf_tens = true\nhalo_otf_field_grad = 1\n' >> $run.lua
+    b=$BIN/lean/fastpm; [ $run = vold ] && b=$OLD
+    t0=$(date +%s.%N)
+    mpirun --bind-to none -np 4 $b $run.lua > $run.log 2>&1 || { log "check64 $run failed"; tail -5 $run.log; rc=1; }
+    log "check64 $run: $(awk -v a=$(date +%s.%N) -v b=$t0 'BEGIN{printf "%.1f", a-b}') s; $(grep -a 'fields:' $run.log | tail -1 | sed 's/^.*fields: //; s/ (rank 0).*//')"
+done
+$PY - <<'PYEOF' 2>&1 | tee -a $W/job.log
+import glob, os
+import numpy as np
+worst, n = 0.0, 0
+for fa in sorted(glob.glob('vold/powerspec_*.txt')):
+    fb = 'vnew/' + os.path.basename(fa)
+    if not os.path.exists(fb):
+        continue
+    a, b = np.loadtxt(fa), np.loadtxt(fb)
+    m = a[:, 1] > 0
+    worst = max(worst, float(np.max(np.abs(b[m, 1] / a[m, 1] - 1))))
+    n += 1
+print('check64 P(k) of %d steps, old against new FFTW: largest |P_new / P_old - 1| = %.3g' % (n, worst))
+PYEOF
+$PY $T/cmp_halo_sets.py vold/halos vnew/halos 2>&1 | cut -c1-220 | tee -a $W/job.log
+$PY $T/cmp_vahc.py --pp $PP --quiet --tol 1e-3 vold/halos vnew/halos 2>&1 | tail -16 | tee -a $W/job.log
+rm -rf $W/fftw_$VER && mkdir -p $W/fftw_$VER && cp -r vold vnew *.lua *.log $W/fftw_$VER/
+[ $rc -eq 0 ] || { log "FAILED"; exit 1; }
+log "done"
