@@ -5345,6 +5345,161 @@ above. At $2048^3$ the split stood 14\% above the first FOF in summed VmHWM (834
 if its excess there is \code{split_ll2}'s, as at $512^3$, the split now peaks near the first FOF, about 100\,GB
 lower and below the force steps (807\,GB summed VmHWM). A $2048^3$ run would show it.
 
+\subsection{The value-added fields: gradients, threads and FFTW}\label{sec:fields}
+Requested 2026-12-28 (``why don't we work on threading the environment \dots\ reducing the set of scales where
+environment is calculated''). In the v23 $2048^3$ run the value-added fields took 10\,423\,s (filters 1\,437\,s, c2r
+7\,389\,s, readout 240\,s, coarse grids 657\,s, summed over the 101 outputs from rank 0's timers), 13\% of its
+77\,484\,s and about a quarter of the 12.5\,h projected once the FOF steps run on threads (Section~\ref{sec:threads}).
+
+\paragraph{Tidal tensors from gradients (\code{halo_otf_field_grad} = 1).} The tidal tensor at a scale is
+$T_{ij}=\mathrm{c2r}[s_is_j\,BK/(s^2+\epsilon)]$, with $s_i=\sin(2\pi m_i/G)$ the symbol of the central difference,
+$K$ the Gaussian and $B$ the deconvolved density: six FFTs per scale. Three are enough. With
+$g_j=\mathrm{c2r}[\mathrm{i}\,s_j\,BK/(s^2+\epsilon)]$ and $D_d f(\vec x)=[f(\vec x+\vec e_d)-f(\vec x-\vec e_d)]/2$,
+whose symbol is $\mathrm{i}\,s_d$, $T_{dj}=-D_dg_j$ at the halo's grid point; likewise the Hessian,
+$G_j=\mathrm{c2r}[\mathrm{i}\,s_j\,BK]$ and $H_{dj}=D_dG_j$. These are the same values at the grid points, up to
+float rounding (FastPM's c2r uses $e^{+\mathrm{i}kx}$; the sign was checked against the six-FFT path). $g_x$ gives
+$T_{xx},T_{xy},T_{xz}$ and needs one ghost plane on each side in $x$ and $y$ (the mesh is split in $x$ and $y$; $z$ is
+local), $g_y$ gives $T_{yy},T_{yz}$ ($y$ planes), $g_z$ gives $T_{zz}$. The planes are exchanged with
+\code{MPI_Sendrecv} on the mesh's 2D communicator. Coarse grids keep the six FFTs.
+
+\paragraph{Threads.} \code{halo_otf_field_threads} = $n$: $n$ threads per rank for the loops of the step (the density
+deposit, on per-thread canvases summed in thread order; normalisation, deconvolution, the binned $P(k)$ of $b_1$, the
+kernels and filters, the readouts, the coarse grids' filters and Lagrange readout). \code{halo_otf_field_fft_threads}
+= $m$: $m$ threads for its FFTs. Both default to 0 (one thread, as before). FFTW runs its threads as an OpenMP
+\code{parallel for} on the default team, and PFFT's \code{pfft_plan_with_nthreads} sets that default
+(\code{omp_set_num_threads}); in commit cca3655 the plans were made for $n$ threads and run on one, and the call
+changed the default for the rest of the run. Commit 4a05e2f restores the caller's default after planning and sets the
+team for the field step after the ghosts are created: their buffer is filled with \code{omp atomic capture}, so a
+larger team there would change the order of the ghosts and with it the sums. Commit 567554c separates $m$ from $n$,
+because FFT threads did not pay (below). With more than one thread the deposit and the $P(k)$ sums add in another
+order (float rounding); every setting repeats byte for byte.
+
+\paragraph{pawna's FFTW was built without optimisation.} FastPM builds its own FFTW~3.3.7 and PFFT~1.0.8-alpha3
+(\code{depends/}). On pawna \code{Makefile.local} sets neither \code{PFFT_CONFIGURE_FLAGS} nor \code{PFFT_CFLAGS}, and
+\code{depends/Makefile} passes both, empty, which overrides the defaults of \code{Makefile.pfft}
+(\code{--enable-sse2 --enable-avx}): FFTW's Makefile had \code{CFLAGS =} and no SIMD kernels, so FFTW was compiled
+without optimisation and scalar. Every FastPM binary built on pawna so far used it (force, ICs, fields). Job 2540141
+(\code{jobs/threads/job_fftw.pbs}, node4 shared, built in node-local scratch) built both, the new one with
+\code{-O3 -march=native} (EPYC 9654, Zen~4) and \code{--enable-sse2 --enable-avx --enable-avx2 --enable-avx512} (all
+four kernels found), and timed \code{pm_r2c_inplace} and \code{pm_c2r} with \code{tools/fftbench.c} (16 ranks on a
+$4\times4$ process mesh, 4-byte floats, median of 5 repeats after a warm-up; plans not counted):
+\begin{center}{\small
+\begin{tabular}{rlrrr}
+\toprule
+mesh & FFTW & threads per rank & r2c [s] & c2r [s]\\
+\midrule
+$512^3$ & as built & 1 & 0.495 & 0.487\\
+ & as built & 2 & 0.794 & 0.746\\
+ & optimised & 1 & 0.155 & 0.152\\
+ & optimised & 2 & 0.361 & 0.305\\
+$1024^3$ & as built & 1 & 4.43 & 4.48\\
+ & as built & 2 & 3.50 & 3.46\\
+ & optimised & 1 & 1.43 & 1.40\\
+ & optimised & 2 & 1.82 & 1.51\\
+\bottomrule
+\end{tabular}}
+\end{center}
+The optimised build is 3.1--3.2 times faster; the round-trip error is $\le3.5\times10^{-7}$ of the rms in both. A $512^3$
+mesh on 16 ranks has the cells per rank of the $2048^3$ run's $1024^3$ field grid on 128 ranks; $1024^3$ is the force
+mesh of the $512^3$ runs. Two FFT threads per rank are slower with the optimised build at both sizes (the old build
+gained from them only at $1024^3$). At $64^3$ (\code{check64}, 42 steps, 4 ranks) the $P(k)$ of every step
+agrees to $2.9\times10^{-5}$. The halo files are not the same byte for byte, since a halo's centre is a particle's
+position, which moves by the rounding; every output has the same number of halos (484, 503, 498, 486), every halo of
+$\ge20$ particles is found within $0.1\Mpch$ with $M_{200b}$ within a factor 1.5 (\code{tools/field_scales.py
+--match 0.1}), and per mass bin $\log M_{200b}$ differs by $\le1.2\times10^{-3}$\,dex rms and $\log\alpha$,
+$\log(1+\delta)$ at $nR_{200b}$ by $\le10^{-3}$\,dex, except for one halo at $z=0.2$ whose centre moved by
+4.5\,kpc/$h$ into the next grid cell (0.017\,dex rms in its bin; a value at the nearest grid point is that sensitive
+in production too). 1--4 centres per output moved by more than $10^{-4}\Mpch$. The force runs on the same FFTs: at $2048^3$ its r2c and c2r took
+3\,436\,s of the 41 steps' 6\,700\,s (Section~\ref{sec:cost}).
+
+\paragraph{FFT memory.} The $2048^3$ force steps peaked at 749\,GB PSS with about 20\,GiB available, and PFFT's
+transposes malloc a block during each transform (Section~\ref{sec:r3run}). Job 2540147
+(\code{jobs/threads/job_fftmem.pbs}, \code{tools/fftmem.c}) ran both builds on the force's process grid, 128 ranks
+($16\times8$; 4 ranks per core, since only the memory is measured): at $2048^3$ the extra resident memory, summed
+over the ranks, is 4.26 against 4.25\,GB for r2c and 3.72 against 3.73\,GB for c2r (as built, optimised; 0.123 and
+0.108 of the local mesh per rank on average; the largest rank's c2r block is 0.186 of its mesh with the optimised
+build, 0.128 before). At $1024^3$ the blocks (4\,MB per rank) reuse resident heap pages and neither build shows any.
+So the optimised FFTW adds no memory to the force; at $4096^3$ the blocks were 0.126 of the local mesh, 34\,GB in
+all (job 2539704).
+
+\paragraph{Builds and checks.} bin/v24g (commit cca3655, job 2540129), v24h (4a05e2f, 2540137), v24i (v24h with the
+optimised FFTW, 2540141; its \code{depends} saved in \code{deps/pfft_v24i}) and v24j (567554c with those
+\code{depends}: \code{job_build.pbs DEPS=}, 2540143). \code{check64} (Section~\ref{sec:threads}) and the same run with
+the fields on (\code{tables128.lua}: $128^3$ field grid, 30 of 33 scales on it, $k_\mathrm{max}(b_1)=0.6$, tens):
+\begin{itemize}
+  \item Defaults: v24g and v24h give v24f's files and v24j gives v24i's, byte for byte (8 halo and link files, and 19
+        with the fields on).
+  \item Against the defaults, largest $|\Delta|/\mathrm{rms}$ of any column (\code{tools/cmp_vahc.py}):
+        \code{field_grad} = 1: $3.3\times10^{-5}$ (\code{tens12}; eigenvalues $8\times10^{-6}$, $\phi$
+        $3\times10^{-6}$, $b_1$ 0); 4 loop threads: $1\times10^{-5}$; both, with 2 FFT threads: $3.3\times10^{-5}$.
+        On the laptop, 1, 2, 4 and 8 ranks and process meshes of 1, 2 and 4 in $y$: \code{field_grad} = 1 within
+        $4.3\times10^{-5}$.
+  \item c2r time of the field step over the 4 outputs (4 ranks, $128^3$ field grid): FFTW as built 4.9\,s, with
+        gradients 2.8\,s; optimised 0.70\,s and 0.40--0.42\,s; with gradients and 2 FFT threads 1.7\,s.
+\end{itemize}
+
+\paragraph{What sets the cost.} Production computes the tidal tensor at the 30 \code{RGtab} radii and at 2, 3,
+$5\Mpch$, the Hessian at 3 and $5\Mpch$, and the potential (\code{.vpot}, $z\le0.5$); the values at $n\times R_{200b}$ ($n$ = 2, 4,
+6, 8) are interpolated over \code{RGtab} for each halo (linear in $\log R_G$, the end value outside the table). The
+number of FFTs is set by the table entries on the fine grid, not by the $n$: dropping $6R_{200b}$ saves nothing. At
+$2048^3$ ($L=200$, $G=1024$, cell $0.195\Mpch$; table 0.0317--$15.43\Mpch$, ratio 1.238), with
+\code{halo_otf_coarse} $c=4$ entries of $R\ge1.56\Mpch$ go to coarse grids and 19 stay on the fine grid, 9 of them
+below one cell. Per output:
+\begin{center}{\small
+\begin{tabular}{lrrr}
+\toprule
+option & table entries & on the fine grid & fine c2r\\
+\midrule
+v23 (six FFTs per scale) & 30 & 19 & 114\\
+gradients & 30 & 19 & 57\\
+gradients, $c=3$ & 30 & 17 & 51\\
+gradients, $c=2$ & 30 & 16 & 48\\
+gradients, entries $\ge$ one cell & 21 & 10 & 30\\
+gradients, every 2nd entry & 16 & 10 & 30\\
+gradients, every 3rd entry & 11 & 7 & 21\\
+gradients, $\ge$ one cell and every 2nd & 11 & 5 & 15\\
+\bottomrule
+\end{tabular}}
+\end{center}
+The sub-cell entries serve the halos whose $n R_G$ is below the cell: at $n=2$ every halo below
+$M_{200b}=7.6\times10^{11}\,h^{-1}M_\odot$ (9\,400 particles), at $n=4$ below $9.5\times10^{10}$ (1\,200 particles), at
+$n=8$ below $1.2\times10^{10}$ (150 particles); below $3.3\times10^9$ ($n=2$) the radius is under the first entry and
+the value is the first entry's. Production's grid is the same $1024^3$, so it has the same sub-cell entries.
+
+\paragraph{Timing at $512^3$.} \code{jobs/threads/job_fields512.pbs}: $512^3$, $L=50\Mpch$, seed 63048's matched ICs,
+the 61-step schedule of the $2048^3$ job (\code{outlin}, $a_\mathrm{switch}=0.3333334$), $B=2$, ysl15 finder with
+\code{halo_otf_fof_cores} = 24, fields and tens on at the ten step-test outputs ($512^3$ field grid, 21 of 33 scales on
+it), 16 ranks on 24 cores of node4, shared with other jobs. Times from FastPM's profile (mean over ranks) and the
+\code{halo_otf} lines (rank 0), summed over the run (\code{tools/run_timers.py}):
+\begin{center}{\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+run & wall & force & r2c+c2r & halo steps & fields & filters & c2r & coarse\\
+\midrule
+v24h, six FFTs (as before) & 2\,310 & 1\,093 & 515 & 1\,080 & 705 & 132 & 544 & 29\\
+v24h, gradients & 1\,941 & 1\,038 & 483 & 760 & 394 & 79 & 284 & 29\\
+v24h, gradients, $c=2$ & 1\,885 & 1\,038 & 483 & 712 & 344 & 69 & 242 & 31\\
+v24h, gradients, $\ge$ one cell & 1\,773 & 985 & 460 & 657 & 292 & 57 & 202 & 34\\
+v24j (fast FFTW), gradients & 1\,432 & 715 & 185 & 587 & 223 & 83 & 113 & 21\\
+v24j, gradients, 2 loop threads & 1\,449 & 727 & 190 & 592 & 219 & 77 & 115 & 22\\
+\bottomrule
+\end{tabular}}
+\end{center}
+(The force of the four v24h runs, the same code, spans 985--1\,093\,s: the node was shared.) Gradients halve the
+field c2r (544 to 284\,s) and cut the filters by 40\%; the optimised FFTW makes each field c2r 2.5 times faster and the
+force's r2c and c2r 2.6--2.8 times faster. Together the run takes 1\,432 instead of 2\,310\,s, the fields 223 instead of
+705\,s. Two loop threads per rank (32 threads on the 24 cores, the oversubscription a $2048^3$ run would have) change
+nothing: the loops are limited by memory on a shared node. So \code{halo_otf_field_threads} and
+\code{halo_otf_field_fft_threads} stay at their defaults.
+
+\paragraph{Projection to $2048^3$.} Each part of the v23 run's fields scaled by its ratio above (v24j with gradients
+against v24h as before): filters $1\,437\times0.63=905$\,s, readout $240\times1.73=415$\,s, coarse grids
+$657\times0.73=480$\,s, the rest (700\,s) unchanged, and c2r $7\,389\times0.21=1\,540$\,s, or up to 2\,070\,s if
+the optimised transforms lose more to 128 ranks sharing the node's memory (as built, one $1024^3$ c2r took 0.64\,s at
+$2048^3$ against 0.43\,s for the same cells per rank at $512^3$): 4\,000--4\,600\,s instead of 10\,423\,s. The force's
+r2c and c2r, 83.8\,s per force at $2048^3$ (5\,200\,s for the 62 forces of the 61-step schedule), scaled by 0.36--0.5:
+1\,900--2\,600\,s. In all 2.3--2.7\,h less than with bin/v24f, out of the $\approx12.5$\,h projected for job 2540119.
+
 \subsection{pkdgrav-coarse: FastPM's halo finder inside pkdgrav3}\label{sec:pkdcoarse}
 Branch \code{pkdgrav-coarse} of the pkdgrav3 fork (commit 811c510d, from the production commit a99f6142; approved
 2026-12-25) runs FastPM's in-run halo finder (\code{halo_otf}, ysl15 settings) at each output of a pkdgrav3 run, so
@@ -5812,6 +5967,14 @@ the port check found.
     wrote \code{cpaint_L200N2048_ysl15v24fh_hc.json} for 2540119's tables. Two-seed test of the 61-step schedule
     (Section~\ref{sec:o106}): above $z=2$ its halos are the 106-step halos, at $z\le2$ equal to 40 steps after the
     host rule; a mass transient at $z\approx1.2$. 2540119 still queued.
+  \item[2026-12-28, 23:30] On the user's request (``work on threading the environment \dots\ reducing the set of
+    scales''; Section~\ref{sec:fields}): tidal tensors from three gradient FFTs per scale (\code{halo_otf_field_grad},
+    the same values to $3.3\times10^{-5}$ of the rms), threads for the field loops and FFTs (no gain on pawna), and
+    pawna's FFTW/PFFT found built without optimisation: rebuilt with \code{-O3 -march=native} and AVX-512 kernels
+    (\code{deps/pfft_v24i}), every transform 3.1--3.2 times faster, the same FFT memory. bin/v24j; at $512^3$ the run
+    takes 1\,432 instead of 2\,310\,s, the fields 223 instead of 705\,s. Projected $2048^3$ saving 2.3--2.7\,h; the
+    replacement script for 2540119 (\code{job_fpm2048_r3_ysl15j.pbs}) awaits approval. Scale variants and the gentler
+    step growth (\code{--scheme outramp}, ramps 1.05 and 1.15, both seeds) running on node4.
 \end{description}
 
 \end{document}
