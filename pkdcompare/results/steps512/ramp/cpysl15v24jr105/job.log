@@ -1,0 +1,18 @@
+cpysl15r105 on node4: waiting for both ysl15v24jr105 twins Tue Dec 29 01:01:42 IST 2026
+wait over after 7501 s Tue Dec 29 03:06:43 IST 2026
+cpysl15v24jr105 on node4, 2 processes Tue Dec 29 03:06:43 IST 2026
+275bc0873bc3dfb578251486ca2c2936  /storage/shadab/fastpm_dev/tools/cpaint.py
+864f14bebcaf35be2c764efbb79414f7  /storage/shadab/fastpm_dev/tools/cpaint_fit.py
+fc85bf477939d3f452a73c0f0239b7c0  /storage/shadab/fastpm_dev/tools/cpaint_remap.py
+277f94eb86b7fe13625b9026d0a5c3ea  /storage/shadab/fastpm_dev/tools/cpaint_apply.py
+5558c2f53c658df02d101cff112ed5d0  /storage/shadab/fastpm_dev/tools/cpaint_test.py
+42cd5e4319c1674aa5da6775d4761a30  /storage/shadab/fastpm_dev/calib/cpaint_L200N2048.json
+1. fit: 361 s Tue Dec 29 03:12:44 IST 2026
+2. wrote cpaint_L200N2048_ysl15v24jr105.json (101 output maps from cpaint_L50N512_ysl15v24jr105.json)
+3. remap: 179 s, 	Maximum resident set size (kbytes): 218500 Tue Dec 29 03:15:45 IST 2026
+4. tests: 140 s Tue Dec 29 03:18:06 IST 2026
+-rw------- 1 shadab users 886337 Dec 29 02:56 /storage/shadab/fastpm_dev/calib/cpaint_L200N2048_ysl15v24jr105.json
+-rw------- 1 shadab users 898653 Dec 29 02:59 /storage/shadab/fastpm_dev/calib/cpaint_L200N2048_ysl15v24jr105_hc.json
+-rw------- 1 shadab users 859487 Dec 29 02:56 /storage/shadab/fastpm_dev/calib/cpaint_L50N512_ysl15v24jr105.json
+-rw------- 1 shadab users 871645 Dec 29 02:59 /storage/shadab/fastpm_dev/calib/cpaint_L50N512_ysl15v24jr105_hc.json
+cpysl15v24jr105 done Tue Dec 29 03:18:08 IST 2026

@@ -1,0 +1,48 @@
+ysl15v24jr105_all_s63048: node node4 /var/tmp/shadab_twin_2540157 seed 63048 np_alloc 3.0 scheme outramp a_switch 0.3333334 fof_cores 24 ramp 1.05 grad 1 coarse 2 ncpus 24 bin /storage/shadab/fastpm_dev/bin/v24j/lean/fastpm start Tue Dec 29 00:52:47 IST 2026
+ysl15v24jr105_all_s114160: node node4 /var/tmp/shadab_twin_2540158 seed 114160 np_alloc 8.0 scheme outramp a_switch 0.3333334 fof_cores 24 ramp 1.05 grad 1 coarse 2 ncpus 24 bin /storage/shadab/fastpm_dev/bin/v24j/lean/fastpm start Tue Dec 29 00:52:47 IST 2026
+ysl15v24jr105_all_s63048: fastpm rc=0 wall_s=6020.1 	Maximum resident set size (kbytes): 853940 Tue Dec 29 02:33:19 IST 2026
+ysl15v24jr105_all_s63048: copied: 303 files, 5746 MB Tue Dec 29 02:33:57 IST 2026
+ysl15v24jr105_all_s114160: fastpm rc=0 wall_s=7841.2 	Maximum resident set size (kbytes): 1665484 Tue Dec 29 03:03:39 IST 2026
+ysl15v24jr105_all_s114160: copied: 303 files, 5818 MB Tue Dec 29 03:04:11 IST 2026
+== s63048
+ysl15v24jr105_all_s63048: node node4 /var/tmp/shadab_twin_2540157 seed 63048 np_alloc 3.0 scheme outramp a_switch 0.3333334 fof_cores 24 ramp 1.05 grad 1 coarse 2 ncpus 24 bin /storage/shadab/fastpm_dev/bin/v24j/lean/fastpm start Tue Dec 29 00:52:47 IST 2026
+741f30d4d6376b7fb5aebe8068a86e00  /storage/shadab/fastpm_dev/bin/v24j/lean/fastpm
+81be0b59cb44c7a7dd7296e5a609d85a  /storage/shadab/fastpm_dev/tools/make_fastpm_lua.py
+kernel_type = "1_4_DIFF0"
+halo_otf_split_ll = 0.1
+halo_otf_split_rfac = 1.0
+halo_otf_split_hyst = 0
+halo_otf_so_excl = true
+halo_otf_split_rout = 1.5
+halo_otf_split_rsym = true
+halo_otf_split_so = 1.0
+halo_otf_split_ll2 = 0.07
+halo_otf_fof_cores = 24
+halo_otf_field_grad = 1
+halo_otf_coarse = 2
+ysl15v24jr105_all_s63048: fastpm rc=0 wall_s=6020.1 	Maximum resident set size (kbytes): 853940 Tue Dec 29 02:33:19 IST 2026
+  halo_otf snap 0 (z = 11.9805): 1980 halos; time fof+ids 7.07 links 0.00 centre 0.01 SO 0.75 spheres 0.01 fields 16.29 write 0.01 total 24.15 s
+  halo_otf snap 52 (z = 0.7941): 181700 halos; time fof+ids 28.87 links 0.70 centre 0.06 SO 4.38 spheres 0.33 fields 17.73 write 0.37 total 52.44 s
+  halo_otf snap 100 (z = 0.0000): 159059 halos; time fof+ids 43.09 links 1.09 centre 0.08 SO 7.86 spheres 0.53 fields 17.95 write 0.36 total 70.96 s
+ysl15v24jr105_all_s63048: copied: 303 files, 5746 MB Tue Dec 29 02:33:57 IST 2026
+== s114160
+ysl15v24jr105_all_s114160: node node4 /var/tmp/shadab_twin_2540158 seed 114160 np_alloc 8.0 scheme outramp a_switch 0.3333334 fof_cores 24 ramp 1.05 grad 1 coarse 2 ncpus 24 bin /storage/shadab/fastpm_dev/bin/v24j/lean/fastpm start Tue Dec 29 00:52:47 IST 2026
+741f30d4d6376b7fb5aebe8068a86e00  /storage/shadab/fastpm_dev/bin/v24j/lean/fastpm
+81be0b59cb44c7a7dd7296e5a609d85a  /storage/shadab/fastpm_dev/tools/make_fastpm_lua.py
+kernel_type = "1_4_DIFF0"
+halo_otf_split_ll = 0.1
+halo_otf_split_rfac = 1.0
+halo_otf_split_hyst = 0
+halo_otf_so_excl = true
+halo_otf_split_rout = 1.5
+halo_otf_split_rsym = true
+halo_otf_split_so = 1.0
+halo_otf_split_ll2 = 0.07
+halo_otf_fof_cores = 24
+halo_otf_field_grad = 1
+halo_otf_coarse = 2
+ysl15v24jr105_all_s114160: fastpm rc=0 wall_s=7841.2 	Maximum resident set size (kbytes): 1665484 Tue Dec 29 03:03:39 IST 2026
+  halo_otf snap 0 (z = 11.9805): 2071 halos; time fof+ids 7.02 links 0.01 centre 0.01 SO 0.80 spheres 0.01 fields 16.53 write 0.01 total 24.39 s
+  halo_otf snap 52 (z = 0.7941): 185433 halos; time fof+ids 35.18 links 1.41 centre 0.11 SO 10.54 spheres 0.80 fields 18.88 write 0.52 total 67.45 s
+  halo_otf snap 100 (z = 0.0000): 163159 halos; time fof+ids 57.36 links 2.53 centre 0.16 SO 18.81 spheres 1.33 fields 19.73 write 0.52 total 100.45 s
+ysl15v24jr105_all_s114160: copied: 303 files, 5818 MB Tue Dec 29 03:04:11 IST 2026
