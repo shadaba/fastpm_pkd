@@ -4825,7 +4825,7 @@ and would keep most of the high-redshift gain; not tested. Data: \code{results/s
 (\code{steptest_rms_C.txt}) and \code{results/steps512/pk512_o106/} (\code{cv_o106.txt}).
 
 \paragraph{The combined $2048^3$ run.} On the user's request (2026-12-28) the threaded halo finder and this schedule
-are tested together in one $2048^3$ r3 run, job 2540119. Its script is
+were to be tested together in one $2048^3$ r3 run, job 2540119 (replaced before it started by 2540159, below). Its script is
 \code{jobs/prod2048/job_fpm2048_r3_ysl15h.pbs} and its output \code{prod2048/r3_ysl15h}. It uses bin/v24f with \code{halo_otf_fof_cores = 192} and the ranks bound to their NUMA domain
 (\code{--map-by numa --bind-to numa}, 64 ranks on each 96-core domain; checked by job 2540118 with Open MPI 5.0.1),
 and the steps of \code{make_fastpm_lua.py --scheme outlin --steps 40 --a-switch 0.3333334}: 61 steps, a step per output above
@@ -4890,7 +4890,7 @@ per output on one seed and scored on the other: $b_1$ 0.027, 0.028, 0.032; power
 \end{itemize}
 So the 21 extra steps buy the halos at $z>2$, which no host rule recovers with 40 steps, and change nothing at
 $z\le2$ once the host rule is calibrated. A smoother growth of the step after $z=2$ removes the transient (below).
-The cost at $2048^3$ will be measured by 2540119.
+The cost at $2048^3$ will be measured by 2540159 (the ramp below; it replaced 2540119).
 Data: \code{results/steps512/v24h/} (\code{steptest_rms_C.txt}, \code{cv_v24h.txt}, \code{compare.txt}).
 \paragraph{A gentler ramp after $z=2$.} \code{make_fastpm_lua.py --scheme outramp --ramp r} (aa2d361) keeps the
 step per output above $z=2$, then lets the step grow by a factor $r$ per step up to the spacing of the 40-step grid
@@ -4940,6 +4940,19 @@ more than the 61-step schedule, about 15 minutes with the optimised FFTW. The ra
 schedule): \code{job_twin512_ysl15.pbs} with \code{SCHEME=outramp,RAMP=1.05} on both seeds, then
 \code{job_cpysl15v24jr105.pbs}; the $2048^3$ script with it is \code{jobs/prod2048/job_fpm2048_r3_ysl15jr.pbs}.
 Data: \code{results/steps512/ramp/}.
+
+\paragraph{The $2048^3$ run with the ramp.} On the user's approval (2026-12-29, 01:00) job 2540159
+(\code{jobs/prod2048/job_fpm2048_r3_ysl15jr.pbs}, output \code{prod2048/r3_ysl15jr}) replaced 2540119 in the queue:
+submitted, given 2540119's place with \code{qorder 2540119 2540159} (so that it stays ahead of the jobs queued after
+2540119), then 2540119 deleted. It is 2540119's run (same ICs, finder, 101 outputs, saving policy, tens, comparisons)
+with bin/v24j, \code{halo_otf_field_grad = 1}, \code{halo_otf_coarse = 2} (Section~\ref{sec:fields}) and the ramp of
+1.05 (67 steps), checked before submission: the script's \code{make_fastpm_lua.py} call gives at $2048^3$ the step
+points of the $512^3$ ramp runs exactly. Projected about 10.2\,h for FastPM, against 12.5\,h for 2540119. Its mass
+map is that of the ramp: twins 2540157, 2540158 (\code{job_twin512_ysl15.pbs} with \code{VER=v24j}, \code{TAG=r105},
+\code{SCHEME=outramp}, \code{ASW=0.3333334}, \code{RAMP=1.05}, \code{GRAD=1}, \code{COARSE=2}, \code{FOFCORES=24}),
+then the refit 2540160
+(\code{job_cpysl15v24jr105.pbs}, \code{WAIT=1}) to \code{calib/cpaint_L200N2048_ysl15v24jr105_hc.json}, needed when
+FastPM ends; the job waits up to 3\,h for it.
 
 \subsection{pkdgrav3 with one step per output?}\label{sec:pkdfew}
 The question (user, 2026-12-25): would pkdgrav3 with about 100 steps, one per output, in place of 2\,126, be
@@ -6078,6 +6091,8 @@ the port check found.
     schedule and scores like 106 steps with the in-run hosts and $f=1$ (sec.~\ref{sec:o106}). Twins of the ramp
     (2540157, 2540158) for its mass map. Replacement scripts for 2540119 (\code{job_fpm2048_r3_ysl15j.pbs},
     \code{job_fpm2048_r3_ysl15jr.pbs}) prepared, not submitted: the user's decision.
+  \item[2026-12-29, 01:05] The user approved the ramp run: 2540159 (\code{job_fpm2048_r3_ysl15jr.pbs}) submitted,
+    given 2540119's queue place with \code{qorder}, 2540119 deleted. Refit 2540160 waits for the ramp twins.
 \end{description}
 
 \end{document}
