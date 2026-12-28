@@ -1,0 +1,29 @@
+fields512 v24h s63048: node node4 /var/tmp/shadab_fields_2540139 ncpus 24 vars g0t1:g1t1:s2:s3 bin 534ddcd2bbc502281c748a6c4301a922 start Mon Dec 28 22:02:02 IST 2026
+fields512 v24h s63048: node node4 /var/tmp/shadab_fields_2540142 ncpus 24 vars cell:c2:c3 bin 534ddcd2bbc502281c748a6c4301a922 start Mon Dec 28 22:09:33 IST 2026
+fields512 v24j s63048: node node4 /var/tmp/shadab_fields_2540145 ncpus 24 vars g1t1:g1t2 bin 741f30d4d6376b7fb5aebe8068a86e00 start Mon Dec 28 22:18:19 IST 2026
+fields512 v24h s63048: cell rc=0 wall_s=1773.7 	Maximum resident set size (kbytes): 861928; filters 57.1 c2r 202.1 readout 8.2 coarse 34.2 s (sums over 10 outputs, rank 0); 13 of 25 scales on 512^3 Mon Dec 28 22:39:22 IST 2026
+fields512 v24h s63048: cell copied: 30 files, 818 MB Mon Dec 28 22:39:29 IST 2026
+fields512 v24j s63048: g1t1 rc=0 wall_s=1432.3 	Maximum resident set size (kbytes): 879620; filters 83.1 c2r 113.0 readout 8.5 coarse 21.3 s (sums over 10 outputs, rank 0); 21 of 33 scales on 512^3 Mon Dec 28 22:42:43 IST 2026
+fields512 v24j s63048: g1t1 copied: 30 files, 818 MB Mon Dec 28 22:42:49 IST 2026
+fields512 v24h s63048: g0t1 rc=0 wall_s=2310.2 	Maximum resident set size (kbytes): 876188; filters 132.1 c2r 544.2 readout 4.9 coarse 29.0 s (sums over 10 outputs, rank 0); 21 of 33 scales on 512^3 Mon Dec 28 22:42:56 IST 2026
+fields512 v24h s63048: g0t1 copied: 30 files, 818 MB Mon Dec 28 22:43:01 IST 2026
+fields512 v24j s63048: g1t2 rc=0 wall_s=1449.3 	Maximum resident set size (kbytes): 871664; filters 77.2 c2r 114.9 readout 8.9 coarse 21.6 s (sums over 10 outputs, rank 0); 21 of 33 scales on 512^3 Mon Dec 28 23:06:58 IST 2026
+fields512 v24j s63048: g1t2 copied: 30 files, 818 MB Mon Dec 28 23:07:03 IST 2026
+fields512 v24j s63048: done Mon Dec 28 23:07:03 IST 2026
+fields512 v24h s63048: c2 rc=0 wall_s=1885.6 	Maximum resident set size (kbytes): 867752; filters 69.3 c2r 241.7 readout 8.6 coarse 31.2 s (sums over 10 outputs, rank 0); 18 of 33 scales on 512^3 Mon Dec 28 23:10:55 IST 2026
+fields512 v24h s63048: c2 copied: 30 files, 818 MB Mon Dec 28 23:11:01 IST 2026
+fields512 v24h s63048: g1t1 rc=0 wall_s=1941.3 	Maximum resident set size (kbytes): 877592; filters 78.7 c2r 283.5 readout 7.3 coarse 29.3 s (sums over 10 outputs, rank 0); 21 of 33 scales on 512^3 Mon Dec 28 23:15:23 IST 2026
+fields512 v24h s63048: g1t1 copied: 30 files, 818 MB Mon Dec 28 23:15:27 IST 2026
+fields512 v24h s63048: c3 rc=0 wall_s=1877.4 	Maximum resident set size (kbytes): 883988; filters 76.3 c2r 274.2 readout 9.0 coarse 30.7 s (sums over 10 outputs, rank 0); 20 of 33 scales on 512^3 Mon Dec 28 23:42:18 IST 2026
+fields512 v24h s63048: c3 copied: 30 files, 818 MB Mon Dec 28 23:42:25 IST 2026
+fields512 v24h s63048: done Mon Dec 28 23:42:25 IST 2026
+fields512 v24h s63048: s2 rc=0 wall_s=1734.8 	Maximum resident set size (kbytes): 868672; filters 45.9 c2r 162.3 readout 4.8 coarse 15.3 s (sums over 10 outputs, rank 0); 12 of 19 scales on 512^3 Mon Dec 28 23:44:22 IST 2026
+fields512 v24h s63048: s2 copied: 30 files, 818 MB Mon Dec 28 23:44:28 IST 2026
+fields512 v24h s63048: s3 rc=0 wall_s=1686.1 	Maximum resident set size (kbytes): 864284; filters 32.7 c2r 107.9 readout 4.0 coarse 14.3 s (sums over 10 outputs, rank 0); 8 of 14 scales on 512^3 Tue Dec 29 00:12:34 IST 2026
+fields512 v24h s63048: s3 copied: 30 files, 818 MB Tue Dec 29 00:12:43 IST 2026
+fields512 v24h s63048: done Tue Dec 29 00:12:43 IST 2026
+fieldscales v24h s63048: node node4 vars s2:s3:cell:c2:c3 match v24j_g1t1:v24j_g1t2 start; field_scales.py cf3d0f9370695b531343c016e8767485 cmp_vahc.py afca1bc27c31f30fbd65cc8776c4db9f Tue Dec 29 00:13:48 IST 2026
+fieldscales v24h s63048: cmp_vahc g0t1 against g1t1 rc=0: ALL PASS (tol 0.0001) Tue Dec 29 00:13:59 IST 2026
+fieldscales v24h s63048: field_scales s2:s3:cell:c2:c3 rc=0 Tue Dec 29 00:14:22 IST 2026
+fieldscales v24h s63048: field_scales --match v24j_g1t1:v24j_g1t2 rc=0 Tue Dec 29 00:14:37 IST 2026
+fieldscales v24h s63048: done Tue Dec 29 00:14:37 IST 2026

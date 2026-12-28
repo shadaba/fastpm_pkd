@@ -1,0 +1,165 @@
+out_0.tens       pass  rows 127959/127959 matched 127959  int diffs 0
+    tens11       max|d| 3.05e-05  max|d|/rms 2.61e-06
+    tens12       max|d| 1.72e-05  max|d|/rms 6.61e-06
+    tens13       max|d| 1.53e-05  max|d|/rms 4.16e-06
+    tens22       max|d| 3.05e-05  max|d|/rms 2.7e-06
+    tens23       max|d| 1.53e-05  max|d|/rms 6.02e-06
+    tens33       max|d| 1.53e-05  max|d|/rms 3.8e-06
+out_0.vahc       pass  rows 127959/127959 matched 127959  int diffs 0
+    b1           max|d| 0  max|d|/rms 0
+    lam1         max|d| 2.29e-05  max|d|/rms 6.85e-06
+    lam2         max|d| 3.05e-05  max|d|/rms 2.67e-06
+    lam3         max|d| 3.05e-05  max|d|/rms 1.68e-06
+    lamH1        max|d| 0  max|d|/rms 0
+    lamH2        max|d| 0  max|d|/rms 0
+    lamH3        max|d| 0  max|d|/rms 0
+out_1.tens       pass  rows 184481/184481 matched 184481  int diffs 0
+    tens11       max|d| 4.58e-05  max|d|/rms 3.54e-06
+    tens12       max|d| 3.43e-05  max|d|/rms 6.15e-06
+    tens13       max|d| 4.58e-05  max|d|/rms 7.53e-06
+    tens22       max|d| 3.81e-05  max|d|/rms 4.33e-06
+    tens23       max|d| 4.58e-05  max|d|/rms 7.45e-06
+    tens33       max|d| 4.58e-05  max|d|/rms 5.23e-06
+out_1.vahc       pass  rows 184481/184481 matched 184481  int diffs 0
+    b1           max|d| 0  max|d|/rms 0
+    lam1         max|d| 4.58e-05  max|d|/rms 6.13e-06
+    lam2         max|d| 4.58e-05  max|d|/rms 2.92e-06
+    lam3         max|d| 4.58e-05  max|d|/rms 2.49e-06
+    lamH1        max|d| 0  max|d|/rms 0
+    lamH2        max|d| 0  max|d|/rms 0
+    lamH3        max|d| 0  max|d|/rms 0
+out_2.tens       pass  rows 193519/193519 matched 193519  int diffs 0
+    tens11       max|d| 7.63e-05  max|d|/rms 4.46e-06
+    tens12       max|d| 6.1e-05  max|d|/rms 6.98e-06
+    tens13       max|d| 6.1e-05  max|d|/rms 9.15e-06
+    tens22       max|d| 5.34e-05  max|d|/rms 3.87e-06
+    tens23       max|d| 5.34e-05  max|d|/rms 5.77e-06
+    tens33       max|d| 5.63e-05  max|d|/rms 3.83e-06
+out_2.vahc       pass  rows 193519/193519 matched 193519  int diffs 0
+    b1           max|d| 0  max|d|/rms 0
+    lam1         max|d| 7.63e-05  max|d|/rms 5.49e-06
+    lam2         max|d| 4.96e-05  max|d|/rms 3.43e-06
+    lam3         max|d| 6.1e-05  max|d|/rms 1.81e-06
+    lamH1        max|d| 0  max|d|/rms 0
+    lamH2        max|d| 0  max|d|/rms 0
+    lamH3        max|d| 0  max|d|/rms 0
+out_3.tens       pass  rows 195452/195452 matched 195452  int diffs 0
+    tens11       max|d| 6.87e-05  max|d|/rms 4.55e-06
+    tens12       max|d| 7.63e-05  max|d|/rms 7.18e-06
+    tens13       max|d| 7.63e-05  max|d|/rms 7.22e-06
+    tens22       max|d| 9.16e-05  max|d|/rms 4.69e-06
+    tens23       max|d| 7.63e-05  max|d|/rms 6.51e-06
+    tens33       max|d| 6.1e-05  max|d|/rms 4.46e-06
+out_3.vahc       pass  rows 195452/195452 matched 195452  int diffs 0
+    b1           max|d| 0  max|d|/rms 0
+    lam1         max|d| 9.16e-05  max|d|/rms 5.52e-06
+    lam2         max|d| 6.87e-05  max|d|/rms 3.93e-06
+    lam3         max|d| 6.1e-05  max|d|/rms 2.61e-06
+    lamH1        max|d| 0  max|d|/rms 0
+    lamH2        max|d| 0  max|d|/rms 0
+    lamH3        max|d| 0  max|d|/rms 0
+out_4.tens       pass  rows 185664/185664 matched 185664  int diffs 0
+    tens11       max|d| 0.000124  max|d|/rms 7.71e-06
+    tens12       max|d| 0.00013  max|d|/rms 1.08e-05
+    tens13       max|d| 0.000119  max|d|/rms 9.11e-06
+    tens22       max|d| 0.000137  max|d|/rms 6.84e-06
+    tens23       max|d| 9.16e-05  max|d|/rms 8.52e-06
+    tens33       max|d| 0.000137  max|d|/rms 6.38e-06
+out_4.vahc       pass  rows 185664/185664 matched 185664  int diffs 0
+    b1           max|d| 0  max|d|/rms 0
+    lam1         max|d| 0.000137  max|d|/rms 6.19e-06
+    lam2         max|d| 0.000145  max|d|/rms 8.31e-06
+    lam3         max|d| 0.000107  max|d|/rms 3.86e-06
+    lamH1        max|d| 0  max|d|/rms 0
+    lamH2        max|d| 0  max|d|/rms 0
+    lamH3        max|d| 0  max|d|/rms 0
+out_5.tens       pass  rows 179535/179535 matched 179535  int diffs 0
+    tens11       max|d| 0.000153  max|d|/rms 7.2e-06
+    tens12       max|d| 0.000155  max|d|/rms 8.55e-06
+    tens13       max|d| 0.000132  max|d|/rms 9.06e-06
+    tens22       max|d| 0.000167  max|d|/rms 7.06e-06
+    tens23       max|d| 0.000107  max|d|/rms 8.39e-06
+    tens33       max|d| 0.000122  max|d|/rms 6.11e-06
+out_5.vahc       pass  rows 179535/179535 matched 179535  int diffs 0
+    b1           max|d| 0  max|d|/rms 0
+    lam1         max|d| 0.000153  max|d|/rms 5.36e-06
+    lam2         max|d| 0.000153  max|d|/rms 5.84e-06
+    lam3         max|d| 0.000122  max|d|/rms 2.7e-06
+    lamH1        max|d| 0  max|d|/rms 0
+    lamH2        max|d| 0  max|d|/rms 0
+    lamH3        max|d| 0  max|d|/rms 0
+out_6.tens       pass  rows 172445/172445 matched 172445  int diffs 0
+    tens11       max|d| 0.000214  max|d|/rms 9.37e-06
+    tens12       max|d| 0.000141  max|d|/rms 7.79e-06
+    tens13       max|d| 0.000137  max|d|/rms 7.8e-06
+    tens22       max|d| 0.000147  max|d|/rms 6.48e-06
+    tens23       max|d| 0.000126  max|d|/rms 8.11e-06
+    tens33       max|d| 0.000183  max|d|/rms 7.84e-06
+out_6.vahc       pass  rows 172445/172445 matched 172445  int diffs 0
+    b1           max|d| 0  max|d|/rms 0
+    lam1         max|d| 0.000183  max|d|/rms 6.18e-06
+    lam2         max|d| 0.000153  max|d|/rms 4.04e-06
+    lam3         max|d| 0.000153  max|d|/rms 3.56e-06
+    lamH1        max|d| 0  max|d|/rms 0
+    lamH2        max|d| 0  max|d|/rms 0
+    lamH3        max|d| 0  max|d|/rms 0
+out_7.tens       pass  rows 166429/166429 matched 166429  int diffs 0
+    tens11       max|d| 0.000191  max|d|/rms 5.73e-06
+    tens12       max|d| 0.000198  max|d|/rms 9.45e-06
+    tens13       max|d| 0.000181  max|d|/rms 8.7e-06
+    tens22       max|d| 0.000183  max|d|/rms 5.14e-06
+    tens23       max|d| 0.000153  max|d|/rms 7.22e-06
+    tens33       max|d| 0.000175  max|d|/rms 5.82e-06
+out_7.vahc       pass  rows 166429/166429 matched 166429  int diffs 0
+    b1           max|d| 0  max|d|/rms 0
+    lam1         max|d| 0.000214  max|d|/rms 4.97e-06
+    lam2         max|d| 0.000153  max|d|/rms 5.51e-06
+    lam3         max|d| 0.000153  max|d|/rms 3.21e-06
+    lamH1        max|d| 0  max|d|/rms 0
+    lamH2        max|d| 0  max|d|/rms 0
+    lamH3        max|d| 0  max|d|/rms 0
+out_8.tens       pass  rows 161992/161992 matched 161992  int diffs 0
+    tens11       max|d| 0.000214  max|d|/rms 6.35e-06
+    tens12       max|d| 0.000172  max|d|/rms 8.13e-06
+    tens13       max|d| 0.00016  max|d|/rms 6.72e-06
+    tens22       max|d| 0.000183  max|d|/rms 5.35e-06
+    tens23       max|d| 0.000132  max|d|/rms 6.53e-06
+    tens33       max|d| 0.000153  max|d|/rms 5.54e-06
+out_8.vahc       pass  rows 161992/161992 matched 161992  int diffs 0
+    b1           max|d| 0  max|d|/rms 0
+    lam1         max|d| 0.000214  max|d|/rms 4.64e-06
+    lam2         max|d| 0.000153  max|d|/rms 5.2e-06
+    lam3         max|d| 0.000198  max|d|/rms 3.7e-06
+    lamH1        max|d| 0  max|d|/rms 0
+    lamH2        max|d| 0  max|d|/rms 0
+    lamH3        max|d| 0  max|d|/rms 0
+out_9.tens       pass  rows 159586/159586 matched 159586  int diffs 0
+    tens11       max|d| 0.000183  max|d|/rms 6.12e-06
+    tens12       max|d| 0.000201  max|d|/rms 7.78e-06
+    tens13       max|d| 0.000183  max|d|/rms 7.92e-06
+    tens22       max|d| 0.000274  max|d|/rms 7.91e-06
+    tens23       max|d| 0.000153  max|d|/rms 6.78e-06
+    tens33       max|d| 0.000198  max|d|/rms 6.22e-06
+out_9.vahc       pass  rows 159586/159586 matched 159586  int diffs 0
+    b1           max|d| 0  max|d|/rms 0
+    lam1         max|d| 0.000244  max|d|/rms 5.9e-06
+    lam2         max|d| 0.000168  max|d|/rms 4.83e-06
+    lam3         max|d| 0.000198  max|d|/rms 3.41e-06
+    lamH1        max|d| 0  max|d|/rms 0
+    lamH2        max|d| 0  max|d|/rms 0
+    lamH3        max|d| 0  max|d|/rms 0
+10 of 30 files identical; worst max|d|/rms by table and column group:
+    tens   tens11       9.37e-06
+    tens   tens12       1.08e-05
+    tens   tens13       9.15e-06
+    tens   tens22       7.91e-06
+    tens   tens23       8.52e-06
+    tens   tens33       7.84e-06
+    vahc   b1           0
+    vahc   lam1         6.85e-06
+    vahc   lam2         8.31e-06
+    vahc   lam3         3.86e-06
+    vahc   lamH1        0
+    vahc   lamH2        0
+    vahc   lamH3        0
+ALL PASS (tol 0.0001)

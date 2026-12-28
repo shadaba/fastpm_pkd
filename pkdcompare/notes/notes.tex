@@ -5500,6 +5500,54 @@ $2048^3$ against 0.43\,s for the same cells per rank at $512^3$): 4\,000--4\,600
 r2c and c2r, 83.8\,s per force at $2048^3$ (5\,200\,s for the 62 forces of the 61-step schedule), scaled by 0.36--0.5:
 1\,900--2\,600\,s. In all 2.3--2.7\,h less than with bin/v24f, out of the $\approx12.5$\,h projected for job 2540119.
 
+\paragraph{Accuracy of fewer scales ($512^3$).} Job 2540154 (\code{jobs/threads/job_fieldscales.pbs},
+\code{tools/field_scales.py}): each variant of the timing runs against the full table with gradients (v24h; the same
+particles and halos, so the values compare halo by halo). For $\log\alpha$ and $\log(1+\delta)$ at $nR_{200b}$, $n$ =
+2, 4, 6, 8: the median and rms of the difference per $\log M_{200b}$ bin (edges 9.2, 10, 10.5, 11, 11.5, 12, 13, 15.5),
+the largest over the ten outputs and the bins of $\ge200$ halos; the fixed-scale columns as rms of the difference over
+their rms:
+\begin{center}{\small
+\begin{tabular}{lrrccc}
+\toprule
+variant & fine scales & c2r [s] & largest $|$median$|$ [dex] & largest rms & fixed scales\\
+\midrule
+full table (reference) & 21 of 33 & 284 & & & \\
+$c=3$ & 20 of 33 & 274 & $<10^{-4}$ & $<10^{-4}$ & $\le8\times10^{-5}$\\
+$c=2$ & 18 of 33 & 242 & $10^{-4}$ & $10^{-4}$ & $\le2.1\times10^{-4}$\\
+every 2nd entry & 12 of 19 & 162 & 0.028 ($\alpha$), 0.034 ($\delta$) & 0.039 & 0\\
+every 3rd entry & 8 of 14 & 108 & 0.064, 0.084 & 0.095 & 0\\
+entries $\ge$ one cell & 13 of 25 & 202 & 0.50, 0.81 ($n=2$) & 0.80 & 0\\
+\bottomrule
+\end{tabular}}
+\end{center}
+A sparser table biases the interpolated values: the eigenvalues are not linear in $\log R_G$ between entries, and the
+chord error grows as the square of the spacing (every 2nd entry: about 0.03\,dex, so the full table's own is near
+0.007\,dex, as in production). Without the sub-cell entries every halo whose $nR_G$ is below one cell gets the value
+of the first entry: at $n=2$ and 4 the values change by up to 0.8 and 0.4\,dex ($n=6$: 0.09, $n=8$: none), a change of
+definition rather than an approximation. $c=2$ moves three scales to the coarse grids at no measurable cost. At
+$512^3$ the gradients against six FFTs (v24h) differ by $\le1.1\times10^{-5}$ of the rms (\code{tens12}),
+eigenvalues $8\times10^{-6}$; $b_1$ and the Hessians (on coarse grids at $L=50$) are the same. On 128 ranks
+($16\times8$, the $2048^3$ run's process mesh; job 2540153, \code{jobs/threads/job_grad128.pbs}, $64^3$ with the
+$128^3$ field grid) the gradients against six FFTs differ by $\le3.3\times10^{-5}$ (\code{tens12}), eigenvalues
+$7\times10^{-6}$, as on 4 ranks.
+
+The optimised FFTW against the one as built (v24j against v24h, both with gradients; halos matched by centre within
+$0.05\Mpch$ and $M_{200b}$ within a factor 1.5): 99.9\% of the halos of $\ge20$ particles matched at $z=4.9$, 98.2\%
+at $z=0$; the median difference is 0 in every bin, the rms 0.016\,dex in $\log M_{200b}$, 0.022\,dex in $\log\alpha$
+at $2R_{200b}$ and $\le0.013$\,dex at 4--8\,$R_{200b}$, the fixed scales $\le0.7$\% of their rms. The rounding
+differences of other FFT kernels grow over the 62 steps in the halos' cores, as those of another rank count would: the
+same halos statistically, not one by one. (Two loop threads give the halos of one thread: the particles do not change.)
+
+\paragraph{Which scales.} With gradients and the optimised FFTW the fields are about 11--13\% of a $2048^3$ run
+(projected 4\,000--4\,600\,s of about 10\,h). Of the reductions, only $c=2$ is free: it saves 3 of the 19 fine-grid
+entries at $2048^3$ (about 16\% of the fine c2r and filters, 400\,s). A sparser table saves up to half but biases
+$\alpha$ and $\delta$ at $nR_{200b}$ by 0.03\,dex (every 2nd entry), as much as the whole FastPM--pkdgrav3 difference
+there (0.04\,dex in $\alpha$ at $4R_{200b}$, from FastPM's low masses; at the fixed scales the two agree to
+$<0.002$\,dex). Dropping the sub-cell entries redefines the values at 2 and $4R_{200b}$ of most halos. The $n$ values
+and the fixed scales cost nothing (interpolated from the same table, or on coarse grids). Recommended: the production
+set and its definitions (30 entries; 2, 3, $5\Mpch$; Hessians; potential), with gradients, the optimised FFTW and
+$c=2$. \code{jobs/prod2048/job_fpm2048_r3_ysl15j.pbs} has these three (replacement for 2540119, if approved).
+
 \subsection{pkdgrav-coarse: FastPM's halo finder inside pkdgrav3}\label{sec:pkdcoarse}
 Branch \code{pkdgrav-coarse} of the pkdgrav3 fork (commit 811c510d, from the production commit a99f6142; approved
 2026-12-25) runs FastPM's in-run halo finder (\code{halo_otf}, ysl15 settings) at each output of a pkdgrav3 run, so

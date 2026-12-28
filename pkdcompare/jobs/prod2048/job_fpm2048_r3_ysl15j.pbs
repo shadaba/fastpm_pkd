@@ -10,7 +10,11 @@
 #     FFTW/PFFT (-O3 -march=native, SSE2/AVX/AVX2/AVX-512 kernels; the one of every earlier pawna build had no
 #     optimisation flags): transforms 3.1-3.2x faster (tools/fftbench.c, 16 ranks), the same halos up to rounding;
 #   - halo_otf_field_grad = 1: tidal tensors and Hessians from three gradient FFTs per scale instead of six, the same
-#     values up to float rounding (<= 3.3e-5 of each column's rms at 64^3).
+#     values up to float rounding (<= 3.3e-5 of each column's rms at 64^3, on 4 and on 128 = 16 x 8 ranks);
+#   - halo_otf_coarse = 2 (default 4): kernels of R >= 2 coarse cells on the coarse grids, 16 instead of 19 table
+#     entries on the 1024^3 grid; values within 2e-4 of each column's rms at 512^3 (job 2540154).
+#   At 512^3 (fields512, 16 ranks): run 1,432 s instead of 2,310 s, fields 223 s instead of 705 s (v24j gradients
+#   against v24h as before); projected here 2.3-2.7 h less than 2540119's ~12.5 h. Same FFT memory (job 2540147).
 #   Outputs in prod2048/r3_ysl15j; the same mass map (the fields change at rounding level only).
 # The rest as job_fpm2048_r3_ysl15h.pbs:
 # FastPM L200N2048 with the r3 ICs: the run of job_fpm2048_r3_ysl15v23.pbs (2540052, notes sec:r3ysl; same ICs, B = 2,
@@ -95,10 +99,11 @@ halo_otf_split_ll2 = 0.07
 halo_otf_tens = true
 -- FOF steps of halo_otf on threads: 192 cores shared by the 128 ranks by load (notes sec:threads)
 halo_otf_fof_cores = 192
--- tidal tensors and Hessians from gradients (notes sec:fields)
+-- tidal tensors and Hessians from gradients, kernels of R >= 2 coarse cells on coarse grids (notes sec:fields)
 halo_otf_field_grad = 1
+halo_otf_coarse = 2
 LUA
-grep -E "^time_step|^halo_otf_fof|^halo_otf_field" run.lua >> $R/summary.txt
+grep -E "^time_step|^halo_otf_fof|^halo_otf_field|^halo_otf_coarse" run.lua >> $R/summary.txt
 cp run.lua tables.lua $R/
 mkdir -p run/halos
 

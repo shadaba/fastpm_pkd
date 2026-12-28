@@ -1,0 +1,45 @@
+fftw v24i: node node4 /var/tmp/shadab_fftw_2540141 start; FFTW_CFLAGS '-O3 -march=native' FFTW_SIMD '--enable-sse2 --enable-avx --enable-avx2 --enable-avx512'; gcc (Ubuntu 11.4.0-1ubuntu1~22.04.2) 11.4.0 Mon Dec 28 22:03:03 IST 2026
+fftw v24i: old: built in 14 s, fastpm fa670b69b00db4a24cc89ac9061c4f72 Mon Dec 28 22:03:21 IST 2026
+fftw v24i: new: built in 166 s, fastpm a7a5b9f0427aeac2c9fca3e83e191aa2 Mon Dec 28 22:06:07 IST 2026
+fftw v24i: installed /storage/shadab/fastpm_dev/bin/v24i/lean/fastpm a7a5b9f0427aeac2c9fca3e83e191aa2, depends in /storage/shadab/fastpm_dev/deps/pfft_v24i Mon Dec 28 22:06:26 IST 2026
+fftw v24i: fftbench old: Nmesh 512, 16 ranks (grid 4 x 4), 1 FFT threads per rank, 4-byte floats: r2c_inplace 0.4954 s (min 0.4945), c2r 0.4865 s (min 0.4751), median of 5; plans 0.10 s; round-trip rms error / rms 2.89e-07 Mon Dec 28 22:06:33 IST 2026
+fftw v24i: fftbench old: Nmesh 512, 16 ranks (grid 4 x 4), 2 FFT threads per rank, 4-byte floats: r2c_inplace 0.7936 s (min 0.6686), c2r 0.7461 s (min 0.6923), median of 5; plans 0.07 s; round-trip rms error / rms 2.89e-07 Mon Dec 28 22:06:43 IST 2026
+fftw v24i: fftbench new: Nmesh 512, 16 ranks (grid 4 x 4), 1 FFT threads per rank, 4-byte floats: r2c_inplace 0.1546 s (min 0.1534), c2r 0.1515 s (min 0.1492), median of 5; plans 0.07 s; round-trip rms error / rms 2.85e-07 Mon Dec 28 22:06:46 IST 2026
+fftw v24i: fftbench new: Nmesh 512, 16 ranks (grid 4 x 4), 2 FFT threads per rank, 4-byte floats: r2c_inplace 0.3607 s (min 0.3347), c2r 0.3053 s (min 0.2942), median of 5; plans 0.07 s; round-trip rms error / rms 2.85e-07 Mon Dec 28 22:06:52 IST 2026
+fftw v24i: fftbench old: Nmesh 1024, 16 ranks (grid 4 x 4), 1 FFT threads per rank, 4-byte floats: r2c_inplace 4.4310 s (min 4.2939), c2r 4.4788 s (min 4.2443), median of 5; plans 0.90 s; round-trip rms error / rms 3.54e-07 Mon Dec 28 22:08:19 IST 2026
+fftw v24i: fftbench old: Nmesh 1024, 16 ranks (grid 4 x 4), 2 FFT threads per rank, 4-byte floats: r2c_inplace 3.4955 s (min 3.1235), c2r 3.4595 s (min 3.2516), median of 5; plans 35.20 s; round-trip rms error / rms 3.54e-07 Mon Dec 28 22:10:15 IST 2026
+fftw v24i: fftbench new: Nmesh 1024, 16 ranks (grid 4 x 4), 1 FFT threads per rank, 4-byte floats: r2c_inplace 1.4346 s (min 1.4098), c2r 1.4049 s (min 1.3754), median of 5; plans 0.33 s; round-trip rms error / rms 2.85e-07 Mon Dec 28 22:10:37 IST 2026
+fftw v24i: fftbench new: Nmesh 1024, 16 ranks (grid 4 x 4), 2 FFT threads per rank, 4-byte floats: r2c_inplace 1.8207 s (min 1.4624), c2r 1.5088 s (min 1.3764), median of 5; plans 0.42 s; round-trip rms error / rms 2.85e-07 Mon Dec 28 22:11:01 IST 2026
+fftw v24i: check64 vold: 20.8 s; 30 of 33 scales on 128^3; kernels/filters 0.79 s, c2r 2.80 s, readout 0.01 s, coarse grids 0.07 s Mon Dec 28 22:11:23 IST 2026
+fftw v24i: check64 vnew: 10.1 s; 30 of 33 scales on 128^3; kernels/filters 0.79 s, c2r 0.40 s, readout 0.01 s, coarse grids 0.04 s Mon Dec 28 22:11:33 IST 2026
+fftw v24i: done Mon Dec 28 22:11:44 IST 2026
+build v24j: node node4 /var/tmp/shadab_build_2540143 start; halo_otf.c 15c842d7ff28acae97c58037ca702a25 fof.c 8786b41654dd9adee9a1384d209476c3 Mon Dec 28 22:14:02 IST 2026
+build v24j: depends from /storage/shadab/fastpm_dev/deps/pfft_v24i (libfastpm-dep.a 97919d0b2b96a30987d4ce527d17f1d0) Mon Dec 28 22:14:03 IST 2026
+build v24j: built 741f30d4d6376b7fb5aebe8068a86e00 Mon Dec 28 22:14:16 IST 2026
+build v24j: check64 old: 5.4 s Mon Dec 28 22:14:22 IST 2026
+build v24j: check64 new: 5.3 s Mon Dec 28 22:14:27 IST 2026
+build v24j: check64 ysl15 old against new: 8 halo/link files, 0 differ (expected: same) Mon Dec 28 22:14:27 IST 2026
+build v24j: check64 vold: 13.4 s; 30 of 33 scales on 128^3; kernels/filters 1.32 s, c2r 0.70 s, readout 0.00 s, coarse grids 0.04 s Mon Dec 28 22:14:41 IST 2026
+build v24j: check64 vnew: 13.3 s; 30 of 33 scales on 128^3; kernels/filters 1.31 s, c2r 0.70 s, readout 0.00 s, coarse grids 0.04 s Mon Dec 28 22:14:54 IST 2026
+build v24j: check64 vg: 10.1 s; 30 of 33 scales on 128^3; kernels/filters 0.79 s, c2r 0.42 s, readout 0.01 s, coarse grids 0.04 s Mon Dec 28 22:15:05 IST 2026
+build v24j: check64 vt: 12.2 s; 30 of 33 scales on 128^3; kernels/filters 0.96 s, c2r 0.78 s, readout 0.01 s, coarse grids 0.03 s Mon Dec 28 22:15:17 IST 2026
+build v24j: check64 vgt: 14.6 s; 30 of 33 scales on 128^3; kernels/filters 0.55 s, c2r 1.68 s, readout 0.09 s, coarse grids 0.06 s Mon Dec 28 22:15:31 IST 2026
+build v24j: check64 fields on, old against new: 19 files, 0 differ (must be 0) Mon Dec 28 22:15:32 IST 2026
+build v24j: check64 fields new against vg: ALL PASS (tol 0.0001); worst: tens tens12 3.27e-05; vahc b1 0; vahc lam1 8.1e-06; vahc lamH1 3.77e-06; vpot phi 2.87e-06;  Mon Dec 28 22:15:32 IST 2026
+build v24j: check64 fields new against vt: ALL PASS (tol 0.001); worst: tens tens12 3.36e-06; vahc b1 3.42e-07; vahc lam1 2.71e-06; vahc lamH1 5.25e-07; vpot phi 7.33e-06;  Mon Dec 28 22:15:32 IST 2026
+build v24j: check64 fields new against vgt: ALL PASS (tol 0.001); worst: tens tens12 3.27e-05; vahc b1 3.42e-07; vahc lam1 7.84e-06; vahc lamH1 3.79e-06; vpot phi 7.4e-06;  Mon Dec 28 22:15:32 IST 2026
+build v24j: done Mon Dec 28 22:16:13 IST 2026
+fftmem v24i: node node4 /var/tmp/shadab_fftmem_2540147 start; new depends /storage/shadab/fastpm_dev/deps/pfft_v24i (libfastpm-dep.a 97919d0b2b96a30987d4ce527d17f1d0) Mon Dec 28 22:29:38 IST 2026
+fftmem v24i: old: built, libfastpm-dep.a d407b0b0613a3a64208dbe585cc3df1e Mon Dec 28 22:32:46 IST 2026
+fftmem v24i: new: built, libfastpm-dep.a 97919d0b2b96a30987d4ce527d17f1d0 Mon Dec 28 22:32:59 IST 2026
+fftmem v24i: fftmem old Nmesh 1024 rc=0 Mon Dec 28 22:33:10 IST 2026
+fftmem v24i: fftmem new Nmesh 1024 rc=0 Mon Dec 28 22:33:18 IST 2026
+fftmem v24i: fftmem old Nmesh 2048 rc=0 Mon Dec 28 22:34:18 IST 2026
+fftmem v24i: fftmem new Nmesh 2048 rc=0 Mon Dec 28 22:34:45 IST 2026
+fftmem v24i: done Mon Dec 28 22:34:46 IST 2026
+grad128: node node4 /var/tmp/shadab_grad128_2540148 ranks 128 bin /storage/shadab/fastpm_dev/bin/v24j/lean/fastpm 741f30d4d6376b7fb5aebe8068a86e00 start Mon Dec 28 22:46:13 IST 2026
+grad128: node node4 /var/tmp/shadab_grad128_2540153 ranks 128 bin /storage/shadab/fastpm_dev/bin/v24j/lean/fastpm 741f30d4d6376b7fb5aebe8068a86e00 start Tue Dec 29 00:04:02 IST 2026
+grad128: v0: 42.9 s; 30 of 33 scales on 128^3; kernels/filters 0.63 s, c2r 2.22 s, readout 0.00 s, coarse grids 0.85 s Tue Dec 29 00:04:45 IST 2026
+grad128: vg: 32.3 s; 30 of 33 scales on 128^3; kernels/filters 0.42 s, c2r 1.54 s, readout 0.08 s, coarse grids 0.52 s Tue Dec 29 00:05:18 IST 2026
+grad128: 128 ranks, defaults against field_grad = 1: ALL PASS (tol 0.0001); worst: tens tens12 3.26e-05; vahc b1 0; vahc lam1 6.98e-06; vahc lamH1 3.27e-06; vpot phi 1.83e-06;  Tue Dec 29 00:05:18 IST 2026
+grad128: done Tue Dec 29 00:05:18 IST 2026

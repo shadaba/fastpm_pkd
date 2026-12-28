@@ -1,0 +1,11 @@
+Value-added fields: gradients, threads, optimised FFTW, fewer scales (notes sec:fields).
+512^3 / 50 Mpc/h, seed 63048, 61-step schedule, 10 outputs, 16 ranks on 24 cores of node4 (shared).
+  job_fields512.log   jobs/threads/job_fields512.pbs (2540139, 2540142, 2540145): wall, max RSS, field timers per variant
+  timers.txt/.json    tools/run_timers.py on the variants' run.log (force and its FFTs, halo steps, fields)
+  cmp_g0t1_g1t1.txt   cmp_vahc.py, six FFTs against gradients (v24h; job 2540154)
+  scales.txt/.json    field_scales.py, full table with gradients against s2, s3, cell, c2, c3 (job 2540154)
+  match.txt/.json     field_scales.py --match 0.05: v24h g1t1 against v24j g1t1, g1t2 (optimised FFTW)
+  summarise_scales.py the largest |median| / rms per variant from scales.json or match.json
+  fftmem_v24i/        tools/fftmem.c, old and optimised FFTW, 128 ranks (job 2540147)
+  grad128_cmp_vg.txt  64^3 fields on 128 ranks (16 x 8): defaults against field_grad = 1 (job 2540153)
+  job_threads_fftw.log  the threads/job.log lines of jobs 2540141 (fftbench), 2540143 (v24j build), 2540147, 2540153

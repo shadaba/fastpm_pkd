@@ -1,0 +1,28 @@
+out_0.tens       pass  rows 482/482 matched 482  int diffs 0
+out_0.vahc       pass  rows 482/482 matched 482  int diffs 0
+out_1.tens       pass  rows 503/503 matched 503  int diffs 0
+out_1.vahc       pass  rows 503/503 matched 503  int diffs 0
+out_1.vpot       pass  rows 503/503 matched 503  int diffs 0
+out_2.tens       pass  rows 498/498 matched 498  int diffs 0
+out_2.vahc       pass  rows 498/498 matched 498  int diffs 0
+out_2.vpot       pass  rows 498/498 matched 498  int diffs 0
+out_3.tens       pass  rows 486/486 matched 486  int diffs 0
+out_3.vahc       pass  rows 486/486 matched 486  int diffs 0
+out_3.vpot       pass  rows 486/486 matched 486  int diffs 0
+8 of 19 files identical; worst max|d|/rms by table and column group:
+    tens   tens11       7.1e-06
+    tens   tens12       3.26e-05
+    tens   tens13       1.62e-05
+    tens   tens22       6.23e-06
+    tens   tens23       1.59e-05
+    tens   tens33       4.51e-06
+    vahc   b1           0
+    vahc   lam1         6.98e-06
+    vahc   lam2         9.32e-06
+    vahc   lam3         4.24e-06
+    vahc   lamH1        3.27e-06
+    vahc   lamH2        5.16e-06
+    vahc   lamH3        4.98e-06
+    vpot   phi          1.83e-06
+    vpot   phi_rs       0
+ALL PASS (tol 0.0001)
