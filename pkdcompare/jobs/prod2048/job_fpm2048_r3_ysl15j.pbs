@@ -1,0 +1,226 @@
+#!/bin/bash -l
+#PBS -N fpm2048j
+#PBS -l select=1:ncpus=192:mpiprocs=128:mem=750gb
+#PBS -l place=excl
+#PBS -l walltime=36:00:00
+#PBS -j oe
+# job_fpm2048_r3_ysl15h.pbs (2540119) with the binary and value-added fields of notes sec:fields, to replace it in the
+# queue (qorder, so that it keeps 2540119's place) only if the user approves:
+#   - bin/v24j/lean: v24f plus the field options of commits cca3655, 4a05e2f, 567554c, linked against an optimised
+#     FFTW/PFFT (-O3 -march=native, SSE2/AVX/AVX2/AVX-512 kernels; the one of every earlier pawna build had no
+#     optimisation flags): transforms 3.1-3.2x faster (tools/fftbench.c, 16 ranks), the same halos up to rounding;
+#   - halo_otf_field_grad = 1: tidal tensors and Hessians from three gradient FFTs per scale instead of six, the same
+#     values up to float rounding (<= 3.3e-5 of each column's rms at 64^3).
+#   Outputs in prod2048/r3_ysl15j; the same mass map (the fields change at rounding level only).
+# The rest as job_fpm2048_r3_ysl15h.pbs:
+# FastPM L200N2048 with the r3 ICs: the run of job_fpm2048_r3_ysl15v23.pbs (2540052, notes sec:r3ysl; same ICs, B = 2,
+# 128 ranks, ysl15 finder, tens, 101 outputs, saving policy, pkdgrav3 r3 comparisons) with two changes tested together:
+#   - bin/v24f/lean: v23 plus halo_otf's FOF steps on threads (notes sec:threads; halo_otf_fof_cores = 192 shares the
+#     64 cores the 128 ranks leave idle among the busiest ranks). Same halos as v23: byte for byte at a fixed core
+#     budget (64^3, 512^3); other budgets differ in ties only. Lower split peak (split_ll2 on a store of its own
+#     particles, the split's scratch arrays in anonymous maps). At 512^3, fof+ids 3.3-5.8x faster;
+#   - one step per output above z = 2, then the points of the 40-step grid (make_fastpm_lua.py --scheme outlin --steps
+#     40 --a-switch 0.3333334: 61 steps, 62 force evaluations instead of 41; notes sec:o106). z <= 2 uses the same step
+#     points as 2540052, so the two runs isolate the schedule (and the timers the threads).
+# Also: ranks bound to their NUMA domain (--map-by numa --bind-to numa; two domains of 96 cores) instead of one core
+# each, so that the FOF threads reach the idle cores; the swap guard on the swap-in rate (2540052's fired on 40 GB of
+# cold pages swapped out, harmless, and matched no process: the launcher is prterun); tables with the mass map of the
+# twins of this schedule (calib/cpaint_L200N2048_ysl15v24fh_hc.json: job_twin512_ysl15.pbs VER=v24f,TAG=h,
+# SCHEME=outlin,ASW=0.3333334 on both seeds, then job_cpysl15v24fh.pbs), skipped if it does not exist when FastPM ends.
+# Expected: ~12.5 h for FastPM (2540052: 77,484 s, of which fof+ids 50,135 s; +21 force steps of ~187 s), memory as
+# 2540052 in the force (PSS 749 GB), lower in the split.
+# Approved by the user on 2026-12-28 ("Yes submit these jobs"), with the twins and the map refit.
+# Layout: 128 MPI ranks (16 x 8 process grid), 192 cores for the FOF threads, exclusive node. Outputs on the
+# node-local disk, drained to $R every 20 minutes (rate-limited), then copied in full and checked. Then, on this node
+# from the local copy, if the mass map above exists: the Parquet tables (basic, extended, vahc, tens; host rule
+# 'cal'), copied to $R/pq and checked, and the comparisons with pkdgrav3 r3 of job_cmp2048.pbs and job_pkbins.pbs
+# (to $R/cmp2048, $R/pkbins_tables). The local copy is removed at the end (notes sec:r3ysl).
+# The production pkdgrav3 / Rockstar products (r3) and the shared inputs are read only.
+set -u
+B=2                      # pm_nc_factor
+POT=true                 # compute_potential (.vpot and .pkc potential at z <= 0.5, as production)
+TH=32                    # fof_kdtree_thresh: FOF 26 instead of 58 B per particle
+NR=128
+W=/storage/shadab/fastpm_dev/prod2048
+R=$W/r3_ysl15j
+T=/storage/shadab/fastpm_dev/tools
+BIN=/storage/shadab/fastpm_dev/bin/v24j/lean
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process                    # production code, read only
+S=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048                    # shared inputs, read only
+source $SRC/env_pawna.sh
+mkdir -p $R
+LOC=/var/tmp/shadab_fpm2048_${PBS_JOBID%%.*}
+log() { echo "$* $(date)" | tee -a $W/job.log $R/summary.txt; }
+# stopped while FastPM runs: remove the local copy (the drained part stays on NFS); after the run ($R/fastpm_rc
+# written) the copy is kept for a copy by hand
+trap 'if [ ! -e $R/fastpm_rc ]; then cd / && rm -rf $LOC; log "fpm2048j: stopped, local copy removed"; fi; exit 143' TERM
+avail=$(df -B1 --output=avail /var/tmp | tail -1)
+log "fpm2048j node $(hostname) $LOC B=$B POT=$POT TH=$TH ranks=$NR bin=$BIN local_disk_avail=$avail start"
+free -g >> $R/summary.txt
+lscpu | grep -E "^CPU\(s\)|NUMA node" >> $R/summary.txt
+{ for k in dirty_ratio dirty_background_ratio dirty_bytes dirty_background_bytes overcommit_memory; do
+      echo "vm.$k = $(cat /proc/sys/vm/$k)"; done; echo "swap:"; cat /proc/swaps; echo "/var/tmp:"; ls /var/tmp; } >> $R/summary.txt 2>&1
+# outputs: ~490 GB as in 2539704, plus ~185 GB of .tens
+if [ "$avail" -lt 750000000000 ]; then log "less than 750 GB on the node-local disk: stop"; exit 1; fi
+mkdir -p $LOC && cd $LOC
+awk '!/^#/ {print $1, $2}' $S/class_pk_z49.dat > pk_z49.txt
+cp $BIN/source_md5.txt $R/source_md5.txt; md5sum $BIN/fastpm >> $R/source_md5.txt
+
+# configuration: that of 2540052, with the steps above and the FOF threads
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 1024 200 2048 0.3137721 > tables.lua || { log "tables failed"; exit 1; }
+$PY $T/make_fastpm_lua.py --nc 2048 --box 200 --seed 63048 --pk pk_z49.txt --no-sort --no-snapshot --pkc --steps 40 \
+    --scheme outlin --a-switch 0.3333334 --B $B --np-alloc 3.0 --outputs all --extra lean_store=true \
+    --extra force_realspace_gradient=true --extra store_trim_slack=0 --extra halo_otf=\"run/halos\" --outdir run > run.lua || { log "lua failed"; exit 1; }
+cat tables.lua >> run.lua        # production vahc constants (grid 1024^3, kmax_b1 = 0.1)
+cat >> run.lua <<LUA
+pkc_subsamples = {0.1, 0.2, 0.5, 99.2}
+pkc_write_percent = 0.8
+compute_potential = $POT
+pkc_pot_step = 100
+pkc_pot_maxz = 0.5
+halo_otf_split_ll = 0.1
+halo_otf_split_rfac = 1.0
+halo_otf_split_hyst = 0
+fof_kdtree_thresh = $TH
+pkc_sim_name = "fastpm_L200N2048_r3"
+-- ysl15 (notes sec:psplit)
+halo_otf_so_excl = true
+halo_otf_split_rout = 1.5
+halo_otf_split_rsym = true
+halo_otf_split_so = 1.0
+halo_otf_split_ll2 = 0.07
+-- the tens table (production keeps it)
+halo_otf_tens = true
+-- FOF steps of halo_otf on threads: 192 cores shared by the 128 ranks by load (notes sec:threads)
+halo_otf_fof_cores = 192
+-- tidal tensors and Hessians from gradients (notes sec:fields)
+halo_otf_field_grad = 1
+LUA
+grep -E "^time_step|^halo_otf_fof|^halo_otf_field" run.lua >> $R/summary.txt
+cp run.lua tables.lua $R/
+mkdir -p run/halos
+
+# run; memory of the processes (PSS) every 10 s, of the node every second; outputs drained to NFS every 20 minutes
+export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive   # passive: idle FOF threads sleep instead of spinning
+t0=$(date +%s.%N)
+/usr/bin/time -v mpirun --map-by numa --bind-to numa --report-bindings -np $NR $BIN/fastpm run.lua > run.log 2> run.time &
+pid=$!
+bash $T/memmon.sh $pid mem.tsv 10 &
+# node memory (kB) every second, and a guard: more than 6 GB swapped in over 120 s (50 MB/s: the run pages, it does
+# not just hold cold pages in swap, as 2540052 held 54 GB) stops it (a paging run takes many times longer; the node is
+# exclusive). The launcher (prterun) is the child of /usr/bin/time ($pid).
+swap0=$(awk '/^SwapFree:/ {print $2}' /proc/meminfo)
+( echo "# t_s MemAvailable_kB SwapFree_kB AnonPages_kB pswpin pswpout (SwapFree at the start $swap0)"
+  win=()
+  while kill -0 $pid 2>/dev/null; do
+      m=$(awk '/^MemAvailable:/ {a=$2} /^SwapFree:/ {s=$2} /^AnonPages:/ {n=$2} END {print a, s, n}' /proc/meminfo)
+      w=$(awk '/^pswpin / {i=$2} /^pswpout / {o=$2} END {print i, o}' /proc/vmstat)
+      echo "$(date +%s) $m $w"
+      si=${w%% *}; win+=($si); [ ${#win[@]} -gt 120 ] && win=("${win[@]:1}")
+      if [ ${#win[@]} -eq 120 ] && [ $(( (si - win[0]) * 4 )) -gt 6000000 ]; then
+          echo "# swap guard: $(( (si - win[0]) * 4 / 1000 )) MB swapped in over 120 s: stopping the run $(date)"
+          pkill -TERM -P $pid
+          break
+      fi
+      sleep 1
+  done ) > meminfo.tsv 2>&1 &
+( while kill -0 $pid 2>/dev/null; do
+      sleep 1200
+      rsync -a --exclude '*.part' --bwlimit=30000 $LOC/run/ $R/run/
+      cp $LOC/run.log $LOC/mem.tsv $LOC/meminfo.tsv $R/ 2>/dev/null
+      echo "drain $(date) $(du -sb $R/run | cut -f1) bytes on NFS, local disk avail $(df -B1 --output=avail /var/tmp | tail -1)"
+  done ) > drain.log 2>&1 &
+dpid=$!
+wait $pid; rc=$?
+t1=$(date +%s.%N)
+kill $dpid 2>/dev/null; wait $dpid 2>/dev/null
+sleep 12
+peak=$(awk '!/^#/ && $3 > m {m = $3} END {printf "%.1f", m / 1e6}' mem.tsv)
+minav=$(awk '!/^#/ && (m == "" || $2 < m) {m = $2} END {printf "%.1f", m / 1e6}' meminfo.tsv)
+log "fastpm rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.0f", a-b}') peak_pss_GB=$peak min_MemAvailable_GB=$minav"
+grep "swap guard" meminfo.tsv | tee -a $R/summary.txt
+grep -a "halo_otf snap 100 \|halo_otf snap 52 \|halo_otf snap 0 " run.log >> $R/summary.txt
+grep -a "halo_otf memory snap 100 \|halo_otf memory snap 52 " run.log >> $R/summary.txt
+for e in fofso links vahc vpot tens cpaint; do
+    echo "$e $(ls run/halos/ | grep -c "\.$e$") files $(du -cb --apparent-size run/halos/*.$e 2>/dev/null | tail -1 | cut -f1) bytes"
+done >> $R/summary.txt
+echo "pkc $(ls run/ | grep -c '\.pkc$') files $(du -cb --apparent-size run/*.pkc 2>/dev/null | tail -1 | cut -f1) bytes" >> $R/summary.txt
+cp run.log run.time mem.tsv meminfo.tsv drain.log $R/
+echo "$rc $(hostname) $LOC" > $R/fastpm_rc
+
+# the whole run to NFS (no rate limit now), checked; the local copy is removed only when no copy differs
+t2=$(date +%s)
+rsync -a $LOC/run/ $R/run/
+n=$(rsync -a --dry-run --out-format='%n' $LOC/run/ $R/run/ | grep -v '/$' | wc -l)
+echo "run: local $(du -sb --apparent-size $LOC/run | cut -f1) bytes, NFS $(du -sb --apparent-size $R/run | cut -f1) bytes, $n files differ, final copy $(( $(date +%s) - t2 )) s" >> $R/summary.txt
+keep=0; [ "$n" -eq 0 ] || { keep=1; log "fpm2048j: $n files differ in the copy of run/"; }
+cleanup() { if [ $keep = 0 ]; then cd / && rm -rf $LOC; log "fpm2048j: local copy removed"
+            else log "fpm2048j: local copy kept in $LOC on $(hostname)"; fi; }
+[ "$rc" -ne 0 ] && { log "fastpm failed"; cleanup; exit 1; }
+
+# halo tables and comparisons with pkdgrav3 r3, on this node from the local copy
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+CAL=/storage/shadab/fastpm_dev/calib/cpaint_L200N2048_ysl15v24fh_hc.json               # job_cpysl15v24fh.pbs
+PKD_PQ=/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet   # read only
+PKD_PK=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/compressed # read only
+STEPS=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/output_steps.txt
+SNAPS=100,90,80,70,60,52,40,30,20,10
+run() { local d=$1 name=$2; shift 2; /usr/bin/time -v "$@" > $d/$name.log 2>&1
+        echo "$name rc=$? $(grep -E 'Elapsed|Maximum resident' $d/$name.log | tr -s ' ' | tr '\n' ' ') $(date)" | tee -a $R/summary.txt; }
+if [ ! -s $CAL ]; then log "no $CAL: tables and comparisons skipped"; cleanup; log "fpm2048j done"; exit 0; fi
+cd $LOC
+md5sum $T/otf_to_parquet.py $T/cpaint.py $T/meshpk.py $T/pk_pkc.py $T/halo_cmp_pq.py $T/cmp_pkc_subsample.py \
+    $T/halo_pk_bins.py $CAL >> $R/source_md5.txt
+export OMP_NUM_THREADS=1
+/usr/bin/time -v $PYP $T/otf_to_parquet.py --otf $LOC/run/halos --out $LOC/pq --pp $PP --cal $CAL --box 200 --npart 2048 \
+    --tables basic,extended,vahc,tens --nproc 28 --workers 2 > $R/convert.log 2>&1
+crc=$?
+log "convert rc=$crc $(grep -E 'Elapsed|Maximum resident' $R/convert.log | tr -s ' ' | tr '\n' ' ')"
+if [ $crc -eq 0 ]; then
+    for t in basic extended vahc tens; do
+        echo "pq $t $(ls $LOC/pq | grep -c "_$t\.parquet$") files $(du -cb --apparent-size $LOC/pq/*_$t.parquet | tail -1 | cut -f1) bytes"
+    done >> $R/summary.txt
+    # host rule 'cal': no host inside a bigger halo's Rvir of the tables (as job_convert_hc.pbs)
+    $PYP - $T $LOC/pq <<'PYEOF' 2>&1 | tee -a $R/summary.txt
+import sys
+import numpy as np
+import pyarrow.parquet as pq
+sys.path.insert(0, sys.argv[1])
+import cpaint
+for s in (100, 52, 20):
+    b = pq.read_table('%s/out_%d_basic.parquet' % (sys.argv[2], s), columns=['pid', 'Mvir', 'Rvir', 'x', 'y', 'z'])
+    t = {c: b.column(c).to_numpy() for c in b.column_names}
+    pr, _ = cpaint.host_parents(np.stack([t['x'], t['y'], t['z']], 1), t['Mvir'].astype(float),
+                                t['Rvir'].astype(float) / 1000.0, 200.0, workers=32)
+    host = (t['pid'] == -1) & (t['Mvir'] > 0)
+    print('check out_%d: hosts %d, inside a bigger halo\'s table Rvir %d' % (s, host.sum(), (host & (pr >= 0)).sum()),
+          flush=True)
+PYEOF
+    t2=$(date +%s)
+    mkdir -p $R/pq
+    rsync -a $LOC/pq/ $R/pq/
+    m=$(rsync -a --dry-run --out-format='%n' $LOC/pq/ $R/pq/ | grep -v '/$' | wc -l)
+    log "pq copied to NFS: $(du -sb --apparent-size $R/pq | cut -f1) bytes, $m files differ, $(( $(date +%s) - t2 )) s"
+    [ "$m" -eq 0 ] || keep=1
+    # comparisons (job_cmp2048.pbs: matter P(k), r(k), velocities; halos; job_pkbins.pbs: host power in mass bins)
+    C1=$R/cmp2048; C2=$R/pkbins_tables; mkdir -p $C1 $C2
+    P=()
+    run $C1 pkc_cmp_v2 $PYP $T/cmp_pkc_subsample.py --fpm $LOC/run --pkd $PKD_PK --pp $PP \
+        --steps 124,525,726,928,1167,1524,1928,2126 --out $C1/pkc_cmp_v2.json &
+    P+=($!)
+    run $C1 pk $PYP $T/pk_pkc.py --pp $PP --fpm $LOC/run --pkd $PKD_PK --steps 124,324,525,726,928,1167,1524,1928,2126 \
+        --ng 1024 --nproc 3 --workers 16 --out $C1/pk &
+    P+=($!)
+    run $C1 halo $PYP $T/halo_cmp_pq.py --pp $PP --fpm-pq $LOC/pq --pkd-pq $PKD_PQ --fpm-pkc $LOC/run --pkd-pkc $PKD_PK \
+        --steps $STEPS --snaps $SNAPS --ng 512 --nproc 5 --workers 8 --out $C1/halo &
+    P+=($!)
+    ( export OMP_NUM_THREADS=32
+      run $C2 pkbins $PYP $T/halo_pk_bins.py --pp $PP --fpm-pq $LOC/pq --pkd-pq $PKD_PQ --fpm-pkc $LOC/run \
+          --pkd-pkc $PKD_PK --steps $STEPS --snaps $SNAPS --ng 512 --workers 32 --out $C2/pkbins ) &
+    P+=($!)
+    wait "${P[@]}"
+fi
+cleanup
+log "fpm2048j done"

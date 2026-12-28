@@ -1,0 +1,39 @@
+#!/bin/bash -l
+#PBS -N fieldscales
+#PBS -l select=1:ncpus=4:mem=24gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# Accuracy of the field variants of job_fields512.pbs (notes sec:fields), from their halo tables in
+# fields512/<VER>_<var>_s<SEED>/halos:
+#   1. cmp_vahc.py: REFV_g0t1 (six FFTs per scale) against REFV_g1t1 (gradients), column by column (same halos);
+#   2. field_scales.py: REFV_g1t1 against each of VARS (':'-separated variant names, e.g. s2:s3:cell:c2:c3, all with
+#      gradients, same particles and halos): log alpha and log(1 + delta) at n R200b by mass bin, fixed-scale columns;
+#   3. field_scales.py --match 0.05: REFV_g1t1 against MATCH (':'-separated <ver>_<var> runs whose particles differ by
+#      rounding, e.g. v24j_g1t1:v24j_g1t2: other FFTW kernels, threaded deposit), halos matched by centre.
+#   qsub -v REFV=v24h,VARS=s2:s3:cell:c2:c3,MATCH=v24j_g1t1:v24j_g1t2 job_fieldscales.pbs
+set -u
+REFV=${REFV:-v24h}; SEED=${SEED:-63048}; VARS=${VARS:-}; MATCH=${MATCH:-}
+W=/storage/shadab/fastpm_dev/fields512
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+O=$W/scales_${REFV}_s$SEED
+mkdir -p $O
+log() { echo "fieldscales $REFV s$SEED: $* $(date)" | tee -a $W/job.log; }
+log "node $(hostname) vars $VARS match $MATCH start; field_scales.py $(md5sum $T/field_scales.py | cut -c1-32) cmp_vahc.py $(md5sum $T/cmp_vahc.py | cut -c1-32)"
+REF=$W/${REFV}_g1t1_s$SEED/halos
+if [ -d $W/${REFV}_g0t1_s$SEED/halos ]; then
+    $PYP $T/cmp_vahc.py --pp $PP --tol 1e-4 --json $O/cmp_g0t1_g1t1.json $W/${REFV}_g0t1_s$SEED/halos $REF > $O/cmp_g0t1_g1t1.txt 2>&1
+    log "cmp_vahc g0t1 against g1t1 rc=$?: $(tail -1 $O/cmp_g0t1_g1t1.txt)"
+fi
+if [ -n "$VARS" ]; then
+    D=(); for v in ${VARS//:/ }; do D+=($W/${REFV}_${v}_s$SEED/halos); done
+    $PYP $T/field_scales.py --pp $PP $REF "${D[@]}" --json $O/scales.json > $O/scales.txt 2>&1
+    log "field_scales $VARS rc=$?"
+fi
+if [ -n "$MATCH" ]; then
+    D=(); for v in ${MATCH//:/ }; do D+=($W/${v}_s$SEED/halos); done
+    $PYP $T/field_scales.py --pp $PP $REF "${D[@]}" --match 0.05 --box 50 --json $O/match.json > $O/match.txt 2>&1
+    log "field_scales --match $MATCH rc=$?"
+fi
+log "done"

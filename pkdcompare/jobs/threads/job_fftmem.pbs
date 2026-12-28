@@ -1,0 +1,52 @@
+#!/bin/bash -l
+#PBS -N fftmem
+#PBS -l select=1:ncpus=32:mpiprocs=128:mem=64gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# FFT memory of the optimised FFTW (notes sec:fields) on the 2048^3 run's force process grid. The 2048^3 force step
+# peaked at 749 GB PSS with ~20 GiB available, and PFFT's global transposes malloc a block during each transform
+# (0.126 of the local mesh per rank with the FFTW pawna built before: tools/fftmem.c, 128 ranks at 4096^3, job 2539704,
+# notes sec:r3run). FFTW's planner may pick other solvers with other kernels, so the block is measured again before
+# a 2048^3 run uses the optimised build. Two lean trees on the node-local disk from $SRC (as job_fftw.pbs): "old"
+# with the existing depends/install, "new" with deps/pfft_$DEPV (job_fftw.pbs VER=$DEPV). tools/fftmem.c in both, on
+# 128 ranks (16 x 8, the solver's grid; 4 ranks per core: the memory, not the time, is measured), Nmesh 1024 and 2048:
+# the block is a fraction of the local mesh set by the process grid, not by Nmesh.
+#   qsub [-v DEPV=v24i] job_fftmem.pbs
+set -u
+DEPV=${DEPV:-v24i}
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+DEPS=/storage/shadab/fastpm_dev/deps/pfft_$DEPV
+W=/storage/shadab/fastpm_dev/threads
+T=/storage/shadab/fastpm_dev/tools
+source $SRC/env_pawna.sh
+LOC=/var/tmp/shadab_fftmem_${PBS_JOBID%%.*}
+trap 'cd / && rm -rf $LOC' EXIT
+log() { echo "fftmem $DEPV: $* $(date)" | tee -a $W/job.log; }
+mkdir -p $LOC
+log "node $(hostname) $LOC start; new depends $DEPS (libfastpm-dep.a $(md5sum $DEPS/libfastpm-dep.a | cut -c1-32))"
+for t in old new; do
+    rsync -a --exclude '/depends/src' --exclude '/depends/double' --exclude '/depends/single' \
+          --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+          --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpm/libfastpmio.a' $SRC/ $LOC/$t/
+    sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/$t/Makefile.local
+done
+rm -rf $LOC/new/depends/install && cp -rp $DEPS/install $LOC/new/depends/install
+cp -p $DEPS/libfastpm-dep.a $LOC/new/depends/libfastpm-dep.a && touch $LOC/new/depends/libfastpm-dep.a
+for t in old new; do
+    ( cd $LOC/$t && make -j16 > build.log 2>&1 ) || { log "$t: build failed"; tail -30 $LOC/$t/build.log; exit 1; }
+    ( cd $LOC/$t && make -C tests -f $T/fftmem.mk FFTMEM_SRC=$T/fftmem.c fftmem >> build.log 2>&1 ) \
+        || { log "$t: fftmem build failed"; tail -20 $LOC/$t/build.log; exit 1; }
+    log "$t: built, libfastpm-dep.a $(md5sum $LOC/$t/depends/libfastpm-dep.a | cut -c1-32)"
+done
+export OMP_NUM_THREADS=1
+cd $LOC
+for n in 1024 2048; do
+    for t in old new; do
+        mpirun --bind-to none -np 128 $LOC/$t/tests/fftmem $n 3 > fftmem_${t}_$n.txt 2>&1
+        rc=$?
+        log "fftmem $t Nmesh $n rc=$rc"
+        { grep -a "^fftmem:" fftmem_${t}_$n.txt; grep -a "extra per rank" fftmem_${t}_$n.txt | tail -2; } | tee -a $W/job.log
+    done
+done
+mkdir -p $W/fftmem_$DEPV && cp fftmem_*.txt $W/fftmem_$DEPV/
+log "done"

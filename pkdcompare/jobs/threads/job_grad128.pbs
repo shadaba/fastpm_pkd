@@ -1,0 +1,52 @@
+#!/bin/bash -l
+#PBS -N grad128
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=48gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# halo_otf_field_grad on the process grid of the 2048^3 run (notes sec:fields): 128 ranks, 16 x 8 (FastPM's default
+# NprocY for 128 ranks), where the gradient path exchanges ghost planes in x and y. The 64^3 check of job_build.pbs
+# FIELDS=1 (check64.lua, ysl15 options, vahc on with the 128^3 field grid of tables128.lua, kmax_b1 0.6, tens) with
+# $BIN: defaults (v0) and halo_otf_field_grad = 1 (vg), compared column by column (cmp_vahc.py, tol 1e-4, as at 4
+# ranks). np_alloc_factor 8: 128 ranks in a 25 Mpc/h box. 4 ranks per core (--oversubscribe, idle ranks yield): only the values are checked.
+# Run it when the node is quiet: the ranks are not bound and pawna gives jobs no cpuset.
+#   qsub [-v BIN=/storage/shadab/fastpm_dev/bin/v24j/lean/fastpm] job_grad128.pbs
+set -u
+BIN=${BIN:-/storage/shadab/fastpm_dev/bin/v24j/lean/fastpm}
+NR=${NR:-128}
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+W=/storage/shadab/fastpm_dev/threads
+J=/storage/shadab/fastpm_dev/soexcl/jobs
+T=/storage/shadab/fastpm_dev/tools
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+source $SRC/env_pawna.sh
+LOC=/var/tmp/shadab_grad128_${PBS_JOBID%%.*}
+trap 'cd / && rm -rf $LOC' EXIT
+log() { echo "grad128: $* $(date)" | tee -a $W/job.log; }
+mkdir -p $LOC && cd $LOC
+log "node $(hostname) $LOC ranks $NR bin $BIN $(md5sum $BIN | cut -c1-32) start"
+cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt .
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 128 25 64 0.3137721 > tables128.lua || { log "tables failed"; exit 1; }
+P15='halo_otf_so_excl = true\nhalo_otf_split_rout = 1.5\nhalo_otf_split_rsym = true\nhalo_otf_split_so = 1.0\nhalo_otf_split_ll2 = 0.07\n'
+export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive
+rc=0
+for run in v0 vg; do
+    mkdir -p $run/halos
+    sed -e "s#RUN/#$run/#g" -e 's/^halo_otf_vahc = false/halo_otf_vahc = true/' $J/check64.lua > $run.lua
+    printf "$P15" >> $run.lua
+    cat tables128.lua >> $run.lua
+    printf 'halo_otf_kmax_b1 = 0.6\nhalo_otf_tens = true\nnp_alloc_factor = 8\n' >> $run.lua
+    [ $run = vg ] && echo 'halo_otf_field_grad = 1' >> $run.lua
+    t0=$(date +%s.%N)
+    # 4 ranks per core: waiting ranks yield instead of spinning (the node is shared; pawna gives jobs no cpuset)
+    mpirun --bind-to none --oversubscribe --mca mpi_yield_when_idle 1 -np $NR $BIN $run.lua > $run.log 2>&1 \
+        || { log "$run failed"; tail -5 $run.log; rc=1; }
+    log "$run: $(awk -v a=$(date +%s.%N) -v b=$t0 'BEGIN{printf "%.1f", a-b}') s; $(grep -a 'fields:' $run.log | tail -1 | sed 's/^.*fields: //; s/ (rank 0).*//')"
+done
+if [ $rc -eq 0 ]; then
+    $PY $T/cmp_vahc.py --pp $PP --quiet --tol 1e-4 v0/halos vg/halos > cmp_vg.txt 2>&1 || rc=1
+    log "$NR ranks, defaults against field_grad = 1: $(tail -1 cmp_vg.txt); worst: $(grep -E '  (lam1|lamH1|tens12|phi|b1) ' cmp_vg.txt | awk '{printf "%s %s %s; ", $1, $2, $3}')"
+fi
+mkdir -p $W/grad128 && cp *.lua *.log cmp_vg.txt $W/grad128/ 2>/dev/null
+[ $rc -eq 0 ] || { log "FAILED"; exit 1; }
+log "done"
