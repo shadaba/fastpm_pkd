@@ -6093,6 +6093,12 @@ the port check found.
     \code{job_fpm2048_r3_ysl15jr.pbs}) prepared, not submitted: the user's decision.
   \item[2026-12-29, 01:05] The user approved the ramp run: 2540159 (\code{job_fpm2048_r3_ysl15jr.pbs}) submitted,
     given 2540119's queue place with \code{qorder}, 2540119 deleted. Refit 2540160 waits for the ramp twins.
+  \item[2026-12-29, 02:10] On the user's request the SIDM two-node test of another project (sidm_2node, 2540117)
+    goes first: its request moved from node2 (busy until Jan~2) to node1, all 192 cores, plus node4, so that it
+    starts when sim_15 frees node1 (06:25) and runs about 1.5\,h before 2540159. The run manager's rs50_15
+    (2540146) is held until 2540159 runs (otherwise it takes node4's memory, or node1's spare cores), and so is the
+    manager's restart of sim_15 when it is submitted (the user: it must not come first); a guard on the Mac releases
+    both holds when 2540159 starts.
 \end{description}
 
 \end{document}
