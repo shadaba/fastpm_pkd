@@ -4321,8 +4321,8 @@ host mass to pkdgrav3-equivalent mass depends on the halo finder. The map is reb
         it with the new calibration and checks the tables before the $2048^3$ run needs them (merger-history test,
         comparison with pkd512s2, and the tens columns against the production r3 schema);
   \item the L50N512 map fitted on the twins, copied into the production file, then refit on the hosts of the host
-        rule \code{cal}. This gives \code{calib/cpaint_L50N512_ysl15\{,_hc\}.json} and
-        \code{calib/cpaint_L200N2048_ysl15\{,_hc\}.json}.
+        rule \code{cal}. This gives \code{calib/cpaint_L50N512_ysl15{,_hc}.json} and
+        \code{calib/cpaint_L200N2048_ysl15{,_hc}.json}.
 \end{itemize}
 The twins are independent of r3: the same seeds in a $50\Mpch$ box give different modes. So converting the $2048^3$
 run with \code{cpaint_L200N2048_ysl15_hc.json} (tables basic, extended, vahc and tens) and comparing it with pkdgrav3
@@ -4339,7 +4339,7 @@ kept in \code{prod2048/r3_ysl15_v22_stopped}. The rerun:
         stopped while FastPM runs;
   \item the map: the v23 twins (2540049 and 2540050, \code{job_twin512_ysl15.pbs} with \code{VER=v23}) and their
         refit, \code{job_cpysl15v23.pbs} (2540051, waiting for both twins). The refit writes
-        \code{calib/cpaint_\{L50N512,L200N2048\}_ysl15v23\{,_hc\}.json}. The v22 twins and maps stay, for a
+        \code{calib/cpaint_{L50N512,L200N2048}_ysl15v23{,_hc}.json}. The v22 twins and maps stay, for a
         comparison of v22 with v23 at $512^3$;
   \item in the queue it is behind the pkdgrav3 production run sim\_13 (2540042), which also needs a whole node.
         node4 went to the 512$^3$ jobs that were queued before sim\_13: c1, c2, c1fof, k1 and the twins.
@@ -4484,7 +4484,7 @@ comparisons on the node.
         (same md5 sums) as for the old run's comparisons, in \code{results/prod2048}: \code{cmp2048_hc} and
         \code{pkbins/hc}.
 \end{itemize}
-Results: \code{results/prod2048/r3_ysl15v23/\{cmp2048,pkbins_tables\}}. Findings:
+Results: \code{results/prod2048/r3_ysl15v23/{cmp2048,pkbins_tables}}. Findings:
 \begin{itemize}
   \item Matter: \code{pk.txt} and \code{pkc_cmp_v2.log} are the old run's to every printed digit. The particles are
         the same; only the halo finder differs. At $z=0$, $P_F/P_P$ is 0.999, 0.993, 0.940 and 0.861 at $k=0.1$,
@@ -4839,6 +4839,60 @@ steps of 187\,s), memory as v23 in the force steps and lower in the split. The j
 swap-in rate (more than 6\,GB in 120\,s): v23's fired on 40\,GB of cold pages swapped out, which did no harm, and
 its \code{pkill} named \code{mpirun}, where the launcher is \code{prterun}, so it stopped nothing.
 
+\paragraph{The 61-step schedule at $512^3$, two seeds (2026-12-28).} The twins 2540120 and 2540121 (node4, 16 ranks
+on 24 cores, \code{halo_otf_fof_cores = 24}, bin/v24f) ended with rc 0 after 11\,741 and 13\,514\,s, 101 outputs
+each; the 40-step v23 twins took 18\,281 and 26\,569\,s with the script's default 16 cores. Summed over the 101 outputs (\code{run.log}
+timers), the halo steps took 10\,525 and 11\,972\,s: FOF and IDs 2\,639 and 3\,395\,s (v23: 7\,212 and 14\,565\,s),
+the fields 7\,193 and 7\,238\,s (v23: 9\,139 and 8\,999\,s). At $512^3$ the fields are now 60--68\% of the halo
+time. The refit (\code{job_cpysl15v24fh.pbs}, 2540123, 16 processes) took 10.5\,min. Its tests match the 40-step
+map's: painted median $\log c$ within 0.004\,dex of pkdgrav3 on both seeds, rms 0.013 and 0.014\,dex (40 steps:
+0.015); $b_1$ split by concentration $\chi^2=37.5$ and 57.9 for 44 values (34.2 and 53.8). Its logs and the maps'
+md5 sums are in \code{results/steps512/v24h/cpysl15v24fh}.
+
+The scores are those of the table above, from the same tools: jobs \code{steptest_v24h} (2540124) and
+\code{pk512_v24h} (2540125) on views of the twins with the ten outputs of the step runs
+(\code{steps512/v24fysl15h_s<seed>/halos}, symlinks), rules otf, $f=1$ and $f=0.9$--1.3 at all outputs; the power
+scores merged with \code{pk512_o106.json} and \code{pk512_o106f.json}. Re-analysed in the same $b_1$ job, \code{v23ysl15} and
+\code{v23ysl15o106} give the scores of \code{steptest_o106} exactly; their power scores are those of
+\code{pk512_o106} (not rerun). Finder ysl15; best $C$ of
+the law $f=1+C(1-a)$ from 0.1, 0.15, 0.2, 0.3, 0.4:
+\begin{center}{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+ & \multicolumn{5}{c}{$b_1$ score} & \multicolumn{4}{c}{power score} \\
+steps & in-run & $f=1$ & $C=0.4$ & best $C$ & $z=4.91$ (in-run) & in-run & $f=1$ & $C=0.4$ & best $C$ \\
+\midrule
+40 & 0.072 & 0.051 & 0.027 & 0.027 (0.3, 0.4) & 0.145 & 0.082 & 0.057 & 0.019 & --- \\
+106 & 0.040 & 0.037 & 0.037 & 0.028 (0.15) & 0.055 & 0.043 & 0.037 & 0.030 & 0.021 (0.15, 0.3) \\
+61 & 0.065 & 0.044 & 0.029 & 0.025 (0.3) & 0.047 & 0.065 & 0.045 & 0.023 & 0.017 (0.3) \\
+\bottomrule
+\end{tabular}}
+\end{center}
+(The 40-step power files hold only $f=1$ and the factors of $C=0.4$, so they give no $C$ scan. The factor picked
+per output on one seed and scored on the other: $b_1$ 0.027, 0.028, 0.032; power 0.019, 0.016, 0.021.)
+\begin{itemize}
+  \item \textbf{Above $z=2$ the 61-step halos are the 106-step halos.} In-run $b_1$ at $z=4.91$ 0.047 (106: 0.055;
+        40: 0.145) and at $z=2.82$ 0.049 (0.050; 0.097); the mass offset at $10^{12}$ at $z=4.91$ (in sample, in-run
+        hosts) 0.093\,dex (0.093; 0.328). No host rule recovers the 40-step halos there: $f=1$ gives 0.154 and the
+        law 0.17. 28 of the 101 outputs are above $z=2$.
+  \item \textbf{A mass transient after the switch.} The offset at $10^{12}$ grows from 0.013\,dex at $z=1.83$ to
+        0.102 at $z=1.24$ (40 steps: 0.069; 106: 0.024), then falls back to the 40-step values by $z=0.38$ (0.039
+        against 0.033) and $z=0$ (0.022 against 0.024); the refitted map follows it (0.103 at $z=1.24$ against
+        0.071). FastPM's halos grow more slowly than pkdgrav3's there, probably because the step grows from 0.0098 to
+        0.0245 in $a$ within two steps at $z=2$. In-run $b_1$ at $z=1.24$, 0.79 and 0.59 is 0.093, 0.098 and 0.091,
+        as poor as with 40 steps (0.092, 0.083, 0.076; 106: 0.054, 0.040, 0.029).
+  \item \textbf{With the host rule the three schedules agree at $z\le2.82$}, within the seeds' spread:
+        $b_1$ 0.025--0.028 and power 0.017--0.021 at each one's best $C$. The 61-step runs' best $C$ is 0.3:
+        $f=1.2$ at $z\ge1.24$ (as for 106 steps at $z\ge1.8$), 1.1 at $z=0.22$--0.79 and 1 at $z\le0.10$. With
+        $C=0.4$ they score 0.029 and 0.023.
+  \item \textbf{The $2048^3$ tables.} The converter's host rule is \code{cal} ($f=1$ at the refitted map), where the
+        61-step runs score 0.044 and 0.045 against 0.051 and 0.057 for 40 steps.
+\end{itemize}
+So the 21 extra steps buy the halos at $z>2$, which no host rule recovers with 40 steps, and change nothing at
+$z\le2$ once the host rule is calibrated. A smoother growth of the step after $z=2$ might remove the transient; not
+tested. The cost at $2048^3$ will be measured by 2540119.
+Data: \code{results/steps512/v24h/} (\code{steptest_rms_C.txt}, \code{cv_v24h.txt}, \code{compare.txt}).
+
 \subsection{pkdgrav3 with one step per output?}\label{sec:pkdfew}
 The question (user, 2026-12-25): would pkdgrav3 with about 100 steps, one per output, in place of 2\,126, be
 cheaper and more accurate than FastPM? Everything here is measured from the logs of the production r3 run (read-only)
@@ -4951,7 +5005,7 @@ reference's (\code{pipe/halos/fastpm_cmp/pkd512/r1}). Both come from the same pi
 vahc; jobs 2540055, 2540056 and 2540061). The outputs are 20, 52, 70 and 100 ($z=2.82$, 0.79, 0.38 and 0). Each
 reference host above $10^{10}\,h^{-1}M_\odot$ (123 particles) is matched to the run's host that, among its 8 nearest,
 lies within $0.5R_{\rm vir}$ and is closest in mass, within a factor 2. The numbers below are medians of run over
-reference. Results: \code{results/pkdcoarse/cmp_c1_c2_k1.\{txt,json\}}. c1 at $z=0$:
+reference. Results: \code{results/pkdcoarse/cmp_c1_c2_k1.{txt,json}}. c1 at $z=0$:
 \begin{center}{\small
 \begin{tabular}{lrrrrr}
 \toprule
@@ -4994,7 +5048,7 @@ against 50\,000 for production. Neither reaches the $10\times$ target, and the 3
 
 \paragraph{Halos of c1r3 (2026-12-27).} Rockstar's pipeline on c1r3 (2540064: Rockstar 5\,713\,s,
 consistent-trees 1\,032\,s, vahc 7\,915\,s, each with status 0) and the same comparison, run on the laptop on copies
-of the four outputs (\code{results/pkdcoarse/cmp_c1r3.\{txt,json\}}, 50\,s). c1 was run again with it and gives
+of the four outputs (\code{results/pkdcoarse/cmp_c1r3.{txt,json}}, 50\,s). c1 was run again with it and gives
 the table above to the last digit. The pipeline configuration of c1r3 differs from c1's only in its paths, and the
 run's parameters only in \code{iMaxRung} 3. The cap destroys the small halos and heats the rest:
 \begin{center}{\small\setlength{\tabcolsep}{4pt}
@@ -5754,6 +5808,10 @@ the port check found.
   \item[2026-12-28, 12:15] On the user's request, the threads and a step per output above $z=2$ in one $2048^3$ r3
     run (Section~\ref{sec:o106}): job 2540119, queued (all four nodes busy); its $512^3$ twins 2540120 and 2540121
     running on node4 since 12:09; the mass-map refit (\code{job_cpysl15v24fh.pbs}) follows them.
+  \item[2026-12-28, 16:30] The twins ended at 15:26 and 15:56 (rc 0, 101 outputs, 3.3 and 3.8\,h); the refit 2540123
+    wrote \code{cpaint_L200N2048_ysl15v24fh_hc.json} for 2540119's tables. Two-seed test of the 61-step schedule
+    (Section~\ref{sec:o106}): above $z=2$ its halos are the 106-step halos, at $z\le2$ equal to 40 steps after the
+    host rule; a mass transient at $z\approx1.2$. 2540119 still queued.
 \end{description}
 
 \end{document}

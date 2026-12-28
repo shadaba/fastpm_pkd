@@ -1,0 +1,5 @@
+# md5 of the maps written by job_cpysl15v24fh.pbs (2540123, 2026-12-28 15:57-16:08), in /storage/shadab/fastpm_dev/calib on pawna
+3dbccc5f427cebd6bd26965e5b8e7e74  cpaint_L200N2048_ysl15v24fh_hc.json
+d7109ad690d72b639c6222e56b1dd356  cpaint_L200N2048_ysl15v24fh.json
+d0496b8fc7b44b16acd6d4d9b9afc20e  cpaint_L50N512_ysl15v24fh_hc.json
+4b5c7e247a480be74272664afa339150  cpaint_L50N512_ysl15v24fh.json
