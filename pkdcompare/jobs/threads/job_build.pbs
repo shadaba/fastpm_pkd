@@ -6,12 +6,17 @@
 # Lean FastPM build for the threaded halo finder work (notes sec:threads) into bin/$VER/lean, on the node-local disk
 # (as psplit/job_build_v23.pbs), then the 64^3 check against $OLD (soexcl/jobs/check64.lua, 4 outputs, ysl15 options,
 # 4 ranks): with the default options every halo and link file the same, byte for byte, unless EXPECT=differ.
-#   qsub -v VER=v24a[,OLD=/storage/shadab/fastpm_dev/bin/v23/lean/fastpm][,EXPECT=same][,THREADS=1] job_build.pbs
+#   qsub -v VER=v24a[,OLD=/storage/shadab/fastpm_dev/bin/v23/lean/fastpm][,EXPECT=same][,THREADS=1][,FIELDS=1] job_build.pbs
 # THREADS=1 (builds with halo_otf_fof_threads): also halo_otf_fof_threads = 1 and 4 and halo_otf_fof_cores = 8 (4 ranks),
 # which must agree byte for byte; against $OLD they hold the same halos in another order (cmp_halo_sets.py, reported:
 # rounding in the sums of halos on several ranks and ties of progenitors may differ).
+# FIELDS=1 (builds with halo_otf_field_grad / _field_threads): the same check with the value-added fields on (tables of
+# otf_tables.py for a 128^3 field grid, so 3 of the 33 scales on a coarse grid; tens kept): $OLD against the new default
+# byte for byte, and cmp_vahc.py of the new default against field_grad = 1 (max |d| / rms <= 1e-4), field_threads = 4
+# and both (<= 1e-3: the threaded deposit adds in another order).
 set -u
 VER=${VER:?}; OLD=${OLD:-/storage/shadab/fastpm_dev/bin/v23/lean/fastpm}; EXPECT=${EXPECT:-same}; THREADS=${THREADS:-0}
+FIELDS=${FIELDS:-0}
 SRC=/storage/shadab/fastpm_dev/fastpm_pkd
 BIN=/storage/shadab/fastpm_dev/bin/$VER
 W=/storage/shadab/fastpm_dev/threads
@@ -66,6 +71,36 @@ if [ "$THREADS" = 1 ]; then
         | cut -c1-220 | tee -a $W/job.log
     grep -a "FOF threads" t4.log | head -3 | sed 's/^.*FOF threads/FOF threads/' | tee -a $W/job.log
 fi
+if [ "$FIELDS" = 1 ]; then
+    PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+    PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+    T=/storage/shadab/fastpm_dev/tools
+    SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 128 25 64 0.3137721 > tables128.lua || { log "tables failed"; exit 1; }
+    for run in vold vnew vg vt vgt; do
+        mkdir -p $run/halos
+        sed -e "s#RUN/#$run/#g" -e 's/^halo_otf_vahc = false/halo_otf_vahc = true/' $J/check64.lua > $run.lua
+        printf "$P15" >> $run.lua
+        cat tables128.lua >> $run.lua
+        printf 'halo_otf_kmax_b1 = 0.6\nhalo_otf_tens = true\n' >> $run.lua
+        b=$BIN/$v/fastpm; [ $run = vold ] && b=$OLD
+        case $run in vg) echo 'halo_otf_field_grad = 1' >> $run.lua;; vt) echo 'halo_otf_field_threads = 4' >> $run.lua;;
+                     vgt) printf 'halo_otf_field_grad = 1\nhalo_otf_field_threads = 4\n' >> $run.lua;; esac
+        t0=$(date +%s.%N)
+        mpirun --bind-to none -np 4 $b $run.lua > $run.log 2>&1 || { log "check64 $run failed"; tail -5 $run.log; rc=1; }
+        log "check64 $run: $(awk -v a=$(date +%s.%N) -v b=$t0 'BEGIN{printf "%.1f", a-b}') s; $(grep -a 'fields:' $run.log | tail -1 | sed 's/^.*fields: //; s/ (rank 0).*//')"
+    done
+    n=0; d=0
+    for f in vold/halos/*; do n=$((n + 1)); cmp -s $f vnew/halos/$(basename $f) || { d=$((d + 1)); log "check64 vold/vnew differ: $(basename $f)"; }; done
+    log "check64 fields on, old against new: $n files, $d differ (must be 0)"
+    [ $d -ne 0 ] && rc=1
+    for run in vg vt vgt; do
+        tol=1e-3; [ $run = vg ] && tol=1e-4
+        $PY $T/cmp_vahc.py --pp $PP --quiet --tol $tol vnew/halos $run/halos > cmp_$run.txt 2>&1 || rc=1
+        log "check64 fields new against $run: $(tail -1 cmp_$run.txt); worst: $(grep -E '  (lam1|lamH1|tens12|phi|b1) ' cmp_$run.txt | awk '{printf "%s %s %s; ", $1, $2, $3}')"
+    done
+    runs="$runs vold vnew vg vt vgt"
+fi
 rm -rf $W/check64_$VER && mkdir -p $W/check64_$VER && cp -r $runs *.lua *.log $W/check64_$VER/
+[ "$FIELDS" = 1 ] && cp cmp_*.txt tables128.lua $W/check64_$VER/
 [ $rc -eq 0 ] || { log "FAILED"; exit 1; }
 log "done"

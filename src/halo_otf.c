@@ -20,7 +20,10 @@
  *   5. Value-added fields as vahc_fast.py: CIC density and potential-weighted grids (pkdgrav3 frame), CIC
  *      deconvolution, Gaussian kernels from sampled real-space Gaussians, tidal tensor s_i s_j / s^2 and
  *      Hessian -s_i s_j with s = sin(2 pi m / G), values at the halo's nearest grid point, b1 from the binned
- *      power spectrum; n x R200b scales interpolated over the RG table.
+ *      power spectrum; n x R200b scales interpolated over the RG table. halo_otf_field_grad = 1: on pp_grid each
+ *      tensor from 3 inverse FFTs of the gradient (i s_j times the tidal or Hessian symbol over s_j) and central
+ *      differences at the halo cell (neighbour planes exchanged), instead of 6 FFTs. halo_otf_field_threads:
+ *      threads per rank for the FFT plans and the loops of this step.
  */
 #include <string.h>
 #include <stdlib.h>
@@ -30,6 +33,9 @@
 #include <limits.h>
 #include <mpi.h>
 #include <sys/mman.h>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 #include <fastpm/libfastpm.h>
 #include <fastpm/logging.h>
@@ -568,11 +574,11 @@ signed_index(ptrdiff_t i, ptrdiff_t N, int halved) { return (!halved && i >= N /
 /* CIC deposit with the cell and weight arithmetic of cic_update.c (grid point j at x = j L / G), positions
  * shifted by off; only cells in the local region are written (ghosts supply the rest). */
 static void
-deposit(PM * pp, FastPMFloat * canvas, FastPMStore * p, size_t n, double off, double L, int use_pot)
+deposit_range(PM * pp, FastPMFloat * canvas, FastPMStore * p, size_t i0, size_t i1, double off, double L, int use_pot)
 {
     ptrdiff_t i;
     int G = pp->Nmesh[0];
-    for(i = 0; i < n; i ++) {
+    for(i = i0; i < i1; i ++) {
         double w = use_pot ? p->potential[i] * C_KMS * C_KMS : 1.0;
         int ic[3]; double d[3];
         int k;
@@ -602,9 +608,145 @@ deposit(PM * pp, FastPMFloat * canvas, FastPMStore * p, size_t n, double off, do
     }
 }
 
+static void
+deposit(PM * pp, FastPMFloat * canvas, FastPMStore * p, size_t n, double off, double L, int use_pot)
+{
+    deposit_range(pp, canvas, p, 0, n, off, L, use_pot);
+}
+
+/* deposit on nth threads, each on its own copy of the local grid (thread 0 on canvas), the copies then added to
+ * canvas in thread order */
+static void
+deposit_threads(PM * pp, FastPMFloat * canvas, FastPMStore * p, size_t n, double off, double L, int use_pot, int nth)
+{
+    if(nth <= 1) {
+        deposit(pp, canvas, p, n, off, L, use_pot);
+        return;
+    }
+    FastPMFloat ** cp = malloc(sizeof(FastPMFloat *) * nth);
+    int t;
+    cp[0] = canvas;
+    for(t = 1; t < nth; t ++) {
+        cp[t] = pm_alloc(pp);
+        pm_clear(pp, cp[t]);
+    }
+#pragma omp parallel num_threads(nth)
+    {
+        int it = 0, nt = 1;
+#ifdef _OPENMP
+        it = omp_get_thread_num();
+        nt = omp_get_num_threads();
+#endif
+        deposit_range(pp, cp[it], p, n * it / nt, n * (it + 1) / nt, off, L, use_pot);
+    }
+    ptrdiff_t i;
+    for(t = 1; t < nth; t ++) {
+        FastPMFloat * c = cp[t];
+#pragma omp parallel for schedule(static) num_threads(nth)
+        for(i = 0; i < pp->allocsize; i ++) canvas[i] += c[i];
+    }
+    for(t = nth - 1; t >= 1; t --) pm_free(pp, cp[t]);   /* the memory stack: last allocated first */
+    free(cp);
+}
+
+/* ------------------------------------------------------------------ ghost faces of a real-space grid */
+
+/* The neighbouring ranks' boundary planes of a real field on the IRegion of pp (decomposed in x and y, z whole on
+ * every rank), periodic: xm[iy * G + iz] holds the plane x = start - 1 and xp x = start + size, ym[ix * G + iz] the
+ * plane y = start - 1 and yp y = start + size. The rank of mesh cell (px, py) is px Nproc[1] + py, as
+ * pm_ipos_to_rank. */
+typedef struct {
+    FastPMFloat * xm, * xp, * ym, * yp, * lo, * hi;
+} GhostFaces;
+
+static void
+ghost_faces_alloc(PM * pp, GhostFaces * g)
+{
+    size_t nx = pp->IRegion.size[0], ny = pp->IRegion.size[1], nz = pp->Nmesh[2];
+    if(nx == 0 || ny == 0) fastpm_raise(-1, "halo_otf: empty field region (%zu x %zu planes) on a rank\n", nx, ny);
+    size_t m = (nx > ny ? nx : ny) * nz + 1;
+    g->xm = malloc(sizeof(FastPMFloat) * (ny * nz + 1));
+    g->xp = malloc(sizeof(FastPMFloat) * (ny * nz + 1));
+    g->ym = malloc(sizeof(FastPMFloat) * (nx * nz + 1));
+    g->yp = malloc(sizeof(FastPMFloat) * (nx * nz + 1));
+    g->lo = malloc(sizeof(FastPMFloat) * m);
+    g->hi = malloc(sizeof(FastPMFloat) * m);
+}
+
+static void
+ghost_faces_free(GhostFaces * g)
+{
+    free(g->hi); free(g->lo); free(g->yp); free(g->ym); free(g->xp); free(g->xm);
+}
+
+/* exchange the x faces (needx) and the y faces (needy) of f, on the 2-D process mesh of pp (collective there) */
+static void
+ghost_faces_fill(PM * pp, const FastPMFloat * f, int needx, int needy, GhostFaces * g)
+{
+    ptrdiff_t nx = pp->IRegion.size[0], ny = pp->IRegion.size[1], nz = pp->Nmesh[2];
+    ptrdiff_t s0 = pp->IRegion.strides[0], s1 = pp->IRegion.strides[1];
+    int Nx = pp->Nproc[0], Ny = pp->Nproc[1];
+    int px = pp->Grid.MeshtoCart[0][pp->IRegion.start[0]], py = pp->Grid.MeshtoCart[1][pp->IRegion.start[1]];
+    ptrdiff_t i, k;
+    if(needx) {
+        for(i = 0; i < ny; i ++)
+            for(k = 0; k < nz; k ++) {
+                g->lo[i * nz + k] = f[i * s1 + k];
+                g->hi[i * nz + k] = f[(nx - 1) * s0 + i * s1 + k];
+            }
+        int rm = ((px - 1 + Nx) % Nx) * Ny + py, rp = ((px + 1) % Nx) * Ny + py;
+        int nb = (int) (sizeof(FastPMFloat) * ny * nz);
+        /* my plane x = start goes to x - 1, where it is the plane after its end; mine comes from x + 1 */
+        MPI_Sendrecv(g->lo, nb, MPI_BYTE, rm, 7101, g->xp, nb, MPI_BYTE, rp, 7101, pp->Comm2D, MPI_STATUS_IGNORE);
+        MPI_Sendrecv(g->hi, nb, MPI_BYTE, rp, 7102, g->xm, nb, MPI_BYTE, rm, 7102, pp->Comm2D, MPI_STATUS_IGNORE);
+    }
+    if(needy) {
+        for(i = 0; i < nx; i ++)
+            for(k = 0; k < nz; k ++) {
+                g->lo[i * nz + k] = f[i * s0 + k];
+                g->hi[i * nz + k] = f[i * s0 + (ny - 1) * s1 + k];
+            }
+        int rm = px * Ny + (py - 1 + Ny) % Ny, rp = px * Ny + (py + 1) % Ny;
+        int nb = (int) (sizeof(FastPMFloat) * nx * nz);
+        MPI_Sendrecv(g->lo, nb, MPI_BYTE, rm, 7103, g->yp, nb, MPI_BYTE, rp, 7103, pp->Comm2D, MPI_STATUS_IGNORE);
+        MPI_Sendrecv(g->hi, nb, MPI_BYTE, rp, 7104, g->ym, nb, MPI_BYTE, rm, 7104, pp->Comm2D, MPI_STATUS_IGNORE);
+    }
+}
+
+/* f at local cell (ix, iy, iz), one cell outside the region in x or in y read from the faces */
+static inline double
+ghost_value(PM * pp, const FastPMFloat * f, const GhostFaces * g, ptrdiff_t ix, ptrdiff_t iy, ptrdiff_t iz)
+{
+    ptrdiff_t nz = pp->Nmesh[2];
+    if(ix < 0) return g->xm[iy * nz + iz];
+    if(ix >= pp->IRegion.size[0]) return g->xp[iy * nz + iz];
+    if(iy < 0) return g->ym[ix * nz + iz];
+    if(iy >= pp->IRegion.size[1]) return g->yp[ix * nz + iz];
+    return f[ix * pp->IRegion.strides[0] + iy * pp->IRegion.strides[1] + iz];
+}
+
+/* (f(n + e_d) - f(n - e_d)) / 2 at local cell (ix, iy, iz): the symbol of this difference is i sin(2 pi m_d / G) */
+static double
+central_diff(PM * pp, const FastPMFloat * f, const GhostFaces * g, ptrdiff_t ix, ptrdiff_t iy, ptrdiff_t iz, int d)
+{
+    ptrdiff_t G = pp->Nmesh[2];
+    double vp, vm;
+    if(d == 0) {
+        vp = ghost_value(pp, f, g, ix + 1, iy, iz);
+        vm = ghost_value(pp, f, g, ix - 1, iy, iz);
+    } else if(d == 1) {
+        vp = ghost_value(pp, f, g, ix, iy + 1, iz);
+        vm = ghost_value(pp, f, g, ix, iy - 1, iz);
+    } else {
+        vp = ghost_value(pp, f, g, ix, iy, (iz + 1) % G);
+        vm = ghost_value(pp, f, g, ix, iy, (iz + G - 1) % G);
+    }
+    return 0.5 * (vp - vm);
+}
+
 /* 1-D kernel of vahc_fast._kernel: DFT of exp(-x^2 / 2 Rs^2) sampled at x = kf / G (box units), normalised */
 static void
-kernel1d(int G, double Rs, double * K)
+kernel1d(int G, double Rs, double * K, int nth)
 {
     double * g = malloc(sizeof(double) * G);
     int j, m;
@@ -614,6 +756,7 @@ kernel1d(int G, double Rs, double * K)
         g[j] = exp(-0.5 * (double) jw * jw / ((double) G * Rs) / ((double) G * Rs));
         sum += g[j];
     }
+#pragma omp parallel for private(j) schedule(static) num_threads(nth) if(nth > 1)
     for(m = 0; m < G; m ++) {
         double s = 0;
         for(j = 0; j < G; j ++) s += g[j] * cos(2 * M_PI * (double) j * m / G);
@@ -2414,7 +2557,10 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     otf_mem(comm, snap, "centre");
 
     /* ---------------- 4. SO properties */
+    int nthf = P->field_threads > 0 ? P->field_threads : 1;   /* threads per rank of the value-added fields */
+    int fftprev = nthf > 1 ? pm_set_fft_threads(nthf) : 0;     /* the FFT plans of pp on nthf threads */
     PM * pp = fastpm_create_pm(P->pp_grid, fastpm->config->NprocY, 1, L, comm);
+    if(nthf > 1) pm_set_fft_threads(fftprev);
     if(0 != fastpm_store_decompose(p, (fastpm_store_target_func) FastPMTargetPM, pp, comm))
         fastpm_raise(-1, "halo_otf: out of particle storage space in the value-added decomposition\n");
     CellList cl[1];
@@ -2929,7 +3075,11 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 fastpm_raise(-1, "halo_otf: cell request sent to the wrong rank\n");
             q[a].cell = ix * pp->IRegion.strides[0] + iy * pp->IRegion.strides[1] + iz * pp->IRegion.strides[2];
         }
-        float * qv = calloc((size_t) (nr + 1) * NF, sizeof(float));   /* NGP answers, NF per request */
+        /* NGP answers, NF per NGP request (row0: its row; the CIC requests have none) */
+        size_t * row0 = malloc(sizeof(size_t) * (nr + 1));
+        size_t n0 = 0;
+        for(a = 0; a < nr; a ++) row0[a] = q[a].kind == 0 ? n0 ++ : (size_t) -1;
+        float * qv = calloc((n0 + 1) * NF, sizeof(float));
         double * qb = calloc(nr + 1, sizeof(double));                 /* CIC answers */
 
         /* density and potential grids in the pkdgrav3 frame */
@@ -2941,30 +3091,38 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         int pass;
         for(pass = 0; pass < (with_pot ? 2 : 1); pass ++) {
             pm_clear(pp, work);
-            deposit(pp, work, p, p->np, shift, L, pass);
-            deposit(pp, work, pgd->p, pgd->p->np, shift, L, pass);
+            deposit_threads(pp, work, p, p->np, shift, L, pass, nthf);
+            deposit_threads(pp, work, pgd->p, pgd->p->np, shift, L, pass, nthf);
             if(pass == 0) {
                 double sum = 0;
-                ptrdiff_t n;
-                PMXIter xi;
-                for(pm_xiter_init(pp, &xi); !pm_xiter_stop(&xi); pm_xiter_next(&xi)) sum += work[xi.ind];
-                MPI_Allreduce(MPI_IN_PLACE, &sum, 1, MPI_DOUBLE, MPI_SUM, comm);
                 double norm = (double) G * G * G / Ntot;
-                for(pm_xiter_init(pp, &xi); !pm_xiter_stop(&xi); pm_xiter_next(&xi)) work[xi.ind] = work[xi.ind] * norm - 1.0;
-                (void) n;
+#pragma omp parallel num_threads(nthf) if(nthf > 1) reduction(+:sum)
+                {
+                    PMXIter xi;
+                    for(pm_xiter_init(pp, &xi); !pm_xiter_stop(&xi); pm_xiter_next(&xi)) sum += work[xi.ind];
+                }
+                MPI_Allreduce(MPI_IN_PLACE, &sum, 1, MPI_DOUBLE, MPI_SUM, comm);
+#pragma omp parallel num_threads(nthf) if(nthf > 1)
+                {
+                    PMXIter xi;
+                    for(pm_xiter_init(pp, &xi); !pm_xiter_stop(&xi); pm_xiter_next(&xi)) work[xi.ind] = work[xi.ind] * norm - 1.0;
+                }
                 fastpm_info("halo_otf: density grid %d^3 holds %.6g of %.6g particles\n", G, sum, Ntot);
             }
             FastPMFloat * dst = pass == 0 ? B : Bpot;
             pm_r2c(pp, work, dst);
             /* CIC deconvolution, as vahc_fast: divide by (sinc(kx/G) sinc(ky/G) sinc(kz/G))^2 */
-            PMKIter kiter;
-            for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
-                double w = 1;
-                int d;
-                for(d = 0; d < 3; d ++) w *= np_sinc((double) signed_index(kiter.iabs[d], G, d == 2) / G);
-                w = w * w;
-                dst[kiter.ind] /= w;
-                dst[kiter.ind + 1] /= w;
+#pragma omp parallel num_threads(nthf) if(nthf > 1)
+            {
+                PMKIter kiter;
+                for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                    double w = 1;
+                    int d;
+                    for(d = 0; d < 3; d ++) w *= np_sinc((double) signed_index(kiter.iabs[d], G, d == 2) / G);
+                    w = w * w;
+                    dst[kiter.ind] /= w;
+                    dst[kiter.ind + 1] /= w;
+                }
             }
         }
         pm_ghosts_free(pgd);
@@ -2972,19 +3130,35 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         /* b1 (vahc_fast.calc_b1_fast) */
         {
             int nbin = P->nbin;
-            double * psum = calloc(nbin, sizeof(double));
-            double * nmod = calloc(nbin, sizeof(double));
-            PMKIter kiter;
-            for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
-                int m0 = signed_index(kiter.iabs[0], G, 0), m1 = signed_index(kiter.iabs[1], G, 0), m2 = (int) kiter.iabs[2];
-                double KK = (double) m0 * m0 + (double) m1 * m1 + (double) m2 * m2;
-                int lo = 0, hi = nbin + 1;   /* kbin = searchsorted(k2edges, KK, 'right') - 1 */
-                while(lo < hi) { int mid = (lo + hi) / 2; if(P->k2edges[mid] <= KK) lo = mid + 1; else hi = mid; }
-                int kb = lo - 1;
-                if(kb < 0 || kb >= nbin) continue;
-                double w = (m2 == 0 || (G % 2 == 0 && m2 == G / 2)) ? 1.0 : 2.0;
-                psum[kb] += w * (B[kiter.ind] * B[kiter.ind] + B[kiter.ind + 1] * B[kiter.ind + 1]);
-                nmod[kb] += w;
+            double * psum = calloc((size_t) nbin * nthf, sizeof(double));   /* per thread, then added in order */
+            double * nmod = calloc((size_t) nbin * nthf, sizeof(double));
+#pragma omp parallel num_threads(nthf) if(nthf > 1)
+            {
+                int it = 0;
+#ifdef _OPENMP
+                it = omp_get_thread_num();
+#endif
+                double * ps = psum + (size_t) it * nbin, * nm = nmod + (size_t) it * nbin;
+                PMKIter kiter;
+                for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                    int m0 = signed_index(kiter.iabs[0], G, 0), m1 = signed_index(kiter.iabs[1], G, 0), m2 = (int) kiter.iabs[2];
+                    double KK = (double) m0 * m0 + (double) m1 * m1 + (double) m2 * m2;
+                    int lo = 0, hi = nbin + 1;   /* kbin = searchsorted(k2edges, KK, 'right') - 1 */
+                    while(lo < hi) { int mid = (lo + hi) / 2; if(P->k2edges[mid] <= KK) lo = mid + 1; else hi = mid; }
+                    int kb = lo - 1;
+                    if(kb < 0 || kb >= nbin) continue;
+                    double w = (m2 == 0 || (G % 2 == 0 && m2 == G / 2)) ? 1.0 : 2.0;
+                    ps[kb] += w * (B[kiter.ind] * B[kiter.ind] + B[kiter.ind + 1] * B[kiter.ind + 1]);
+                    nm[kb] += w;
+                }
+            }
+            {
+                int t, jb;
+                for(t = 1; t < nthf; t ++)
+                    for(jb = 0; jb < nbin; jb ++) {
+                        psum[jb] += psum[(size_t) t * nbin + jb];
+                        nmod[jb] += nmod[(size_t) t * nbin + jb];
+                    }
             }
             MPI_Allreduce(MPI_IN_PLACE, psum, nbin, MPI_DOUBLE, MPI_SUM, comm);
             MPI_Allreduce(MPI_IN_PLACE, nmod, nbin, MPI_DOUBLE, MPI_SUM, comm);
@@ -3013,17 +3187,22 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 double wt = (Pk[j] > 0 ? P->isize[j] : 0) * (Pk[j] + P->tiny) / wsum;
                 cbin[j] = Vbox * wt / ((P->isize[j] + P->tiny) * (Pk[j] + P->tiny));
             }
-            for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
-                int m0 = signed_index(kiter.iabs[0], G, 0), m1 = signed_index(kiter.iabs[1], G, 0), m2 = (int) kiter.iabs[2];
-                double KK = (double) m0 * m0 + (double) m1 * m1 + (double) m2 * m2;
-                int lo = 0, hi = nbin + 1;
-                while(lo < hi) { int mid = (lo + hi) / 2; if(P->k2edges[mid] <= KK) lo = mid + 1; else hi = mid; }
-                int kb = lo - 1;
-                double c = (kb >= 0 && kb < nbin) ? cbin[kb] : 0;
-                work[kiter.ind] = c * B[kiter.ind];
-                work[kiter.ind + 1] = c * B[kiter.ind + 1];
+#pragma omp parallel num_threads(nthf) if(nthf > 1)
+            {
+                PMKIter kiter;
+                for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                    int m0 = signed_index(kiter.iabs[0], G, 0), m1 = signed_index(kiter.iabs[1], G, 0), m2 = (int) kiter.iabs[2];
+                    double KK = (double) m0 * m0 + (double) m1 * m1 + (double) m2 * m2;
+                    int lo = 0, hi = nbin + 1;
+                    while(lo < hi) { int mid = (lo + hi) / 2; if(P->k2edges[mid] <= KK) lo = mid + 1; else hi = mid; }
+                    int kb = lo - 1;
+                    double c = (kb >= 0 && kb < nbin) ? cbin[kb] : 0;
+                    work[kiter.ind] = c * B[kiter.ind];
+                    work[kiter.ind + 1] = c * B[kiter.ind + 1];
+                }
             }
             pm_c2r(pp, work);
+#pragma omp parallel for schedule(static) num_threads(nthf) if(nthf > 1)
             for(a = 0; a < nr; a ++) if(q[a].kind == 1) qb[a] = b1ok ? q[a].w * work[q[a].cell] : NAN;
             free(psum); free(nmod); free(Pk); free(cbin);
         }
@@ -3050,7 +3229,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         for(sidx = 0; sidx < nS; sidx ++) {
             double scale = sidx < P->n_rg ? P->rgtab[sidx] : (sidx == P->n_rg ? 2.0 : sidx == P->n_rg + 1 ? 3.0 : 5.0);
             double * Ks = Kall + (size_t) sidx * G;
-            kernel1d(G, scale / L, Ks);
+            kernel1d(G, scale / L, Ks, nthf);
             Gs[sidx] = G;
             if(P->coarse_c > 0)
                 while(Gs[sidx] % 2 == 0 && Gs[sidx] / 2 >= gmin && Gs[sidx] / 2 >= P->coarse_c * L / scale) {
@@ -3083,6 +3262,8 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         double * Kcorner = calloc(nS * 2, sizeof(double));   /* K0[0], K0[G/2] per scale */
         int nfine = 0;
         FastPMFloat * BK = pm_alloc(pp);
+        GhostFaces gf;
+        if(P->field_grad) ghost_faces_alloc(pp, &gf);
         for(sidx = 0; sidx < nS; sidx ++) {
             double scale = sidx < P->n_rg ? P->rgtab[sidx] : (sidx == P->n_rg ? 2.0 : sidx == P->n_rg + 1 ? 3.0 : 5.0);
             (void) scale;
@@ -3092,50 +3273,104 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             nfine ++;
             memcpy(K1, K0, sizeof(double) * G);
             memcpy(K2, K0, sizeof(double) * G);
-            PMKIter kiter;
-            for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
-                double K = K0[kiter.iabs[0]] * K1[kiter.iabs[1]] * K2[kiter.iabs[2]];
-                BK[kiter.ind] = B[kiter.ind] * K;
-                BK[kiter.ind + 1] = B[kiter.ind + 1] * K;
+#pragma omp parallel num_threads(nthf) if(nthf > 1)
+            {
+                PMKIter kiter;
+                for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                    double K = K0[kiter.iabs[0]] * K1[kiter.iabs[1]] * K2[kiter.iabs[2]];
+                    BK[kiter.ind] = B[kiter.ind] * K;
+                    BK[kiter.ind + 1] = B[kiter.ind + 1] * K;
+                }
             }
             int hess = sidx >= nS - 2;   /* Hessian at 3 and 5 Mpc/h */
             int tsel;
             for(tsel = 0; tsel < (hess ? 2 : 1); tsel ++) {
+                if(P->field_grad) {
+                    /* g_j = c2r(i s_j BK / s^2) (tidal) or c2r(i s_j BK) (Hessian); its central difference along d,
+                     * of symbol i s_d, is c2r(-s_d s_j BK / s^2), i.e. minus the tidal component (d, j), or the
+                     * Hessian component (d, j). Components (j, d >= j): g_x gives xx, xy, xz (x and y faces), g_y
+                     * gives yy, yz (y faces), g_z gives zz. */
+                    int j;
+                    for(j = 0; j < 3; j ++) {
+#pragma omp parallel num_threads(nthf) if(nthf > 1)
+                        {
+                            PMKIter kiter;
+                            for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                                double s[3] = { S01[kiter.iabs[0]], S01[kiter.iabs[1]], S2[kiter.iabs[2]] };
+                                double f = s[j];
+                                if(tsel == 0) f /= (s[0] * s[0] + s[1] * s[1] + s[2] * s[2] + P->tiny);
+                                double re = BK[kiter.ind], im = BK[kiter.ind + 1];
+                                work[kiter.ind] = -f * im;
+                                work[kiter.ind + 1] = f * re;
+                            }
+                        }
+                        TF(tf_loop);
+                        pm_c2r(pp, work);
+                        TF(tf_fft);
+                        ghost_faces_fill(pp, work, j == 0, j <= 1, &gf);
+#pragma omp parallel for schedule(static) num_threads(nthf) if(nthf > 1)
+                        for(a = 0; a < nr; a ++) {
+                            if(q[a].kind != 0) continue;
+                            ptrdiff_t ix = q[a].ipos[0] - pp->IRegion.start[0], iy = q[a].ipos[1] - pp->IRegion.start[1],
+                                      iz = q[a].ipos[2] - pp->IRegion.start[2];
+                            int d;
+                            for(d = j; d < 3; d ++) {
+                                double v = central_diff(pp, work, &gf, ix, iy, iz, d);
+                                int c = d == j ? j : (j == 0 ? 2 + d : 5);   /* xy 3, xz 4, yz 5 */
+                                int slot = tsel == 0 ? sidx * 6 + c : nS * 6 + (sidx - (nS - 2)) * 6 + c;
+                                qv[row0[a] * NF + slot] = tsel == 0 ? -v : v;
+                            }
+                        }
+                        TF(tf_read);
+                    }
+                    continue;
+                }
                 int c;
                 for(c = 0; c < 6; c ++) {
                     int c1 = c < 3 ? c : (c == 3 ? 0 : c == 4 ? 0 : 1);
                     int c2 = c < 3 ? c : (c == 3 ? 1 : c == 4 ? 2 : 2);
-                    for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
-                        double s[3] = { S01[kiter.iabs[0]], S01[kiter.iabs[1]], S2[kiter.iabs[2]] };
-                        double f = s[c1] * s[c2];
-                        if(tsel == 0) f /= (s[0] * s[0] + s[1] * s[1] + s[2] * s[2] + P->tiny);
-                        else f = -f;
-                        work[kiter.ind] = BK[kiter.ind] * f;
-                        work[kiter.ind + 1] = BK[kiter.ind + 1] * f;
+#pragma omp parallel num_threads(nthf) if(nthf > 1)
+                    {
+                        PMKIter kiter;
+                        for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                            double s[3] = { S01[kiter.iabs[0]], S01[kiter.iabs[1]], S2[kiter.iabs[2]] };
+                            double f = s[c1] * s[c2];
+                            if(tsel == 0) f /= (s[0] * s[0] + s[1] * s[1] + s[2] * s[2] + P->tiny);
+                            else f = -f;
+                            work[kiter.ind] = BK[kiter.ind] * f;
+                            work[kiter.ind + 1] = BK[kiter.ind + 1] * f;
+                        }
                     }
                     TF(tf_loop);
                     pm_c2r(pp, work);
                     TF(tf_fft);
                     int slot = tsel == 0 ? sidx * 6 + c : nS * 6 + (sidx - (nS - 2)) * 6 + c;
-                    for(a = 0; a < nr; a ++) if(q[a].kind == 0) qv[a * NF + slot] = work[q[a].cell];
+#pragma omp parallel for schedule(static) num_threads(nthf) if(nthf > 1)
+                    for(a = 0; a < nr; a ++) if(q[a].kind == 0) qv[row0[a] * NF + slot] = work[q[a].cell];
                     TF(tf_read);
                 }
             }
             if(with_pot) {
                 /* num = W * potgrid at the cell; den = nbar (1 + W * delta) is the tidal trace plus the corner
                  * modes (filled in at the halo owner) */
-                for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
-                    double K = K0[kiter.iabs[0]] * K1[kiter.iabs[1]] * K2[kiter.iabs[2]];
-                    work[kiter.ind] = Bpot[kiter.ind] * K;
-                    work[kiter.ind + 1] = Bpot[kiter.ind + 1] * K;
+#pragma omp parallel num_threads(nthf) if(nthf > 1)
+                {
+                    PMKIter kiter;
+                    for(pm_kiter_init(pp, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                        double K = K0[kiter.iabs[0]] * K1[kiter.iabs[1]] * K2[kiter.iabs[2]];
+                        work[kiter.ind] = Bpot[kiter.ind] * K;
+                        work[kiter.ind + 1] = Bpot[kiter.ind + 1] * K;
+                    }
                 }
                 TF(tf_loop);
                 pm_c2r(pp, work);
                 TF(tf_fft);
-                for(a = 0; a < nr; a ++) if(q[a].kind == 0) qv[a * NF + nS * 6 + 12 + sidx] = work[q[a].cell];
+#pragma omp parallel for schedule(static) num_threads(nthf) if(nthf > 1)
+                for(a = 0; a < nr; a ++) if(q[a].kind == 0) qv[row0[a] * NF + nS * 6 + 12 + sidx] = work[q[a].cell];
                 TF(tf_read);
             }
         }
+        if(P->field_grad) ghost_faces_free(&gf);
         double tf_coarse = MPI_Wtime();
         /* coarse grids, largest first */
         int gc;
@@ -3143,7 +3378,9 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             int nsc = 0, nsl = 0;
             for(sidx = 0; sidx < nS; sidx ++) if(Gs[sidx] == gc) { nsc ++; nsl += 6 + (sidx >= nS - 2 ? 6 : 0) + (with_pot ? 1 : 0); }
             if(nsc == 0) continue;
+            int fprev = nthf > 1 ? pm_set_fft_threads(nthf) : 0;
             PM * pc = fastpm_create_pm(gc, fastpm->config->NprocY, 1, L, comm);
+            if(nthf > 1) pm_set_fft_threads(fprev);
             KOwner ko;
             kowner_init(&ko, pc, comm);
             /* modes |m| < gc / 2 of B (and Bpot) to the coarse layout */
@@ -3226,11 +3463,15 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 int j;
                 for(j = 0; j < gc; j ++) K0c[j] = K0[(signed_index(j, gc, 0) + G) % G];
                 for(j = 0; j <= gc / 2; j ++) K2c[j] = K0[j];
-                for(pm_kiter_init(pc, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
-                    double K = (kiter.iabs[0] == gc / 2 || kiter.iabs[1] == gc / 2 || kiter.iabs[2] == gc / 2) ? 0 :
-                               K0c[kiter.iabs[0]] * K0c[kiter.iabs[1]] * K2c[kiter.iabs[2]];
-                    BKc[kiter.ind] = Bc[kiter.ind] * K;
-                    BKc[kiter.ind + 1] = Bc[kiter.ind + 1] * K;
+#pragma omp parallel num_threads(nthf) if(nthf > 1)
+                {
+                    PMKIter kiter;
+                    for(pm_kiter_init(pc, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                        double K = (kiter.iabs[0] == gc / 2 || kiter.iabs[1] == gc / 2 || kiter.iabs[2] == gc / 2) ? 0 :
+                                   K0c[kiter.iabs[0]] * K0c[kiter.iabs[1]] * K2c[kiter.iabs[2]];
+                        BKc[kiter.ind] = Bc[kiter.ind] * K;
+                        BKc[kiter.ind + 1] = Bc[kiter.ind + 1] * K;
+                    }
                 }
                 int hess = sidx >= nS - 2;
                 int nfld = 6 * (hess ? 2 : 1) + (with_pot ? 1 : 0), fl;
@@ -3239,26 +3480,35 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                     if(tsel < 2) {
                         int c1 = c < 3 ? c : (c == 3 ? 0 : c == 4 ? 0 : 1);
                         int c2 = c < 3 ? c : (c == 3 ? 1 : c == 4 ? 2 : 2);
-                        for(pm_kiter_init(pc, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
-                            int f0 = (signed_index(kiter.iabs[0], gc, 0) + G) % G, f1 = (signed_index(kiter.iabs[1], gc, 0) + G) % G;
-                            double s[3] = { S01[f0], S01[f1], S2[kiter.iabs[2]] };
-                            double f = s[c1] * s[c2];
-                            if(tsel == 0) f /= (s[0] * s[0] + s[1] * s[1] + s[2] * s[2] + P->tiny);
-                            else f = -f;
-                            Wc[kiter.ind] = BKc[kiter.ind] * f;
-                            Wc[kiter.ind + 1] = BKc[kiter.ind + 1] * f;
+#pragma omp parallel num_threads(nthf) if(nthf > 1)
+                        {
+                            PMKIter kiter;
+                            for(pm_kiter_init(pc, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                                int f0 = (signed_index(kiter.iabs[0], gc, 0) + G) % G, f1 = (signed_index(kiter.iabs[1], gc, 0) + G) % G;
+                                double s[3] = { S01[f0], S01[f1], S2[kiter.iabs[2]] };
+                                double f = s[c1] * s[c2];
+                                if(tsel == 0) f /= (s[0] * s[0] + s[1] * s[1] + s[2] * s[2] + P->tiny);
+                                else f = -f;
+                                Wc[kiter.ind] = BKc[kiter.ind] * f;
+                                Wc[kiter.ind + 1] = BKc[kiter.ind + 1] * f;
+                            }
                         }
                     } else {
-                        for(pm_kiter_init(pc, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
-                            double K = (kiter.iabs[0] == gc / 2 || kiter.iabs[1] == gc / 2 || kiter.iabs[2] == gc / 2) ? 0 :
-                                       K0c[kiter.iabs[0]] * K0c[kiter.iabs[1]] * K2c[kiter.iabs[2]];
-                            Wc[kiter.ind] = Bpc[kiter.ind] * K;
-                            Wc[kiter.ind + 1] = Bpc[kiter.ind + 1] * K;
+#pragma omp parallel num_threads(nthf) if(nthf > 1)
+                        {
+                            PMKIter kiter;
+                            for(pm_kiter_init(pc, &kiter); !pm_kiter_stop(&kiter); pm_kiter_next(&kiter)) {
+                                double K = (kiter.iabs[0] == gc / 2 || kiter.iabs[1] == gc / 2 || kiter.iabs[2] == gc / 2) ? 0 :
+                                           K0c[kiter.iabs[0]] * K0c[kiter.iabs[1]] * K2c[kiter.iabs[2]];
+                                Wc[kiter.ind] = Bpc[kiter.ind] * K;
+                                Wc[kiter.ind + 1] = Bpc[kiter.ind + 1] * K;
+                            }
                         }
                     }
                     TF(tf_loop);
                     pm_c2r(pc, Wc);
                     TF(tf_fft);
+#pragma omp parallel for schedule(dynamic, 64) num_threads(nthf) if(nthf > 1)
                     for(a = 0; a < ncr; a ++) {
                         double w[3][NLAG];
                         int d;
@@ -3349,13 +3599,13 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         for(a = 0; a < nr; a ++) {
             if(q[a].kind == 0) {
                 memcpy(rb + u * el, &q[a].hslot, 8);
-                memcpy(rb + u * el + 8, qv + a * NF, sizeof(float) * NF);
+                memcpy(rb + u * el + 8, qv + row0[a] * NF, sizeof(float) * NF);
                 rdest[u ++] = q[a].src;
             } else {
                 cb[v].hslot = q[a].hslot; cb[v].b = qb[a]; cdest[v ++] = q[a].src;
             }
         }
-        free(q); free(qv); free(qb);
+        free(q); free(qv); free(qb); free(row0);
         size_t m;
         char * got = exchange(rb, rdest, nngp, el, &m, comm);
         free(rb); free(rdest);

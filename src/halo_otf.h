@@ -20,6 +20,8 @@ typedef struct {
     int kdtree_thresh;
     int fof_threads;        /* FOF steps on threads: threads per rank (0: one, as before) */
     int fof_cores;          /* > 0: cores per node for the FOF steps, shared by load (overrides fof_threads) */
+    int field_threads;      /* value-added fields: threads per rank (FFT plans and loops; 0: one, as before) */
+    int field_grad;         /* 1: tidal tensor and Hessian on pp_grid from 3 gradient FFTs and central differences */
     const char * prefix;    /* directory of the out_<snap>.* files */
     int nc;
     double boxsize;

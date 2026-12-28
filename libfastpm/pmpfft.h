@@ -88,6 +88,8 @@ void pm_destroy(PM * pm);
 int pm_pos_to_rank(PM * pm, double pos[3]);
 int pm_ipos_to_rank(PM * pm, int i[3]);
 
+int pm_set_fft_threads(int n);
+
 /* reset 'x' and 'q' of every particle to the lagrangian position. This function shall
  * not belong here.*/
 

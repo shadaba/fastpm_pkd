@@ -23,6 +23,8 @@ static MPI_Datatype MPI_PTRDIFF = (MPI_Datatype) 0;
     #define execute_dft_c2r_fftw fftw_mpi_execute_dft_c2r
     #define _pfft_init pfft_init
     #define _pfft_cleanup pfft_cleanup
+    #define _pfft_plan_with_nthreads pfft_plan_with_nthreads
+    #define _pfft_get_nthreads pfft_get_nthreads
     #define destroy_plan pfft_destroy_plan
     #define destroy_plan_fftw fftw_destroy_plan
 
@@ -37,6 +39,8 @@ static MPI_Datatype MPI_PTRDIFF = (MPI_Datatype) 0;
     #define execute_dft_c2r_fftw fftwf_mpi_execute_dft_c2r
     #define _pfft_init pfftf_init
     #define _pfft_cleanup pfftf_cleanup
+    #define _pfft_plan_with_nthreads pfftf_plan_with_nthreads
+    #define _pfft_get_nthreads pfftf_get_nthreads
     #define destroy_plan pfftf_destroy_plan
     #define destroy_plan_fftw fftwf_destroy_plan
 #endif
@@ -53,6 +57,16 @@ pm_module_init()
     } else {
         MPI_PTRDIFF = MPI_INT;
     }
+}
+
+/* Threads of the FFT plans created from now on (pfft_plan_with_nthreads; one without OpenMP). pfft also sets the
+ * OpenMP default thread count. Returns the previous count, with which the caller restores both. */
+int
+pm_set_fft_threads(int n)
+{
+    int prev = _pfft_get_nthreads();
+    _pfft_plan_with_nthreads(n);
+    return prev;
 }
 
 void 

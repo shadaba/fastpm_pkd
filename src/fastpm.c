@@ -1647,6 +1647,8 @@ run_halo_otf(FastPMSolver * fastpm, FastPMStore * cdm, RunData * prr, double aou
     P.kdtree_thresh = CONF(prr->lua, fof_kdtree_thresh);
     P.fof_threads = CONF(prr->lua, halo_otf_fof_threads);
     P.fof_cores = CONF(prr->lua, halo_otf_fof_cores);
+    P.field_threads = CONF(prr->lua, halo_otf_field_threads);
+    P.field_grad = CONF(prr->lua, halo_otf_field_grad);
     P.prefix = CONF(prr->lua, halo_otf);
     P.nc = fastpm->config->nc;
     P.boxsize = fastpm->config->boxsize;
