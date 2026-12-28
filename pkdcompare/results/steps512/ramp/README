@@ -1,0 +1,11 @@
+Gentler step growth after z = 2 (notes sec:o106): make_fastpm_lua.py --scheme outramp --ramp r.
+Runs: jobs/steps512/job_steps512.pbs SCHEME=outramp,ASW=0.3333334,STEPS=40,RAMP=<r>,GRAD=1, bin/v24j, 32 ranks on node4,
+both seeds (63048, 114160), 10 outputs (snaps 10, 20, ..., 100): v24jysl15r105 (67 steps; 2540149, 2540150) and
+v24jysl15r115 (62 steps; 2540151, 2540152). References: v23ysl15 (40 steps), v23ysl15o106 (106), v24fysl15h (61, outlin).
+  steptest_ramp.*        job_steptest.pbs (2540155): b1 ratio per mass bin and host rule, mass offset dm (step_test.py)
+  compare_ramp.txt       tools/steptest_compare.py --pairs v24fysl15h:v24jysl15r105,v24fysl15h:v24jysl15r115,v23ysl15o106:v24jysl15r105
+  steptest_rms_ramp*     tools/steptest_rms.py --C <C> (b1 score per output; C = 0.1, 0.15, 0.2, 0.3, 0.4)
+  dm_ramp.txt            tools/steptest_dm.py (dm at 1e10, 1e11, 1e12 per output)
+  pk512_ramp.*           job_pk512.pbs (2540156): host auto power, RULES otf:cal:f0.9:f1.1:f1.2:f1.3, SNAPS 20:30:40:52:70:100
+  cv_ramp.txt/.json      tools/pk512_cv.py ../pk512_o106/pk512_o106.json ../pk512_o106/pk512_o106f.json
+                         ../v24h/pk512_v24h.json pk512_ramp.json --C 0.1,0.15,0.2,0.3,0.4 (power score per output)

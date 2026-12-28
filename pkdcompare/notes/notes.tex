@@ -4889,9 +4889,57 @@ per output on one seed and scored on the other: $b_1$ 0.027, 0.028, 0.032; power
         61-step runs score 0.044 and 0.045 against 0.051 and 0.057 for 40 steps.
 \end{itemize}
 So the 21 extra steps buy the halos at $z>2$, which no host rule recovers with 40 steps, and change nothing at
-$z\le2$ once the host rule is calibrated. A smoother growth of the step after $z=2$ might remove the transient; not
-tested. The cost at $2048^3$ will be measured by 2540119.
+$z\le2$ once the host rule is calibrated. A smoother growth of the step after $z=2$ removes the transient (below).
+The cost at $2048^3$ will be measured by 2540119.
 Data: \code{results/steps512/v24h/} (\code{steptest_rms_C.txt}, \code{cv_v24h.txt}, \code{compare.txt}).
+\paragraph{A gentler ramp after $z=2$.} \code{make_fastpm_lua.py --scheme outramp --ramp r} (aa2d361) keeps the
+step per output above $z=2$, then lets the step grow by a factor $r$ per step up to the spacing of the 40-step grid
+(0.0245 in $a$) and divides the rest of the range evenly. Runs (\code{jobs/steps512/job_steps512.pbs},
+\code{SCHEME=outramp}, bin/v24j with gradients, 32 ranks on node4, both seeds, 10 outputs; jobs 2540149--2540152):
+$r=1.05$, 67 steps (step 0.011 at $z=1.83$, 0.016 at 1.24, 0.0215 at 0.79, the full spacing from $z=0.62$), and
+$r=1.15$, 62 steps (0.015 at $z=1.83$, the full spacing from $z=1.35$). The mass offset at $10^{12}$ (in-run hosts,
+abundance matched; mean of the two seeds, dex; \code{steptest_ramp}, job 2540155):
+\begin{center}{\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+steps & \multicolumn{8}{c}{$\Delta\log M$ at $10^{12}$, at $z=$}\\
+ & 1.83 & 1.24 & 0.79 & 0.59 & 0.38 & 0.22 & 0.10 & 0.00 \\
+\midrule
+40 & 0.129 & 0.069 & 0.062 & 0.050 & 0.033 & 0.025 & 0.021 & 0.024 \\
+106 & 0.036 & 0.024 & 0.021 & 0.016 & 0.013 & 0.021 & 0.018 & 0.015 \\
+61 & 0.013 & 0.102 & 0.076 & 0.057 & 0.039 & 0.030 & 0.021 & 0.022 \\
+62 ($r=1.15$) & 0.029 & 0.061 & 0.054 & 0.046 & 0.039 & 0.024 & 0.019 & 0.029 \\
+67 ($r=1.05$) & 0.026 & 0.027 & 0.023 & 0.021 & 0.017 & 0.017 & 0.014 & 0.014 \\
+\bottomrule
+\end{tabular}}
+\end{center}
+The ramp of 1.05 removes the transient with six steps more than the 61-step schedule: its offsets are those of
+106 steps (and lower from $z=0.6$); 1.15 only halves it. At $10^{11}$ the five schedules lie within 0.04--0.07\,dex
+at $z\le1.83$, at $10^{10}$ within 0.11--0.20 (larger with more steps). Scores at $z\le2.82$ (as in the table above;
+\code{steptest_ramp}, \code{pk512_ramp}, jobs 2540155, 2540156):
+\begin{center}{\small\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ & \multicolumn{4}{c}{$b_1$ score} & \multicolumn{4}{c}{power score} \\
+steps & in-run & $f=1$ & $C=0.4$ & best $C$ & in-run & $f=1$ & $C=0.4$ & best $C$ \\
+\midrule
+61 & 0.065 & 0.044 & 0.029 & 0.025 (0.3) & 0.065 & 0.045 & 0.023 & 0.017 (0.3) \\
+62 ($r=1.15$) & 0.058 & 0.041 & 0.034 & 0.030 (0.15--0.3) & 0.059 & 0.040 & 0.025 & 0.018 (0.3) \\
+67 ($r=1.05$) & 0.049 & 0.040 & 0.036 & 0.030 (0.15) & 0.047 & 0.036 & 0.029 & 0.021 (0.3) \\
+106 & 0.040 & 0.037 & 0.037 & 0.028 (0.15) & 0.043 & 0.037 & 0.030 & 0.021 (0.15, 0.3) \\
+\bottomrule
+\end{tabular}}
+\end{center}
+With the in-run hosts and with $f=1$, the hosts of the $2048^3$ tables, the ramp of 1.05 is close to 106 steps
+(power with $f=1$: 0.036 against 0.037; in-run power at $z=1.24$ 0.061 against 0.060, 61 steps 0.104); once the host
+factor is fitted the schedules agree within the seeds' spread, as before (factor picked on one seed and scored on the
+other: $b_1$ 0.031, 0.033 for the ramps). Above $z=2$ the ramp runs have the 61-step runs' step points, but bin/v24j: their
+in-run $b_1$ score at $z=4.91$ is 0.059 against 0.047 (v24f), from the rounding of the optimised FFTW alone (the
+same at $z=2.82$: 0.049 in both), a measure of the noise of one output's score. Cost at $2048^3$: six force steps
+more than the 61-step schedule, about 15 minutes with the optimised FFTW. The ramp needs its own mass map (as every
+schedule): \code{job_twin512_ysl15.pbs} with \code{SCHEME=outramp,RAMP=1.05} on both seeds, then
+\code{job_cpysl15v24jr105.pbs}; the $2048^3$ script with it is \code{jobs/prod2048/job_fpm2048_r3_ysl15jr.pbs}.
+Data: \code{results/steps512/ramp/}.
 
 \subsection{pkdgrav3 with one step per output?}\label{sec:pkdfew}
 The question (user, 2026-12-25): would pkdgrav3 with about 100 steps, one per output, in place of 2\,126, be
@@ -6023,6 +6071,13 @@ the port check found.
     takes 1\,432 instead of 2\,310\,s, the fields 223 instead of 705\,s. Projected $2048^3$ saving 2.3--2.7\,h; the
     replacement script for 2540119 (\code{job_fpm2048_r3_ysl15j.pbs}) awaits approval. Scale variants and the gentler
     step growth (\code{--scheme outramp}, ramps 1.05 and 1.15, both seeds) running on node4.
+  \item[2026-12-29, 01:00] The 128-rank gradient check passes (2540153). Scales at $512^3$ (2540154): $c=2$ free, a
+    sparser table biases $\alpha$, $\delta$ at $nR_{200b}$ by 0.03--0.08\,dex, dropping sub-cell entries changes
+    them by up to 0.8\,dex; recommended: the production set with gradients, the optimised FFTW and $c=2$
+    (sec.~\ref{sec:fields}). The gentle ramp ($r=1.05$, 67 steps) removes the mass transient of the 61-step
+    schedule and scores like 106 steps with the in-run hosts and $f=1$ (sec.~\ref{sec:o106}). Twins of the ramp
+    (2540157, 2540158) for its mass map. Replacement scripts for 2540119 (\code{job_fpm2048_r3_ysl15j.pbs},
+    \code{job_fpm2048_r3_ysl15jr.pbs}) prepared, not submitted: the user's decision.
 \end{description}
 
 \end{document}
