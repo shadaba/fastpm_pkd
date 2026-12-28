@@ -6,17 +6,20 @@
 # Lean FastPM build for the threaded halo finder work (notes sec:threads) into bin/$VER/lean, on the node-local disk
 # (as psplit/job_build_v23.pbs), then the 64^3 check against $OLD (soexcl/jobs/check64.lua, 4 outputs, ysl15 options,
 # 4 ranks): with the default options every halo and link file the same, byte for byte, unless EXPECT=differ.
-#   qsub -v VER=v24a[,OLD=/storage/shadab/fastpm_dev/bin/v23/lean/fastpm][,EXPECT=same][,THREADS=1][,FIELDS=1] job_build.pbs
+#   qsub -v VER=v24a[,OLD=/storage/shadab/fastpm_dev/bin/v23/lean/fastpm][,EXPECT=same][,THREADS=1][,FIELDS=1][,DEPS=<dir>] job_build.pbs
+# DEPS=<dir>: link against the PFFT/FFTW of <dir> (install/ and libfastpm-dep.a, as job_fftw.pbs saves them, e.g.
+# /storage/shadab/fastpm_dev/deps/pfft_v24i: -O3 -march=native, SIMD kernels) instead of the tree's depends/.
 # THREADS=1 (builds with halo_otf_fof_threads): also halo_otf_fof_threads = 1 and 4 and halo_otf_fof_cores = 8 (4 ranks),
 # which must agree byte for byte; against $OLD they hold the same halos in another order (cmp_halo_sets.py, reported:
 # rounding in the sums of halos on several ranks and ties of progenitors may differ).
 # FIELDS=1 (builds with halo_otf_field_grad / _field_threads): the same check with the value-added fields on (tables of
 # otf_tables.py for a 128^3 field grid, so 3 of the 33 scales on a coarse grid; tens kept): $OLD against the new default
 # byte for byte, and cmp_vahc.py of the new default against field_grad = 1 (max |d| / rms <= 1e-4), field_threads = 4
-# and both (<= 1e-3: the threaded deposit adds in another order).
+# and field_grad = 1 with field_threads = 4 and field_fft_threads = 2 (<= 1e-3: the threaded deposit adds in another
+# order).
 set -u
 VER=${VER:?}; OLD=${OLD:-/storage/shadab/fastpm_dev/bin/v23/lean/fastpm}; EXPECT=${EXPECT:-same}; THREADS=${THREADS:-0}
-FIELDS=${FIELDS:-0}
+FIELDS=${FIELDS:-0}; DEPS=${DEPS:-}
 SRC=/storage/shadab/fastpm_dev/fastpm_pkd
 BIN=/storage/shadab/fastpm_dev/bin/$VER
 W=/storage/shadab/fastpm_dev/threads
@@ -33,10 +36,19 @@ rsync -a --exclude '/depends/src' --exclude '/depends/double' --exclude '/depend
       --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
       --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/build_$v/
 sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/build_$v/Makefile.local
+if [ -n "$DEPS" ]; then
+    [ -f $DEPS/libfastpm-dep.a ] && [ -d $DEPS/install ] || { log "DEPS $DEPS: no install/ or libfastpm-dep.a"; exit 1; }
+    rm -rf $LOC/build_$v/depends/install && cp -rp $DEPS/install $LOC/build_$v/depends/install
+    cp -p $DEPS/libfastpm-dep.a $LOC/build_$v/depends/libfastpm-dep.a
+    touch $LOC/build_$v/depends/libfastpm-dep.a
+    log "depends from $DEPS (libfastpm-dep.a $(md5sum $DEPS/libfastpm-dep.a | cut -c1-32))"
+fi
 ( cd $LOC/build_$v && make -j16 > build.log 2>&1 ) || { log "build failed"; tail -30 $LOC/build_$v/build.log; exit 1; }
 mkdir -p $BIN/$v && cp $LOC/build_$v/src/fastpm $LOC/build_$v/build.log $BIN/$v/
 ( cd $LOC/build_$v && md5sum src/halo_otf.c src/halo_otf.h src/fastpm.c src/lua-runtime-fastpm.lua src/lua-config.c \
-    src/pkcwrite.cxx libfastpm/fof.c libfastpm/fof_slabs.c libfastpm/solver.c libfastpm/store.c 2>/dev/null ) > $BIN/$v/source_md5.txt
+    src/pkcwrite.cxx libfastpm/fof.c libfastpm/fof_slabs.c libfastpm/solver.c libfastpm/store.c libfastpm/pmpfft.c \
+    depends/libfastpm-dep.a 2>/dev/null ) > $BIN/$v/source_md5.txt
+[ -n "$DEPS" ] && echo "DEPS $DEPS" >> $BIN/$v/source_md5.txt
 log "built $(md5sum $BIN/$v/fastpm | cut -c1-32)"
 cd $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt . || exit 1
 export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive
@@ -84,7 +96,7 @@ if [ "$FIELDS" = 1 ]; then
         printf 'halo_otf_kmax_b1 = 0.6\nhalo_otf_tens = true\n' >> $run.lua
         b=$BIN/$v/fastpm; [ $run = vold ] && b=$OLD
         case $run in vg) echo 'halo_otf_field_grad = 1' >> $run.lua;; vt) echo 'halo_otf_field_threads = 4' >> $run.lua;;
-                     vgt) printf 'halo_otf_field_grad = 1\nhalo_otf_field_threads = 4\n' >> $run.lua;; esac
+                     vgt) printf 'halo_otf_field_grad = 1\nhalo_otf_field_threads = 4\nhalo_otf_field_fft_threads = 2\n' >> $run.lua;; esac
         t0=$(date +%s.%N)
         mpirun --bind-to none -np 4 $b $run.lua > $run.log 2>&1 || { log "check64 $run failed"; tail -5 $run.log; rc=1; }
         log "check64 $run: $(awk -v a=$(date +%s.%N) -v b=$t0 'BEGIN{printf "%.1f", a-b}') s; $(grep -a 'fields:' $run.log | tail -1 | sed 's/^.*fields: //; s/ (rank 0).*//')"

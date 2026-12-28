@@ -1,22 +1,24 @@
 #!/bin/bash -l
 #PBS -N fields512
-#PBS -l select=1:ncpus=24:mpiprocs=16:mem=64gb
+#PBS -l select=1:ncpus=24:mpiprocs=16:mem=40gb
 #PBS -l walltime=08:00:00
 #PBS -j oe
 # Value-added field tests (notes sec:fields): FastPM 512^3 / 50 Mpc/h with the matched ICs of seed SEED, the settings of
 # the v24fysl15h twins (61 steps: outlin, a_switch 0.3333334; B = 2; ysl15 finder; fof_cores = the cores of the job),
 # vahc on (tables of otf_tables.py for the 512^3 field grid, kmax_b1 0.3, tens kept), and 10 outputs: the steptest
 # snapshots 10, 20, 30, 40, 52, 60, 70, 80, 90, 100 (the 61 steps are those of all 101 outputs, so the particles at
-# these outputs are those of the twins). One run per variant in VARS (comma separated, one after another):
+# these outputs are those of the twins). One run per variant in VARS (separated by ':' -- qsub -v splits at commas --
+# or ',', one after another):
 #   g0t1      defaults (6 inverse FFTs per tensor, one thread per rank): the field step of v24f
 #   g1t1      halo_otf_field_grad = 1 (3 FFTs per tensor on the fine grid)
-#   g<a>t<n>  halo_otf_field_grad = a, halo_otf_field_threads = n
+#   g<a>t<n>[f<m>]  halo_otf_field_grad = a, halo_otf_field_threads = n (loops), halo_otf_field_fft_threads = m
+#             (FFTs, default 1)
 #   s2, s3    field_grad = 1 and every 2nd / 3rd entry of the RG table (first and last kept)
 #   cell      field_grad = 1 and the RG table from one cell (L / G) up (smaller entries dropped)
 #   c2, c3    field_grad = 1 and halo_otf_coarse = 2 / 3 (default 4)
 # Results: fields512/<VER>_<variant>_s<SEED>/ (run.lua, run.log, run.time, halos without .links); fields512/job.log.
-#   qsub -v VER=v24g,SEED=63048,VARS=g0t1,g1t1,g1t2 job_fields512.pbs
-#   qsub -l select=1:ncpus=64:mpiprocs=16:mem=64gb -v VER=v24g,SEED=63048,VARS=g1t4 job_fields512.pbs
+#   qsub -v VER=v24h,SEED=63048,VARS=g0t1:g1t1:g1t2 job_fields512.pbs
+#   qsub -l select=1:ncpus=64:mpiprocs=16:mem=40gb -v VER=v24h,SEED=63048,VARS=g1t4 job_fields512.pbs
 set -u
 VER=${VER:?}; SEED=${SEED:-63048}; VARS=${VARS:?}
 NPALLOC=3.0; [ "$SEED" = 114160 ] && NPALLOC=8.0
@@ -74,13 +76,14 @@ PYEOF
 }
 export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive
 rc=0
-for var in ${VARS//,/ }; do
+for var in ${VARS//[,:]/ }; do
     NAME=${VER}_${var}_s$SEED
     rm -rf run && mkdir -p run/halos $W/$NAME
     cp base.lua run.lua
     case $var in
-        g[01]t[0-9]*) a=${var#g}; a=${a%%t*}; n=${var#*t}
-                      printf 'halo_otf_field_grad = %s\nhalo_otf_field_threads = %s\n' $a $n >> run.lua;;
+        g[01]t[0-9]*) a=${var#g}; a=${a%%t*}; n=${var#*t}; m=1
+                      case $n in *f*) m=${n#*f}; n=${n%%f*};; esac
+                      printf 'halo_otf_field_grad = %s\nhalo_otf_field_threads = %s\nhalo_otf_field_fft_threads = %s\n' $a $n $m >> run.lua;;
         s2|s3|cell)   echo 'halo_otf_field_grad = 1' >> run.lua; rgtab $var >> run.lua || { log "$var: rgtab failed"; rc=1; continue; };;
         c2|c3)        printf 'halo_otf_field_grad = 1\nhalo_otf_coarse = %s\n' ${var#c} >> run.lua;;
         *)            log "unknown variant $var"; rc=1; continue;;

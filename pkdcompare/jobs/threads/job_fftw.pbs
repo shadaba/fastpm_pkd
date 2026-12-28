@@ -1,7 +1,7 @@
 #!/bin/bash -l
 #PBS -N fftw_opt
-#PBS -l select=1:ncpus=32:mpiprocs=16:mem=160gb
-#PBS -l walltime=03:00:00
+#PBS -l select=1:ncpus=32:mpiprocs=16:mem=40gb
+#PBS -l walltime=02:00:00
 #PBS -j oe
 # Optimised FFTW (notes sec:fftw). The bundled FFTW 3.3.7 / PFFT 1.0.8 of the pawna tree were configured with CFLAGS=
 # (empty) and no PFFT_CONFIGURE_FLAGS (pawna's Makefile.local sets neither): FFTW then adds none of its own
@@ -9,8 +9,9 @@
 # job_build.pbs) on the node-local disk from $SRC: "old" with the existing depends/install, "new" with PFFT and FFTW
 # rebuilt with PFFT_CFLAGS="$FFTW_CFLAGS" and PFFT_CONFIGURE_FLAGS="$FFTW_SIMD" (single precision: --enable-sse for
 # --enable-sse2, depends/Makefile.pfft). Then
-#   1. tools/fftbench.c in both: pm_r2c_inplace and pm_c2r on 16 ranks, Nmesh 1024 (the cells per rank of the 1024^3
-#      field grid of the 2048^3 run on 128 ranks) and 2048 (those of its 4096^3 force mesh), FFT threads 1 and 2;
+#   1. tools/fftbench.c in both: pm_r2c_inplace and pm_c2r on 16 ranks, Nmesh 512 (the cells per rank of the field
+#      grid of the 2048^3 run, 1024^3 on 128 ranks, and of the 512^3 runs on 16 ranks) and 1024 (the force mesh of the
+#      512^3 runs; the 4096^3 force mesh of 2048^3 has 8 times more cells per rank), FFT threads 1 and 2;
 #   2. the new binary into bin/$VER/lean, its depends/install and libfastpm-dep.a into deps/pfft_$VER (for later
 #      builds: copy into a tree's depends/);
 #   3. the 64^3 check of job_build.pbs FIELDS=1 (fields on, 128^3 field grid) with $OLD and the new binary: other FFT
@@ -66,7 +67,7 @@ rm -rf $DEPS/install && cp -r $LOC/new/depends/install $DEPS/ && cp $LOC/new/dep
 log "installed $BIN/lean/fastpm $(md5sum $BIN/lean/fastpm | cut -c1-32), depends in $DEPS"
 export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive
 cd $LOC
-for n in 1024 2048; do
+for n in 512 1024; do
     for run in old:1 old:2 new:1 new:2; do
         t=${run%%:*}; th=${run#*:}
         out=$(mpirun --bind-to none -np 16 $LOC/$t/tests/fftbench $n 5 $th 2>&1 | grep -a "^fftbench" | sed 's/^fftbench: //')

@@ -7,9 +7,11 @@ particles and halos: per output and log10 M200b bin, the median and rms of (vari
     b1 and the potential columns (rms over the reference rms),
 
 for all halos above --nmin particles (M200b) that both runs give a value. The .fofso tables of the two runs must be
-the same byte for byte (the halos are found before the fields), else the output is skipped.
+the same byte for byte (the halos are found before the fields), else the output is skipped; with --match R the
+halos are instead matched by centre (nearest within R Mpc/h, periodic, M200b within a factor 1.5; for runs whose
+particles differ, e.g. by FFT rounding), and the rows also give log10 M200b (lm200b) and the matched fraction.
 
-    python3 field_scales.py --pp <sahyadri post-process> REF VAR [VAR ...] [--json out.json] [--outs 0,3,6,9]
+    python3 field_scales.py --pp <sahyadri post-process> REF VAR [VAR ...] [--json out.json] [--outs 0,3,6,9] [--match R]
 
 REF, VAR: halo directories (out_<i>.fofso, .vahc, .vpot). Output per variant: one block per output, rows the
 quantities, columns the mass bins; '--' where a bin has < 20 halos.
@@ -58,6 +60,8 @@ def main():
     ap.add_argument('--outs', default=None, help='comma separated output indices (default: all of REF)')
     ap.add_argument('--nmin', type=int, default=20, help='halos with M200b >= nmin particle masses')
     ap.add_argument('--json')
+    ap.add_argument('--match', type=float, default=0.0, help='match halos by centre within this distance [Mpc/h]')
+    ap.add_argument('--box', type=float, default=50.0, help='box size [Mpc/h] for --match')
     A = ap.parse_args()
     sys.path.insert(0, A.pp)
     import halo_table_io as hti
@@ -76,7 +80,8 @@ def main():
             if not (os.path.exists(fr) and os.path.exists(fv)):
                 print('out_%d: missing' % s)
                 continue
-            if md5(fr) != md5(fv):
+            same = md5(fr) == md5(fv)
+            if not same and A.match <= 0:
                 print('out_%d: .fofso differ, skipped' % s)
                 continue
             with open(fr, 'rb') as f:
@@ -86,16 +91,39 @@ def main():
             h = hti.read_records(fr)
             ra, va = hti.read_records(os.path.join(A.ref, 'out_%d.vahc' % s)), hti.read_records(os.path.join(vd, 'out_%d.vahc' % s))
             hid = np.asarray(h['haloID'], np.int64)
-            if not (np.array_equal(np.asarray(ra['haloID'], np.int64), hid) and np.array_equal(np.asarray(va['haloID'], np.int64), hid)):
+            hv = hti.read_records(fv)
+            if not (np.array_equal(np.asarray(ra['haloID'], np.int64), hid) and
+                    np.array_equal(np.asarray(va['haloID'], np.int64), np.asarray(hv['haloID'], np.int64))):
                 print('out_%d: .vahc rows not those of .fofso, skipped' % s)
                 continue
             lm = np.log10(np.maximum(np.asarray(h['M200b'], float), 1.0))
             sel = np.asarray(h['M200b'], float) >= A.nmin * mp
+            jv = np.arange(len(h))          # row of each reference halo in the variant
+            extra = {}
+            if not same:
+                from scipy.spatial import cKDTree
+                box = float(A.box)
+                pr = np.stack([np.asarray(h[c], float) for c in 'xyz'], 1) % box
+                pv = np.stack([np.asarray(hv[c], float) for c in 'xyz'], 1) % box
+                dist, j = cKDTree(pv, boxsize=box).query(pr, distance_upper_bound=A.match)
+                ok = np.isfinite(dist)
+                j = np.where(ok, j, 0)
+                mr = np.asarray(hv['M200b'], float)[j] / np.maximum(np.asarray(h['M200b'], float), 1.0)
+                ok &= (mr > 1 / 1.5) & (mr < 1.5)
+                print('out_%d: matched by centre within %.3g Mpc/h: %d of %d reference halos >= %d particles (%d variant halos)'
+                      % (s, A.match, int(np.sum(ok & sel)), int(sel.sum()), A.nmin, len(hv)))
+                sel &= ok
+                jv = j
+                extra['lm200b'] = np.log10(np.maximum(np.asarray(hv['M200b'], float)[jv], 1.0)) - lm
+                va = va[jv]
             er, ev = env(ra), env(va)
             ib = np.digitize(lm, EDGES) - 1
             rows = {}
-            for k in sorted(er):
-                d = ev[k] - er[k]
+            with np.errstate(invalid='ignore'):
+                diffs = {k: ev[k] - er[k] for k in er}
+            diffs.update(extra)
+            for k in sorted(diffs):
+                d = diffs[k]
                 line = []
                 for b in range(len(EDGES) - 1):
                     m = sel & (ib == b) & np.isfinite(d)
@@ -117,6 +145,7 @@ def main():
             pf = os.path.join(A.ref, 'out_%d.vpot' % s)
             if os.path.exists(pf) and os.path.exists(os.path.join(vd, 'out_%d.vpot' % s)):
                 rp, vp = hti.read_records(pf), hti.read_records(os.path.join(vd, 'out_%d.vpot' % s))
+                vp = vp[jv]   # the variant row of each reference halo
                 for c in rp.dtype.names:
                     if not c.startswith('phi_R'):
                         continue
@@ -130,7 +159,7 @@ def main():
                   % (s, z, sel.sum(), A.nmin))
             print('  %-5s ' % '' + ''.join('%-17s' % ('[%.1f,%.1f)' % (EDGES[b], EDGES[b + 1])) for b in range(len(EDGES) - 1))
                   + 'all')
-            for k in sorted(rows, key=lambda x: (x[:2], int(x[2:]))):
+            for k in sorted(rows, key=lambda x: (x[:2], int(x[2:]) if x[2:].isdigit() else 0)):
                 cells = []
                 for (nn, med, rms) in rows[k]['bins'] + [rows[k]['all']]:
                     cells.append('%+.4f/%.4f    ' % (med, rms) if med is not None else '--               ')

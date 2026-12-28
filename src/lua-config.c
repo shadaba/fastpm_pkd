@@ -1126,11 +1126,11 @@
                 if (0 == strcmp("cic", str)) {
                     val = FASTPM_PAINTER_CIC;
                 }
-                if (0 == strcmp("linear", str)) {
-                    val = FASTPM_PAINTER_LINEAR;
-                }
                 if (0 == strcmp("lanczos", str)) {
                     val = FASTPM_PAINTER_LANCZOS;
+                }
+                if (0 == strcmp("linear", str)) {
+                    val = FASTPM_PAINTER_LINEAR;
                 }
                 lua_pop(lc->L, 1);
                 return val;
@@ -1161,9 +1161,6 @@
                 luaL_eval(lc->L, "force_mode");
                 const char * str = lua_tostring(lc->L, -1);
                 int val;
-                if (0 == strcmp("pm", str)) {
-                    val = FASTPM_FORCE_PM;
-                }
                 if (0 == strcmp("zola", str)) {
                     val = FASTPM_FORCE_FASTPM;
                 }
@@ -1172,6 +1169,9 @@
                 }
                 if (0 == strcmp("fastpm", str)) {
                     val = FASTPM_FORCE_FASTPM;
+                }
+                if (0 == strcmp("pm", str)) {
+                    val = FASTPM_FORCE_PM;
                 }
                 lua_pop(lc->L, 1);
                 return val;
@@ -2892,6 +2892,20 @@
                 lua_pop(lc->L, 1);
                 return val;
             }
+            int lua_config_has_halo_otf_field_fft_threads(LuaConfig * lc)
+            {
+                luaL_eval(lc->L, "halo_otf_field_fft_threads");
+                int isnil = lua_isnil(lc->L, -1);
+                lua_pop(lc->L, 1);
+                return !isnil;
+            }
+            int lua_config_get_halo_otf_field_fft_threads(LuaConfig * lc)
+            {
+                luaL_eval(lc->L, "halo_otf_field_fft_threads");
+                double val = lua_tointeger(lc->L, -1);
+                lua_pop(lc->L, 1);
+                return val;
+            }
             int lua_config_has_halo_otf_field_grad(LuaConfig * lc)
             {
                 luaL_eval(lc->L, "halo_otf_field_grad");
@@ -4078,29 +4092,29 @@
                 luaL_eval(lc->L, "kernel_type");
                 const char * str = lua_tostring(lc->L, -1);
                 int val;
-                if (0 == strcmp("1_4_DIFF0", str)) {
-                    val = FASTPM_KERNEL_1_4_DIFF0;
-                }
-                if (0 == strcmp("3_4", str)) {
-                    val = FASTPM_KERNEL_3_4;
+                if (0 == strcmp("1_4", str)) {
+                    val = FASTPM_KERNEL_1_4;
                 }
                 if (0 == strcmp("3_2", str)) {
                     val = FASTPM_KERNEL_3_2;
                 }
-                if (0 == strcmp("1_4", str)) {
-                    val = FASTPM_KERNEL_1_4;
-                }
-                if (0 == strcmp("gadget", str)) {
-                    val = FASTPM_KERNEL_GADGET;
-                }
-                if (0 == strcmp("eastwood", str)) {
-                    val = FASTPM_KERNEL_EASTWOOD;
+                if (0 == strcmp("3_4", str)) {
+                    val = FASTPM_KERNEL_3_4;
                 }
                 if (0 == strcmp("naive", str)) {
                     val = FASTPM_KERNEL_NAIVE;
                 }
                 if (0 == strcmp("5_4", str)) {
                     val = FASTPM_KERNEL_5_4;
+                }
+                if (0 == strcmp("1_4_DIFF0", str)) {
+                    val = FASTPM_KERNEL_1_4_DIFF0;
+                }
+                if (0 == strcmp("eastwood", str)) {
+                    val = FASTPM_KERNEL_EASTWOOD;
+                }
+                if (0 == strcmp("gadget", str)) {
+                    val = FASTPM_KERNEL_GADGET;
                 }
                 lua_pop(lc->L, 1);
                 return val;
@@ -4117,29 +4131,29 @@
                 luaL_eval(lc->L, "force_kernel_type");
                 const char * str = lua_tostring(lc->L, -1);
                 int val;
-                if (0 == strcmp("1_4_DIFF0", str)) {
-                    val = FASTPM_KERNEL_1_4_DIFF0;
-                }
-                if (0 == strcmp("3_4", str)) {
-                    val = FASTPM_KERNEL_3_4;
+                if (0 == strcmp("1_4", str)) {
+                    val = FASTPM_KERNEL_1_4;
                 }
                 if (0 == strcmp("3_2", str)) {
                     val = FASTPM_KERNEL_3_2;
                 }
-                if (0 == strcmp("1_4", str)) {
-                    val = FASTPM_KERNEL_1_4;
-                }
-                if (0 == strcmp("gadget", str)) {
-                    val = FASTPM_KERNEL_GADGET;
-                }
-                if (0 == strcmp("eastwood", str)) {
-                    val = FASTPM_KERNEL_EASTWOOD;
+                if (0 == strcmp("3_4", str)) {
+                    val = FASTPM_KERNEL_3_4;
                 }
                 if (0 == strcmp("naive", str)) {
                     val = FASTPM_KERNEL_NAIVE;
                 }
                 if (0 == strcmp("5_4", str)) {
                     val = FASTPM_KERNEL_5_4;
+                }
+                if (0 == strcmp("1_4_DIFF0", str)) {
+                    val = FASTPM_KERNEL_1_4_DIFF0;
+                }
+                if (0 == strcmp("eastwood", str)) {
+                    val = FASTPM_KERNEL_EASTWOOD;
+                }
+                if (0 == strcmp("gadget", str)) {
+                    val = FASTPM_KERNEL_GADGET;
                 }
                 lua_pop(lc->L, 1);
                 return val;
@@ -4156,9 +4170,6 @@
                 luaL_eval(lc->L, "force_softening_type");
                 const char * str = lua_tostring(lc->L, -1);
                 int val;
-                if (0 == strcmp("gadget_long_range", str)) {
-                    val = FASTPM_SOFTENING_GADGET_LONG_RANGE;
-                }
                 if (0 == strcmp("none", str)) {
                     val = FASTPM_SOFTENING_NONE;
                 }
@@ -4167,6 +4178,9 @@
                 }
                 if (0 == strcmp("gaussian", str)) {
                     val = FASTPM_SOFTENING_GAUSSIAN;
+                }
+                if (0 == strcmp("gadget_long_range", str)) {
+                    val = FASTPM_SOFTENING_GADGET_LONG_RANGE;
                 }
                 if (0 == strcmp("twothird", str)) {
                     val = FASTPM_SOFTENING_TWO_THIRD;

@@ -23,7 +23,7 @@
  *      power spectrum; n x R200b scales interpolated over the RG table. halo_otf_field_grad = 1: on pp_grid each
  *      tensor from 3 inverse FFTs of the gradient (i s_j times the tidal or Hessian symbol over s_j) and central
  *      differences at the halo cell (neighbour planes exchanged), instead of 6 FFTs. halo_otf_field_threads:
- *      threads per rank for the FFT plans and the loops of this step.
+ *      threads per rank for the loops of this step; halo_otf_field_fft_threads: for its FFT plans.
  */
 #include <string.h>
 #include <stdlib.h>
@@ -2557,10 +2557,11 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     otf_mem(comm, snap, "centre");
 
     /* ---------------- 4. SO properties */
-    int nthf = P->field_threads > 0 ? P->field_threads : 1;   /* threads per rank of the value-added fields */
-    int fftprev = nthf > 1 ? pm_set_fft_threads(nthf) : 0;     /* the FFT plans of pp on nthf threads */
+    int nthf = P->field_threads > 0 ? P->field_threads : 1;   /* threads per rank of the value-added fields' loops */
+    int ntfft = P->field_fft_threads > 0 ? P->field_fft_threads : 1;   /* and of their FFTs */
+    int fftprev = ntfft > 1 ? pm_set_fft_threads(ntfft) : 0;   /* the FFT plans of pp on ntfft threads */
     PM * pp = fastpm_create_pm(P->pp_grid, fastpm->config->NprocY, 1, L, comm);
-    if(nthf > 1) pm_set_fft_threads(fftprev);
+    if(ntfft > 1) pm_set_fft_threads(fftprev);
     if(0 != fastpm_store_decompose(p, (fastpm_store_target_func) FastPMTargetPM, pp, comm))
         fastpm_raise(-1, "halo_otf: out of particle storage space in the value-added decomposition\n");
     CellList cl[1];
@@ -3094,7 +3095,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
 #ifdef _OPENMP
         /* FFTW and PFFT run their threaded loops with the default OpenMP team: nthf from here (after the ghosts,
          * which pm_ghosts_create orders by atomic increments on that team) to the end of the step */
-        if(nthf > 1) omp_set_num_threads(nthf);
+        if(ntfft > 1) omp_set_num_threads(ntfft);
 #endif
         int pass;
         for(pass = 0; pass < (with_pot ? 2 : 1); pass ++) {
@@ -3386,9 +3387,9 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             int nsc = 0, nsl = 0;
             for(sidx = 0; sidx < nS; sidx ++) if(Gs[sidx] == gc) { nsc ++; nsl += 6 + (sidx >= nS - 2 ? 6 : 0) + (with_pot ? 1 : 0); }
             if(nsc == 0) continue;
-            int fprev = nthf > 1 ? pm_set_fft_threads(nthf) : 0;
+            int fprev = ntfft > 1 ? pm_set_fft_threads(ntfft) : 0;
             PM * pc = fastpm_create_pm(gc, fastpm->config->NprocY, 1, L, comm);
-            if(nthf > 1) pm_set_fft_threads(fprev);
+            if(ntfft > 1) pm_set_fft_threads(fprev);
             KOwner ko;
             kowner_init(&ko, pc, comm);
             /* modes |m| < gc / 2 of B (and Bpot) to the coarse layout */
@@ -3652,7 +3653,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         free(Gs); free(Kcorner); free(Kall);
     }
 #ifdef _OPENMP
-    if(nthf > 1) omp_set_num_threads(omp_prev);
+    if(ntfft > 1) omp_set_num_threads(omp_prev);
 #endif
     fastpm_free_pm(pp);
     LAP(5);
