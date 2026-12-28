@@ -17,6 +17,10 @@ Time stepping (FastPM steps are independent of the output times):
                              grid linear in a (--steps N) above it (none closer than a quarter of its spacing):
                              --steps 40 --a-switch 0.3333334 = a step per output above z = 2, the 40-step grid below
                              (61 steps for the Sahyadri outputs)
+  --scheme outramp           as outlin up to the last output at or below --a-switch, then steps growing by the factor
+                             --ramp each (from the last output interval) up to the spacing of the N-step grid linear
+                             in a, then steps of that spacing (rounded to end at a = 1): the step grows gently instead
+                             of from 0.009 to 0.0245 in a within two steps at z = 2 (notes sec:o106)
 Example:
   make_fastpm_lua.py --nc 256 --box 25 --seed 63048 --steps 40 --B 2 --outdir out \
       --outputs 18,27,46,64,100 > run.lua
@@ -41,7 +45,8 @@ def main():
     ap.add_argument('--zinit', type=float, default=None,
                     help='redshift of the first FastPM step (2LPT ICs there); default = zstart')
     ap.add_argument('--steps', type=int, default=40)
-    ap.add_argument('--scheme', choices=['lin', 'loglin', 'linlog', 'outputs', 'outlin'], default='lin')
+    ap.add_argument('--scheme', choices=['lin', 'loglin', 'linlog', 'outputs', 'outlin', 'outramp'], default='lin')
+    ap.add_argument('--ramp', type=float, default=1.15, help='outramp: growth factor of the step per step (> 1)')
     ap.add_argument('--nlog', type=int, default=0)
     ap.add_argument('--nlin', type=int, default=0,
                     help='linlog: steps linear in a before --a-switch; outputs, outlin: steps before the first output')
@@ -88,6 +93,23 @@ def main():
         t1 = np.concatenate([np.linspace(a0, aall[0], nl + 1), hi[1:]])
         g = np.linspace(a0, 1, a.steps + 1)
         ts = np.concatenate([t1, g[g > t1[-1] + 0.25 * (g[1] - g[0])]])
+    elif a.scheme == 'outramp':
+        aall = np.sort(np.loadtxt(a.outputs_file))
+        hi = aall[aall <= a.a_switch]
+        if len(hi) < 2 or a.ramp <= 1:
+            raise SystemExit('outramp needs two outputs at or below --a-switch and --ramp > 1')
+        nl = a.nlin if a.nlin > 0 else max(1, int(round((aall[0] - a0) / np.median(np.diff(aall)))))
+        t1 = list(np.concatenate([np.linspace(a0, aall[0], nl + 1), hi[1:]]))
+        dg = (1 - a0) / a.steps
+        d, x = t1[-1] - t1[-2], t1[-1]
+        while d < dg:
+            d = min(d * a.ramp, dg)
+            if x + d > 1 - 0.5 * dg:
+                break
+            x += d
+            t1.append(x)
+        n = max(1, int(round((1 - x) / dg)))
+        ts = np.concatenate([t1, np.linspace(x, 1, n + 1)[1:]])
     elif a.scheme == 'linlog':
         if not 0 < a.nlin < a.steps or not a0 < a.a_switch < 1:
             raise SystemExit('linlog needs 0 < --nlin < --steps and a_start < --a-switch < 1')
