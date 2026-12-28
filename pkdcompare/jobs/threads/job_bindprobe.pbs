@@ -1,0 +1,23 @@
+#!/bin/bash -l
+#PBS -N bindprobe
+#PBS -l select=1:ncpus=4:mpiprocs=4:mem=2gb
+#PBS -l walltime=00:10:00
+#PBS -j oe
+# Checks for job_fpm2048_r3_ysl15h.pbs before it is submitted (no simulation): (1) the OpenMPI of env_pawna.sh takes
+# --map-by numa --bind-to numa (ranks alternate between the two NUMA domains, each bound to all cores of its own, so
+# that the FOF threads of a rank can use them); (2) the deployed make_fastpm_lua.py writes the 61-step schedule
+# (--scheme outlin, 62 time_step values) with the pawna Python. Output: threads/bindprobe.txt
+# Run 2540118 (2026-12-28, node4, Open MPI 5.0.1): ranks 0-1 bound to package[0][core:0-95], 2-3 to package[1]
+# [core:96-191] (blocks per domain, as 2540052's per-core binding); 62 time_step values. (That run's rank command was a
+# bash -c whose quoting prterun broke, rc=2; hostname here.)
+set -u
+F=/storage/shadab/fastpm_dev
+source $F/fastpm_pkd/env_pawna.sh
+O=$F/threads/bindprobe.txt
+{ echo "node $(hostname) $(date)"; mpirun --version 2>&1 | head -1
+  mpirun --map-by numa --bind-to numa --report-bindings -np 4 hostname 2>&1
+  echo "mpirun rc=$?"
+  echo "time_step values: $(/storage/shadab/pkdgrav3_io/venv/bin/python $F/tools/make_fastpm_lua.py --nc 2048 --box 200 \
+      --seed 63048 --no-sort --no-snapshot --steps 40 --scheme outlin --a-switch 0.3333334 --outputs all --outdir run \
+      | grep -E '^time_step' | tr ',' '\n' | wc -l)"
+} > $O 2>&1

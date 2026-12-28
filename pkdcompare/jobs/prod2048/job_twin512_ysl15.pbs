@@ -12,11 +12,17 @@
 #   TENS=1: also the tens table (halo_otf_tens), to test its conversion before the 2048^3 run needs it
 #   VER=v23: bin/v23/lean (v22 + the split-outskirts fix of cd60e25), into ysl15v23_all_s<seed> (default v22,
 #            ysl15_all_s<seed>)
+#   SCHEME=<s>, ASW=<a>: make_fastpm_lua.py --scheme <s> --a-switch <a> (default lin: 40 steps linear in a); twins of
+#            the 2048^3 run with a step per output above z = 2: SCHEME=outlin,ASW=0.3333334 (61 steps, notes sec:o106)
+#   TAG=<t>: appended to the name (ysl15<VER><TAG>_all_s<seed>)
+#   FOFCORES=<n>: halo_otf_fof_cores (bin/v24b and later, notes sec:threads); request the cores, e.g.
+#            -l select=1:ncpus=24:mpiprocs=16:mem=96gb for n = 24
+#   e.g. qsub -l select=1:ncpus=24:mpiprocs=16:mem=96gb -v SEED=63048,VER=v24f,TAG=h,SCHEME=outlin,ASW=0.3333334,FOFCORES=24 job_twin512_ysl15.pbs
 set -u
 SEED=${SEED:?}
 TENS=${TENS:-0}
-VER=${VER:-v22}
-NAME=ysl15_all_s$SEED; [ "$VER" != v22 ] && NAME=ysl15${VER}_all_s$SEED
+VER=${VER:-v22}; SCHEME=${SCHEME:-lin}; ASW=${ASW:-0.1}; TAG=${TAG:-}; FOFCORES=${FOFCORES:-0}
+NAME=ysl15${VER#v22}${TAG}_all_s$SEED
 NPALLOC=3.0; [ "$SEED" = 114160 ] && NPALLOC=8.0
 W=/storage/shadab/fastpm_dev/twin512
 T=/storage/shadab/fastpm_dev/tools
@@ -30,11 +36,11 @@ LOC=/var/tmp/shadab_twin_${PBS_JOBID%%.*}
 trap 'cd / && rm -rf $LOC' EXIT
 mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
 log() { echo "$NAME: $* $(date)" | tee -a $W/job.log $W/$NAME/summary.txt; }
-log "node $(hostname) $LOC seed $SEED np_alloc $NPALLOC bin $BIN start"
+log "node $(hostname) $LOC seed $SEED np_alloc $NPALLOC scheme $SCHEME a_switch $ASW fof_cores $FOFCORES ncpus ${NCPUS:-?} bin $BIN start"
 md5sum $BIN $T/make_fastpm_lua.py >> $W/$NAME/summary.txt
 SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { log "tables failed"; exit 1; }
 $PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed $SEED --pk pk_z49.txt --no-sort --no-snapshot --steps 40 \
-    --B 2 --np-alloc $NPALLOC --outputs all --extra lean_store=true --extra force_realspace_gradient=true \
+    --scheme $SCHEME --a-switch $ASW --B 2 --np-alloc $NPALLOC --outputs all --extra lean_store=true --extra force_realspace_gradient=true \
     --extra store_trim_slack=0 --extra halo_otf=\"run/halos\" --outdir run > run.lua || { log "lua failed"; exit 1; }
 cat tables.lua >> run.lua
 cat >> run.lua <<LUA
@@ -51,9 +57,10 @@ halo_otf_split_so = 1.0
 halo_otf_split_ll2 = 0.07
 LUA
 [ "$TENS" = 1 ] && echo "halo_otf_tens = true" >> run.lua
-grep -E "^time_step|^kernel_type|^force_kernel_type|^halo_otf_split|^halo_otf_so|^halo_otf_tens" run.lua >> $W/$NAME/summary.txt
+[ "$FOFCORES" != 0 ] && echo "halo_otf_fof_cores = $FOFCORES" >> run.lua
+grep -E "^time_step|^kernel_type|^force_kernel_type|^halo_otf_split|^halo_otf_so|^halo_otf_tens|^halo_otf_fof" run.lua >> $W/$NAME/summary.txt
 mkdir -p run/halos
-export OMP_NUM_THREADS=1
+export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive   # passive: idle FOF threads sleep instead of spinning
 t0=$(date +%s.%N)
 /usr/bin/time -v mpirun --bind-to none -np 16 $BIN run.lua > run.log 2> run.time
 rc=$?
