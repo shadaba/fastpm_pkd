@@ -414,9 +414,23 @@ static void permute(void * data, int np, size_t elsize, int * ind) {
         fastpm_raise(-1, "No memory for permuting\n");
     }
     int i;
-    for(i = 0; i < np; i ++) {
-        memcpy(((char*) tmp) + i * elsize, ((char*) data) + ind[i] * elsize, elsize);
+    char * t = tmp;
+    const char * d = data;
+    /* copies of a constant size for the column sizes in use: a memcpy call per element is about twice as slow */
+#define PERMUTE_COPY(N) for(i = 0; i < np; i ++) memcpy(t + (size_t) i * N, d + (size_t) ind[i] * N, N); break
+    switch(elsize) {
+        case 1: PERMUTE_COPY(1);
+        case 4: PERMUTE_COPY(4);
+        case 8: PERMUTE_COPY(8);
+        case 12: PERMUTE_COPY(12);
+        case 24: PERMUTE_COPY(24);
+        case 36: PERMUTE_COPY(36);
+        default:
+            for(i = 0; i < np; i ++) {
+                memcpy(t + (size_t) i * elsize, d + (size_t) ind[i] * elsize, elsize);
+            }
     }
+#undef PERMUTE_COPY
     memcpy(data, tmp, np * elsize);
     free(tmp);
 }
@@ -889,11 +903,15 @@ fastpm_store_summary(FastPMStore * p,
             tsum1[d] = 0;
             tsum2[d] = 0;
         }
+        /* float columns read directly (the same values, in the same order) */
+        const int f4 = p->_column_info[ci].to_double == to_double_f4;
+        const size_t elsize = p->_column_info[ci].elsize;
         #pragma omp for
         for(i = 0; i < p->np; i ++) {
             int d;
             for(d =0; d < nmemb; d++) {
-                double value = p->_column_info[ci].to_double(p, i, ci, d);
+                double value = f4 ? (double) ((const float *) (p->columns[ci] + i * elsize))[d]
+                                  : p->_column_info[ci].to_double(p, i, ci, d);
                 tsum1[d] += value;
                 tsum2[d] += value * value;
                 tmin[d] = fmin(tmin[d], value);
