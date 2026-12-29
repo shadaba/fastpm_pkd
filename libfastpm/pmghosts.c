@@ -34,8 +34,29 @@ pm_iter_ghosts(PM * pm, PMGhostData * pgd,
 {
 
     ptrdiff_t i;
+    /* a window inside this rank's own cells along x and y touches no other rank: skip it at once. lo, hi: those cells,
+     * used only if every one of them maps to this rank's process-grid coordinate (else lo > hi, never inside) */
+    int lo[2] = {1, 1}, hi[2] = {0, 0};
+    {
+        int d, ok = 1, mycart[2] = {0, 0};
+        for(d = 0; d < 2; d ++) {
+            if(pm->IRegion.size[d] <= 0 || pm->IRegion.start[d] < 0 || pm->IRegion.start[d] + pm->IRegion.size[d] > pm->Nmesh[d]) {
+                ok = 0;
+                continue;
+            }
+            mycart[d] = pm->Grid.MeshtoCart[d][pm->IRegion.start[d]];
+            ptrdiff_t x;
+            for(x = pm->IRegion.start[d]; x < pm->IRegion.start[d] + pm->IRegion.size[d]; x ++)
+                if(pm->Grid.MeshtoCart[d][x] != mycart[d]) ok = 0;
+        }
+        if(ok && mycart[0] * pm->Nproc[1] + mycart[1] == pm->ThisTask) {
+            for(d = 0; d < 2; d ++) {
+                lo[d] = pm->IRegion.start[d];
+                hi[d] = pm->IRegion.start[d] + pm->IRegion.size[d] - 1;
+            }
+        }
+    }
     for (i = 0; i < pgd->source->np; i ++) {
-        PMGhostData localppd = *pgd;
         double pos[3];
         int rank;
         fastpm_store_get_position(pgd->source, i, pos);
@@ -52,6 +73,8 @@ pm_iter_ghosts(PM * pm, PMGhostData * pgd,
             left[d] = floor(pos[d] * pm->InvCellSize[d] + pgd->Below[d]);
             right[d] = floor(pos[d] * pm->InvCellSize[d] + pgd->Above[d]);
         }
+        if(left[0] >= lo[0] && right[0] <= hi[0] && left[1] >= lo[1] && right[1] <= hi[1]) continue;
+        PMGhostData localppd = *pgd;
 
         /* probe neighbours: the decomposition is in x and y only, so find the distinct
          * process-grid coordinates the window touches along each of them (a few table
