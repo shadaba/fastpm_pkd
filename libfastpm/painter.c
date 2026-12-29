@@ -3,6 +3,7 @@
 #include <mpi.h>
 
 #include <fastpm/libfastpm.h>
+#include <fastpm/logging.h>
 #include "pmpfft.h"
 #include "pmghosts.h"
 
@@ -453,6 +454,134 @@ fastpm_readout_local_grad4(FastPMPainter * painter, FastPMFloat * canvas,
         fastpm_store_get_position(p, i, pos);
         double weight = _grad4_readout(painter, canvas, pos, dir);
         p->_column_info[ci].from_double(p, i, ci, field.memb, weight);
+    }
+}
+
+/*
+ * The force's readout in one pass (CIC painter only): the three components of the 4-point difference gradient
+ * (fastpm_readout_local_grad4) into acc and, if the store has one, the CIC value (fastpm_readout_local) into
+ * potential. A particle whose whole stencil (cells -2 .. +3 of its own along every axis) lies in the local region
+ * uses the copies below, which do the same floating-point operations in the same order, without the periodic wrap
+ * and region tests per cell; any other particle calls the functions above. So the values are the same bits as
+ * the four separate passes, and each particle's cells are loaded once instead of four times.
+ *
+ * The copies are compiled without the tree vectorizers (optimize attribute, GCC): vectorizing the products of a
+ * stencil row would keep them from being contracted into the multiply-adds of the scalar loops above, and change
+ * the last bits.
+ */
+static inline double
+_cic_red(FastPMFloat const * const d, const int i, const int j, const int k, const double w, PM * pm)
+{
+    /* REd of painter-cic.c */
+    return d[k * pm->IRegion.strides[2] + j * pm->IRegion.strides[1] + i * pm->IRegion.strides[0]] * w;
+}
+
+__attribute__((optimize("no-tree-vectorize")))
+static inline double
+_grad4_inside(PM * pm, FastPMFloat * canvas, const int ipos[3], double k[3][2], int dir)
+{
+    /* _grad4_readout with CIC weights (support 2) */
+    double c[5] = {1. / 12, -8. / 12, 0, 8. / 12, -1. / 12}; /* offsets -2 .. 2 */
+    double kd[6];
+    int i, m;
+    for(i = 0; i < 6; i ++) kd[i] = 0;
+    for(i = 0; i < 2; i ++) {
+        for(m = -2; m <= 2; m ++) {
+            kd[i + m + 2] += k[dir][i] * c[m + 2];
+        }
+    }
+    for(i = 0; i < 6; i ++) kd[i] *= pm->InvCellSize[dir];
+    const double * w[3] = {k[0], k[1], k[2]};
+    int size[3] = {2, 2, 2};
+    int start[3] = {ipos[0], ipos[1], ipos[2]};
+    w[dir] = kd;
+    size[dir] = 6;
+    start[dir] -= 2;
+    double value = 0;
+    int r0, r1, r2;
+    for(r0 = 0; r0 < size[0]; r0 ++) {
+        double w0 = w[0][r0];
+        int t0 = start[0] + r0;
+        for(r1 = 0; r1 < size[1]; r1 ++) {
+            double w1 = w[1][r1];
+            int t1 = start[1] + r1;
+            ptrdiff_t ind01 = pm->IRegion.strides[0] * t0 + pm->IRegion.strides[1] * t1;
+            for(r2 = 0; r2 < size[2]; r2 ++) {
+                double w2 = w[2][r2];
+                int t2 = start[2] + r2;
+                value += w0 * w1 * w2 * canvas[ind01 + pm->IRegion.strides[2] * t2];
+            }
+        }
+    }
+    return value;
+}
+
+__attribute__((optimize("no-tree-vectorize")))
+static inline double
+_cic_inside(PM * pm, FastPMFloat * canvas, const int ipos[3], double k[3][2])
+{
+    /* cic_readout_tuned (painter-cic.c) with all eight cells in the region; T = k[.][0], D = k[.][1] */
+    double T[3] = {k[0][0], k[1][0], k[2][0]};
+    double D[3] = {k[0][1], k[1][1], k[2][1]};
+    int IJK[3] = {ipos[0], ipos[1], ipos[2]};
+    int IJK1[3] = {ipos[0] + 1, ipos[1] + 1, ipos[2] + 1};
+    double value = 0;
+    value += _cic_red(canvas, IJK[0], IJK[1],  IJK[2],  T[2]*T[0]*T[1], pm);
+    value += _cic_red(canvas, IJK[0], IJK[1],  IJK1[2], D[2]*T[0]*T[1], pm);
+    value += _cic_red(canvas, IJK[0], IJK1[1], IJK[2],  T[2]*T[0]*D[1], pm);
+    value += _cic_red(canvas, IJK[0], IJK1[1], IJK1[2], D[2]*T[0]*D[1], pm);
+    value += _cic_red(canvas, IJK1[0], IJK[1],  IJK[2],  T[2]*D[0]*T[1], pm);
+    value += _cic_red(canvas, IJK1[0], IJK[1],  IJK1[2], D[2]*D[0]*T[1], pm);
+    value += _cic_red(canvas, IJK1[0], IJK1[1], IJK[2],  T[2]*D[0]*D[1], pm);
+    value += _cic_red(canvas, IJK1[0], IJK1[1], IJK1[2], D[2]*D[0]*D[1], pm);
+    return value;
+}
+
+int
+fastpm_painter_has_grad4_all(FastPMPainter * painter)
+{
+    return painter->kernel == NULL && painter->diffdir < 0 && painter->support == 2;
+}
+
+__attribute__((optimize("no-tree-vectorize")))
+void
+fastpm_readout_local_grad4_all(FastPMPainter * painter, FastPMFloat * canvas, FastPMStore * p, size_t size)
+{
+    PM * pm = painter->pm;
+    if(!fastpm_painter_has_grad4_all(painter))
+        fastpm_raise(-1, "fastpm_readout_local_grad4_all needs the CIC painter\n");
+    int ca = fastpm_store_find_column_id(p, COLUMN_ACC);
+    int cp = p->potential ? fastpm_store_find_column_id(p, COLUMN_POTENTIAL) : -1;
+    int fast = pm->IRegion.start[2] == 0;   /* cic_readout_tuned takes the region to start at 0 along z */
+    ptrdiff_t i;
+
+#pragma omp parallel for
+    for (i = 0; i < size; i ++) {
+        double pos[3];
+        fastpm_store_get_position(p, i, pos);
+        int ipos[3], d, inside = fast;
+        double k[3][2];
+        for(d = 0; d < 3; d ++) {
+            /* the CIC weights of _grad4_readout; cic_readout_tuned's D and T are the same values */
+            double gpos = pos[d] * pm->InvCellSize[d];
+            double fl = floor(gpos);
+            double dx = gpos - fl;
+            ipos[d] = (int) fl - pm->IRegion.start[d];
+            k[d][0] = 1 - dx;
+            k[d][1] = dx;
+            if(ipos[d] < 2 || ipos[d] + 3 >= pm->IRegion.size[d]) inside = 0;
+        }
+        if(inside) {
+            for(d = 0; d < 3; d ++)
+                p->_column_info[ca].from_double(p, i, ca, d, _grad4_inside(pm, canvas, ipos, k, d));
+            if(cp >= 0)
+                p->_column_info[cp].from_double(p, i, cp, 0, _cic_inside(pm, canvas, ipos, k));
+        } else {
+            for(d = 0; d < 3; d ++)
+                p->_column_info[ca].from_double(p, i, ca, d, _grad4_readout(painter, canvas, pos, d));
+            if(cp >= 0)
+                p->_column_info[cp].from_double(p, i, cp, 0, painter->readout(painter, canvas, pos, painter->diffdir));
+        }
     }
 }
 

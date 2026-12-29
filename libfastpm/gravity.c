@@ -594,6 +594,12 @@ fastpm_solver_compute_force_realspace(FastPMSolver * fastpm,
     for(si = 0; si < FASTPM_SOLVER_NSPECIES; si ++) {
         FastPMStore * p = fastpm_solver_get_species(fastpm, si);
         if(!p) continue;
+        if(fastpm_painter_has_grad4_all(painter)) {
+            /* CIC: the three components and the potential in one pass over the particles, the same bits */
+            fastpm_readout_local_grad4_all(painter, delta_k, p, p->np);
+            fastpm_readout_local_grad4_all(painter, delta_k, pgd[si]->p, pgd[si]->p->np);
+            continue;
+        }
         for(d = 0; d < 3; d ++) {
             FastPMFieldDescr acc = {COLUMN_ACC, d};
             fastpm_readout_local_grad4(painter, delta_k, p, p->np, acc, d);
