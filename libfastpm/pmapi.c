@@ -152,6 +152,7 @@ int pm_kiter_stop(PMKIter * iter)
     return stop;
 }
 
+#undef pm_kiter_next   /* the out-of-line function; pmpfft.h maps the name to pm_kiter_next_inline */
 void pm_kiter_next(PMKIter * iter) 
 {
     iter->ind += 2;

@@ -70,6 +70,46 @@ struct PM {
     FastPMMemory * mem;
 };
 
+/* pm_kiter_next with pm_inc_o_index, inline: the same steps through the same index order, without the two calls
+ * into other files per mode, which took about 3/4 of a Laplace transfer's time on one rank's share of a 4096^3 mesh.
+ * The k-space loops of the files that include this header use it through the name pm_kiter_next (pmapi.c keeps the
+ * out-of-line function for the others). */
+static inline void
+pm_kiter_next_inline(PMKIter * iter)
+{
+    PM * pm = iter->pm;
+    ptrdiff_t * i = iter->i;
+    ptrdiff_t * size = pm->ORegion.size;
+    iter->ind += 2;
+    /* pm_inc_o_index */
+    int d0, d1, d2;
+    if(pm->init.transposed) {
+        if(pm->init.use_fftw) {
+            /* y, x, z */
+            d0 = 1; d1 = 0; d2 = 2;
+        } else {
+            /* y, z, x */
+            d0 = 1; d1 = 2; d2 = 0;
+        }
+    } else {
+        /* x, y, z*/
+        d0 = 0; d1 = 1; d2 = 2;
+    }
+    i[d2] ++;
+    if(UNLIKELY(i[d2] == size[d2])) {
+        i[d2] = 0; i[d1] ++;
+        if(UNLIKELY(i[d1] == size[d1])) {
+            i[d1] = 0;
+            i[d0] ++;
+        }
+    }
+    int d;
+    for(d = 0; d < 3; d ++) {
+        iter->iabs[d] = i[d] + pm->ORegion.start[d];
+    }
+}
+#define pm_kiter_next pm_kiter_next_inline
+
 void
 pm_module_init();
 
