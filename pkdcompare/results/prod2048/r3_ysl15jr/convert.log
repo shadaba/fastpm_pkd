@@ -1,0 +1,27 @@
+host rule: cal (calibration: cal)
+read and painted 101 outputs, 1064368286 halos, in 332.8 s (largest |a - a_calibration| 5e-06)
+trees: 28663940 roots, 0 links dropped (halo not in the catalogue), 2794.1 s
+wrote 101 outputs (basic,extended,vahc,tens), 374.39 GB, in 356.7 s; total 3483.7 s
+	Command being timed: "/user/shadab/sahyadri_prod/codes/venv/bin/python /storage/shadab/fastpm_dev/tools/otf_to_parquet.py --otf /var/tmp/shadab_fpm2048_2540159/run/halos --out /var/tmp/shadab_fpm2048_2540159/pq --pp /user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process --cal /storage/shadab/fastpm_dev/calib/cpaint_L200N2048_ysl15v24jr105_hc.json --box 200 --npart 2048 --tables basic,extended,vahc,tens --nproc 28 --workers 2"
+	User time (seconds): 14604.59
+	System time (seconds): 4051.52
+	Percent of CPU this job got: 534%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 58:12.91
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 264054648
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 187168
+	Minor (reclaiming a frame) page faults: 366930848
+	Voluntary context switches: 6660068
+	Involuntary context switches: 143802
+	Swaps: 0
+	File system inputs: 1324921408
+	File system outputs: 731237800
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,34 @@
+  step       z     n_fpm     frac%  in_s01 rms_dx_kpc p99_dx_kpc   rms_disp    rms_dv     rms_v
+   124  11.980  68729272    0.8001  1.0000        3.3       11.2      0.910       3.9     184.4
+   525   2.823  68729272    0.8001  1.0000       48.3      178.0      3.111      71.2     362.5
+   726   1.827  68729272    0.8001  1.0000       81.2      309.1      4.184     118.6     434.2
+   928   1.239  68729272    0.8001  1.0000      124.8      497.1      5.208     170.2     498.4
+  1167   0.794  68729272    0.8001  1.0000      191.0      781.9      6.318     231.4     555.9
+  1524   0.384  68729272    0.8001  1.0000      286.0     1174.9      7.707     305.8     611.8
+  1928   0.100  68729272    0.8001  1.0000      355.4     1445.3      8.901     368.7     646.0
+  2126   0.000  68729272    0.8001  1.0000      381.3     1557.1      9.362     388.5     655.0
+last step subsamples: {'sub0': (0.1, 8585996, 8589935), 'sub1': (0.2, 17186245, 17179869), 'sub2': (0.5, 42957031, 42949673)}
+8 steps, all checks pass
+	Command being timed: "/user/shadab/sahyadri_prod/codes/venv/bin/python /storage/shadab/fastpm_dev/tools/cmp_pkc_subsample.py --fpm /var/tmp/shadab_fpm2048_2540159/run --pkd /storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/compressed --pp /user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process --steps 124,525,726,928,1167,1524,1928,2126 --out /storage/shadab/fastpm_dev/prod2048/r3_ysl15jr/cmp2048/pkc_cmp_v2.json"
+	User time (seconds): 754.76
+	System time (seconds): 242.25
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 16:45.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 38113096
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 978
+	Minor (reclaiming a frame) page faults: 6596833
+	Voluntary context switches: 3912
+	Involuntary context switches: 1798
+	Swaps: 0
+	File system inputs: 1974768
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -5029,6 +5029,38 @@ At $z=0$ the run has 10\,259\,174 halos (bin/v23: 10\,246\,603). In core-hours: 
 so $56\,600/2\,551\approx22$ times cheaper than pkdgrav3 (bin/v23: 13.7). The post phase (tables with the ramp's
 map, comparisons with pkdgrav3 r3) runs in the same job.
 
+\paragraph{The post phase and bin/v23 (2026-12-29, 20:31).} The same job then made the tables with the ramp's map
+(convert rc 0; 374\,GB of Parquet copied to NFS, 0 files differ; at outputs 100, 52 and 20 no host lies inside a
+bigger host's $R_\mathrm{vir}$) and compared them with pkdgrav3 r3: \code{pk}, \code{halo}, \code{pkc_cmp_v2} and
+\code{pkbins}, all rc 0, 1.6\,h in all, the same tools and pkdgrav3 tables as for bin/v23 (40 steps). Matter power
+of the 0.8\,\% subsample against the same IDs in pkdgrav3, $P_F/P_P$; large-scale bias $b_F/b_P$ ($k<0.1\,h$/Mpc,
+from $P_{hm}/P_{mm}$, hosts binned by mass); $r$ of the FastPM and pkdgrav3 hosts at $0.6<k<1\,h$/Mpc; median
+$\log_{10}M_F/M_P$ of matched hosts, FastPM's own $M_\mathrm{vir}$ (no map); bin/v23 / the ramp:
+\begin{center}{\small\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccccc}
+\toprule
+$z$ & $P_F/P_P$, $k=3$ & $P_F/P_P$, $k=8$ & $b_F/b_P$, $10^{10}$ & $b_F/b_P$, $10^{12}$ & $r$, $10^{12}$ & own $\Delta\log M$, $10^{12}$ \\
+\midrule
+0.00 & 0.783 / 0.773 & 0.540 / 0.540 & 0.984 / 0.975 & 1.044 / 1.056 & 0.950 / 0.949 & $-0.028$ / $-0.025$ \\
+0.38 & 0.781 / 0.782 & 0.565 / 0.601 & 1.016 / 0.998 & 1.059 / 1.059 & 0.939 / 0.941 & $-0.041$ / $-0.033$ \\
+0.79 & 0.758 / 0.842 & 0.508 / 0.685 & 1.054 / 1.027 & 1.034 / 1.043 & 0.915 / 0.946 & $-0.071$ / $-0.031$ \\
+1.24 & 0.825 / 0.905 & 0.631 / 0.784 & 1.072 / 1.050 & 1.044 / 1.048 & 0.905 / 0.945 & $-0.079$ / $-0.026$ \\
+1.83 & 0.863 / 0.956 & 0.670 / 0.872 & 1.096 / 1.067 & 1.007 / 1.004 & 0.865 / 0.950 & $-0.099$ / $-0.020$ \\
+2.82 & 0.898 / 0.969 & 0.671 / 0.876 & 1.111 / 1.072 & 0.907 / 0.976 & 0.777 / 0.926 & $-0.162$ / $-0.032$ \\
+4.91 & 0.961 / 0.990 & -- & 0.985 / 0.999 & 1.021 / 1.044 & 0.628 / 0.830 & $-0.274$ / $-0.051$ \\
+\bottomrule
+\end{tabular}}
+\end{center}
+Above $z\approx0.5$ the ramp is much closer to pkdgrav3: the power at $k=3$ by 7--9 points, the hosts' $r$ at
+$10^{12}$ from 0.78 to 0.93 at $z=2.82$, the bias of the $10^{10}$ hosts by 2--4 points, FastPM's own masses
+within 0.05\,dex at every $z$ (bin/v23: 0.16--0.27\,dex low at $z\ge2.8$). At $z\le0.4$ the two agree within
+their noise: power within a point at $k\le3$, $r$ the same, the bias of the $10^{12}$ hosts 5--6\,\% high in both
+(the known excess, Section~\ref{sec:r3cmp}). With the map, the matched masses are within 0.019\,dex below
+$10^{12.5}$ at every $z\le2.8$ (bin/v23: 0.052), 0.030 above (bin/v23: 0.058); the mass functions agree with
+pkdgrav3's within 3.6\,\% below $10^{12.5}$ (bin/v23: 4.0\,\%), and at $z=4.91$ the $10^{12}$ bin is 0.997
+against bin/v23's 0.868. Data:
+\code{results/prod2048/r3_ysl15jr/} (\code{cmp2048}, \code{pkbins_tables}, \code{outputs.tsv}).
+
 \subsection{pkdgrav3 with one step per output?}\label{sec:pkdfew}
 The question (user, 2026-12-25): would pkdgrav3 with about 100 steps, one per output, in place of 2\,126, be
 cheaper and more accurate than FastPM? Everything here is measured from the logs of the production r3 run (read-only)
@@ -6368,6 +6400,9 @@ $n$-th after it only (0: never; default 1, as before).
     on one thread (a whole-rank tree at leaf 8 would cost $\approx130$\,GB at $2048^3$), SO on threads, POSIX table
     writes, \code{powerspectrum_every}, the attribute sums; builds v25, v25b, v26, v27, all byte-identical at $64^3$.
     $512^3$ tests t1 (2540183), t2 (2540187), t3 (2540194) running or queued on node4.
+  \item[2026-12-29, 20:45] 2540159's post phase done at 20:31 (all rc 0; ``The post phase and bin/v23''): above
+    $z\approx0.5$ the ramp run is much closer to pkdgrav3 than bin/v23 (power, host bias and $r$, own masses), at
+    $z\le0.4$ the same.
 \end{description}
 
 \end{document}
