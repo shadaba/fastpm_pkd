@@ -7,6 +7,8 @@
 # (ref/L50N512_s63048, read only), the pencils of a 16-rank layout with the most and the median particles
 # (tools/fofbench/pencils.py), one tree each: kdcount's kd_fof at leaf 32 (production) and fastpm_kd_fof at leaf 8, 16,
 # 32 (fofbench.c: tree build and FOF timed apart, groups compared). One thread, b = 0.2 at the production spacing.
+# MODE=slab: fastpm_kd_fof_slab (fof_kdslab.c: build + FOF on the compact copy) at leaves 4 to 16 against kd_build +
+# fastpm_kd_fof, groups checked against kd_fof at leaf 8.
 set -u
 W=/storage/shadab/fastpm_dev/kdfast
 SRC=/storage/shadab/fastpm_dev/fastpm_pkd
@@ -21,8 +23,17 @@ out=$W/fofbench_real_${PBS_JOBID%%.*}.txt
 echo "node $(hostname) $(date); snapshot $SNAP"
 $PY $W/fofbench/pencils.py $SNAP $LOC || exit 1
 gcc -O2 -std=gnu99 -I$SRC/depends -I$SRC/libfastpm -o fofbench $W/fofbench/fofbench.c $SRC/libfastpm/fof_kdfast.c \
+    $SRC/libfastpm/fof_kdslab.c \
     $SRC/depends/kdcount/kdtree.c $SRC/depends/kdcount/kd_enum.c $SRC/depends/kdcount/kd_fof.c -lm || exit 1
-md5sum $SRC/libfastpm/fof_kdfast.c $W/fofbench/fofbench.c
+md5sum $SRC/libfastpm/fof_kdfast.c $SRC/libfastpm/fof_kdslab.c $W/fofbench/fofbench.c
+if [ "${MODE:-}" = slab ]; then
+for p in max med; do
+    FB_SLAB=1 FB_BOX=50 FB_THRESH=8 ./fofbench pencil_$p.f32 1 15 | grep -E "particles,|kd_fof  |opt|kd_fof_slab"
+    for th in 4 6 12 16; do FB_SLAB=1 FB_BOX=50 FB_THRESH=$th ./fofbench pencil_$p.f32 0 15 | grep -E "particles,|opt|kd_fof_slab"; done
+done
+echo "done $(date)"
+exit 0
+fi
 for p in max med; do
     FB_BOX=50 FB_THRESH=32 ./fofbench pencil_$p.f32 1 15 | grep -vE "^\s*$"
     for th in 8 16; do FB_BOX=50 FB_THRESH=$th ./fofbench pencil_$p.f32 0 15 | grep -E "particles,|opt"; done

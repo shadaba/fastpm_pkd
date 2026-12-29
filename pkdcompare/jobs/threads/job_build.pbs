@@ -13,7 +13,9 @@
 # which must agree byte for byte; against $OLD they hold the same halos in another order (cmp_halo_sets.py, reported:
 # rounding in the sums of halos on several ranks and ties of progenitors may differ).
 # KDF=1 (builds with libfastpm/fof_kdfast.c): also $OLD with halo_otf_fof_threads = 4 (ot4: kdcount's kd_fof on the slabs)
-# and the new build with FASTPM_FOF_KERNEL=kdcount (kt4): both must equal t4 (the new kernel) byte for byte.
+# and the new build with FASTPM_FOF_KERNEL=kdcount (kt4), and with fof_kdslab.c (builds from 2026-12-29 evening): with
+# FASTPM_FOF_KERNEL=kdtree (dt4: kd_build + fastpm_kd_fof) and with fof_kdtree_thresh = 8 (l8, l1: 4 and 1 threads);
+# all must equal t4 (the default kernel) byte for byte.
 # FIELDS=1 (builds with halo_otf_field_grad / _field_threads): the same check with the value-added fields on (tables of
 # otf_tables.py for a 128^3 field grid, so 3 of the 33 scales on a coarse grid; tens kept): $OLD against the new default
 # byte for byte, and cmp_vahc.py of the new default against field_grad = 1 (max |d| / rms <= 1e-4), field_threads = 4
@@ -57,16 +59,19 @@ export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive
 rc=0
 P15='halo_otf_so_excl = true\nhalo_otf_split_rout = 1.5\nhalo_otf_split_rsym = true\nhalo_otf_split_so = 1.0\nhalo_otf_split_ll2 = 0.07\n'
 runs="old new"; [ "$THREADS" = 1 ] && runs="old new t1 t4 c8"
-[ "$KDF" = 1 ] && runs="$runs ot4 kt4"
+[ "$KDF" = 1 ] && runs="$runs ot4 kt4 dt4 l8 l1"
 for run in $runs; do
     mkdir -p $run/halos
     sed "s#RUN/#$run/#g" $J/check64.lua > $run.lua
     printf "$P15" >> $run.lua
     b=$BIN/$v/fastpm; [ $run = old ] || [ $run = ot4 ] && b=$OLD
     [ $run = t1 ] && echo 'halo_otf_fof_threads = 1' >> $run.lua
-    case $run in t4|ot4|kt4) echo 'halo_otf_fof_threads = 4' >> $run.lua;; esac
+    case $run in t4|ot4|kt4|dt4|l8) echo 'halo_otf_fof_threads = 4' >> $run.lua;; esac
+    [ $run = l1 ] && echo 'halo_otf_fof_threads = 1' >> $run.lua
+    case $run in l8|l1) sed -i 's/^fof_kdtree_thresh = .*$//' $run.lua; echo 'fof_kdtree_thresh = 8' >> $run.lua;; esac
     [ $run = c8 ] && echo 'halo_otf_fof_cores = 8' >> $run.lua
     export FASTPM_FOF_KERNEL=default; [ $run = kt4 ] && export FASTPM_FOF_KERNEL=kdcount
+    [ $run = dt4 ] && export FASTPM_FOF_KERNEL=kdtree
     t0=$(date +%s.%N)
     mpirun --bind-to none -x FASTPM_FOF_KERNEL -np 4 $b $run.lua > $run.log 2>&1 || { log "check64 $run failed"; tail -5 $run.log; rc=1; }
     log "check64 $run: $(awk -v a=$(date +%s.%N) -v b=$t0 'BEGIN{printf "%.1f", a-b}') s"
@@ -88,7 +93,7 @@ if [ "$THREADS" = 1 ]; then
     grep -a "FOF threads" t4.log | head -3 | sed 's/^.*FOF threads/FOF threads/' | tee -a $W/job.log
 fi
 if [ "$KDF" = 1 ]; then
-    for run in ot4 kt4; do
+    for run in ot4 kt4 dt4 l8 l1; do
         n=0; d=0
         for f in t4/halos/*; do n=$((n + 1)); cmp -s $f $run/halos/$(basename $f) || { d=$((d + 1)); log "check64 t4/$run differ: $(basename $f)"; }; done
         log "check64 new kernel (t4) against kd_fof ($run): $n halo/link files, $d differ (must be 0)"
