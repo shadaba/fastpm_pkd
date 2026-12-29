@@ -5788,6 +5788,181 @@ done: k1's in-run tables against Rockstar, and the port of tracked cores, \code{
 vpot tables. The branch stays on the fork. Its lasting result is FastPM's split-outskirts fix (\code{cd60e25}), which
 the port check found.
 
+\subsection{Faster halo finding: the FOF kernel, SO threads, the table writes}\label{sec:kdfast}
+After the $2048^3$ r3 run with the ramp (job 2540159, Section~\ref{sec:o106}) the halo finder is still 78\% of the
+run (37\,375 of 47\,832\,s). The user (2026-12-29) asked for it to be made faster, approved $512^3$ tests on pawna as
+needed (nothing larger) and required that halo files written in the background use no additional memory: the run's
+memory is close to the node's (minimum \code{MemAvailable} 18.6\,GB).
+
+\paragraph{Where the time goes} (2540159, \code{tools/halo_time_sums.py}, sums over the 101 outputs; ``local'' is
+the slowest rank's local FOF of each call, ``merge'' its wait for the slowest rank plus the merge):
+\begin{center}{\small
+\begin{tabular}{lrrrr}
+\toprule
+FOF call & local, max [s] & local, mean [s] & merge, max [s] & rest, max [s]\\
+\midrule
+$b=0.2$ & 12\,314 & 9\,018 & 6\,632 & 1\,239\\
+split, $b=0.1$ & 4\,786 & 3\,439 & 3\,148 & 802\\
+\code{split_ll2}, $b=0.07$ & 2\,020 & 1\,406 & 1\,297 & 205\\
+\bottomrule
+\end{tabular}}
+\end{center}
+The maxima of a call's parts are on different ranks and overlap in time: the rank that finishes its local FOF first
+waits longest in the merge. At $z=0$ the first FOF takes 181.6\,s on the slowest rank and 129.1\,s on the mean one;
+the merge's mean (58.1\,s) less the mean wait for the slowest rank ($181.6-129.1$) leaves $\approx6$\,s of merging,
+so a call's time is its slowest local FOF, a few seconds of merging and the rest. The local FOF is the cost,
+on every rank: in every output the slowest rank's slab phase is its largest slab (\code{maxslab} = \code{slabs}),
+the slab of a cluster core. The split's timer \code{frag} (3\,398\,s) is the \code{split_ll2} FOF. The other steps:
+SO 4\,742\,s, fields 3\,881\,s, write 1\,992\,s, links 518\,s, spheres 382\,s, centres 143\,s. Outside the halo
+finder (10\,457\,s) the forces take 7\,529\,s (FFTs 2\,621\,s, readout and its reduction 2\,000\,s, ghosts 600\,s,
+the force event 1\,539\,s of which the per-force $P(k)$ is 834\,s) and the domain decomposition 475\,s.
+
+\paragraph{The FOF kernel} (\code{libfastpm/fof_kdfast.c}, commit \code{7fe33a0}). kdcount's \code{kd_fof} walks
+ordered pairs of tree nodes (each pair twice) and, for two nodes that are each already within one group (in a cluster
+core almost all of them), still scans their particle pairs up to the first edge, or all of them. The new kernel uses
+the same tree, the same rules for opening nodes and the same distance arithmetic (kdcount's periodic difference, the
+terms in the same order, in double), so it finds the same edges where it looks; it skips only work whose outcome is
+known: (1) two nodes each in one group: nothing if it is the same group, else one edge joins them; (2) two nodes
+within $\ell$ of each other: $n_0+n_1$ distances to one particle of the other node instead of $n_0n_1$; (3) leaves
+are found in one group lazily; (4) each subtree's own pairs first, then each unordered pair of its children once, so
+that a subtree in one group is cut off whole. FOF groups are the connected components of the edges, so the groups are
+those of \code{kd_fof}. \code{fof_slabs.c} uses it for the slab trees, the single tree and the stitch layers;
+\code{FASTPM_FOF_KERNEL=kdcount} switches back.
+
+Checks: synthetic sets (\code{tools/fofbench}: a cored NFW cluster of $1.3\times10^7$ particles with 300 halos in a
+$10\Mpch$ cube at the run's density; a $z\approx12$-like set; clusters across the periodic boundary and duplicate
+particles; pairs at exactly $\ell$; sets of 0 to 100 particles; float and double input; leaves of 1 to 32): the same
+groups as \code{kd_fof} in all. In the run, at $64^3$ (laptop, and the pawna build jobs 2540182, 2540186, 2540189,
+2540193): halo and link files byte for byte the same as with \code{kd_fof} (on 1, 2, 3, 4 and 8 FOF threads, leaves 1,
+8 and 32).
+Times on the laptop (one thread, tree build included):
+\begin{center}{\small
+\begin{tabular}{lrrrr}
+\toprule
+set & \code{kd_fof}, leaf 32 [s] & new, leaf 32 [s] & new, leaf 8 [s] & gain at leaf 8\\
+\midrule
+$z\approx12$-like, $8.8\times10^6$ & 8.6 & 5.0 & 2.4 & 3.5\\
+cluster, $2.0\times10^7$ & 61.3 & 17.8 & 8.5 & 7.2\\
+\bottomrule
+\end{tabular}}
+\end{center}
+The new kernel is fastest at leaves of 4--8 particles; production uses 32 (\code{fof_kdtree_thresh}), chosen for the
+memory of one tree per rank (Section~\ref{sec:r3run}). With FOF threads a rank builds trees only of the slabs in
+hand, about $1/8$ of its particles, but a rank given one thread built one tree of all of them (below).
+
+On real particles (job 2540188, \code{jobs/kdfast/job_fofbench_real.pbs}): the $z=0$ snapshot of the pkdgrav3
+$512^3/50\Mpch$ reference (seed 63048), the $12.5\times12.5\times50\Mpch$ pencils that one of 16 ranks would hold,
+the most populated ($1.65\times10^7$ particles, twice the mean; its largest group has $6.5\times10^6$) and the median
+one ($7.9\times10^6$); one thread on node4, tree build and FOF:
+\begin{center}{\small
+\begin{tabular}{lrrrrr}
+\toprule
+pencil & \code{kd_fof}, leaf 32 [s] & new, leaf 32 & new, leaf 16 & new, leaf 8 & gain at leaf 8\\
+\midrule
+most populated & $2.4+70.0$ & $2.4+12.2$ & $2.8+7.5$ & $3.4+4.7$ & 9.0\\
+median & $1.1+26.0$ & $1.1+5.8$ & $1.3+3.2$ & $1.5+2.2$ & 7.4\\
+\bottomrule
+\end{tabular}}
+\end{center}
+The same groups in both. At leaf 8 the tree build (kdcount's) is now 40\% of the time.
+
+\paragraph{A compact copy for the slab trees} (\code{libfastpm/fof_kdslab.c}, commit \code{91c0184}).
+\code{fastpm_kd_fof_slab} builds the tree itself with \code{kd_build}'s rules (the middle of the hinted box along
+its longest side, then the median of three, then the middle of the tight box) on the slab's positions copied once in
+tree order and moved with the index during the build, so that the build and the pair loops read memory in order
+instead of through the index. Its nodes take 40 bytes instead of kdcount's 112: float bounds, which hold the bounds
+exactly, because every bound of a node is a coordinate of one of its particles; the left child next to its parent.
+The union-find runs over tree order (4 bytes a particle) and is copied out at the end. The traversal is the one
+above. On every test set the result has the same groups as \code{kd_fof}, the index in \code{kd_build}'s order and
+the same number of nodes. Memory per particle of the slab in hand at leaf 8: 31\,B (positions 12, union-find 4,
+nodes 15), against 40\,B for kdcount's nodes at leaf 8 and 10\,B at leaf 32. Times (build and FOF, one thread):
+\begin{center}{\small
+\begin{tabular}{lrrr}
+\toprule
+set & kd\_build + new kernel [s] & compact [s] & gain\\
+\midrule
+$z\approx12$-like, laptop & 2.43 & 1.61 & 1.51\\
+cluster, laptop & 8.37 & 6.16 & 1.36\\
+most populated pencil, node4 & 8.17 & 6.27 & 1.30\\
+\bottomrule
+\end{tabular}}
+\end{center}
+The traversal now sets the time (on the cluster set $10^8$ node pairs visited against $4\times10^8$ distances).
+
+\paragraph{Slabs on one thread.} \code{halo_otf_fof_cores} shares the cores by particle count, so at $2048^3$ (192
+cores over 128 ranks) about half of the ranks get one thread. Such a rank built one tree of all its particles; the
+others build trees of the slabs in hand only (8 slabs a thread, so about $1/8$ of the particles). At $512^3$ with
+leaf 8 and kdcount's nodes (kdfast/t1, variant k8) these whole-rank trees raised the peak of the first FOF from
+10.8 to 12.9\,GB (summed over ranks, output 30; 10.98 to 12.67 at output 40), $\approx15$\,B a particle; at $2048^3$
+that is $\approx130$\,GB, which the node does not have. A rank on one thread is now cut into slabs too, handled
+one after the other: about 31\,B$/8\approx4$\,B a particle with the compact copy, against $\approx6$ on average in
+production (whole-rank trees at leaf 32 on half of the ranks, 10\,B a particle; $1.3$ on the others). The halo and
+link files stay the same byte for byte (64$^3$: leaves 8 and 32 on 1 to 4 threads, all kernels; build check
+2540189).
+
+\paragraph{The attribute sums after the merge} (commit \code{3b7ab86}). The ``rest'' of a FOF call (2\,246\,s at
+$2048^3$ over the three calls; 1.3\,s of the first at $512^3$, output 45, the same on every rank) is mostly
+\code{fastpm_fof_compute_halo_attrs}: for each particle in a halo it copied the halo's whole row into a one-row store
+(every column, one \code{memcpy} each), converted the particle into it and added it back, twice per call (the basic
+and the extended attributes). The convert and add functions read from that store only the columns that the
+conversion sets, the halo's centre and velocity (for the extended attributes) and $q$; only these three are now
+copied. The values are the same, so are the files (build check 2540193).
+
+\paragraph{The $512^3$ test} (kdfast/t1, job 2540183, \code{jobs/kdfast/job_kdfast512.pbs}): the $512^3$ twin of the
+$2048^3$ run (twin512/ysl15v24jr105\_all\_s63048: the same options, 16 ranks, \code{halo_otf_fof_cores} 24) run by
+v24j (k0, production), v25 at leaf 32 (k1) and v25 at leaf 8 (k8) side by side on node4. Halo and link files are
+compared with the twin's byte for byte at the end. Before the end (seconds per output; memory: peak of the first FOF,
+VmHWM summed over ranks):
+\begin{center}{\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{output 30 ($z=2.0$)} & \multicolumn{3}{c}{output 45 ($z=1.0$)}\\
+ & k0 & k1 & k8 & k0 & k1 & k8\\
+\midrule
+first FOF, local (slowest rank) & 9.41 & 3.20 & 2.75 & 12.71 & 3.50 & 2.95\\
+first FOF, merge (slowest rank) & 4.75 & 1.60 & 1.34 & 7.32 & 1.83 & 1.47\\
+fof+ids & 17.86 & 9.25 & 8.66 & 25.76 & 11.87 & 11.22\\
+halo\_otf in all & 41.41 & 32.75 & 32.25 & 51.48 & 38.72 & 37.31\\
+memory of the first FOF [GB] & 10.84 & 10.78 & 12.91 & 10.87$^a$ & 10.98$^a$ & 12.67$^a$\\
+\bottomrule
+\end{tabular}}
+\end{center}
+$^a$ output 40. At $512^3$ the fields (18--21\,s an output) are now the largest step; at $2048^3$ they are 38\,s of
+an output's 370.
+
+\paragraph{Writing the tables.} The write step takes $1.1\,\mathrm{s}+1.77\,\mathrm{s}$ per million halos at
+$2048^3$, $\approx0.3$\,GB/s. \code{write_table} writes each table into one file, every rank its rows at its offset
+with MPI-IO. Probes on node4 (\code{jobs/iobench}, node-local ext4, 5.8\,GB in all as one $z=0$ output):
+\begin{center}{\small
+\begin{tabular}{lrr}
+\toprule
+writes & 32 ranks [GB/s] & 128 ranks [GB/s]\\
+\midrule
+one file, MPI-IO (OMPIO or ROMIO), as before & 0.36--0.46 & 0.26--0.32\\
+one file, POSIX \code{pwrite}, all ranks at once & 1.1--1.6 & 0.8--1.2\\
+one file, POSIX, one rank at a time & 1.1--1.2 & 1.0--1.05\\
+one file per rank & 43 & \\
+\bottomrule
+\end{tabular}}
+\end{center}
+(128 ranks on 32 cores: they wait in the kernel or in \code{MPI_Recv}.) One file takes $\approx1$\,GB/s however it
+is written (ext4 serialises buffered writes to one file); MPI-IO's independent writes reach a third of that, which
+is the run's 21\,s per output. \code{write_table} now writes with POSIX \code{pwrite} (commit \code{f288968}; rank 0
+creates the file with the header, then every rank writes its rows): the same bytes, no buffer beyond the rows that
+were already there, $\approx3$ times faster. \code{FASTPM_OTF_MPIIO=1} restores MPI-IO. One file per rank would be
+40 times faster again but changes the format; at $\approx6$\,s per output it is not worth it.
+
+\paragraph{SO and spheres on threads.} The sphere loops of the SO step (shrinking-sphere centres, the radial counts,
+the refinement) and of the spheres step carried \code{omp parallel for} without a team size, so with
+\code{OMP_NUM_THREADS=1} they ran on one thread. They now run on the rank's share of \code{halo_otf_fof_cores} (by its
+particles, as the FOF); each query is summed alone in the cell list's order, so the files do not depend on the threads
+(byte for byte on 2 and 3 threads at $64^3$). New log lines give the SO step's parts (set-up, centres, radial counts,
+refinement, their loops, the spheres loop) and the write step's file time.
+
+\paragraph{$P(k)$ per force.} The force event bins $|\delta_k|^2$ of the force mesh at every force (12\,s a force
+at $2048^3$). Nothing reads these files. \code{powerspectrum_every} = $n$ computes it at the first force and every
+$n$-th after it only (0: never; default 1, as before).
+
 \section{Operational notes}
 %======================================================================
 \begin{itemize}
@@ -6187,6 +6362,12 @@ the port check found.
     (Section~\ref{sec:o106}, ``At output 70''): node1 frees about 21:15.
   \item[2026-12-29, 18:15] 2540159's FastPM done: rc 0, 13.29\,h, peak PSS 737.3\,GB, least MemAvailable
     18.6\,GB, 101 outputs on NFS; 22 times cheaper than pkdgrav3 (``FastPM done''). Post phase running.
+  \item[2026-12-29, 20:30] Faster halo finding (Section~\ref{sec:kdfast}; the user: $512^3$ tests as needed, nothing
+    larger, no extra memory for background writes): the FOF kernel \code{fof_kdfast.c} and its compact copy
+    \code{fof_kdslab.c} (on dense real pencils 11.5 times faster than \code{kd_fof} at leaf 32, the same groups), slabs
+    on one thread (a whole-rank tree at leaf 8 would cost $\approx130$\,GB at $2048^3$), SO on threads, POSIX table
+    writes, \code{powerspectrum_every}, the attribute sums; builds v25, v25b, v26, v27, all byte-identical at $64^3$.
+    $512^3$ tests t1 (2540183), t2 (2540187), t3 (2540194) running or queued on node4.
 \end{description}
 
 \end{document}
