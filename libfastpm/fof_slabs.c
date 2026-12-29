@@ -3,7 +3,8 @@
  * kdcount's kd_fof runs on one thread. Here a rank's particles (local and ghosts, the active ones of the tree) are cut
  * into slabs along one axis, at about equal particle counts (a cluster's dense core, where kd_fof spends most of its
  * time, then spans several slabs; each slab is at least 4 linking lengths wide); each slab gets its own kd-tree and
- * kd_fof, the slabs spread over threads. Groups that cross a cut are then joined: an edge (a pair closer than the
+ * kd_fof, the slabs spread over threads (on one thread too, so that only the slabs in hand have trees: about 1/8 of
+ * the rank's particles). Groups that cross a cut are then joined: an edge (a pair closer than the
  * linking length) between two slabs crosses one cut and has both ends within one linking length of it, so a kd_fof on
  * the particles near each cut (one layer per cut, the layers on threads) finds every such edge. The groups are exactly
  * those of the single tree (FOF groups are the connected components of the edges; no edge is lost or added).
@@ -227,20 +228,27 @@ wtime(void)
 #endif
 }
 
-/* the FOF of one tree: fof_kdfast.c (the groups of kdcount's kd_fof, less work in dense regions), or kdcount's
- * kd_fof itself with the environment variable FASTPM_FOF_KERNEL=kdcount (for comparisons) */
+/* the FOF of one tree, by the environment variable FASTPM_FOF_KERNEL (all give kdcount's kd_fof groups):
+ * unset: fof_kdslab.c (kd_build's tree rebuilt on a compact copy, then fof_kdfast.c's traversal; for float input, and
+ * else as "kdtree"); "kdtree": kd_build, then fof_kdfast.c; "kdcount": kd_build, then kdcount's kd_fof. */
+enum { SLAB_KERNEL_SLAB = 0, SLAB_KERNEL_KDTREE = 1, SLAB_KERNEL_KDCOUNT = 2 };
+
 static void
-slab_kd_fof(KDNode * root, double ll, ptrdiff_t * head, int kdcount)
+slab_fof(KDTree * t, double ll, ptrdiff_t * head, int kernel)
 {
-    if(kdcount) kd_fof(root, ll, head);
+    if(kernel == SLAB_KERNEL_SLAB && fastpm_kd_fof_slab(t, ll, head, NULL)) return;
+    KDNode * root = kd_build(t);
+    if(kernel == SLAB_KERNEL_KDCOUNT) kd_fof(root, ll, head);
     else fastpm_kd_fof(root, ll, head, FASTPM_KDFOF_ALL, NULL);
 }
 
 void
 fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int axis, FastPMFOFSlabStats * stats)
 {
-    const char * kernel = getenv("FASTPM_FOF_KERNEL");
-    int kdcount = kernel != NULL && strcmp(kernel, "kdcount") == 0;
+    const char * kname = getenv("FASTPM_FOF_KERNEL");
+    int kernel = SLAB_KERNEL_SLAB;
+    if(kname != NULL && strcmp(kname, "kdtree") == 0) kernel = SLAB_KERNEL_KDTREE;
+    if(kname != NULL && strcmp(kname, "kdcount") == 0) kernel = SLAB_KERNEL_KDCOUNT;
     memset(stats, 0, sizeof(stats[0]));
     ptrdiff_t n = tree->ind_size;
     ptrdiff_t * ind = tree->ind;
@@ -264,17 +272,19 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
         z1 += 1e-6 * (z1 - z0) + 1e-30;
     }
     int T = nthreads > 1 && n >= SLAB_MIN_PARTICLES ? nthreads : 1;
-    int S = T * SLABS_PER_THREAD;
+    /* slabs on one thread too: then only the slab in hand has a tree (a tree of the whole rank cost 40 bytes a
+     * particle at leaf 8 with kdcount's nodes; 512^3 test kdfast/t1) */
+    int S = n >= SLAB_MIN_PARTICLES ? T * SLABS_PER_THREAD : 1;
     double minw = SLAB_MIN_WIDTH_LL * ll;
     int Smax = (int) floor((z1 - z0) / minw);
     if(S > Smax) S = Smax;
     double * cuts = NULL;
     double t0 = MPI_Wtime();
-    if(S >= 2 && T >= 2) {
+    if(S >= 2) {
         cuts = malloc(sizeof(double) * (S + 1));
         S = slab_cuts(in, ind, n, axis, z0, z1, S, ll, minw, cuts);
     }
-    if(S < 2 || T < 2) {
+    if(S < 2) {
         /* one tree */
         free(cuts);
         SlabArena * ar = NULL;
@@ -283,8 +293,7 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
         t.free = slab_free;
         t.userdata = &ar;
         double ts = MPI_Wtime();
-        KDNode * root = kd_build(&t);
-        slab_kd_fof(root, ll, head, kdcount);
+        slab_fof(&t, ll, head, kernel);
         slab_release(ar);
         stats->threads = 1;
         stats->slabs = 1;
@@ -344,10 +353,7 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
         t.malloc = slab_malloc;
         t.free = slab_free;
         t.userdata = &ar;
-        if(t.ind_size > 0) {
-            KDNode * root = kd_build(&t);
-            slab_kd_fof(root, ll, head, kdcount);
-        }
+        if(t.ind_size > 0) slab_fof(&t, ll, head, kernel);
         slab_release(ar);
         tsl[sl] = wtime() - tq;
     }
@@ -439,8 +445,7 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
             tb.malloc = slab_malloc;
             tb.free = slab_free;
             tb.userdata = &ar;
-            KDNode * root = kd_build(&tb);
-            slab_kd_fof(root, ll, head2 + lofs[cl], kdcount);
+            slab_fof(&tb, ll, head2 + lofs[cl], kernel);
             slab_release(ar);
             tly[cl] = wtime() - tq;
         }

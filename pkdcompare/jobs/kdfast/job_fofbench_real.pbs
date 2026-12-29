@@ -1,0 +1,32 @@
+#!/bin/bash -l
+#PBS -N fofbench
+#PBS -l select=1:ncpus=4:mpiprocs=1:mem=16gb:host=node4
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# The FOF kernels on real particles (notes sec:kdfast): the z = 0 snapshot of the pkdgrav3 512^3 / 50 Mpc/h reference
+# (ref/L50N512_s63048, read only), the pencils of a 16-rank layout with the most and the median particles
+# (tools/fofbench/pencils.py), one tree each: kdcount's kd_fof at leaf 32 (production) and fastpm_kd_fof at leaf 8, 16,
+# 32 (fofbench.c: tree build and FOF timed apart, groups compared). One thread, b = 0.2 at the production spacing.
+set -u
+W=/storage/shadab/fastpm_dev/kdfast
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+SNAP=/storage/shadab/fastpm_dev/ref/L50N512_s63048/bigfile/snap.02126
+source $SRC/env_pawna.sh
+LOC=/var/tmp/shadab_fofbench_${PBS_JOBID%%.*}
+trap 'cd / && rm -rf $LOC' EXIT
+mkdir -p $LOC && cd $LOC
+out=$W/fofbench_real_${PBS_JOBID%%.*}.txt
+{
+echo "node $(hostname) $(date); snapshot $SNAP"
+$PY $W/fofbench/pencils.py $SNAP $LOC || exit 1
+gcc -O2 -std=gnu99 -I$SRC/depends -I$SRC/libfastpm -o fofbench $W/fofbench/fofbench.c $SRC/libfastpm/fof_kdfast.c \
+    $SRC/depends/kdcount/kdtree.c $SRC/depends/kdcount/kd_enum.c $SRC/depends/kdcount/kd_fof.c -lm || exit 1
+md5sum $SRC/libfastpm/fof_kdfast.c $W/fofbench/fofbench.c
+for p in max med; do
+    FB_BOX=50 FB_THRESH=32 ./fofbench pencil_$p.f32 1 15 | grep -vE "^\s*$"
+    for th in 8 16; do FB_BOX=50 FB_THRESH=$th ./fofbench pencil_$p.f32 0 15 | grep -E "particles,|opt"; done
+    FB_BOX=50 FB_THRESH=8 ./fofbench pencil_$p.f32 1 | grep -E "particles,|kd_fof  "
+done
+echo "done $(date)"
+} > $out 2>&1

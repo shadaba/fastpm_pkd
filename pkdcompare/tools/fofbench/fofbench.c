@@ -84,5 +84,29 @@ int main(int argc, char ** argv)
                st.onechecks, (double) st.dist, st.unions, st.visits, st.subtree_skips);
         if(orig && torig > 0) printf("    speed-up %.2f\n", torig / dt);
     }
+    /* FB_SLAB=1: fastpm_kd_fof_slab on a fresh tree (identity ind): its time, groups, ind order and node count
+     * against kd_build + kd_fof above */
+    if(getenv("FB_SLAB") && atoi(getenv("FB_SLAB"))) {
+        KDTree t2 = t;
+        t2.ind = malloc(n * sizeof(ptrdiff_t));
+        for(i = 0; i < n; i ++) t2.ind[i] = i;
+        t2.size = 0;
+        FastPMKDFofStats st;
+        t0 = now();
+        int ok = fastpm_kd_fof_slab(&t2, ll, h2, &st);
+        double dt = now() - t0;
+        if(!ok) {
+            printf("kd_fof_slab: input not taken\n");
+            return 0;
+        }
+        canon(h2, n);
+        int same = orig ? memcmp(h1, h2, n * sizeof(ptrdiff_t)) == 0 : -1;
+        int sameind = memcmp(t.ind, t2.ind, n * sizeof(ptrdiff_t)) == 0;
+        printf("kd_fof_slab (build + FOF): %8.2f s = %.3f us/particle%s, ind %s kd_build's, %zu nodes (kd_build %zu)  | one %td (skipped %td) inside %td (fallback %td) all %td onechecks %td dist %.3g unions %td visits %td subtree_skips %td\n",
+               dt, 1e6 * dt / n, orig ? (same ? "  SAME groups" : "  DIFFERENT groups") : "",
+               sameind ? "SAME as" : "DIFFERENT from", t2.size, t.size, st.one_pairs, st.one_skipped, st.inside_pairs,
+               st.inside_fallback, st.all_pairs, st.onechecks, (double) st.dist, st.unions, st.visits, st.subtree_skips);
+        if(orig && torig > 0) printf("    speed-up over kd_fof (FOF only) %.2f\n", torig / dt);
+    }
     return 0;
 }

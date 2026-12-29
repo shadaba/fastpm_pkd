@@ -5,6 +5,7 @@
 
 /* kdcount/kdtree.h has no include guard: include it before this header */
 struct KDNode;
+struct KDTree;
 
 /* counters of one fastpm_kd_fof call (node pairs that reach the pair step, by kind) */
 typedef struct FastPMKDFofStats {
@@ -35,5 +36,12 @@ enum {
  * of the tree (and no other index) to the root of its group. stats may be NULL. */
 void
 fastpm_kd_fof(struct KDNode * root, double ll, ptrdiff_t * head, int opts, FastPMKDFofStats * stats);
+
+/* The same groups from a compact copy of the particles (fof_kdslab.c): kd_build's tree, built there with kd_build's
+ * rules over tree->ind (left in kd_build's order), tree->input, tree->thresh and tree->boxsize; no kd_build needed.
+ * Sets head as fastpm_kd_fof. Returns 0, doing nothing, if the input is neither float nor double values that are all
+ * floats. */
+int
+fastpm_kd_fof_slab(struct KDTree * tree, double ll, ptrdiff_t * head, FastPMKDFofStats * stats);
 
 #endif
