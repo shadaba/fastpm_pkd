@@ -1,0 +1,35 @@
+#!/bin/bash -l
+#PBS -N rcheck
+#PBS -l select=1:ncpus=8:mpiprocs=8:mem=60gb:host=node4
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# The one-pass force readout (fastpm_readout_local_grad4_all) against the four separate readouts, in the real binary
+# with pawna's compiler: FASTPM_READOUT_CHECK=1 reruns the four passes after the one-pass readout of every force step
+# and logs how many float values differ and by how many ulps (the one-pass values are kept).
+#   a: check64.lua (64^3, mesh 128, 41 steps); b: 256^3 L = 25 (production spacing), mesh 512, 6 steps;
+#   c: the same, pm_nc_factor 4 (mesh 1024), 6 steps.  Particles are at 1/2 to 1/8 of a cell, as at 2048^3.
+set -u
+B=${B:-/storage/shadab/fastpm_dev/bin/v29/lean/fastpm}
+J=/storage/shadab/fastpm_dev/soexcl/jobs/check64.lua
+W=/storage/shadab/fastpm_dev/kdfast/rcheck
+LOC=/var/tmp/shadab_rcheck_${PBS_JOBID%%.*}
+mkdir -p $W $LOC && cd $LOC || exit 1
+trap 'cd / && rm -rf $LOC' EXIT
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt . || exit 1
+echo "binary $B $(md5sum $B | cut -c1-32); node $(hostname) $(date)"
+export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive FASTPM_READOUT_CHECK=1
+sed "s|RUN|a|g" $J > a.lua
+steps='time_step = {0.02, 0.0445, 0.069, 0.0935, 0.118, 0.1425, 0.167}'
+sed -e "s|RUN|b|g" -e "s|^nc = 64|nc = 256|" -e "s|^time_step = .*|$steps|" -e "s|^output_redshifts = .*|output_redshifts = {}|" \
+    -e "s|^halo_otf = .*||" $J > b.lua
+sed -e "s|^pm_nc_factor = 2|pm_nc_factor = 4|" -e "s|RUN/|c/|g" b.lua | sed "s|b/|c/|g" > c.lua
+for r in a b c; do
+  mkdir -p $r
+  /usr/bin/time -v mpirun --bind-to none -x FASTPM_READOUT_CHECK -np 8 $B $r.lua > $r.log 2> $r.time; echo "$r rc=$?"
+  grep "Maximum resident" $r.time
+  grep -a "readout check" $r.log | sed 's/.*check: //' | awk '{n++; d+=$1; if($10+0>m) m=$10+0; split($0, a, "("); t=a[2]+0} END{printf "%s: %d steps, %d values differ in all, at most %d ulp; %d particles and ghosts per step\n", "'$r'", n, d, m, t}'
+  grep -a "readout check" $r.log | sed 's/.*check: //' | cut -c1-100 | head -8
+done
+cp *.lua *.log *.time $W/ 2>/dev/null
+echo "done $(date)"

@@ -7,8 +7,9 @@
 # (notes sec:kdfast): the configuration of twin512/ysl15v24jr105_all_s63048 (job_twin512_ysl15.pbs with SEED=63048,
 # VER=v24j, SCHEME=outramp, ASW=0.3333334, RAMP=1.05, FOFCORES=24, GRAD=1, COARSE=2: 67 steps, 101 outputs, ysl15,
 # fields on), run by several builds/options at once on one node (16 ranks each), on the node-local disk.
-#   VARIANTS (separated by '/'): name:ver:leaf:fofcores[:kernel[:extra]]; kernel default or kdcount
-#   (FASTPM_FOF_KERNEL); extra: lua lines separated by '+', e.g. halo_otf_fof_threads=3 (then fofcores 0).
+#   VARIANTS (separated by '/'): name:ver:leaf:fofcores[:kernel[:extra[:np]]]; kernel default or kdcount
+#   (FASTPM_FOF_KERNEL); extra: lua lines separated by '+', e.g. halo_otf_fof_threads=3 (then fofcores 0);
+#   np: MPI ranks of this variant (default NP), e.g. another domain decomposition as a noise floor.
 #   qsub -v TAG=t1 job_kdfast512.pbs      (default VARIANTS: v24j, v25 leaf 32, v25 leaf 8; request 24 cores each)
 # Checks: the halo and link files of every variant against those of the reference twin (REF, v24j), byte for byte.
 # Reported: wall time, max RSS, halo_otf time sums and the FOF timers by pass (tools/halo_time_sums.py), stage memory.
@@ -55,8 +56,8 @@ LUA
 export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive   # passive: idle FOF threads sleep instead of spinning
 names=""
 for v in ${VARIANTS//\// }; do
-    IFS=: read -r name ver leaf cores kernel extra <<< "$v"
-    kernel=${kernel:-default}; extra=${extra:-}
+    IFS=: read -r name ver leaf cores kernel extra np <<< "$v"
+    kernel=${kernel:-default}; extra=${extra:-}; np=${np:-$NP}
     names="$names $name"
     sed -e "s#\"run/#\"$name/#g" -e "s/^fof_kdtree_thresh = .*/fof_kdtree_thresh = $leaf/" base.lua > $name.lua
     [ "$cores" != 0 ] && echo "halo_otf_fof_cores = $cores" >> $name.lua
@@ -64,12 +65,12 @@ for v in ${VARIANTS//\// }; do
     # the reference's settings, apart from paths, leaf and the extra lines
     diff <(grep -v '^--' $REF/run.lua | sed 's#"run/#"X/#g' | sort) <(grep -v '^--' $name.lua | sed "s#\"$name/#\"X/#g" | sort) \
         > $name.luadiff
-    log "$name: bin $ver leaf $leaf fof_cores $cores kernel $kernel extra '${extra}'; lua against REF: $(grep '^[<>]' $name.luadiff | tr '\n' ' ')"
+    log "$name: bin $ver leaf $leaf fof_cores $cores kernel $kernel extra '${extra}' np $np; lua against REF: $(grep '^[<>]' $name.luadiff | tr '\n' ' ')"
     mkdir -p $name/halos
     b=/storage/shadab/fastpm_dev/bin/$ver/lean/fastpm
     md5sum $b >> $W/$TAG/summary.txt
     ( t0=$(date +%s.%N)
-      FASTPM_FOF_KERNEL=$kernel /usr/bin/time -v mpirun --bind-to none -x FASTPM_FOF_KERNEL -np $NP $b $name.lua \
+      FASTPM_FOF_KERNEL=$kernel /usr/bin/time -v mpirun --bind-to none -x FASTPM_FOF_KERNEL -np $np $b $name.lua \
           > $name.log 2> $name.time
       echo "$? $(awk -v a=$(date +%s.%N) -v b=$t0 'BEGIN{printf "%.1f", a-b}')" > $name.rc ) &
 done

@@ -1,0 +1,19 @@
+#!/bin/bash -l
+#PBS -N sets
+#PBS -l select=1:ncpus=2:mem=16gb:host=node4
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# Compare kdfast512 variant halo directories with the v24j reference as sets (cmp_halo_sets.py): the same halos with
+# the same values in any order. DIRS: space-separated (qsub -v splits at commas) variant dirs under kdfast/.
+set -u
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+T=/storage/shadab/fastpm_dev/tools
+REF=/storage/shadab/fastpm_dev/twin512/ysl15v24jr105_all_s63048
+cd /storage/shadab/fastpm_dev/kdfast
+for d in $DIRS; do
+  echo "== $d against $REF/halos $(date)"
+  $PY $T/cmp_halo_sets.py $d/halos $REF/halos > sets_$(echo $d | tr / _).txt 2>&1; echo "rc=$?"
+  grep -c "DIFFER" sets_$(echo $d | tr / _).txt; grep "same set through the map: False" sets_$(echo $d | tr / _).txt | head -3
+  tail -3 sets_$(echo $d | tr / _).txt
+done
+echo "done $(date)"

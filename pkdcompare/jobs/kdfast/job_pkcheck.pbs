@@ -1,0 +1,34 @@
+#!/bin/bash -l
+#PBS -N pkcheck
+#PBS -l select=1:ncpus=4:mpiprocs=4:mem=8gb:host=node4
+#PBS -l walltime=00:30:00
+#PBS -j oe
+# The decic/cic round trip in one pass when no handler reads delta_k (bin/v30): check64.lua (64^3, 41 steps, 4 ranks)
+# with powerspectrum_every 1 (default), 0 and 3, run by OLD and NEW; every halo, link and power spectrum file must be
+# the same, byte for byte. Also the force event clock (min max mean over ranks, s).
+set -u
+OLD=${OLD:-/storage/shadab/fastpm_dev/bin/v29/lean/fastpm}
+NEW=${NEW:-/storage/shadab/fastpm_dev/bin/v30/lean/fastpm}
+J=/storage/shadab/fastpm_dev/soexcl/jobs/check64.lua
+LOC=/var/tmp/shadab_pkcheck_${PBS_JOBID%%.*}
+mkdir -p $LOC && cd $LOC || exit 1
+trap 'cd / && rm -rf $LOC' EXIT
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt . || exit 1
+export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive
+echo "OLD $(md5sum $OLD | cut -c1-32) NEW $(md5sum $NEW | cut -c1-32) node $(hostname) $(date)"
+rc=0
+for e in 1 0 3; do
+  for v in old new; do
+    r=${v}_$e; b=$OLD; [ $v = new ] && b=$NEW
+    sed "s|RUN|$r|g" $J > $r.lua; echo "powerspectrum_every = $e" >> $r.lua; mkdir -p $r
+    mpirun --bind-to none -np 4 $b $r.lua > $r.log 2>&1 || { echo "$r failed"; tail -5 $r.log; rc=1; }
+  done
+  n=$(cd old_$e && find . -type f | wc -l); nn=$(cd new_$e && find . -type f | wc -l); d=0
+  for f in $(cd old_$e && find . -type f); do cmp -s old_$e/$f new_$e/$f || d=$((d+1)); done
+  ck() { grep -a 'event : _force_event_on_delta_k' $1 | awk '{print $4, $5, $6}'; }
+  echo "powerspectrum_every $e: old $n files, new $nn files, $d differ; event clock old [$(ck old_$e.log)] new [$(ck new_$e.log)]"
+  [ $d -ne 0 -o $n -ne $nn ] && rc=1
+done
+echo "rc=$rc done $(date)"
+exit $rc

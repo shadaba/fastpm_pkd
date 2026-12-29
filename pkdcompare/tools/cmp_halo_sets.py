@@ -4,7 +4,8 @@
 halo_otf numbers halos in the order of their FOF roots, so two runs that find the same groups with different roots
 (halo_otf_fof_threads 0 against > 0) write the same rows in another order, with other haloID. This matches the rows
 of out_<s>.fofso by all their non-index columns, builds the haloID map of each output, and checks the index columns
-through it: pid, upid (this output), prog_haloID (the previous output) and the rows of out_<s>.links.
+through it: pid, upid (this output), prog_haloID (an earlier output: haloID = output << 32 | row, and tracked cores
+and re-emerging hosts take progenitors from several outputs back) and the rows of out_<s>.links.
 
     cmp_halo_sets.py DIR_A DIR_B          exit 0 if all agree
 """
@@ -33,6 +34,7 @@ def main(da, db):
     snaps = sorted(int(re.search(r'out_(\d+)\.fofso$', f).group(1)) for f in glob.glob(os.path.join(da, 'out_*.fofso')))
     bad = 0
     maps = {}
+    gmap = {-1: -1}   # the haloID maps of all outputs so far (haloID carries its output in the upper 32 bits)
     for s in snaps:
         A = read(os.path.join(da, 'out_%d.fofso' % s))
         B = read(os.path.join(db, 'out_%d.fofso' % s))
@@ -48,12 +50,13 @@ def main(da, db):
         m = dict(zip(As['haloID'].tolist(), Bs['haloID'].tolist()))
         m[-1] = -1
         maps[s] = m
+        gmap.update(m)
         f = lambda x, mp: np.array([mp.get(int(v), -2) for v in x], dtype=np.int64)
         idxbad = []
         for c in ('pid', 'upid'):
             if c in A.dtype.names and not np.array_equal(f(As[c], m), Bs[c]): idxbad.append(c)
         if 'prog_haloID' in A.dtype.names and s - 1 in maps:
-            if not np.array_equal(f(As['prog_haloID'], maps[s - 1]), Bs['prog_haloID']): idxbad.append('prog_haloID')
+            if not np.array_equal(f(As['prog_haloID'], gmap), Bs['prog_haloID']): idxbad.append('prog_haloID')
         nperm = int((As['haloID'] != Bs['haloID']).sum())
         ok = not diff and not idxbad and dup == 0
         bad += not ok
@@ -63,7 +66,7 @@ def main(da, db):
         la, lb = os.path.join(da, 'out_%d.links' % s), os.path.join(db, 'out_%d.links' % s)
         if os.path.exists(la) and s - 1 in maps:
             LA, LB = read(la), read(lb)
-            pa = f(LA['prog_haloID'], maps[s - 1]); da_ = f(LA['desc_haloID'], m)
+            pa = f(LA['prog_haloID'], gmap); da_ = f(LA['desc_haloID'], m)
             ta = sorted(zip(pa.tolist(), da_.tolist(), LA['nshared'].tolist(), LA['is_main_desc'].tolist()))
             tb = sorted(zip(LB['prog_haloID'].tolist(), LB['desc_haloID'].tolist(), LB['nshared'].tolist(),
                             LB['is_main_desc'].tolist()))
