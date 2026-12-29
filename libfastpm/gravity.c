@@ -1,4 +1,6 @@
 #include <string.h>
+#include <stdlib.h>
+#include <stdint.h>
 #include <mpi.h>
 
 #include <fastpm/libfastpm.h>
@@ -544,6 +546,61 @@ fastpm_solver_compute_force(FastPMSolver * fastpm,
  * deconvolution (1_4, 1_4_DIFF0, 3_4, 5_4) are supported; on return delta_k holds
  * the real-space potential.
  */
+/* float as an integer key that is monotonic in the value: the difference of two keys is their distance in ulps */
+static int64_t
+_float_key(float f)
+{
+    int32_t u;
+    memcpy(&u, &f, sizeof(u));
+    return u < 0 ? (int64_t) INT32_MIN - u : u;
+}
+
+/* FASTPM_READOUT_CHECK set (a check, not for production runs): after the one-pass readout, the four separate
+ * readouts again on the same mesh and particles, compared bit for bit; the one-pass values are kept. Returns the
+ * number of values that differ; *n counts the particles and ghosts, *maxulp is the largest difference in ulps. */
+static size_t
+_readout_check(FastPMPainter * painter, FastPMFloat * canvas, FastPMStore * s[2], size_t * n, uint64_t * maxulp)
+{
+    size_t ndiff = 0;
+    int k;
+    for(k = 0; k < 2; k ++) {
+        FastPMStore * q = s[k];
+        size_t np = q->np, i;
+        float (*acc)[3] = malloc(sizeof(acc[0]) * (np + 1));
+        float * pot = q->potential ? malloc(sizeof(pot[0]) * (np + 1)) : NULL;
+        memcpy(acc, q->acc, sizeof(acc[0]) * np);
+        if(pot) memcpy(pot, q->potential, sizeof(pot[0]) * np);
+        int d;
+        for(d = 0; d < 3; d ++) {
+            FastPMFieldDescr f = {COLUMN_ACC, d};
+            fastpm_readout_local_grad4(painter, canvas, q, np, f, d);
+        }
+        if(pot) {
+            FastPMFieldDescr f = {COLUMN_POTENTIAL, 0};
+            fastpm_readout_local(painter, canvas, q, np, f);
+        }
+        for(i = 0; i < np; i ++) {
+            int64_t u;
+            for(d = 0; d < 3; d ++) {
+                u = llabs(_float_key(acc[i][d]) - _float_key(q->acc[i][d]));
+                ndiff += u != 0;
+                if((uint64_t) u > *maxulp) *maxulp = u;
+            }
+            if(pot) {
+                u = llabs(_float_key(pot[i]) - _float_key(q->potential[i]));
+                ndiff += u != 0;
+                if((uint64_t) u > *maxulp) *maxulp = u;
+            }
+        }
+        memcpy(q->acc, acc, sizeof(acc[0]) * np);
+        if(pot) memcpy(q->potential, pot, sizeof(pot[0]) * np);
+        free(pot);
+        free(acc);
+        *n += np;
+    }
+    return ndiff;
+}
+
 void
 fastpm_solver_compute_force_realspace(FastPMSolver * fastpm,
     PM * pm,
@@ -598,6 +655,17 @@ fastpm_solver_compute_force_realspace(FastPMSolver * fastpm,
             /* CIC: the three components and the potential in one pass over the particles, the same bits */
             fastpm_readout_local_grad4_all(painter, delta_k, p, p->np);
             fastpm_readout_local_grad4_all(painter, delta_k, pgd[si]->p, pgd[si]->p->np);
+            if(getenv("FASTPM_READOUT_CHECK")) {
+                FastPMStore * s[2] = {p, pgd[si]->p};
+                uint64_t c[2] = {0, 0}, maxulp = 0;
+                size_t n = 0;
+                c[0] = _readout_check(painter, delta_k, s, &n, &maxulp);
+                c[1] = n;
+                MPI_Allreduce(MPI_IN_PLACE, c, 2, MPI_UINT64_T, MPI_SUM, fastpm->comm);
+                MPI_Allreduce(MPI_IN_PLACE, &maxulp, 1, MPI_UINT64_T, MPI_MAX, fastpm->comm);
+                fastpm_info("readout check: %llu values differ from the four passes, at most %llu ulp (%llu particles and ghosts)\n",
+                            (unsigned long long) c[0], (unsigned long long) maxulp, (unsigned long long) c[1]);
+            }
             continue;
         }
         for(d = 0; d < 3; d ++) {
