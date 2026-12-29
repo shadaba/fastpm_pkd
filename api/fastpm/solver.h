@@ -44,6 +44,7 @@ typedef struct {
     double N; /* total number of particles painted. */
     double a_f;
     double a_n; /* time of next force calculation; or -1. if already the last force calculation. */
+    int delta_k_unused; /* set by a FORCE_BEFORE handler: no FORCE_AFTER handler reads delta_k at this force */
 } FastPMForceEvent;
 
 typedef struct {

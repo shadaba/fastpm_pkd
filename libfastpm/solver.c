@@ -426,6 +426,16 @@ _force_event_on_delta_k(void * data, FastPMFloat * delta_k)
 {
     struct force_event_data * d = data;
     CLOCK(event);
+    if(d->event->delta_k_unused) {
+        /* no handler reads delta_k: the decic/cic round trip in one pass (the same bits); the handlers still run,
+         * with delta_k NULL */
+        fastpm_apply_decic_cic_transfer(d->pm, delta_k, delta_k);
+        d->event->delta_k = NULL;
+        fastpm_emit_event(d->fastpm->event_handlers, FASTPM_EVENT_FORCE, FASTPM_EVENT_STAGE_AFTER, (FastPMEvent*) d->event, d->fastpm);
+        d->event->delta_k = delta_k;
+        LEAVE(event);
+        return;
+    }
     fastpm_apply_decic_transfer(d->pm, delta_k, delta_k);
     fastpm_emit_event(d->fastpm->event_handlers, FASTPM_EVENT_FORCE, FASTPM_EVENT_STAGE_AFTER, (FastPMEvent*) d->event, d->fastpm);
     fastpm_apply_cic_transfer(d->pm, delta_k, delta_k);
@@ -489,6 +499,7 @@ fastpm_do_force(FastPMSolver * fastpm, FastPMTransition * trans)
      * per-particle arrays (at 2048^3 on one node the two together did not fit) */
     FastPMFloat * delta_k = pm_alloc(pm);
     event->delta_k = delta_k;
+    event->delta_k_unused = 0;
 
     fastpm_emit_event(fastpm->event_handlers, FASTPM_EVENT_FORCE, FASTPM_EVENT_STAGE_BEFORE, (FastPMEvent*) event, fastpm);
 

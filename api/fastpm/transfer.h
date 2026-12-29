@@ -13,6 +13,10 @@ fastpm_apply_decic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to);
 void
 fastpm_apply_cic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to);
 
+/* fastpm_apply_cic_transfer after fastpm_apply_decic_transfer in one pass, the same bits */
+void
+fastpm_apply_decic_cic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to);
+
 void
 fastpm_apply_diff_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to, int dir, int order);
 

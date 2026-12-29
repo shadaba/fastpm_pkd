@@ -263,6 +263,9 @@ static int
 report_domain(FastPMSolver * fastpm, FastPMForceEvent * event, RunData * prr);
 
 static int
+plan_force_event(FastPMSolver * fastpm, FastPMForceEvent * event, RunData * prr);
+
+static int
 report_lpt(FastPMSolver * fastpm, FastPMLPTEvent * event, RunData * prr);
 
 static double *
@@ -319,6 +322,12 @@ int run_fastpm(FastPMConfig * config, RunData * prr, MPI_Comm comm) {
         FASTPM_EVENT_FORCE,
         FASTPM_EVENT_STAGE_BEFORE,
         (FastPMEventHandlerFunction) report_domain,
+        prr);
+
+    fastpm_add_event_handler(&fastpm->event_handlers,
+        FASTPM_EVENT_FORCE,
+        FASTPM_EVENT_STAGE_BEFORE,
+        (FastPMEventHandlerFunction) plan_force_event,
         prr);
 
     fastpm_add_event_handler(&fastpm->event_handlers,
@@ -2041,15 +2050,30 @@ report_domain(FastPMSolver * fastpm, FastPMForceEvent * event, RunData * prr)
     return 0;
 }
 
+/* powerspectrum_every = n: the power spectrum at the first force and every n-th after it only (0: never) */
+static int pk_nforce = 0;
+
+static int
+pk_due(RunData * prr)
+{
+    int every = CONF(prr->lua, powerspectrum_every);
+    return every > 0 && pk_nforce % every == 0;
+}
+
+/* FORCE_BEFORE: whether write_powerspectrum, the only FORCE_AFTER handler, reads delta_k at this force */
+static int
+plan_force_event(FastPMSolver * fastpm, FastPMForceEvent * event, RunData * prr)
+{
+    event->delta_k_unused = !pk_due(prr);
+    return 0;
+}
+
 static int
 write_powerspectrum(FastPMSolver * fastpm, FastPMForceEvent * event, RunData * prr)
 {
 
-    /* powerspectrum_every = n: at the first force and every n-th after it only (0: never) */
-    static int nforce = 0;
-    int every = CONF(prr->lua, powerspectrum_every);
-    int doit = every > 0 && nforce % every == 0;
-    nforce ++;
+    int doit = pk_due(prr);
+    pk_nforce ++;
     if(!doit) return 0;
 
     int K_LINEAR = CONF(prr->lua, enforce_broadband_kmax);

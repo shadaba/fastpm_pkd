@@ -150,6 +150,52 @@ fastpm_apply_cic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to)
     }
 }
 
+/* fastpm_apply_cic_transfer(fastpm_apply_decic_transfer(from)) in one pass over the modes, with the same bits: the
+ * same kernels, and the decic result rounded to FastPMFloat before the cic factor, as the two passes store it
+ * (multiplications only, so nothing can be contracted). For a force whose event handlers do not read delta_k. */
+void
+fastpm_apply_decic_cic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to)
+{
+
+#pragma omp parallel
+    {
+        PMKIter kiter;
+        pm_kiter_init(pm, &kiter);
+        int d;
+        int i;
+        double *kdecic[3], *kcic[3];
+        for(d = 0; d < 3; d ++) {
+            kdecic[d] = malloc(sizeof(double) * pm->Nmesh[d]);
+            kcic[d] = malloc(sizeof(double) * pm->Nmesh[d]);
+            for(i = 0; i < pm->Nmesh[d]; i ++) {
+                double w = kiter.k[d][i] * pm->BoxSize[d] / pm->Nmesh[d];
+                double cic = sinc_unnormed(0.5 * w);
+                kdecic[d][i] = 1.0 / pow(cic, 2);
+                kcic[d][i] = pow(cic, 2);
+            }
+        }
+        for(;
+            !pm_kiter_stop(&kiter);
+            pm_kiter_next(&kiter)) {
+            int dir;
+            double sdecic = 1.0, scic = 1.0;
+            for(dir = 0; dir < 3; dir++)
+                sdecic *= kdecic[dir][kiter.iabs[dir]];
+            for(dir = 0; dir < 3; dir++)
+                scic *= kcic[dir][kiter.iabs[dir]];
+
+            FastPMFloat y0 = from[kiter.ind + 0] * sdecic;
+            FastPMFloat y1 = from[kiter.ind + 1] * sdecic;
+            to[kiter.ind + 0] = y0 * scic;
+            to[kiter.ind + 1] = y1 * scic;
+        }
+        for(d = 0; d < 3; d ++) {
+            free(kdecic[d]);
+            free(kcic[d]);
+        }
+    }
+}
+
 void
 fastpm_apply_diff_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to, int dir, int order)
 {
