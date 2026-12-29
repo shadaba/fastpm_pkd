@@ -1,0 +1,34 @@
+#!/bin/bash -l
+#PBS -N fftplans
+#PBS -l select=1:ncpus=16:mpiprocs=16:mem=40gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# libfastpm's FFT plans on pawna (pkdcompare/tools/fftplans/fftplans.c): the solver's out-of-place r2c, the in-place
+# r2c plan and the in-place c2r, on the meshes of the 512^3 tests (1024^3, 16 ranks) and 512^3; builds libfastpm.a
+# in node-local scratch with the production PFFT/FFTW (deps/pfft_v24i) and the tree's flags.
+#   qsub [-v MESHES="512 1024",NP=16,REPS=6] job_fftplans.pbs
+set -u
+MESHES=${MESHES:-512 1024}; NP=${NP:-16}; REPS=${REPS:-6}
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+DEPS=/storage/shadab/fastpm_dev/deps/pfft_v24i
+W=/storage/shadab/fastpm_dev/fftplans
+LOC=/var/tmp/shadab_fftplans_${PBS_JOBID%%.*}
+mkdir -p $W $LOC && trap 'cd / && rm -rf $LOC' EXIT
+source $SRC/env_pawna.sh
+rsync -a --exclude '/depends/src' --exclude '/depends/double' --exclude '/depends/single' --exclude '/depends/download' \
+      --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+      --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/b/
+sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/b/Makefile.local
+rm -rf $LOC/b/depends/install && cp -rp $DEPS/install $LOC/b/depends/install && cp -p $DEPS/libfastpm-dep.a $LOC/b/depends/ && touch $LOC/b/depends/libfastpm-dep.a
+cd $LOC/b/libfastpm && make -j16 > $LOC/lib.log 2>&1 || { echo "libfastpm build failed"; tail -20 $LOC/lib.log; exit 1; }
+cd $LOC/b && mpicc -O3 -march=native -g -fopenmp -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32 -I api -I libfastpm -I depends/install/include \
+    pkdcompare/tools/fftplans/fftplans.c libfastpm/libfastpm.a depends/libfastpm-dep.a -lgsl -lgslcblas -lm -o $LOC/fftplans || exit 1
+cp $LOC/fftplans $W/fftplans.${PBS_JOBID%%.*}
+export OMP_NUM_THREADS=1
+cd $LOC
+echo "node $(hostname) $(date); libfastpm $(md5sum $LOC/b/libfastpm/libfastpm.a | cut -c1-32)" | tee $W/summary.${PBS_JOBID%%.*}.txt
+for N in $MESHES; do
+  mb=$(( (N * N * (N + 2) * 4 * 4 / NP + (1 << 20) * 1024) / (1 << 20) ))
+  mpirun --bind-to core -np $NP $LOC/fftplans $N $REPS $mb 2>&1 | tee -a $W/summary.${PBS_JOBID%%.*}.txt
+done
+echo "done $(date)" | tee -a $W/summary.${PBS_JOBID%%.*}.txt

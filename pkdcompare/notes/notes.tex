@@ -6029,7 +6029,11 @@ commit \code{3027a0f}, and reports t2 b8 as the same halos, links and progenitor
 of which the readout of the three force components and the potential 1\,557\,s (slowest rank 1\,930), the reduction
 of the ghosts' values 444, r2c 1\,416, c2r 1\,205, the force event 1\,539 ($P(k)$ 834, the decic/cic round trip and
 the force summary), ghosts 600, decomposition 475, the potential transfer 387, painting 225, the summaries of the
-domain report 173. Changes (bin/v28 to v30b, each against the previous in the build checks of every halo, link and
+domain report 173. A force has one r2c (in place) and one c2r: the potential is transformed back once and its
+gradient taken on the mesh. Per force they take 20.8 and 17.7\,s, what a $4096^3$ transform costs on 128 ranks; the
+plans are not slow: at $1024^3$ on 16 ranks the out-of-place r2c, the in-place r2c and the c2r take 2.00, 2.30 and
+2.19\,s (job 2540212, \code{tools/fftplans}, node4 shared with t4; 1.43 and 1.40\,s for the in-place pair alone,
+Section~\ref{sec:fields}), and the two r2c plans give different bits. Changes (bin/v28 to v30b, each against the previous in the build checks of every halo, link and
 field file at $64^3$):
 \begin{itemize}
 \item \emph{One readout pass} (\code{fastpm_readout_local_grad4_all}, commit \code{d2ad43b}): with the CIC painter the
