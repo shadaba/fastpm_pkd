@@ -5995,6 +5995,93 @@ refinement, their loops, the spheres loop) and the write step's file time.
 at $2048^3$). Nothing reads these files. \code{powerspectrum_every} = $n$ computes it at the first force and every
 $n$-th after it only (0: never; default 1, as before).
 
+\paragraph{The $512^3$ tests at the end} (kdfast/t1 and t2). Times are sums over the 101 outputs; memory is the
+first FOF's peak, VmHWM summed over the 16 ranks, the largest over the outputs (both from
+\code{tools/halo_time_sums.py}):
+\begin{center}{\small
+\begin{tabular}{llrrrrr}
+\toprule
+run & build, leaf & halo\_otf [s] & fof+ids [s] & SO [s] & fields [s] & first FOF [GB]\\
+\midrule
+twin (reference) & v24j, 32 & 5\,049 & 2\,637 & 495 & 1\,775 & 11.24\\
+t1 k0 & v24j, 32 & 5\,229 & 2\,691 & 506 & 1\,888 & 11.10\\
+t1 k1 & v25, 32 & 3\,829 & 1\,251 & 517 & 1\,912 & 11.18\\
+t1 k8 & v25, 8 & 3\,713 & 1\,142 & 511 & 1\,913 & 13.11\\
+t2 b8 (alone, $P(k)$ off) & v25b, 8 & 3\,469 & 1\,138 & 304 & 1\,906 & 13.06\\
+\bottomrule
+\end{tabular}}
+\end{center}
+In the same job the FOF of v25 at leaf 8 is 2.4 times faster than v24j's (1\,142 against 2\,691\,s); alone, the SO
+step of v25b (its SO threads) takes 304 instead of the twin's 495\,s. The fields (19\,s an output) are now more than
+half of the halo finder at $512^3$, where a rank holds as many field cells as at $2048^3$ but $1/8$ of the particles.
+In every variant the \code{fofso} and \code{links} files are the same as the twin's, byte for byte, in all 101
+outputs: the halos, links and progenitors of v25 at leaves 32 and 8 and of v25b are those of v24j. Only the
+\code{vahc} tables differ (97 or 98 of 101), k0 too, which is v24j with the twin's options, so this is not the new
+code: in t2 b8 only the tidal eigenvalues on the scales $R=2,4,6,8\,R_{200b}$ of each halo differ, at $z=0$ in 3
+(\code{lam3_R2R200b}) to 1\,243 (\code{lam1_R8R200b}) of the 159\,059 halos, by at most $1.2\times10^{-7}$
+($R=2\,R_{200b}$) to $6.1\times10^{-4}$ ($\lambda_1$, $R=8\,R_{200b}$) relative: sums on threads in an order that
+changes from run to run. (\code{tools/cmp_halo_sets.py} reported these directories as different in every
+output: it mapped \code{prog_haloID} and the link rows through the previous output's halos only, but tracked cores and
+re-emerging hosts take progenitors from up to 22 outputs back; it now maps every halo ID through its own output's map,
+commit \code{3027a0f}, and reports t2 b8 as the same halos, links and progenitors in all outputs.)
+
+\paragraph{The force step} at $2048^3$ (2540159, the clock table at the end: 68 forces, mean over ranks): 7\,529\,s,
+of which the readout of the three force components and the potential 1\,557\,s (slowest rank 1\,930), the reduction
+of the ghosts' values 444, r2c 1\,416, c2r 1\,205, the force event 1\,539 ($P(k)$ 834, the decic/cic round trip and
+the force summary), ghosts 600, decomposition 475, the potential transfer 387, painting 225, the summaries of the
+domain report 173. Changes (bin/v28 to v30b, each against the previous in the build checks of every halo, link and
+field file at $64^3$):
+\begin{itemize}
+\item \emph{One readout pass} (\code{fastpm_readout_local_grad4_all}, commit \code{d2ad43b}): with the CIC painter the
+three gradient components and the potential are read in one pass over the particles; a particle whose stencil is
+inside the rank's region uses copies of the 4-point gradient and CIC loops without the per-cell wrap and region tests,
+compiled without the tree vectorizers. On the laptop (gcc 16, arm64) the values are the same bits as the four passes
+(a bench of $1.2\times10^6$ and $9\times10^6$ particles; all $64^3$ outputs), 2.0--2.3 times faster. On pawna (gcc
+11.4, \code{-O3 -march=native}, job 2540195) it is 2.04--2.18 times faster (rank regions $64\times128\times1024$ to
+$256\times512\times4096$, the $2048^3$ one: 228 against 112\,ns a particle), but 942 of $6.9\times10^7$ particles
+differ in one value by an ulp or a few: gcc 11 fuses multiply-adds in the old functions differently (in
+\code{cic_readout_tuned} the $x$ and $y$ fractions are one fused multiply-subtract, \code{vfmsub231pd}, through the
+vectorized pair; $z$ is not); with \code{-ffp-contract=off} none differ (2540198). Matching gcc 11's choices would tie
+the code to one compiler, so the one-pass readout stays as written and the difference is measured: with
+\code{FASTPM_READOUT_CHECK} set, every force reruns the four passes and logs the values that differ (job 2540202,
+bin/v29): 2 values in 41 forces at $64^3$ (mesh 128), $3.8\times10^{-7}$ of the values at mesh 512 and
+$6.8\times10^{-7}$ at mesh 1024 (256$^3$, $25\Mpch$), at most 1 to 15 ulp of the value (the large ones near zero);
+about $3\times10^{-6}$ at mesh 4096 by the trend. A run is therefore not the same byte for byte as with v28's readout;
+the $512^3$ test below compares it with the noise of another domain decomposition.
+\item \emph{The k-space iterator inline} (\code{pm_kiter_next_inline} in \code{pmpfft.h}, \code{64aac0b}): the
+transfers, $P(k)$ and the halo finder's field kernels stepped through the modes with two calls per mode; inline the
+Laplace pass over one rank's share of a $4096^3$ mesh ($2.7\times10^8$ modes) takes 0.23 instead of 1.06\,s on the
+laptop, the same bits.
+\item \emph{Store copies and summaries} (\code{7723dc9}): \code{permute} copies elements of the column's size (1.8--2.4
+times faster); the summaries of the domain report read float columns directly. The same values.
+\item \emph{Ghosts} (\code{2217498}): a particle whose window lies inside the rank's own $x$ and $y$ cells is skipped
+before the per-axis search (0.08 against 0.14\,s at $64^3$); the same ghosts in the same order.
+\item \emph{The decic/cic round trip in one pass} (\code{de59529}, \code{aa1a623}): the force event applies decic,
+emits the event and applies cic, so that the $P(k)$ handler sees the compensated mesh; with \code{powerspectrum_every}
+0 (or between two $P(k)$) nothing reads it, but the two passes still change the mesh by their rounding. A new
+FORCE\_BEFORE handler tells the solver, from the $P(k)$ handler's counter, whether that force's handlers read
+\code{delta_k}; if not, one pass applies both factors, with the decic result stored as a float before the cic factor
+as the two passes store it. gcc 11.4 vectorized the first version's pair of a mode and multiplied by both factors
+without the rounding in between, so the runs with \code{powerspectrum_every} 0 and 3 differed (2540206); the decic
+result is now stored and read back after a compiler barrier: bin/v30b gives the same halo, link and $P(k)$ files as
+v29 with \code{powerspectrum_every} 1, 0 and 3 (2540208; the event takes 0.21 instead of 0.31\,s at $64^3$).
+\end{itemize}
+Builds: v28 (\code{e066ffb3}, readout, store), v29 (\code{fc00382d}, iterator, ghosts, the readout check), v30b
+(\code{bcbae4bc}, the round trip); v29 against v28 and v30b against v29: every file the same.
+
+\paragraph{The nearest finer core on kd trees} (\code{src/fragtree.c}, commit \code{a9fd96f}). \code{split_ll2} gives
+a particle of a cut core that is in none of its finer cores to the finer core with the least $d^2/n^{2/3}$, found by
+scanning the core's entries; in a cluster that is millions of particles times thousands of entries (at $2048^3$ the
+step took 82.8\,s of an output at $z=0$, from 3.1\,s at $z=1.24$). Now a core with 32 entries or more gets a kd tree
+of them (unwrapped about its first entry; none if an entry is $L/4$ away), searched by branch and bound with lower
+bounds below every value (a margin of $10^{-10}L$ per axis and $10^{-12}$ relative) and ties to the first entry, as
+the scan. The values are the scan's: $d^2$ summed with fused multiply-adds from zero, which is how gcc 11 (x86) and
+gcc 16 (arm64) compile the scan's loop, written with explicit \code{fma}. Checks: random cores (some across the
+periodic boundary, some with repeated entries; 390\,000 queries, 52\,000 of them with tied least values; leaves of 8,
+3, 1): the scan's entry in all; $64^3$ with trees on every core of two entries or more and leaves of one
+(\code{FASTPM_FRAGTREE_NMIN}, \code{FASTPM_FRAGTREE_LEAF}): all outputs the same, and with
+\code{FASTPM_FRAGTREE_CHECK} (the scan as well) 0 of 48\,242 particles with another entry.
+
 \section{Operational notes}
 %======================================================================
 \begin{itemize}
