@@ -4983,9 +4983,11 @@ least MemAvailable (GB) & 18.9 & 9.5 (whole run) & \\
 \hline
 \end{tabular}
 \end{center}
-The FOF has at most two threads per rank (max/mean 2/1.50: \code{halo_otf_fof_cores = 192} over 128 ranks), so it
-can gain at most about two over bin/v23's one thread per rank. The projection of 10.2\,h assumed the gains of the
-$512^3$ tests (3.3--5.8), which had many threads per rank. With the ratios of outputs 36--40 (split 1.82, rest of
+The projection of 10.2\,h, like 2540119's 12.5\,h, took the FOF steps 3.67 times faster, as at $512^3$ with the
+same 1.5 cores per rank. That gain came mostly from load balance: \code{halo_otf_fof_cores} gives the ranks
+threads in proportion to their particles, and at $512^3$ the busiest of 32 ranks got 4 of the 48 threads
+(Section~\ref{sec:threads}). Here the busiest of 128 ranks gets 2 (max/mean 2/1.50 with 192 cores), so the FOF
+can gain at most about two over bin/v23's one thread per rank. With the ratios of outputs 36--40 (split 1.82, rest of
 \code{fof+ids} 1.20, fields 2.80, rest of \code{halo_otf} 1.08) applied to bin/v23's outputs 41--100 (split
 26\,492\,s, rest of \code{fof+ids} 15\,762, fields 6\,532, rest 5\,704; its split takes 863 of the 1\,195\,s of
 \code{fof+ids} at $z=0$) and 25 steps left, FastPM takes 15.2\,h (14.8 if the split gain rises to 2.0, 16.0 if it
@@ -6143,7 +6145,8 @@ the port check found.
     67-step schedule of the $512^3$ ramp runs exactly); the guard released \code{rs50_15} (running on node4 from
     04:53) and the restart (queued for a whole node).
   \item[2026-12-29, 09:20] 2540159 at output 40 ($z=1.24$) after 4.38\,h (bin/v23: 4.96\,h). FastPM is projected at
-    15.2\,h, not 10.2 (Section~\ref{sec:o106}, ``At mid-run''): the FOF has at most two threads per rank. The restart
+    15.2\,h, not 10.2 (Section~\ref{sec:o106}, ``At mid-run''): the busiest rank gets two FOF threads, not four as at
+    $512^3$. The restart
     of \code{sim_15} waits for node1 until about 22:45.
 \end{description}
 
