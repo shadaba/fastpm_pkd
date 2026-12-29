@@ -5004,6 +5004,31 @@ split gain $\pm0.2$): it ends about 18:35 and node1 frees about 21:15, and the r
 $56\,600/(13.7\times192)\approx21.5$ times cheaper than pkdgrav3. Peak PSS so far 737.3\,GB (a force step at
 $z\approx2$), least MemAvailable 18.6\,GB.
 
+\paragraph{FastPM done (2026-12-29, 18:10).} \code{fastpm rc=0 wall_s=47832 peak_pss_GB=737.3
+min_MemAvailable_GB=18.6}: 13.29\,h (projected at output 70: 13.7), against 77\,484\,s (21.52\,h) for bin/v23.
+101 outputs, 684\,GB copied to NFS, 0 files differ (bin/v23: 686\,GB). From the two runs' logs (s):
+\begin{center}
+\begin{tabular}{lrrr}
+\hline
+ & 2540159 & v23 (2540052) & ratio \\
+\hline
+FastPM wall & 47\,832 & 77\,484 & 1.62 \\
+\code{halo_otf}, 101 outputs & 37\,375 & 68\,557 & 1.83 \\
+\quad host split & 10\,135 & 29\,501 & 2.91 \\
+\quad rest of \code{fof+ids} & 15\,579 & 20\,633 & 1.32 \\
+\quad fields & 3\,881 & 10\,423 & 2.69 \\
+\quad rest of \code{halo_otf} & 7\,780 & 8\,000 & 1.03 \\
+outside \code{halo_otf} (ICs, steps) & 10\,457 & 8\,927 & \\
+\quad per step & 156 (67) & 223 (40) & 1.43 \\
+\hline
+\end{tabular}
+\end{center}
+The split's gain grew through the run: 1.68 over outputs 0--40, 2.53 over 41--70, 3.12 over 71--85 and 4.02
+over 86--100 (194 against 863\,s at $z=0$), where bin/v23's split grew fastest; the cause is not yet explained.
+At $z=0$ the run has 10\,259\,174 halos (bin/v23: 10\,246\,603). In core-hours: $47\,832\times192/3600=2\,551$,
+so $56\,600/2\,551\approx22$ times cheaper than pkdgrav3 (bin/v23: 13.7). The post phase (tables with the ramp's
+map, comparisons with pkdgrav3 r3) runs in the same job.
+
 \subsection{pkdgrav3 with one step per output?}\label{sec:pkdfew}
 The question (user, 2026-12-25): would pkdgrav3 with about 100 steps, one per output, in place of 2\,126, be
 cheaper and more accurate than FastPM? Everything here is measured from the logs of the production r3 run (read-only)
@@ -6160,6 +6185,8 @@ the port check found.
     of \code{sim_15} waits for node1 until about 22:45.
   \item[2026-12-29, 13:20] 2540159 at output 70 ($z=0.38$) after 8.37\,h (bin/v23: 11.51\,h); projected 13.7\,h
     (Section~\ref{sec:o106}, ``At output 70''): node1 frees about 21:15.
+  \item[2026-12-29, 18:15] 2540159's FastPM done: rc 0, 13.29\,h, peak PSS 737.3\,GB, least MemAvailable
+    18.6\,GB, 101 outputs on NFS; 22 times cheaper than pkdgrav3 (``FastPM done''). Post phase running.
 \end{description}
 
 \end{document}
