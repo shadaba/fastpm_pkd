@@ -151,7 +151,7 @@ fastpm_apply_cic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to)
 }
 
 /* fastpm_apply_cic_transfer(fastpm_apply_decic_transfer(from)) in one pass over the modes, with the same bits: the
- * same kernels, and the decic result rounded to FastPMFloat before the cic factor, as the two passes store it
+ * same kernels, and the decic result stored as FastPMFloat before the cic factor, as the two passes store it
  * (multiplications only, so nothing can be contracted). For a force whose event handlers do not read delta_k. */
 void
 fastpm_apply_decic_cic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to)
@@ -184,10 +184,14 @@ fastpm_apply_decic_cic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to)
             for(dir = 0; dir < 3; dir++)
                 scic *= kcic[dir][kiter.iabs[dir]];
 
-            FastPMFloat y0 = from[kiter.ind + 0] * sdecic;
-            FastPMFloat y1 = from[kiter.ind + 1] * sdecic;
-            to[kiter.ind + 0] = y0 * scic;
-            to[kiter.ind + 1] = y1 * scic;
+            /* the decic result stored as FastPMFloat and read back: gcc 11.4 (-O3 -march=native) dropped the rounding
+             * of a FastPMFloat temporary between the two factors when it vectorized the pair, so a barrier makes
+             * the second factor read the rounded value from memory, as the separate cic pass does */
+            to[kiter.ind + 0] = from[kiter.ind + 0] * sdecic;
+            to[kiter.ind + 1] = from[kiter.ind + 1] * sdecic;
+            __asm__ __volatile__("" ::: "memory");
+            to[kiter.ind + 0] = to[kiter.ind + 0] * scic;
+            to[kiter.ind + 1] = to[kiter.ind + 1] * scic;
         }
         for(d = 0; d < 3; d ++) {
             free(kdecic[d]);
