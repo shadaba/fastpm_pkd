@@ -694,6 +694,25 @@ fastpm_fof_reduce_halo_attrs(FastPMFOFFinder * finder, FastPMStore * halos,
 }
 
 
+/* The convert and add functions of the halo attributes below read from the one-row store h1 only the columns that
+ * convert sets, x and v (the halo's centre and velocity, for the extended attributes) and q (kept when the particles
+ * have none). For these two pairs only x, v and q of the halo are copied into h1, not its whole row: the same values,
+ * at a fraction of the cost (two whole-row copies for each particle in a halo were most of the time after the merge,
+ * ~12 s an output at 2048^3). */
+static void _convert_basic_halo_attrs(FastPMFOFFinder * finder, FastPMStore * p, ptrdiff_t i, FastPMStore * halos);
+static void _convert_extended_halo_attrs(FastPMFOFFinder * finder, FastPMStore * p, ptrdiff_t i, FastPMStore * halos);
+
+static inline void
+_take_halo_xvq(FastPMStore * halos, ptrdiff_t hid, FastPMStore * h1)
+{
+    int d;
+    for(d = 0; d < 3; d ++) {
+        if(halos->x) h1->x[0][d] = halos->x[hid][d];
+        if(halos->v) h1->v[0][d] = halos->v[hid][d];
+        if(halos->q) h1->q[0][d] = halos->q[hid][d];
+    }
+}
+
 static void
 fastpm_fof_compute_halo_attrs(FastPMFOFFinder * finder, FastPMStore * halos,
             ptrdiff_t * head,
@@ -707,6 +726,11 @@ fastpm_fof_compute_halo_attrs(FastPMFOFFinder * finder, FastPMStore * halos,
     FastPMStore h1[1];
     fastpm_store_init(h1, "FOF", 1, halos->attributes, FASTPM_MEMORY_HEAP);
     ptrdiff_t i;
+    int xvq = convert_func == _convert_basic_halo_attrs || convert_func == _convert_extended_halo_attrs;
+    if(xvq) {
+        h1->np = 1;
+        h1->meta = halos->meta;
+    }
 
     for(i = 0; i < finder->p->np; i++) {
         ptrdiff_t hid = head[i];
@@ -718,7 +742,8 @@ fastpm_fof_compute_halo_attrs(FastPMFOFFinder * finder, FastPMStore * halos,
         }
 
         /* initialize h1 with existing halo attributes for this particle */
-        fastpm_store_take(halos, hid, h1, 0);
+        if(xvq) _take_halo_xvq(halos, hid, h1);
+        else fastpm_store_take(halos, hid, h1, 0);
 
         convert_func(finder, finder->p, i, h1);
 
