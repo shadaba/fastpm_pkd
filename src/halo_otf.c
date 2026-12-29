@@ -46,6 +46,7 @@
 #include "../libfastpm/pmpfft.h"
 #include "../libfastpm/pmghosts.h"
 #include "halo_otf.h"
+#include "fragtree.h"
 
 /* temporary per-particle arrays of the split from anonymous maps, unmapped when done: glibc's malloc keeps freed
  * blocks below its (dynamic) mmap threshold in the heap, resident (bin/v24e at 512^3: 0.2-0.3 GB summed after
@@ -1123,6 +1124,16 @@ split_fragments(HaloOTFParams * P, FastPMFOFFinder * fof, FastPMStore * p, FastP
     KeyIdx * ki = malloc(sizeof(KeyIdx) * (nfa + 1));
     for(a = 0; a < nfa; a ++) { ki[a].key = fa[a].key; ki[a].t = (int64_t) a; }
     qsort(ki, nfa, sizeof(KeyIdx), cmp_keyidx);
+    /* a particle in none of its core's finer cores goes to the nearest: kd trees over the entries of the cores with
+     * many (fragtree.c; the entry of the scan, the same values); FASTPM_FRAGTREE_CHECK set: the scan as well, and the
+     * entries that differ are counted (a check) */
+    double (*fx)[3] = malloc(sizeof(double) * 3 * (nfa + 1));
+    for(a = 0; a < nfa; a ++) memcpy(fx[a], fa[a].x, sizeof fx[a]);
+    double tt = MPI_Wtime();
+    const char * ftn = getenv("FASTPM_FRAGTREE_NMIN");   /* least entries of a core with a tree (32; lower: a test) */
+    FragTree * ftree = fragtree_build((const double (*)[3]) fx, w, fstart, nc, L, ftn ? atoi(ftn) : 32);
+    const int ftcheck = getenv("FASTPM_FRAGTREE_CHECK") != NULL;
+    int64_t ftq = 0, ftbad = 0;
     /* with FOF threads: the assignment on threads (the rank's share of the node by its work); the sums below stay in
      * particle order, so the result does not depend on the threads */
     int nth = 1;
@@ -1132,7 +1143,7 @@ split_fragments(HaloOTFParams * P, FastPMFOFFinder * fof, FastPMStore * p, FastP
         nth = fastpm_fof_thread_count(fof->nthreads, wl, comm);
         if(nth < 1) nth = 1;
     }
-#pragma omp parallel for schedule(dynamic, 256) num_threads(nth) if(nth > 1)
+#pragma omp parallel for schedule(dynamic, 256) num_threads(nth) if(nth > 1) reduction(+: ftq, ftbad)
     for(i = 0; i < p->np; i ++) {
         pf[i] = -1;
         ptrdiff_t ci = head2[i];
@@ -1148,15 +1159,32 @@ split_fragments(HaloOTFParams * P, FastPMFOFFinder * fof, FastPMStore * p, FastP
         }
         int d;
         if(bt < 0) {
-            double best = DBL_MAX;
-            for(t = fstart[ci]; t < fstart[ci + 1]; t ++) {
-                double d2 = 0;
-                for(d = 0; d < 3; d ++) { double dx = periodic((double) p->x[i][d] - fa[t].x[d], L); d2 += dx * dx; }
-                if(d2 * w[t] < best) { best = d2 * w[t]; bt = t; }
-            }
+            double xi[3];
+            for(d = 0; d < 3; d ++) xi[d] = (double) p->x[i][d];
+            int64_t tb = fragtree_nearest(ftree, ci, xi);
+            if(tb < 0 || ftcheck) {
+                double best = DBL_MAX;
+                for(t = fstart[ci]; t < fstart[ci + 1]; t ++) {
+                    double v = fragtree_d2w(xi, fx[t], w[t], L);
+                    if(v < best) { best = v; bt = t; }
+                }
+                if(tb >= 0) { ftq ++; ftbad += tb != bt; }
+            } else bt = tb;
         }
         pf[i] = (int32_t) bt;
     }
+    {
+        int64_t st[4];
+        fragtree_stats(ftree, &st[0], &st[1]);
+        st[2] = ftq; st[3] = ftbad;
+        MPI_Allreduce(MPI_IN_PLACE, st, 4, MPI_INT64_T, MPI_SUM, comm);
+        fastpm_info("halo_otf split_ll2: nearest finer cores on kd trees for %ld cores (%ld entries); %.2f s (rank 0)\n",
+                    (long) st[0], (long) st[1], MPI_Wtime() - tt);
+        if(ftcheck) fastpm_info("halo_otf split_ll2: fragtree check: %ld of %ld particles found another entry than the scan\n",
+                                (long) st[3], (long) st[2]);
+    }
+    fragtree_free(ftree);
+    free(fx);
     free(ki);
     for(i = 0; i < p->np; i ++) {
         int64_t bt = pf[i];

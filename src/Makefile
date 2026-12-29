@@ -9,13 +9,13 @@ LDFLAGS += $(foreach dir, $(DIR_PATH), -L$(dir)/lib)
 CPPFLAGS += -I../api/ -I../lua/ -I../depends/install/include
 LUA ?= ../lua/lua
 
-FASTPM_SOURCES = fastpm.c halo_otf.c param-mpi.c param.c prepare.c lua-main.c lua-runtime.c runpb.c readgrafic.c lua-config.c stacktrace.c
+FASTPM_SOURCES = fastpm.c halo_otf.c fragtree.c param-mpi.c param.c prepare.c lua-main.c lua-runtime.c runpb.c readgrafic.c lua-config.c stacktrace.c
 FASTPM_LUA_SOURCES = fastpm-lua.c param.c lua-main.c lua-runtime.c lua-config.c
 
 FASTPM_FOF_SOURCES = fastpm-fof.c param-mpi.c param.c lua-main.c lua-runtime.c lua-config.c stacktrace.c
 FASTPM_RFOF_SOURCES = fastpm-rfof.c param-mpi.c param.c prepare.c lua-main.c lua-runtime.c lua-config.c stacktrace.c
 # FastPM's halo finder on pkdgrav3 tipsy snapshots (check of the pkdgrav-coarse port; not in all)
-OTF_OFFLINE_SOURCES = otf-offline.c halo_otf.c
+OTF_OFFLINE_SOURCES = otf-offline.c halo_otf.c fragtree.c
 
 # pkdgrav3 .pkc output (C++17 + zstd): src/pkcwrite.cxx, src/snapcomp/ (copied from pkdgrav3 io/snapcomp)
 CXX ?= mpicxx

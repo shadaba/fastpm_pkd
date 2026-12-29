@@ -1,0 +1,41 @@
+#!/bin/bash -l
+#PBS -N ftcheck
+#PBS -l select=1:ncpus=72:mpiprocs=48:mem=80gb:host=node4
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# split_ll2's nearest finer core on kd trees (src/fragtree.c, bin/v31) at 512^3 / 50 Mpc/h, the configuration of the
+# kdfast512 tests (t2/base.lua: ysl15, 67 steps, leaf 8, 24 FOF cores, P(k) off) with outputs at z = 1, 0.5, 0 only:
+#   old  OLD (the scan), new  NEW, newc  NEW with FASTPM_FRAGTREE_CHECK=1 (the scan as well; differences counted).
+# new against old: every halo, link and vahc file the same, byte for byte. Reported: the check counts, the trees, the
+# split_ll2 times per output.
+set -u
+OLD=${OLD:-/storage/shadab/fastpm_dev/bin/v30b/lean/fastpm}
+NEW=${NEW:-/storage/shadab/fastpm_dev/bin/v31/lean/fastpm}
+W=/storage/shadab/fastpm_dev/kdfast/ftcheck
+LOC=/var/tmp/shadab_ftcheck_${PBS_JOBID%%.*}
+mkdir -p $W $LOC && cd $LOC || exit 1
+trap 'cd / && rm -rf $LOC' EXIT
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt /storage/shadab/fastpm_dev/kdfast/t2/base.lua . || exit 1
+echo "OLD $(md5sum $OLD | cut -c1-32) NEW $(md5sum $NEW | cut -c1-32) node $(hostname) $(date)" | tee $W/summary.txt
+export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive
+for r in old new newc; do
+  sed -e "s#\"run/#\"$r/#g" -e "s/^fof_kdtree_thresh = .*/fof_kdtree_thresh = 8/" -e "s/^output_redshifts = .*/output_redshifts = {1.0, 0.5, 0.0}/" base.lua > $r.lua
+  printf 'halo_otf_fof_cores = 24\npowerspectrum_every = 0\n' >> $r.lua
+  mkdir -p $r/halos
+done
+( /usr/bin/time -v mpirun --bind-to none -np 16 $OLD old.lua > old.log 2> old.time ) &
+( /usr/bin/time -v mpirun --bind-to none -np 16 $NEW new.lua > new.log 2> new.time ) &
+( FASTPM_FRAGTREE_CHECK=1 /usr/bin/time -v mpirun --bind-to none -x FASTPM_FRAGTREE_CHECK -np 16 $NEW newc.lua > newc.log 2> newc.time ) &
+wait
+for r in old new newc; do echo "$r: $(grep -c 'halo_otf snap' $r.log) outputs; $(grep 'Elapsed (wall' $r.time | sed 's/.*: //') wall; max RSS $(grep 'Maximum resident' $r.time | awk '{print $NF}') kB" | tee -a $W/summary.txt; done
+n=0; d=0; for f in $(cd old/halos && ls); do n=$((n+1)); cmp -s old/halos/$f new/halos/$f || d=$((d+1)); done
+echo "new against old: $n halo/link/vahc files, $d differ (must be 0)" | tee -a $W/summary.txt
+n=0; d=0; for f in $(cd old/halos && ls); do n=$((n+1)); cmp -s old/halos/$f newc/halos/$f || d=$((d+1)); done
+echo "newc against old: $n files, $d differ (must be 0)" | tee -a $W/summary.txt
+grep -a "fragtree check" newc.log | sed 's/.*check: //' | tee -a $W/summary.txt
+grep -a "on kd trees" new.log | sed 's/.*split_ll2: //' | tee -a $W/summary.txt
+for r in old new; do echo "$r split_ll2: $(grep -a 'split_ll2: .* cores cut' $r.log | sed 's/.*; \([0-9.]*\) s.*/\1/' | tr '\n' ' ') s" | tee -a $W/summary.txt; done
+for r in old new; do echo "$r: $(grep -a 'halo_otf snap' $r.log | sed 's/.*time //' | tail -1)" | tee -a $W/summary.txt; done
+cp *.lua *.log *.time $W/
+echo "done $(date)" | tee -a $W/summary.txt
