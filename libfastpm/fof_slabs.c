@@ -34,6 +34,7 @@
 #include <fastpm/logging.h>
 
 #include "fof_slabs.h"
+#include "fof_kdfast.h"
 
 #ifndef SLABS_PER_THREAD
 #define SLABS_PER_THREAD 8          /* slabs per thread: several, so that dynamic scheduling evens out dense slabs */
@@ -226,9 +227,20 @@ wtime(void)
 #endif
 }
 
+/* the FOF of one tree: fof_kdfast.c (the groups of kdcount's kd_fof, less work in dense regions), or kdcount's
+ * kd_fof itself with the environment variable FASTPM_FOF_KERNEL=kdcount (for comparisons) */
+static void
+slab_kd_fof(KDNode * root, double ll, ptrdiff_t * head, int kdcount)
+{
+    if(kdcount) kd_fof(root, ll, head);
+    else fastpm_kd_fof(root, ll, head, FASTPM_KDFOF_ALL, NULL);
+}
+
 void
 fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int axis, FastPMFOFSlabStats * stats)
 {
+    const char * kernel = getenv("FASTPM_FOF_KERNEL");
+    int kdcount = kernel != NULL && strcmp(kernel, "kdcount") == 0;
     memset(stats, 0, sizeof(stats[0]));
     ptrdiff_t n = tree->ind_size;
     ptrdiff_t * ind = tree->ind;
@@ -272,7 +284,7 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
         t.userdata = &ar;
         double ts = MPI_Wtime();
         KDNode * root = kd_build(&t);
-        kd_fof(root, ll, head);
+        slab_kd_fof(root, ll, head, kdcount);
         slab_release(ar);
         stats->threads = 1;
         stats->slabs = 1;
@@ -334,7 +346,7 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
         t.userdata = &ar;
         if(t.ind_size > 0) {
             KDNode * root = kd_build(&t);
-            kd_fof(root, ll, head);
+            slab_kd_fof(root, ll, head, kdcount);
         }
         slab_release(ar);
         tsl[sl] = wtime() - tq;
@@ -428,7 +440,7 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
             tb.free = slab_free;
             tb.userdata = &ar;
             KDNode * root = kd_build(&tb);
-            kd_fof(root, ll, head2 + lofs[cl]);
+            slab_kd_fof(root, ll, head2 + lofs[cl], kdcount);
             slab_release(ar);
             tly[cl] = wtime() - tq;
         }
