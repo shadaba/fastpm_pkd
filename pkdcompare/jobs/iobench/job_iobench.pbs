@@ -1,0 +1,34 @@
+#!/bin/bash -l
+#PBS -N iobench
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=24gb:host=node4
+#PBS -l walltime=00:30:00
+#PBS -j oe
+# Node-local write bandwidth for the halo tables (notes sec:kdfast): dd (page cache, and to the disk with fdatasync)
+# and iobench.c: N ranks writing one shared file (MPI-IO as halo_otf.c's write_table, with OMPIO and ROMIO; POSIX
+# pwrite) or a file each, 5.8 GB in all as one 2048^3 output at z = 0. Files in /var/tmp, removed.
+set -u
+W=/storage/shadab/fastpm_dev/iobench
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+LOC=/var/tmp/shadab_iobench_${PBS_JOBID%%.*}
+trap 'cd / && rm -rf $LOC' EXIT
+mkdir -p $LOC && cd $LOC
+out=$W/result_${PBS_JOBID%%.*}.txt
+{
+echo "node $(hostname) $(date)"
+df -h /var/tmp | tail -1; findmnt -T /var/tmp -o SOURCE,FSTYPE,OPTIONS | tail -1
+lsblk -d -o NAME,ROTA,SIZE,MODEL,TRAN 2>/dev/null
+grep -E "MemFree|MemAvailable|^Cached|Dirty|Writeback:" /proc/meminfo
+sysctl vm.dirty_ratio vm.dirty_background_ratio 2>/dev/null
+echo "dd 4 GB buffered:"; dd if=/dev/zero of=dd1 bs=1M count=4096 2>&1 | tail -1; rm -f dd1
+echo "dd 4 GB with fdatasync:"; dd if=/dev/zero of=dd2 bs=1M count=4096 conv=fdatasync 2>&1 | tail -1; rm -f dd2
+mpicc -O2 -o iobench $W/iobench.c || exit 1
+for np in 32; do
+    mb=$((5800 / np))
+    mpirun --bind-to none -np $np ./iobench $LOC $mb mpiio 2
+    OMPI_MCA_io=romio341 mpirun --bind-to none -x OMPI_MCA_io -np $np ./iobench $LOC $mb mpiio 2 | sed 's/^mpiio /romio /'
+    mpirun --bind-to none -np $np ./iobench $LOC $mb pwrite 2
+    mpirun --bind-to none -np $np ./iobench $LOC $mb own 2
+done
+grep -E "Dirty|Writeback:" /proc/meminfo
+echo "done $(date)"
+} > $out 2>&1

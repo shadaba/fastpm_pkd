@@ -33,6 +33,9 @@
 #include <limits.h>
 #include <mpi.h>
 #include <sys/mman.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <errno.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -220,9 +223,12 @@ typedef struct {
     char type; /* 'q' int64, 'f' float32 */
 } Col;
 
+static double otf_tio = 0;   /* time in write_table since the write step began (its timer line) */
+
 static void
 write_table(const char * path, const char * header, Col * cols, int ncol, const char * rows, int64_t nrows, MPI_Comm comm)
 {
+    double tw0 = MPI_Wtime();
     int ThisTask;
     MPI_Comm_rank(comm, &ThisTask);
     size_t rowsize = 0;
@@ -242,25 +248,55 @@ write_table(const char * path, const char * header, Col * cols, int ncol, const 
 
     char * part = malloc(strlen(path) + 8);
     sprintf(part, "%s.part", path);
-    MPI_File fh;
-    if(MPI_SUCCESS != MPI_File_open(comm, part, MPI_MODE_CREATE | MPI_MODE_WRONLY, MPI_INFO_NULL, &fh))
-        fastpm_raise(-1, "halo_otf: cannot open %s\n", part);
-    MPI_File_set_size(fh, 0);
-    if(ThisTask == 0)
-        MPI_File_write_at(fh, 0, h, hl, MPI_BYTE, MPI_STATUS_IGNORE);
     MPI_Offset where = hl + (MPI_Offset) off * rowsize;
     size_t bytes = nrows * rowsize, done = 0;
-    while(done < bytes) {   /* chunks below 1 GB (int counts) */
-        size_t chunk = bytes - done > (1L << 30) ? (1L << 30) : bytes - done;
-        MPI_File_write_at(fh, where + done, (void *) (rows + done), (int) chunk, MPI_BYTE, MPI_STATUS_IGNORE);
-        done += chunk;
+    if(getenv("FASTPM_OTF_MPIIO")) {   /* MPI-IO, as before (for comparisons) */
+        MPI_File fh;
+        if(MPI_SUCCESS != MPI_File_open(comm, part, MPI_MODE_CREATE | MPI_MODE_WRONLY, MPI_INFO_NULL, &fh))
+            fastpm_raise(-1, "halo_otf: cannot open %s\n", part);
+        MPI_File_set_size(fh, 0);
+        if(ThisTask == 0)
+            MPI_File_write_at(fh, 0, h, hl, MPI_BYTE, MPI_STATUS_IGNORE);
+        while(done < bytes) {   /* chunks below 1 GB (int counts) */
+            size_t chunk = bytes - done > (1L << 30) ? (1L << 30) : bytes - done;
+            MPI_File_write_at(fh, where + done, (void *) (rows + done), (int) chunk, MPI_BYTE, MPI_STATUS_IGNORE);
+            done += chunk;
+        }
+        MPI_File_close(&fh);
+    } else {
+        /* POSIX: rank 0 creates the file with the header, then every rank writes its rows at its offset. The same
+         * bytes as MPI-IO; on pawna's node-local ext4 2.5-3 times faster (one file takes ~1 GB/s however it is
+         * written; MPI-IO's independent writes 0.4 GB/s; notes sec:kdfast) and no buffer beyond the rows */
+        int fd;
+        if(ThisTask == 0) {
+            fd = open(part, O_CREAT | O_WRONLY | O_TRUNC, 0644);
+            if(fd < 0) fastpm_raise(-1, "halo_otf: cannot create %s: %s\n", part, strerror(errno));
+            size_t hd = 0;
+            while(hd < hl) {
+                ssize_t w = pwrite(fd, h + hd, hl - hd, (off_t) hd);
+                if(w <= 0) fastpm_raise(-1, "halo_otf: cannot write %s: %s\n", part, strerror(errno));
+                hd += w;
+            }
+            if(close(fd) != 0) fastpm_raise(-1, "halo_otf: cannot close %s: %s\n", part, strerror(errno));
+        }
+        MPI_Barrier(comm);
+        if(bytes > 0) {
+            fd = open(part, O_WRONLY);
+            if(fd < 0) fastpm_raise(-1, "halo_otf: cannot open %s: %s\n", part, strerror(errno));
+            while(done < bytes) {
+                ssize_t w = pwrite(fd, rows + done, bytes - done, (off_t) (where + done));
+                if(w <= 0) fastpm_raise(-1, "halo_otf: cannot write %s: %s\n", part, strerror(errno));
+                done += w;
+            }
+            if(close(fd) != 0) fastpm_raise(-1, "halo_otf: cannot close %s: %s\n", part, strerror(errno));
+        }
     }
-    MPI_File_close(&fh);
     MPI_Barrier(comm);
     if(ThisTask == 0) rename(part, path);
     MPI_Barrier(comm);
     free(part);
     free(h);
+    otf_tio += MPI_Wtime() - tw0;
 }
 
 static char *
@@ -2557,6 +2593,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     otf_mem(comm, snap, "centre");
 
     /* ---------------- 4. SO properties */
+    double tso0 = MPI_Wtime();   /* SO step timers, logged after the spheres step */
     int nthf = P->field_threads > 0 ? P->field_threads : 1;   /* threads per rank of the value-added fields' loops */
     int ntfft = P->field_fft_threads > 0 ? P->field_fft_threads : 1;   /* and of their FFTs */
     int fftprev = ntfft > 1 ? pm_set_fft_threads(ntfft) : 0;   /* the FFT plans of pp on ntfft threads */
@@ -2566,6 +2603,18 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         fastpm_raise(-1, "halo_otf: out of particle storage space in the value-added decomposition\n");
     CellList cl[1];
     cell_list_build(cl, p, pp, L);
+    /* with FOF threads (halo_otf_fof_threads / _cores) the sphere loops of the SO and spheres steps run on threads too,
+     * as many as the rank's share of the node by its particles; each query is summed alone (in the cell list's order),
+     * so the result does not depend on the threads */
+    int nso = 1;
+    {
+        int req = P->fof_cores > 0 ? -P->fof_cores : P->fof_threads;
+        if(req != 0) nso = fastpm_fof_thread_count(req, (double) p->np, comm);
+        if(nso < 1) nso = 1;
+    }
+    /* tsb: start of the centre, pass 1, pass 1b, the host rule, pass 2; tso[1, 3, 5, 7]: their sphere loops */
+    double tsb[5] = {MPI_Wtime(), 0, 0, 0, 0}, tso[8] = {0}, tq0;
+    int nshrink = 0;
 
     double a3 = aout * aout * aout;
     double Oma = P->Om / a3 / (P->Om / a3 + 1 - P->Om);
@@ -2622,7 +2671,8 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             AS * ans = calloc(nr + 1, sizeof(AS));
             dest = malloc(sizeof(int) * (nr + 1));
             size_t a;
-#pragma omp parallel for schedule(dynamic, 64)
+            tq0 = MPI_Wtime();
+#pragma omp parallel for schedule(dynamic, 64) num_threads(nso) if(nso > 1)
             for(a = 0; a < nr; a ++) {
                 ans[a].slot = q[a].slot;
                 dest[a] = q[a].src;
@@ -2633,6 +2683,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                 });
             }
             free(q);
+            tso[1] += MPI_Wtime() - tq0;
             AS * r = exchange(ans, dest, nr, sizeof(AS), &nq, comm);
             free(ans); free(dest);
             double (*sum)[4] = calloc(nown + 1, sizeof(double) * 4);
@@ -2654,6 +2705,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             for(k = 0; k < NTask; k ++) stamp[k] = -1;
             tag = 0;
         }
+        nshrink = it;
         free(R); free(active);
     }
     for(k = 0; k < NTask; k ++) stamp[k] = -1;
@@ -2663,6 +2715,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     const uint32_t cur = (uint32_t) (snap & 3);
 #define OWN_KEY(h) (((uint32_t) (snap & 3) << 30) | ((uint32_t) (((h)->flags >> 9) & 1) << 29) | (uint32_t) ((h)->g + 1))
 
+    tsb[1] = MPI_Wtime();
     /* pass 1: radial counts */
     {
         typedef struct { int64_t g; double c[3], R; int32_t src; uint32_t g1; } Q1;
@@ -2687,7 +2740,8 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         A1 * ans = calloc(nr + 1, sizeof(A1));
         dest = malloc(sizeof(int) * (nr + 1));
         size_t a;
-#pragma omp parallel for schedule(dynamic, 64)
+        tq0 = MPI_Wtime();
+#pragma omp parallel for schedule(dynamic, 64) num_threads(nso) if(nso > 1)
         for(a = 0; a < nr; a ++) {
             ans[a].g = q[a].g;
             dest[a] = q[a].src;
@@ -2701,6 +2755,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             });
         }
         free(q);
+        tso[3] += MPI_Wtime() - tq0;
         A1 * r = exchange(ans, dest, nr, sizeof(A1), &nq, comm);
         free(ans); free(dest);
         double (*cnt)[NB + 1] = calloc(nown + 1, sizeof(double) * (NB + 1));
@@ -2753,6 +2808,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         }
         free(cnt);
     }
+    tsb[2] = MPI_Wtime();
     /* pass 1b: refine each SO radius with NB2 linear bins over [0.8, 1.2] x the estimate; within the crossing bin
      * the enclosed count is taken linear in r^3, and M(r) = thr 4/3 pi r^3 solved exactly */
     {
@@ -2783,7 +2839,8 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         A3 * ans = calloc(nr + 1, sizeof(A3));
         dest = malloc(sizeof(int) * (nr + 1));
         size_t a;
-#pragma omp parallel for schedule(dynamic, 64)
+        tq0 = MPI_Wtime();
+#pragma omp parallel for schedule(dynamic, 64) num_threads(nso) if(nso > 1)
         for(a = 0; a < nr; a ++) {
             ans[a].slot = q[a].slot;
             dest[a] = q[a].src;
@@ -2803,6 +2860,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             });
         }
         free(q);
+        tso[5] += MPI_Wtime() - tq0;
         A3 * r = exchange(ans, dest, nr, sizeof(A3), &nq, comm);
         free(ans); free(dest);
         double (*cnt)[NSO][NB2 + 1] = calloc(nown + 1, sizeof(double) * NSO * (NB2 + 1));
@@ -2849,6 +2907,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             }
         }
     }
+    tsb[3] = MPI_Wtime();
     {
         double th = MPI_Wtime();
         int64_t nsub, nss;
@@ -2859,6 +2918,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     LAP(3);
     otf_mem(comm, snap, "SO");
 
+    tsb[4] = MPI_Wtime();
     /* pass 2: exact spheres (potential sums) and the core velocity (within 0.1 Rvir) */
     {
         typedef struct { int64_t g; double c[3], r[NSPH + 1]; int32_t src; uint32_t g1; } Q2;
@@ -2890,7 +2950,8 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         A2 * ans = calloc(nr + 1, sizeof(A2));
         dest = malloc(sizeof(int) * (nr + 1));
         size_t a;
-#pragma omp parallel for schedule(dynamic, 64)
+        tq0 = MPI_Wtime();
+#pragma omp parallel for schedule(dynamic, 64) num_threads(nso) if(nso > 1)
         for(a = 0; a < nr; a ++) {
             ans[a].g = q[a].g;
             dest[a] = q[a].src;
@@ -2919,6 +2980,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
             });
         }
         free(q);
+        tso[7] += MPI_Wtime() - tq0;
         A2 * r = exchange(ans, dest, nr, sizeof(A2), &nq, comm);
         free(ans); free(dest);
         int64_t * nv = calloc(nown + 1, sizeof(int64_t));
@@ -3028,6 +3090,21 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
 #undef OWN_KEY
     LAP(4);
     otf_mem(comm, snap, "spheres");
+    {   /* SO and spheres step timers: set-up (decomposition, cell list), centre, pass 1, pass 1b, their sphere loops,
+         * the spheres loop; max/mean over ranks */
+        double v[11] = {tsb[0] - tso0, tsb[1] - tsb[0], tso[1], tsb[2] - tsb[1], tso[3], tsb[3] - tsb[2], tso[5], tso[7],
+                        (double) nso, (double) nshrink, 0};
+        double mx[11], sm[11];
+        MPI_Allreduce(v, mx, 11, MPI_DOUBLE, MPI_MAX, comm);
+        MPI_Allreduce(v, sm, 11, MPI_DOUBLE, MPI_SUM, comm);
+        double m[11];
+        int q;
+        for(q = 0; q < 11; q ++) m[q] = sm[q] / NTask;
+        fastpm_info("halo_otf SO timers (s, max/mean over ranks): setup %.2f/%.2f centre %.2f/%.2f (loops %.2f/%.2f, %d "
+                    "iterations) pass1 %.2f/%.2f (loop %.2f/%.2f) pass1b %.2f/%.2f (loop %.2f/%.2f); spheres loop %.2f/%.2f; "
+                    "threads %g/%.2f\n", mx[0], m[0], mx[1], m[1], mx[2], m[2], (int) mx[9], mx[3], m[3], mx[4], m[4],
+                    mx[5], m[5], mx[6], m[6], mx[7], m[7], mx[8], m[8]);
+    }
 
     /* ---------------- 5. value-added fields */
     int G = P->pp_grid;
@@ -3660,6 +3737,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     otf_mem(comm, snap, "fields");
 
     /* ---------------- 6. tables */
+    otf_tio = 0;
     char path[2048];
     {
         Col cols[] = {
@@ -3872,6 +3950,13 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     free(vals); free(b1); free(allowed); free(H); free(offs);
     LAP(6);
     otf_mem(comm, snap, "write");
+    {   /* the write step: the tables' files (write_table: open, write, close) and the rest (rows, eigenvalues) */
+        double v[2] = {otf_tio, tim[6]}, mx[2], sm[2];
+        MPI_Allreduce(v, mx, 2, MPI_DOUBLE, MPI_MAX, comm);
+        MPI_Allreduce(v, sm, 2, MPI_DOUBLE, MPI_SUM, comm);
+        fastpm_info("halo_otf write timers (s, max/mean over ranks): files %.2f/%.2f, the step %.2f/%.2f\n",
+                    mx[0], sm[0] / NTask, mx[1], sm[1] / NTask);
+    }
     fastpm_info("halo_otf snap %d (z = %.4f): %ld halos; time fof+ids %.2f links %.2f centre %.2f SO %.2f spheres %.2f "
                 "fields %.2f write %.2f total %.2f s\n", snap, zout, (long) ntot, tim[0], tim[1], tim[2], tim[3], tim[4],
                 tim[5], tim[6], MPI_Wtime() - t0);

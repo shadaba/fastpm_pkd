@@ -2045,6 +2045,13 @@ static int
 write_powerspectrum(FastPMSolver * fastpm, FastPMForceEvent * event, RunData * prr)
 {
 
+    /* powerspectrum_every = n: at the first force and every n-th after it only (0: never) */
+    static int nforce = 0;
+    int every = CONF(prr->lua, powerspectrum_every);
+    int doit = every > 0 && nforce % every == 0;
+    nforce ++;
+    if(!doit) return 0;
+
     int K_LINEAR = CONF(prr->lua, enforce_broadband_kmax);
     MPI_Comm comm = fastpm->comm;
 

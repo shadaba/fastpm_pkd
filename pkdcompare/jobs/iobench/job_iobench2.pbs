@@ -1,0 +1,29 @@
+#!/bin/bash -l
+#PBS -N iobench2
+#PBS -l select=1:ncpus=32:mpiprocs=32:mem=40gb:host=node4
+#PBS -l walltime=00:30:00
+#PBS -j oe
+# Second probe (notes sec:kdfast): one shared file written with POSIX pwrite by all ranks at once or in rank order
+# (ring), at 32 ranks and at 128 ranks on the same 32 cores (the ranks wait in the kernel or in MPI_Recv; MPI yields
+# when idle), 5.8 GB in all as one 2048^3 output at z = 0; MPI-IO at 128 ranks for reference. Files in /var/tmp.
+set -u
+W=/storage/shadab/fastpm_dev/iobench
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+LOC=/var/tmp/shadab_iobench_${PBS_JOBID%%.*}
+trap 'cd / && rm -rf $LOC' EXIT
+mkdir -p $LOC && cd $LOC
+out=$W/result_${PBS_JOBID%%.*}.txt
+export OMPI_MCA_mpi_yield_when_idle=1
+{
+echo "node $(hostname) $(date)"
+grep -E "MemFree|MemAvailable|^Cached|Dirty" /proc/meminfo
+mpicc -O2 -o iobench $W/iobench.c || exit 1
+for np in 32 128; do
+    mb=$((5800 / np))
+    for mode in pwrite ring; do
+        mpirun --oversubscribe --bind-to none -x OMPI_MCA_mpi_yield_when_idle -np $np ./iobench $LOC $mb $mode 3
+    done
+done
+mpirun --oversubscribe --bind-to none -x OMPI_MCA_mpi_yield_when_idle -np 128 ./iobench $LOC 45 mpiio 2
+echo "done $(date)"
+} > $out 2>&1

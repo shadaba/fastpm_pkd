@@ -231,6 +231,7 @@ schema.declare{name='write_lineark',         type='string', help='Write linear f
 schema.declare{name='write_whitenoisek',         type='string'}
 schema.declare{name='write_runpbic',       type='string'}
 schema.declare{name='write_powerspectrum', type='string'}
+schema.declare{name='powerspectrum_every', type='int', default=1, help='The power spectrum of the force mesh (its log line, and the file of write_powerspectrum) at the first force and every n-th after it only; 0: never. Each is a pass over the force mesh (12 s per force at 2048^3 on 128 ranks, 4096^3 mesh).'}
 schema.declare{name='write_snapshot',      type='string'}
 schema.declare{name='write_nonlineark',      type='string'}
 schema.declare{name='write_runpb_snapshot', type='string'}
