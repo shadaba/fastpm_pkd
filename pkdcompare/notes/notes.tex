@@ -4962,6 +4962,36 @@ $10^{12}$ a map of 0.027\,dex at $z=1.24$ and 0.028 at 0.79 (61-step map: 0.103,
 \code{calib/cpaint_L200N2048_ysl15v24jr105_hc.json}, has md5 381979b7; records in
 \code{results/steps512/ramp/cpysl15v24jr105/}.
 
+\paragraph{At mid-run ($z=1.24$).} 2540159 wrote output 40 ($z=1.24$) after 15\,757\,s (4.38\,h); the $2048^3$
+run of bin/v23 (2540052) took 17\,843\,s to the same output. From the two runs' logs (\code{halo_otf snap},
+\code{FOF groups split off} and \code{FOF threads} lines; times in s):
+\begin{center}
+\begin{tabular}{lrrr}
+\hline
+ & 2540159 & v23 (2540052) & ratio \\
+\hline
+each of the first two force steps & 118--120 & 171.5 & 1.43 \\
+time outside \code{halo_otf} to $z=1.24$, per step & 144 (42 steps) & 222 (17 steps) & \\
+\code{halo_otf}, outputs 0--40 summed & 9\,720 & 14\,067 & 1.45 \\
+\quad of which \code{fof+ids} & 6\,181 & 7\,881 & 1.28 \\
+\quad of which fields & 1\,339 & 3\,891 & 2.91 \\
+output 40: host split (cores at $b=0.1$) & 83.7 & 156.8 & 1.87 \\
+output 40: rest of \code{fof+ids} & 146.6 & 180.6 & 1.23 \\
+output 40: fields & 35.1 & 97.3 & 2.77 \\
+peak PSS (GB) & 737.3 & 731.8 (whole run) & \\
+least MemAvailable (GB) & 18.9 & 9.5 (whole run) & \\
+\hline
+\end{tabular}
+\end{center}
+The FOF has at most two threads per rank (max/mean 2/1.50: \code{halo_otf_fof_cores = 192} over 128 ranks), so it
+can gain at most about two over bin/v23's one thread per rank. The projection of 10.2\,h assumed the gains of the
+$512^3$ tests (3.3--5.8), which had many threads per rank. With the ratios of outputs 36--40 (split 1.82, rest of
+\code{fof+ids} 1.20, fields 2.80, rest of \code{halo_otf} 1.08) applied to bin/v23's outputs 41--100 (split
+26\,492\,s, rest of \code{fof+ids} 15\,762, fields 6\,532, rest 5\,704; its split takes 863 of the 1\,195\,s of
+\code{fof+ids} at $z=0$) and 25 steps left, FastPM takes 15.2\,h (14.8 if the split gain rises to 2.0, 16.0 if it
+falls to 1.5): it ends about 20:05, and with the post phase (2\,h\,40 for bin/v23) node1 frees about 22:45. That is
+$56\,600/(15.2\times192)\approx19$ times cheaper than pkdgrav3 (bin/v23: 13.7 on the same basis).
+
 \subsection{pkdgrav3 with one step per output?}\label{sec:pkdfew}
 The question (user, 2026-12-25): would pkdgrav3 with about 100 steps, one per output, in place of 2\,126, be
 cheaper and more accurate than FastPM? Everything here is measured from the logs of the production r3 run (read-only)
@@ -6112,6 +6142,9 @@ the port check found.
     by the guard 32\,s later. 2540159 started at 04:51:51 on node1 (128 ranks bound to their NUMA domains, the
     67-step schedule of the $512^3$ ramp runs exactly); the guard released \code{rs50_15} (running on node4 from
     04:53) and the restart (queued for a whole node).
+  \item[2026-12-29, 09:20] 2540159 at output 40 ($z=1.24$) after 4.38\,h (bin/v23: 4.96\,h). FastPM is projected at
+    15.2\,h, not 10.2 (Section~\ref{sec:o106}, ``At mid-run''): the FOF has at most two threads per rank. The restart
+    of \code{sim_15} waits for node1 until about 22:45.
 \end{description}
 
 \end{document}
