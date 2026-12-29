@@ -1,9 +1,10 @@
 /* The local friends-of-friends of fof_slabs.c, with less work in dense regions than kdcount's kd_fof.
  *
- * Same kd-tree, same dual-tree traversal (kd_enum_full with kd_fof's rule: a node smaller than the linking length ll,
- * "connected", is never opened), same distances (double, from the same input values, kdcount's periodic difference and
- * order of terms). FOF groups are the connected components of the pairs closer than ll, so any edges that join the
- * same particles give the same groups; the changes below only skip work whose outcome is already known:
+ * Same kd-tree, same dual-tree rules (kd_enum_full with kd_fof's: a node smaller than the linking length ll,
+ * "connected", is never opened; the larger node of a pair is opened), same distances (double, from the same input
+ * values, kdcount's periodic difference and order of terms). FOF groups are the connected components of the pairs
+ * closer than ll, so any edges that join the same particles give the same groups; the changes below only skip work
+ * whose outcome is already known:
  *
  *  1. ONESKIP: a node whose particles are all in one group (a connected node, joined by connect() as in kd_fof; or a
  *     node found so, see 3). For two such nodes kd_fof scans pairs up to the first edge (connected nodes) or all pairs;
@@ -13,6 +14,10 @@
  *     kd_fof visits all n0 n1 of them. Here each particle is checked against one particle of the other node (n0 + n1
  *     distances), which joins them all; if a check fails (rounding at the edge) all pairs are done as kd_fof.
  *  3. LEAFONE: a leaf is checked for being in one group (sticky: groups only grow), then treated as in 1.
+ *  4. TREE: instead of kd_enum's traversal of ordered node pairs (each pair twice), each subtree's own pairs first, then
+ *     each unordered pair of its two children once, opening the larger node as kdcount does. A subtree whose children
+ *     are both in one group, the same one, is itself marked so (1), so that its pairs with other subtrees are cut off
+ *     at the highest level instead of at the leaves.
  *
  * Also no allocation per node pair (scratch buffers per call), no sqrt, and float input read directly (kdcount's cast
  * returns the same double). Thread safety as kd_fof: head is written only at the indices of the tree's particles. */
