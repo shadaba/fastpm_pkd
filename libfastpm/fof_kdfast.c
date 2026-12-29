@@ -14,10 +14,10 @@
  *     kd_fof visits all n0 n1 of them. Here each particle is checked against one particle of the other node (n0 + n1
  *     distances), which joins them all; if a check fails (rounding at the edge) all pairs are done as kd_fof.
  *  3. LEAFONE: a leaf is checked for being in one group (sticky: groups only grow), then treated as in 1.
- *  4. TREE: instead of kd_enum's traversal of ordered node pairs (each pair twice), each subtree's own pairs first, then
- *     each unordered pair of its two children once, opening the larger node as kdcount does. A subtree whose children
- *     are both in one group, the same one, is itself marked so (1), so that its pairs with other subtrees are cut off
- *     at the highest level instead of at the leaves.
+ *  4. TREE: instead of kd_enum's traversal of ordered node pairs (each pair twice), each subtree's own pairs first,
+ *     then each unordered pair of its two children once, opening the larger node as kdcount does. A subtree whose
+ *     children are both in one group, the same one, is itself marked so (1), so that its pairs with other subtrees
+ *     are cut off at the highest level instead of at the leaves.
  *
  * Also no allocation per node pair (scratch buffers per call), no sqrt, and float input read directly (kdcount's cast
  * returns the same double). Thread safety as kd_fof: head is written only at the indices of the tree's particles. */
