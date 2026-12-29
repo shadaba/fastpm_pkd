@@ -153,6 +153,8 @@
             const char * lua_config_get_write_runpbic(LuaConfig * lc);
             int lua_config_has_write_powerspectrum(LuaConfig * lc);
             const char * lua_config_get_write_powerspectrum(LuaConfig * lc);
+            int lua_config_has_powerspectrum_every(LuaConfig * lc);
+            int lua_config_get_powerspectrum_every(LuaConfig * lc);
             int lua_config_has_write_snapshot(LuaConfig * lc);
             const char * lua_config_get_write_snapshot(LuaConfig * lc);
             int lua_config_has_write_nonlineark(LuaConfig * lc);
