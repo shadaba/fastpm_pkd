@@ -1,0 +1,92 @@
+#!/bin/bash -l
+#PBS -N kdfast512
+#PBS -l select=1:ncpus=72:mpiprocs=48:mem=100gb:host=node4
+#PBS -l walltime=06:00:00
+#PBS -j oe
+# The FOF kernel (libfastpm/fof_kdfast.c, bin/v25) and FOF options on the 512^3 / 50 Mpc/h twin of the 2048^3 r3 run
+# (notes sec:kdfast): the configuration of twin512/ysl15v24jr105_all_s63048 (job_twin512_ysl15.pbs with SEED=63048,
+# VER=v24j, SCHEME=outramp, ASW=0.3333334, RAMP=1.05, FOFCORES=24, GRAD=1, COARSE=2: 67 steps, 101 outputs, ysl15,
+# fields on), run by several builds/options at once on one node (16 ranks each), on the node-local disk.
+#   VARIANTS (separated by '/'): name:ver:leaf:fofcores[:kernel[:extra]]; kernel default or kdcount
+#   (FASTPM_FOF_KERNEL); extra: lua lines separated by '+', e.g. halo_otf_fof_threads=3 (then fofcores 0).
+#   qsub -v TAG=t1 job_kdfast512.pbs      (default VARIANTS: v24j, v25 leaf 32, v25 leaf 8; request 24 cores each)
+# Checks: the halo and link files of every variant against those of the reference twin (REF, v24j), byte for byte.
+# Reported: wall time, max RSS, halo_otf time sums and the FOF timers by pass (tools/halo_time_sums.py), stage memory.
+set -u
+TAG=${TAG:?}
+VARIANTS=${VARIANTS:-k0:v24j:32:24/k1:v25:32:24/k8:v25:8:24}
+NP=${NP:-16}
+SEED=63048
+W=/storage/shadab/fastpm_dev/kdfast
+T=/storage/shadab/fastpm_dev/tools
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+REF=/storage/shadab/fastpm_dev/twin512/ysl15v24jr105_all_s63048
+source $SRC/env_pawna.sh
+mkdir -p $W/$TAG
+LOC=/var/tmp/shadab_kdfast_${PBS_JOBID%%.*}
+trap 'cd / && rm -rf $LOC' EXIT
+mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
+log() { echo "kdfast512 $TAG: $* $(date)" | tee -a $W/job.log $W/$TAG/summary.txt; }
+log "node $(hostname) $LOC variants $VARIANTS np $NP ncpus ${NCPUS:-?} start; /var/tmp free $(df -BG --output=avail /var/tmp | tail -1 | tr -d ' ')"
+[ $(df -BG --output=avail /var/tmp | tail -1 | tr -dc '0-9') -ge 40 ] || { log "less than 40 GB free in /var/tmp"; exit 1; }
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { log "tables failed"; exit 1; }
+$PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed $SEED --pk pk_z49.txt --no-sort --no-snapshot --steps 40 \
+    --scheme outramp --ramp 1.05 --a-switch 0.3333334 --B 2 --np-alloc 3.0 --outputs all --extra lean_store=true \
+    --extra force_realspace_gradient=true --extra store_trim_slack=0 --extra halo_otf=\"run/halos\" --outdir run \
+    > base.lua || { log "lua failed"; exit 1; }
+cat tables.lua >> base.lua
+cat >> base.lua <<LUA
+halo_otf_split_ll = 0.1
+halo_otf_split_rfac = 1.0
+halo_otf_split_hyst = 0
+halo_otf_kmax_b1 = 0.3   -- production 0.1 is below the first k bin at L = 50
+fof_kdtree_thresh = 32
+-- ysl15 (notes sec:psplit)
+halo_otf_so_excl = true
+halo_otf_split_rout = 1.5
+halo_otf_split_rsym = true
+halo_otf_split_so = 1.0
+halo_otf_split_ll2 = 0.07
+halo_otf_field_grad = 1
+halo_otf_coarse = 2
+LUA
+export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive   # passive: idle FOF threads sleep instead of spinning
+names=""
+for v in ${VARIANTS//\// }; do
+    IFS=: read -r name ver leaf cores kernel extra <<< "$v"
+    kernel=${kernel:-default}; extra=${extra:-}
+    names="$names $name"
+    sed -e "s#\"run/#\"$name/#g" -e "s/^fof_kdtree_thresh = .*/fof_kdtree_thresh = $leaf/" base.lua > $name.lua
+    [ "$cores" != 0 ] && echo "halo_otf_fof_cores = $cores" >> $name.lua
+    [ -n "$extra" ] && echo "${extra//+/$'\n'}" | sed 's/=/ = /' >> $name.lua
+    # the reference's settings, apart from paths, leaf and the extra lines
+    diff <(grep -v '^--' $REF/run.lua | sed 's#"run/#"X/#g' | sort) <(grep -v '^--' $name.lua | sed "s#\"$name/#\"X/#g" | sort) \
+        > $name.luadiff
+    log "$name: bin $ver leaf $leaf fof_cores $cores kernel $kernel extra '${extra}'; lua against REF: $(grep '^[<>]' $name.luadiff | tr '\n' ' ')"
+    mkdir -p $name/halos
+    b=/storage/shadab/fastpm_dev/bin/$ver/lean/fastpm
+    md5sum $b >> $W/$TAG/summary.txt
+    ( t0=$(date +%s.%N)
+      FASTPM_FOF_KERNEL=$kernel /usr/bin/time -v mpirun --bind-to none -x FASTPM_FOF_KERNEL -np $NP $b $name.lua \
+          > $name.log 2> $name.time
+      echo "$? $(awk -v a=$(date +%s.%N) -v b=$t0 'BEGIN{printf "%.1f", a-b}')" > $name.rc ) &
+done
+wait
+rc=0
+for name in $names; do
+    read -r r wall < $name.rc
+    log "$name rc=$r wall_s=$wall $(grep -E 'Maximum resident' $name.time | tr -s ' ')"
+    [ "$r" = 0 ] || rc=1
+done
+for name in $names; do
+    n=0; d=0
+    for f in $REF/halos/*; do n=$((n + 1)); cmp -s $f $name/halos/$(basename $f) || d=$((d + 1)); done
+    log "$name against REF (v24j): $n halo/link files, $d differ"
+    if [ $d -ne 0 ]; then mkdir -p $W/$TAG/$name && cp -r $name/halos $W/$TAG/$name/; fi
+done
+$PY $T/halo_time_sums.py $(for name in $names; do echo $name.log; done) $REF/run.log | tee -a $W/$TAG/summary.txt
+cp *.lua *.luadiff *.log *.time $W/$TAG/
+[ $rc -eq 0 ] || { log "FAILED"; exit 1; }
+log "done"
