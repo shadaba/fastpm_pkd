@@ -1,5 +1,9 @@
 #include <string.h>
+#include <stdlib.h>
 #include <mpi.h>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 #include <kdcount/kdtree.h>
 
@@ -713,6 +717,26 @@ _take_halo_xvq(FastPMStore * halos, ptrdiff_t hid, FastPMStore * h1)
     }
 }
 
+static double fof_attr_loop_time = 0;   /* the particle loop of the last fastpm_fof_compute_halo_attrs (the rest's timers) */
+
+/* ranges [cut[t], cut[t + 1]) of halo indices with about equal numbers of particles (c: particles per halo, tot their
+ * sum), for the particle loop of fastpm_fof_compute_halo_attrs on nth threads */
+static ptrdiff_t *
+_attr_ranges(const int64_t * c, ptrdiff_t nh, int64_t tot, int nth)
+{
+    ptrdiff_t * cut = malloc(sizeof(ptrdiff_t) * (nth + 1));
+    ptrdiff_t i;
+    int t = 1;
+    int64_t acc = 0;
+    cut[0] = 0;
+    for(i = 0; i < nh && t < nth; i ++) {
+        acc += c[i];
+        while(t < nth && acc * nth >= (int64_t) t * tot) cut[t ++] = i + 1;
+    }
+    while(t <= nth) cut[t ++] = nh;
+    return cut;
+}
+
 static void
 fastpm_fof_compute_halo_attrs(FastPMFOFFinder * finder, FastPMStore * halos,
             ptrdiff_t * head,
@@ -723,10 +747,64 @@ fastpm_fof_compute_halo_attrs(FastPMFOFFinder * finder, FastPMStore * halos,
 {
     MPI_Comm comm = finder->priv->comm;
 
-    FastPMStore h1[1];
-    fastpm_store_init(h1, "FOF", 1, halos->attributes, FASTPM_MEMORY_HEAP);
     ptrdiff_t i;
     int xvq = convert_func == _convert_basic_halo_attrs || convert_func == _convert_extended_halo_attrs;
+    double tloop = MPI_Wtime();
+
+    /* the particle loop on threads (FOF threads, halo_otf_fof_cores: the rank's share by its particles in halos), each
+     * on a range of halos and over all particles in order, so that every halo adds its particles in the order of the
+     * loop on one thread: the same bits. FASTPM_FOF_ATTR_THREADS = n (checks): n threads on every rank. */
+    int nth = 1;
+    int64_t * cnt = NULL, tot = 0;
+    const char * fe = getenv("FASTPM_FOF_ATTR_THREADS");
+    if(xvq && (finder->nthreads != 0 || (fe && atoi(fe) > 0))) {
+        cnt = calloc(halos->np + 1, sizeof(int64_t));
+        for(i = 0; i < finder->p->np; i ++) {
+            ptrdiff_t hid = head[i];
+            if(hid < 0) continue;
+            if(hid >= halos->np) {
+                fastpm_raise(-1, "halo of a particle out of bounds (%td > %td)\n", hid, halos->np);
+            }
+            cnt[hid] ++;
+            tot ++;
+        }
+        nth = fe && atoi(fe) > 0 ? atoi(fe) : fastpm_fof_thread_count(finder->nthreads, (double) tot, comm);
+    }
+    if(nth > 1 && tot > 0) {
+        ptrdiff_t * cut = _attr_ranges(cnt, halos->np, tot, nth);
+        FastPMStore * hs = malloc(sizeof(FastPMStore) * nth);
+        int t;
+        for(t = 0; t < nth; t ++) {
+            fastpm_store_init(&hs[t], "FOF", 1, halos->attributes, FASTPM_MEMORY_HEAP);
+            hs[t].np = 1;
+            hs[t].meta = halos->meta;
+        }
+#pragma omp parallel num_threads(nth)
+        {
+            int t0 = 0, tn = 1, tr;
+#ifdef _OPENMP
+            t0 = omp_get_thread_num();
+            tn = omp_get_num_threads();
+#endif
+            for(tr = t0; tr < nth; tr += tn) {   /* every range, also with a smaller team */
+                ptrdiff_t a = cut[tr], b = cut[tr + 1], j;
+                FastPMStore * h = &hs[tr];
+                if(a == b) continue;
+                for(j = 0; j < finder->p->np; j ++) {
+                    ptrdiff_t hid = head[j];
+                    if(hid < a || hid >= b) continue;
+                    _take_halo_xvq(halos, hid, h);
+                    convert_func(finder, finder->p, j, h);
+                    add_func(finder, halos, hid, h, 0);
+                }
+            }
+        }
+        for(t = nth - 1; t >= 0; t --) fastpm_store_destroy(&hs[t]);   /* the pool's heap: last in, first out */
+        free(hs);
+        free(cut);
+    } else {
+    FastPMStore h1[1];
+    fastpm_store_init(h1, "FOF", 1, halos->attributes, FASTPM_MEMORY_HEAP);
     if(xvq) {
         h1->np = 1;
         h1->meta = halos->meta;
@@ -751,6 +829,9 @@ fastpm_fof_compute_halo_attrs(FastPMFOFFinder * finder, FastPMStore * halos,
     }
 
     fastpm_store_destroy(h1);
+    }
+    free(cnt);
+    fof_attr_loop_time = MPI_Wtime() - tloop;
     /* decompose halos by minid (gather); if all halo segments of the same minid are on the same rank, we can combine
      * these into a single entry, then replicate for each particle to look up;
      * halo segments that have no local particles are never exchanged to another rank. */
@@ -1149,6 +1230,7 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
 
     _fof_global_merge (finder, p, pgd, savebuff->minid, head);
     tt[3] = MPI_Wtime();
+    double tr[6];   /* the rest: assign, empty halos, basic attributes (their particle loop), length cut, extended (loop) */
 
     /* assign halo attr entries. This will keep only candidates that can possibly reach to nmin */
     size_t nsegments = _assign_halo_attr(finder, pgd, head, p->np, pgd->p->np, finder->nmin);
@@ -1156,13 +1238,17 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
     fastpm_info("Found %td halos segments >= %d particles; or cross linked. \n", nsegments, finder->nmin);
     /* create local halos */
     fastpm_fof_allocate_halos(halos, nsegments, finder->p, finder->priv->boxsize != NULL, finder->priv->comm);
+    tr[0] = MPI_Wtime();
     /* remove halos without any local particles */
     fastpm_fof_remove_empty_halos(finder, halos, savebuff->minid, head);
 
     fastpm_store_destroy(savebuff);
+    tr[1] = MPI_Wtime();
 
     /* reduce the primary halo attrs */
     fastpm_fof_compute_halo_attrs(finder, halos, head, _convert_basic_halo_attrs, _add_basic_halo_attrs, _reduce_basic_halo_attrs);
+    tr[2] = MPI_Wtime();
+    tr[3] = fof_attr_loop_time;
 
     #ifdef FASTPM_FOF_DEBUG
     {
@@ -1175,9 +1261,11 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
 
     /* apply length cut */
     fastpm_fof_apply_length_cut(finder, halos, head);
+    tr[4] = MPI_Wtime();
 
     /* reduce the primary halo attrs */
     fastpm_fof_compute_halo_attrs(finder, halos, head, _convert_extended_halo_attrs, _add_extended_halo_attrs, _reduce_extended_halo_attrs);
+    tr[5] = fof_attr_loop_time;
 
     /* restore mask */
     finder->p->mask = old_mask;
@@ -1192,6 +1280,12 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
         fastpm_info("FOF timers (s, max/mean over ranks): tree %.2f/%.2f local %.2f/%.2f merge %.2f/%.2f rest %.2f/%.2f; "
                     "particles in the tree (with ghosts) %.4g/%.4g\n", mx[0], sm[0] / nt, mx[1], sm[1] / nt, mx[2], sm[2] / nt,
                     mx[3], sm[3] / nt, mx[4], sm[4] / nt);
+        double r[7] = {tr[0] - tt[3], tr[1] - tr[0], tr[2] - tr[1], tr[3], tr[4] - tr[2], tt[4] - tr[4], tr[5]}, rx[7], rs[7];
+        MPI_Allreduce(r, rx, 7, MPI_DOUBLE, MPI_MAX, finder->priv->comm);
+        MPI_Allreduce(r, rs, 7, MPI_DOUBLE, MPI_SUM, finder->priv->comm);
+        fastpm_info("FOF rest (s, max/mean over ranks): assign %.2f/%.2f empty %.2f/%.2f basic %.2f/%.2f (particle loop "
+                    "%.2f/%.2f) cut %.2f/%.2f extended %.2f/%.2f (particle loop %.2f/%.2f)\n", rx[0], rs[0] / nt, rx[1],
+                    rs[1] / nt, rx[2], rs[2] / nt, rx[3], rs[3] / nt, rx[4], rs[4] / nt, rx[5], rs[5] / nt, rx[6], rs[6] / nt);
         if(threaded) {
             double u[9] = {sst.threads, sst.slabs, ntree > 0 ? sst.nboundary / ntree : 0, sst.tsort, sst.tslabs, sst.tstitch,
                            sst.tslabmax, sst.tslabsum, sst.tlayermax};
