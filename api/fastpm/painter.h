@@ -35,10 +35,11 @@ int fastpm_painter_grad4_support(FastPMPainter * painter);
 
 /* The force's readout in one pass: the three gradient components (as fastpm_readout_local_grad4) into acc and the
  * CIC value into potential if the store has it, the same bits as the four passes. CIC painter only
- * (fastpm_painter_has_grad4_all). */
+ * (fastpm_painter_has_grad4_all). On nthreads threads (0: the default team); every particle's values are its own,
+ * so they do not depend on the threads. */
 int fastpm_painter_has_grad4_all(FastPMPainter * painter);
 void
-fastpm_readout_local_grad4_all(FastPMPainter * painter, FastPMFloat * canvas, FastPMStore * p, size_t size);
+fastpm_readout_local_grad4_all(FastPMPainter * painter, FastPMFloat * canvas, FastPMStore * p, size_t size, int nthreads);
 
 void
 fastpm_readout_local(FastPMPainter * painter, FastPMFloat * canvas,

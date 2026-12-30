@@ -75,6 +75,8 @@ typedef struct {
     int UseFFTW; /* Use 0 for PFFT 1 for FFTW */
     double store_trim_slack; /* >= 0: after each decompose release particle slots above np * (1 + slack); < 0: never */
     int force_realspace_gradient; /* 1: one mesh field per force (potential in place, 4-point gradient in real space) */
+    int force_readout_cores;     /* > 0: the realspace force's readout on this budget of cores per node, shared by the
+                                  * ranks' particles and ghosts (fastpm_fof_thread_count); 0: the default team */
     int pgdc;
     double pgdc_alpha0;
     double pgdc_A;

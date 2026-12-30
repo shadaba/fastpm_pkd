@@ -206,6 +206,7 @@ int main(int argc, char ** argv) {
         .UseFFTW = prr->cli->UseFFTW,
         .ExtraAttributes = 0,
         .force_realspace_gradient = CONF(prr->lua, force_realspace_gradient),
+        .force_readout_cores = CONF(prr->lua, force_readout_cores),
         .store_trim_slack = CONF(prr->lua, store_trim_slack),
         .pgdc = CONF(prr->lua, pgdc),
         .pgdc_alpha0 = CONF(prr->lua, pgdc_alpha0),

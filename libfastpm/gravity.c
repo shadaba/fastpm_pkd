@@ -11,6 +11,7 @@
 
 #include "pmpfft.h"
 #include "pmghosts.h"
+#include <fastpm/fof.h>
 
 static void
 apply_pot_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to, int order)
@@ -652,9 +653,13 @@ fastpm_solver_compute_force_realspace(FastPMSolver * fastpm,
         FastPMStore * p = fastpm_solver_get_species(fastpm, si);
         if(!p) continue;
         if(fastpm_painter_has_grad4_all(painter)) {
-            /* CIC: the three components and the potential in one pass over the particles, the same bits */
-            fastpm_readout_local_grad4_all(painter, delta_k, p, p->np);
-            fastpm_readout_local_grad4_all(painter, delta_k, pgd[si]->p, pgd[si]->p->np);
+            /* CIC: the three components and the potential in one pass over the particles, the same bits; with
+             * force_readout_cores on the rank's share of the node's cores (any threads give the same values) */
+            int nrd = fastpm->config->force_readout_cores > 0 ?
+                fastpm_fof_thread_count(-fastpm->config->force_readout_cores, (double) (p->np + pgd[si]->p->np),
+                                        fastpm->comm) : 0;
+            fastpm_readout_local_grad4_all(painter, delta_k, p, p->np, nrd);
+            fastpm_readout_local_grad4_all(painter, delta_k, pgd[si]->p, pgd[si]->p->np, nrd);
             if(getenv("FASTPM_READOUT_CHECK")) {
                 FastPMStore * s[2] = {p, pgd[si]->p};
                 uint64_t c[2] = {0, 0}, maxulp = 0;

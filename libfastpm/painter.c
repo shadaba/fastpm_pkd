@@ -6,6 +6,9 @@
 #include <fastpm/logging.h>
 #include "pmpfft.h"
 #include "pmghosts.h"
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 /* from cic.c */
 void fastpm_painter_init_cic(FastPMPainter * painter);
@@ -545,7 +548,7 @@ fastpm_painter_has_grad4_all(FastPMPainter * painter)
 
 __attribute__((optimize("no-tree-vectorize")))
 void
-fastpm_readout_local_grad4_all(FastPMPainter * painter, FastPMFloat * canvas, FastPMStore * p, size_t size)
+fastpm_readout_local_grad4_all(FastPMPainter * painter, FastPMFloat * canvas, FastPMStore * p, size_t size, int nthreads)
 {
     PM * pm = painter->pm;
     if(!fastpm_painter_has_grad4_all(painter))
@@ -554,8 +557,12 @@ fastpm_readout_local_grad4_all(FastPMPainter * painter, FastPMFloat * canvas, Fa
     int cp = p->potential ? fastpm_store_find_column_id(p, COLUMN_POTENTIAL) : -1;
     int fast = pm->IRegion.start[2] == 0;   /* cic_readout_tuned takes the region to start at 0 along z */
     ptrdiff_t i;
+    int nth = 1;
+#ifdef _OPENMP
+    nth = nthreads > 0 ? nthreads : omp_get_max_threads();
+#endif
 
-#pragma omp parallel for
+#pragma omp parallel for num_threads(nth)
     for (i = 0; i < size; i ++) {
         double pos[3];
         fastpm_store_get_position(p, i, pos);
