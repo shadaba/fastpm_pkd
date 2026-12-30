@@ -11,6 +11,9 @@
 #   (FASTPM_FOF_KERNEL); extra: lua lines separated by '+', e.g. halo_otf_fof_threads=3 (then fofcores 0);
 #   np: MPI ranks of this variant (default NP), e.g. another domain decomposition as a noise floor;
 #   env: environment variables of the run separated by '+', e.g. FASTPM_FOF_SHARE=count.
+#   cpus: a core list for taskset (e.g. 168-191), so that a variant runs on cores of its own: pawna's jobs are not
+#   confined to their cores, and a variant with more threads than cores would otherwise take cores from the others.
+#   SERIAL=1: the variants one after the other instead of all at once.
 #   qsub -v TAG=t1 job_kdfast512.pbs      (default VARIANTS: v24j, v25 leaf 32, v25 leaf 8; request 24 cores each)
 # Checks: the halo and link files of every variant against those of the reference twin (REF, v24j), byte for byte.
 # Reported: wall time, max RSS, halo_otf time sums and the FOF timers by pass (tools/halo_time_sums.py), stage memory.
@@ -57,8 +60,8 @@ LUA
 export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive   # passive: idle FOF threads sleep instead of spinning
 names=""
 for v in ${VARIANTS//\// }; do
-    IFS=: read -r name ver leaf cores kernel extra np envs <<< "$v"
-    kernel=${kernel:-default}; extra=${extra:-}; np=${np:-$NP}; envs=${envs:-}
+    IFS=: read -r name ver leaf cores kernel extra np envs cpus <<< "$v"
+    kernel=${kernel:-default}; extra=${extra:-}; np=${np:-$NP}; envs=${envs:-}; cpus=${cpus:-}
     names="$names $name"
     sed -e "s#\"run/#\"$name/#g" -e "s/^fof_kdtree_thresh = .*/fof_kdtree_thresh = $leaf/" base.lua > $name.lua
     [ "$cores" != 0 ] && echo "halo_otf_fof_cores = $cores" >> $name.lua
@@ -66,16 +69,22 @@ for v in ${VARIANTS//\// }; do
     # the reference's settings, apart from paths, leaf and the extra lines
     diff <(grep -v '^--' $REF/run.lua | sed 's#"run/#"X/#g' | sort) <(grep -v '^--' $name.lua | sed "s#\"$name/#\"X/#g" | sort) \
         > $name.luadiff
-    log "$name: bin $ver leaf $leaf fof_cores $cores kernel $kernel extra '${extra}' np $np env '${envs}'; lua against REF: $(grep '^[<>]' $name.luadiff | tr '\n' ' ')"
+    log "$name: bin $ver leaf $leaf fof_cores $cores kernel $kernel extra '${extra}' np $np env '${envs}' cpus '${cpus}'; lua against REF: $(grep '^[<>]' $name.luadiff | tr '\n' ' ')"
+    pin=()
+    if [ -n "$cpus" ]; then
+        pin=(taskset -c "$cpus")
+        log "$name: a rank's allowed cores under taskset: $("${pin[@]}" mpirun --bind-to none -np 1 grep Cpus_allowed_list /proc/self/status | tr -s ' \t' ' ')"
+    fi
     mkdir -p $name/halos
     b=/storage/shadab/fastpm_dev/bin/$ver/lean/fastpm
     md5sum $b >> $W/$TAG/summary.txt
     ex=(); xs=()
     for e in ${envs//+/ }; do ex+=("$e"); xs+=(-x "${e%%=*}"); done
     ( t0=$(date +%s.%N)
-      env "${ex[@]}" FASTPM_FOF_KERNEL=$kernel /usr/bin/time -v mpirun --bind-to none -x FASTPM_FOF_KERNEL "${xs[@]}" \
+      env "${ex[@]}" FASTPM_FOF_KERNEL=$kernel "${pin[@]}" /usr/bin/time -v mpirun --bind-to none -x FASTPM_FOF_KERNEL "${xs[@]}" \
           -np $np $b $name.lua > $name.log 2> $name.time
       echo "$? $(awk -v a=$(date +%s.%N) -v b=$t0 'BEGIN{printf "%.1f", a-b}')" > $name.rc ) &
+    [ "${SERIAL:-0}" = 1 ] && wait
 done
 wait
 rc=0
