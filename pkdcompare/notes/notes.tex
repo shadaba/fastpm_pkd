@@ -6019,8 +6019,9 @@ outputs: the halos, links and progenitors of v25 at leaves 32 and 8 and of v25b 
 \code{vahc} tables differ (97 or 98 of 101), k0 too, which is v24j with the twin's options, so this is not the new
 code: in t2 b8 only the tidal eigenvalues on the scales $R=2,4,6,8\,R_{200b}$ of each halo differ, at $z=0$ in 3
 (\code{lam3_R2R200b}) to 1\,243 (\code{lam1_R8R200b}) of the 159\,059 halos, by at most $1.2\times10^{-7}$
-($R=2\,R_{200b}$) to $6.1\times10^{-4}$ ($\lambda_1$, $R=8\,R_{200b}$) relative: sums on threads in an order that
-changes from run to run. (\code{tools/cmp_halo_sets.py} reported these directories as different in every
+($R=2\,R_{200b}$) to $6.1\times10^{-4}$ ($\lambda_1$, $R=8\,R_{200b}$) relative. (Taken here for sums on threads
+in an order that changes from run to run; the cause is the alignment of the coarse grids' arrays, which FFTW plans
+for: bin/v44 below.) (\code{tools/cmp_halo_sets.py} reported these directories as different in every
 output: it mapped \code{prog_haloID} and the link rows through the previous output's halos only, but tracked cores and
 re-emerging hosts take progenitors from up to 22 outputs back; it now maps every halo ID through its own output's map,
 commit \code{3027a0f}, and reports t2 b8 as the same halos, links and progenitors in all outputs.)
@@ -6216,6 +6217,46 @@ wraps cost $\approx12$\,s an output, $\approx1\,200$\,s in all, and the forces' 
 from 145 to 127\,s (mean 88). The FOF cost shares change little (pass 0 local 238 against 244\,s, mean 181): with 24
 FOF cores on 16 ranks a rank has one, two or three threads, and whole threads cannot balance it further. The readout
 cores take the slowest rank's readout from 97.0 to 65.3\,s and the reduction from 44.3 to 32.2: the force 40\,s.
+
+\paragraph{The SO step's cell order} (bin/v42, commit \code{64cda25}). The SO set-up sorts the store into cells of
+0.4\,Mpc/h (68 of its 85\,s at $512^3$): keys, a counting sort and \code{fastpm_store_permute}, which gathered each
+column into a fresh buffer of its size, copied it back and freed it. A buffer that large is an mmap of its own (above
+glibc's threshold), faulted and zeroed by the kernel at every column. The store's order must stay, since the store
+shares its columns with the solver's, whose later paints sum in it; v42 gathers every column through one buffer of
+the largest column (the same copies, the same peak memory). On pawna (one core, \code{tools/fftplans/bperm.c}, job
+2540237; the five production columns, 48 bytes a particle, of 16.5 million particles, the fullest rank at $512^3$):
+0.39 instead of 0.74\,s in a cell order of slightly moved particles, 0.60 instead of 0.85 with moves of 2 cells, 0.82
+instead of 1.17 for a random order, the same bits (a prefetch 16 elements ahead gains nothing). That is $\approx0.3$\,s
+an output at $512^3$ and $\approx2$\,s at $2048^3$ (107 million particles on the fullest rank), $\approx200$\,s in
+all. $64^3$: 0 of 50 files differ.
+
+\paragraph{The force's diagnostics} (bin/v43, commit \code{0e3b230}). At every force each rank prints the range of
+the positions and the dispersion of the velocities (\code{fastpm_store_summary}); between the load-imbalance line and
+the position-range line the log shows 0.38\,s a force at $512^3$ and 3.75\,s at $2048^3$ (the two summaries and the
+wait for the slowest rank). v40 computes only the statistics that are printed. Their minimum and maximum were calls to
+glibc's \code{fmin} and \code{fmax}, which gcc does not inline without \code{-ffast-math}; v43 compares inline, with
+the values of glibc's x86-64 functions (the second argument on ties, the first if the second is a NaN). On pawna (one
+core, \code{tools/fftplans/bsum.c}, jobs 2540241 and 2540247; 16.5 million particles, the fullest rank at $512^3$):
+the position range in 0.051 instead of 0.234\,s, the same bits, and the same result as \code{fmin} and \code{fmax} for
+the 81 pairs of $\pm0$, $\pm1$, $\pm\infty$, NaN and subnormals. That is $\approx0.18$\,s a force on the fullest
+rank at $512^3$, about 1\,s at $2048^3$. $64^3$: 50 files and the 83 printed lines the same; build check 2540243.
+
+\paragraph{The value-added fields' run-to-run noise} (bin/v44, commit \code{5091b0b}). Two runs of one build gave
+\code{vahc} tables that differ in the eigenvalues interpolated to $2,4,6,8\,R_{200b}$ (above), never in the
+fixed-scale eigenvalues or $b_1$. The coarse grids of the field step ($32^3$ to $256^3$ at $512^3$, up to $512^3$ at
+$2048^3$) are PMs made anew at every output, and with floating memory (FastPM is run without \code{-m}) an array of
+less than \code{FASTPM_MEMORY_MMAP_THRESHOLD} (16\,MB) is a \code{malloc}, whose alignment depends on the heap's
+history; FFTW makes its plans for the alignment of the arrays it plans on. \code{tools/fftplans/pmtune.c} (16 ranks
+on node4, each PM created 4 to 12 times in one process, its c2r of a fixed $k$-field and in-place r2c of a fixed
+field hashed; jobs 2540240, 2540242, 2540244): the bounded pool (4096-byte blocks) and floating memory give other
+bits for $256^3$; after a $512^3$ PM the $256^3$ r2c gave two results in one process; \code{PFFT_TUNE}, the timing
+of PFFT's serial transforms, changes nothing (one result with it and without it). v44 aligns the floating blocks
+below the threshold to 64 bytes, as the pool's are (and the mmap above the threshold): every case then gives one
+result, the pool's (2540245). It also ends a latent fault: FFTW asks that an array a plan is executed on have the
+alignment of the one it was planned on. The force's and the field step's own meshes are above the threshold (269 and
+33.7\,MB a rank at $512^3$, 2.1\,GB and 33.6\,MB at $2048^3$), so only the coarse grids' transforms can change. $64^3$: 50 files
+the same (two runs); build check 2540246, old against new, 0 differ (the 19 field files and 42 $P(k)$ files
+included). The $512^3$ check, two runs of v44 compared byte for byte, is t8 below.
 
 \paragraph{The $2048^3$ time projected} (\code{tools/project2048.py}): each part of the $2048^3$ run (v24j) scaled by its
 ratio at $512^3$, new build against the twin; parts of unchanged code (paint, r2c, c2r, the density transfer, drift,

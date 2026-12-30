@@ -1,6 +1,7 @@
 /* fastpm_store_summary's loop (store.c) for the force's diagnostics: the position range (min, max with fmin and fmax,
- * libm calls without -ffast-math) and the velocity dispersion (sums), against min and max as comparisons, which is
- * what glibc's x86-64 fmin and fmax compute (minsd / maxsd: x < y ? x : y, the second operand on ties and NaN).
+ * libm calls without -ffast-math) and the velocity dispersion (sums), against store.c's inline comparisons, which
+ * compute what glibc's x86-64 fmin and fmax do (minsd / maxsd: the second operand on ties; the first if the second is a
+ * NaN).
  * Float columns of np particles, one core; the results compared bit for bit, on data with -0.0, +0.0 and a NaN.
  *     bsum <np> */
 #include <stdio.h>
@@ -30,8 +31,9 @@ summ_old(const float * col, long np, int need_min, int need_max, int need_sum, d
     }
 }
 
-static inline double min_x86(double x, double y) { return x < y ? x : y; }
-static inline double max_x86(double x, double y) { return x > y ? x : y; }
+/* store.c's summary_min and summary_max (v43) */
+static inline double min_x86(double x, double y) { return (x < y || y != y) ? x : y; }
+static inline double max_x86(double x, double y) { return (x > y || y != y) ? x : y; }
 
 __attribute__((noinline)) static void
 summ_new(const float * col, long np, int need_min, int need_max, int need_sum, double * tmin, double * tmax,
