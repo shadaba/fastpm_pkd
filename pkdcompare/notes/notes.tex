@@ -6433,7 +6433,25 @@ history. Per rank the 512$^3$ excess is 20--40\,MB; the $2048^3$ ranks hold the 
 larger particle and mesh blocks, which are mapped), so $\approx3$--5\,GB at 128 ranks, from a margin of 17.8\,GiB.
 v50 (commit \code{1e28ac9}) allocates such a block 64 bytes larger with \code{malloc} and rounds the pointer up, which
 keeps the alignment (and so FFTW's plans and every bit) without the fragments; $64^3$: the 50 files the same as N1
-with 1, 2 and 4 FOF threads and as bin/v40 without. Its memory is measured in m2 (below).
+with 1, 2 and 4 FOF threads and as bin/v40 without; build check 2540268 against v49, every check. m2 (job 2540269):
+the same configuration without huge pages, each build run to output 40 and stopped, one after the other on the 23
+cores 169--191 (GB summed over the ranks; the force steps' peak since the previous output and the resident memory
+before the halo step):
+\begin{center}{\small
+\begin{tabular}{lrrrr}
+\toprule
+ & v41 & v49 & v50 & v50 again\\
+\midrule
+force peak, mean over outputs 10--24 & 12.915 & 13.398 & 12.829 & 12.781\\
+force peak, largest of outputs 0--40 & 13.135 & 13.543 & 13.034 & 12.936\\
+resident, mean over outputs 10--24 & 7.494 & 7.965 & 7.413 & 7.362\\
+resident, mean over outputs 25--40 & 7.497 & 7.908 & 7.458 & 7.334\\
+time to output 40 [s] & 1\,169 & 1\,068 & 1\,134 & 1\,128\\
+\bottomrule
+\end{tabular}}
+\end{center}
+v50 holds 0.5--0.6\,GB less than v49 (about 4\,GB at $2048^3$) and no more than v41. The times are those of a shared
+node; t12 compares v49 and v50 over the whole run.
 
 \paragraph{v49's halos against v24j's} (\code{job_stats.pbs}, job 2540267; t10 b49 against the twin, the reference
 of every test): 301 of 303 files differ, and the statistics are those of v29 against v27 (ident 0.020, match 0.990,
