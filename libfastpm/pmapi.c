@@ -1,4 +1,6 @@
 #include <string.h>
+#include <stdlib.h>
+#include <sys/mman.h>
 #include <mpi.h>
 #ifdef _OPENMP
 #include <omp.h>
@@ -15,6 +17,18 @@ FastPMFloat * pm_alloc_details(PM * pm, const char * file, const int line)
      * 2.1 GB a rank at every force); the pages are then backed where they are first written */
     if(!fastpm_memory_is_mapped(pm->mem, p))
         memset(p, 0, pm->allocsize * sizeof(FastPMFloat));
+#ifdef MADV_HUGEPAGE
+    else {
+        /* FASTPM_THP=1: transparent huge pages for the mesh (pawna's nodes give them only to madvise'd ranges), so
+         * fewer page faults and TLB misses in the FFTs; the values do not change. Off by default. */
+        static int thp = -1;
+        if(thp < 0) {
+            const char * e = getenv("FASTPM_THP");
+            thp = e != NULL && atoi(e) > 0;
+        }
+        if(thp) madvise(p, pm->allocsize * sizeof(FastPMFloat), MADV_HUGEPAGE);
+    }
+#endif
     return p;
 }
 
