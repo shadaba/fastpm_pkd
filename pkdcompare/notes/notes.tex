@@ -6218,6 +6218,33 @@ from 145 to 127\,s (mean 88). The FOF cost shares change little (pass 0 local 23
 FOF cores on 16 ranks a rank has one, two or three threads, and whole threads cannot balance it further. The readout
 cores take the slowest rank's readout from 97.0 to 65.3\,s and the reduction from 44.3 to 32.2: the force 40\,s.
 
+\paragraph{The $512^3$ test of v40, v41 and huge pages} (kdfast/t7, job 2540235, node4; 16 ranks each, leaf 8,
+\code{force_readout_cores} = 24, $P(k)$ at every force as in production: p8 v39; q8 v41; h8 v41 with
+\code{FASTPM_THP=1}). The 202 \code{fofso} and \code{links} files and the 69 $P(k)$ files of q8 and h8 equal p8's
+byte for byte; only \code{vahc} tables differ (86 and 97 of 101, hstats 2540249). Walls 2\,677.5, 2\,674.0 and
+2\,631.1\,s; sums over the run, max/mean over ranks [s]:
+\begin{center}{\small
+\begin{tabular}{lrrr}
+\toprule
+ & p8 (v39) & q8 (v41) & h8 (v41, huge pages)\\
+\midrule
+evolve & 2\,667 & 2\,664 & 2\,622\\
+force & 357.4 & 358.7 & 345.2\\
+force r2c, c2r & 102.3, 96.7 & 103.8, 97.2 & 100.8, 95.0\\
+field c2r & 869 & 864 & 851\\
+interpolation & 2\,244/2\,237 & 2\,257/2\,249 & 2\,233/2\,226\\
+decomposition & 11.7 & 15.3 & 15.3\\
+gaps: force$\to$calc, imbalance$\to$positions & 21.4, 26.1 & 15.9, 15.2 & 16.0, 15.2\\
+force event; $P(k)$ & 34.8; 15.4 & 25.0; 15.2 & 25.9; 15.3\\
+peak memory, summed over ranks (GB) & 13.29 & 13.18 & 13.17\\
+\bottomrule
+\end{tabular}}
+\end{center}
+v40 takes 5.5\,s from the allocation gap and 10.9\,s from the diagnostics, and the decomposition, whose clock includes
+the wait for the slowest rank to arrive, gains 3.6: $\approx13$\,s over the 68 forces. Huge pages save 43\,s (1.6\%),
+in the transforms, the force and the interpolation alike, with the same peak memory. $P(k)$ at every force now costs
+$\approx50$\,s at $512^3$ (the force event and the $P(k)$ itself; v38's rows), against 285\,s for v24j.
+
 \paragraph{The SO step's cell order} (bin/v42, commit \code{64cda25}). The SO set-up sorts the store into cells of
 0.4\,Mpc/h (68 of its 85\,s at $512^3$): keys, a counting sort and \code{fastpm_store_permute}, which gathered each
 column into a fresh buffer of its size, copied it back and freed it. A buffer that large is an mmap of its own (above
@@ -6261,7 +6288,10 @@ included). The $512^3$ check, two runs of v44 compared byte for byte, is t8 belo
 \paragraph{The $2048^3$ time projected} (\code{tools/project2048.py}): each part of the $2048^3$ run (v24j) scaled by its
 ratio at $512^3$, new build against the twin; parts of unchanged code (paint, r2c, c2r, the density transfer, drift,
 kick) kept at ratio 1, since the $512^3$ variants share a node and the twin ran alone (their FFTs are 15\% slower);
-the snapshots' part is the interpolation clock less the halo finder's steps. With t6 r8: 20\,071\,s, 5.6\,h, 1\,070
+the snapshots' part is the interpolation clock less the halo finder's steps. With t7 h8 (v41, huge pages, readout
+cores, $P(k)$ on as the twin): 19\,740\,s, 5.5\,h, 1\,053 core-hours (fof+ids 6\,910, SO 2\,524, fields 2\,416, write
+1\,419, the force's r2c 1\,416 and c2r 1\,205, its readout 573, links 498, snapshots 409, the force event 207, the rest
+of the wall 794). With t6 r8: 20\,071\,s, 5.6\,h, 1\,070
 core-hours on 192 cores (the run took 47\,832\,s), against $\approx50\,000$ for pkdgrav3: fof+ids 6\,980, fields
 2\,686, SO 2\,557, write 1\,431 (at $2048^3$ the files dominate the write step, and the POSIX writes make them three
 times faster: nearer 700), r2c 1\,416, c2r 1\,205, readout 585, snapshots 412, links 500, the rest of the wall 960.
