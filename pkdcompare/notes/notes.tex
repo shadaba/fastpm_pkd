@@ -6375,6 +6375,41 @@ Every loop computes integers or moves data, so the files cannot change: at $64^3
 field and $P(k)$ files equal N1's with 1, 2, 3 and 4 FOF threads (8 to 32 slabs a rank), and without FOF threads
 bin/v40's; the pawna build checks against v45 (2540258, 2540259, 2540261; v49's 2540263 after t9) pass.
 
+\paragraph{The $512^3$ test of v46--v49} (kdfast/t10, job 2540264; v45 (a45) and v49 (b49) one after the other, 16
+ranks on the 23 cores 169--191 pinned, huge pages, $P(k)$ on, \code{halo_otf_fof_cores} 46,
+\code{force_readout_cores} 23). All 303 halo, link and value-added files and the 69 $P(k)$ files are the same. Walls
+3\,015 and 2\,773\,s. Summed over the 101 outputs (seconds; per FOF pass the slowest rank of each call, passes 0/1/2):
+\begin{center}{\small
+\begin{tabular}{lrr}
+\toprule
+ & v45 (a45) & v49 (b49)\\
+\midrule
+fof+ids & 689.5 & 639.8\\
+\quad slab counts and grouping (\code{sort}) & 41.0/22.9/10.5 & 16.8/10.7/5.2\\
+\quad cut layers (\code{stitch}) & 48.1/32.5/15.4 & 19.5/13.0/6.4\\
+\quad local FOF & 213.2/103.5/49.0 & 204.6/98.1/45.7\\
+\quad merge (with the wait for the slowest rank) & 106.9/76.4/35.5 & 109.0/69.1/30.4\\
+\quad rest & 56.3/45.4/13.5 & 52.9/40.9/12.2\\
+SO & 226.9 & 206.3\\
+\quad its set-up (cell list) & 55.9 (45.4) & 42.5 (32.1)\\
+memory peaks: fof / \code{splitfof} / \code{split_ll2} [GB] & 11.40/11.78/12.08 & 11.26/11.58/11.98\\
+\bottomrule
+\end{tabular}}
+\end{center}
+The serial parts lose more than half, but the local FOF of the busiest rank is mostly its slabs' trees and pairs, so
+fof+ids gains 7\%, SO 9\%. The canonical roots (v49) take 13.3\,s over the run (the slowest rank of each of the 303
+calls; mean over ranks 5.6). The fields (1\,429 against 1\,320\,s, of which the FFTs, the same code, 1\,090 against
+1\,029) and the force (502 against 443\,s, of which one gap of the same code, from the readout's exchange to the
+force's statistics, 262 against 209) differ by the node's load, which other jobs share. The memory peaks do not grow.
+
+The $2048^3$ projection (\code{tools/project2048.py}) of a45 is 19\,702\,s and of b49 18\,741\,s, both with the
+fields at $\approx2\,900$\,s, $\approx500$\,s above t7's (the node was quieter then). With the parts measured since
+t7 h8 (19\,740\,s) replaced by b49's (fof+ids 6\,910 to 6\,240, SO 2\,524 to 1\,976, links 498 to 193) and by t9 r46's
+readout cores (readout and its wait 710 to 640): $\approx18\,150$\,s, 5.0\,h, $\approx970$ core-hours on 192 cores,
+$\approx52$ times fewer than pkdgrav3's $\approx50\,000$ (the old $2048^3$ run: 47\,666\,s). The write is counted at
+1\,393\,s; with POSIX writes it is nearer 700. Where the time goes: fof+ids 6\,240 (34\%), the force 4\,080 (FFTs
+2\,620), fields 2\,420, SO 1\,980, write 1\,390, the rest of the wall 790, snapshots 420.
+
 \paragraph{Where the $2048^3$ run's memory is tightest.} In the r3 run with the ramp (2540159, bin/v24j;
 \code{prod2048/r3_ysl15jr/meminfo.tsv}, the node's MemAvailable every second, mapped onto the log's memory
 checkpoints by time) the twelve lowest MemAvailable samples, 17.8--19.6\,GiB, all fall in force steps, about 90\,s
