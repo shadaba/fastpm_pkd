@@ -96,6 +96,9 @@ for name in $names; do
     n=0; d=0; dl=""
     for f in $first/halos/*; do n=$((n + 1)); cmp -s $f $name/halos/$(basename $f) || { d=$((d + 1)); dl="$dl $(basename $f)"; }; done
     log "$name against $first: $n halo/link files, $d differ$( [ $d -gt 0 ] && [ $d -le 12 ] && echo ":$dl")"
+    n=0; d=0   # the force's P(k), if written
+    for f in $first/powerspec_*; do [ -e "$f" ] || continue; n=$((n + 1)); cmp -s $f $name/$(basename $f) || d=$((d + 1)); done
+    [ $n -gt 0 ] && log "$name against $first: $n P(k) files, $d differ"
 done
 $PY $T/halo_time_sums.py $(for name in $names; do echo $name.log; done) $REF/run.log | tee -a $W/$TAG/summary.txt
 cp *.lua *.luadiff *.log *.time $W/$TAG/
