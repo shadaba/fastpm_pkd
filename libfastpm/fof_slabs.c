@@ -136,6 +136,50 @@ fastpm_fof_canonical_roots(ptrdiff_t * head, ptrdiff_t n)
     }
 }
 
+/* Canonical roots on nth threads. The result is unique (every group's smallest index, the tree flat), so any order
+ * that computes it gives the same head. Four passes, each on the threads, with atomic loads and stores of the entries:
+ *  1. every index to its current root (a walk up the tree; the walks of others only shorten paths, and a root is an
+ *     entry equal to its index or, once marked, negative); a root marks itself with -1 - r;
+ *  2. every member i lowers its root's value to the smallest member: atomic maximum of -1 - i (members' entries, the
+ *     root's index, are not written in this pass);
+ *  3. every member takes -1 - (its root's value);
+ *  4. every root (still negative) takes -1 - (its value). */
+static inline ptrdiff_t cr_load(const ptrdiff_t * a) { return __atomic_load_n(a, __ATOMIC_RELAXED); }
+static inline void cr_store(ptrdiff_t * a, ptrdiff_t v) { __atomic_store_n(a, v, __ATOMIC_RELAXED); }
+
+void
+fastpm_fof_canonical_roots_threads(ptrdiff_t * head, ptrdiff_t n, int nth)
+{
+    /* four passes: slower than the one-thread loop on 2 threads, faster from 4 (20 million entries, random forests:
+     * 0.14 s on one thread, 0.21 on 2, 0.11 on 4, 0.06 on 8; scratchpad crtest.c, same head every time) */
+    if(nth < 4) { fastpm_fof_canonical_roots(head, n); return; }
+    ptrdiff_t i;
+#pragma omp parallel for schedule(static) num_threads(nth)
+    for(i = 0; i < n; i ++) {
+        ptrdiff_t x = i, h;
+        while((h = cr_load(&head[x])) >= 0 && h != x) x = h;
+        if(x == i) cr_store(&head[i], -1 - i);
+        else cr_store(&head[i], x);
+    }
+#pragma omp parallel for schedule(static) num_threads(nth)
+    for(i = 0; i < n; i ++) {
+        ptrdiff_t r = cr_load(&head[i]);
+        if(r < 0) continue;
+        ptrdiff_t want = -1 - i, cur = cr_load(&head[r]);
+        while(want > cur && !__atomic_compare_exchange_n(&head[r], &cur, want, 1, __ATOMIC_RELAXED, __ATOMIC_RELAXED));
+    }
+#pragma omp parallel for schedule(static) num_threads(nth)
+    for(i = 0; i < n; i ++) {
+        ptrdiff_t r = cr_load(&head[i]);
+        if(r >= 0) cr_store(&head[i], -1 - cr_load(&head[r]));
+    }
+#pragma omp parallel for schedule(static) num_threads(nth)
+    for(i = 0; i < n; i ++) {
+        ptrdiff_t v = cr_load(&head[i]);
+        if(v < 0) cr_store(&head[i], -1 - v);
+    }
+}
+
 int
 fastpm_fof_thread_count(int nthreads, double load, MPI_Comm comm)
 {

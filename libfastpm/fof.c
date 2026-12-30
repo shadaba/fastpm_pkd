@@ -1292,7 +1292,9 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
         nth = fastpm_fof_share_threads(finder->nthreads, linkinglength, ntree, finder->priv->comm);
         fastpm_fof_slabs(&finder->priv->tree, linkinglength, head, nth, _fof_slab_axis(finder->pm), &sst);
         fastpm_fof_share_record(linkinglength, ntree, &sst);
-        fastpm_fof_canonical_roots(head, np_and_ghosts);
+        double tcr = MPI_Wtime();
+        fastpm_fof_canonical_roots_threads(head, np_and_ghosts, nth);
+        sst.troots = MPI_Wtime() - tcr;
     } else {
         kd_fof(finder->priv->root, linkinglength, head);
     }
@@ -1365,16 +1367,16 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
                     "%.2f/%.2f) cut %.2f/%.2f extended %.2f/%.2f (particle loop %.2f/%.2f)\n", rx[0], rs[0] / nt, rx[1],
                     rs[1] / nt, rx[2], rs[2] / nt, rx[3], rs[3] / nt, rx[4], rs[4] / nt, rx[5], rs[5] / nt, rx[6], rs[6] / nt);
         if(threaded) {
-            double u[9] = {sst.threads, sst.slabs, ntree > 0 ? sst.nboundary / ntree : 0, sst.tsort, sst.tslabs, sst.tstitch,
-                           sst.tslabmax, sst.tslabsum, sst.tlayermax};
-            double ux[9], us[9];
-            MPI_Allreduce(u, ux, 9, MPI_DOUBLE, MPI_MAX, finder->priv->comm);
-            MPI_Allreduce(u, us, 9, MPI_DOUBLE, MPI_SUM, finder->priv->comm);
+            double u[10] = {sst.threads, sst.slabs, ntree > 0 ? sst.nboundary / ntree : 0, sst.tsort, sst.tslabs, sst.tstitch,
+                           sst.tslabmax, sst.tslabsum, sst.tlayermax, sst.troots};
+            double ux[10], us[10];
+            MPI_Allreduce(u, ux, 10, MPI_DOUBLE, MPI_MAX, finder->priv->comm);
+            MPI_Allreduce(u, us, 10, MPI_DOUBLE, MPI_SUM, finder->priv->comm);
             fastpm_info("FOF threads (max/mean over ranks): threads %g/%.2f slabs %g/%.1f boundary fraction %.4f/%.4f; "
                         "s: sort %.2f/%.2f slabs %.2f/%.2f stitch %.2f/%.2f maxslab %.2f/%.2f slabsum %.2f/%.2f "
-                        "maxlayer %.2f/%.2f\n", ux[0], us[0] / nt, ux[1], us[1] / nt,
+                        "maxlayer %.2f/%.2f roots %.2f/%.2f\n", ux[0], us[0] / nt, ux[1], us[1] / nt,
                         ux[2], us[2] / nt, ux[3], us[3] / nt, ux[4], us[4] / nt, ux[5], us[5] / nt, ux[6], us[6] / nt,
-                        ux[7], us[7] / nt, ux[8], us[8] / nt);
+                        ux[7], us[7] / nt, ux[8], us[8] / nt, ux[9], us[9] / nt);
         }
     }
 

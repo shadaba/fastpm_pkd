@@ -16,6 +16,7 @@ typedef struct {
     double tslabmax;        /* the longest slab (its tree and kd_fof) */
     double tslabsum;        /* all slabs together (thread time) */
     double tlayermax;       /* the longest layer of the stitch */
+    double troots;          /* canonical roots (fof.c sets it) */
 } FastPMFOFSlabStats;
 
 /* link the active particles of tree (input, ind, boxsize and thresh set; not built; ind is reordered) at linking
@@ -27,6 +28,10 @@ fastpm_fof_slabs(struct KDTree * tree, double ll, ptrdiff_t * head, int nthreads
 /* make head flat with every group's root its smallest index (head of n entries, union-find form on entry) */
 void
 fastpm_fof_canonical_roots(ptrdiff_t * head, ptrdiff_t n);
+
+/* the same on nth threads: the same head (each group's smallest index is unique) */
+void
+fastpm_fof_canonical_roots_threads(ptrdiff_t * head, ptrdiff_t n, int nth);
 
 /* threads of this rank: nthreads if >= 0; if < 0, a budget of -nthreads cores per node shared by the ranks of the
  * node in proportion to load (collective over comm) */
