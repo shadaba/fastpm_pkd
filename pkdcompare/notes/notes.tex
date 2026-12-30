@@ -6328,6 +6328,19 @@ thread), so three times gains no more than two. The setting for production is th
 $2048^3$: about $-10\%$ of fof+ids and $-12\%$ of the SO step, $\approx1\,000$\,s of the projection below; the
 memory of the FOF stage grows by 0.4\% summed over the ranks and stays below the run's peak (the force).
 
+\paragraph{Where the $2048^3$ run's memory is tightest.} In the r3 run with the ramp (2540159, bin/v24j;
+\code{prod2048/r3_ysl15jr/meminfo.tsv}, the node's MemAvailable every second, mapped onto the log's memory
+checkpoints by time) the twelve lowest MemAvailable samples, 17.8--19.6\,GiB, all fall in force steps, about 90\,s
+after the step's start (the mesh of $4096^3$). The halo finder's stages keep far more: least MemAvailable in the
+first FOF 104.9\,GiB, in the split's FOF (\code{splitfof}) 59.5, in \code{split_ll2} 49.7, after the split
+$\ge164$ (SO 176, fields 253, write 282). So the binding limit of a $2048^3$ run on one node is the force, and a
+halo-finder change that costs memory has $\approx30$\,GiB more room than one in the force; the summed VmHWM of the
+512$^3$ tests overstates the halo stages' share because the ranks' peaks do not coincide. With o46's FOF threads
+the FOF stages' peaks grow by 0.3--0.9\% at $512^3$ (t8: fof 11.47 to 11.51\,GB, \code{split_ll2} 12.02 to
+12.13), at most $\approx6$\,GB at $2048^3$. A background write of the
+halo tables would hold them ($\approx4$\,GB an output at $z\approx0$) into the next force step, where the margin is
+smallest: the user asked that it use no extra memory, so it stays out.
+
 \paragraph{The $2048^3$ time projected} (\code{tools/project2048.py}): each part of the $2048^3$ run (v24j) scaled by its
 ratio at $512^3$, new build against the twin; parts of unchanged code (paint, r2c, c2r, the density transfer, drift,
 kick) kept at ratio 1, since the $512^3$ variants share a node and the twin ran alone (their FFTs are 15\% slower);
