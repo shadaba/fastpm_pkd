@@ -298,16 +298,33 @@ FastPMReduceFOF(FastPMStore * src, ptrdiff_t isrc, FastPMStore * dest, ptrdiff_t
 }
 
 
+/* minid[j] = min(minid[j], v) for concurrent callers (a compare-and-swap loop); 1 if it lowered minid[j] */
+static int
+_atomic_min_u64(uint64_t * a, uint64_t v)
+{
+    uint64_t cur = __atomic_load_n(a, __ATOMIC_RELAXED);
+    while(v < cur) {
+        if(__atomic_compare_exchange_n(a, &cur, v, 1, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) return 1;
+    }
+    return 0;
+}
+
+/* nth > 1 (the threaded local FOF, whose roots are canonical: head[i] is the root of i's group, and head[r] = r):
+ * the loops over the particles on nth threads. The local reduction takes each group's minimum at its root with
+ * atomic minima, the minimum whatever the order; the other loops read the roots and write their own entries. */
 static void
 _fof_global_merge(
     FastPMFOFFinder * finder,
     FastPMStore * p,
     PMGhostData * pgd,
     uint64_t * minid,
-    ptrdiff_t * head
+    ptrdiff_t * head,
+    int nth
 )
 {
     ptrdiff_t i;
+    if(nth < 1) nth = 1;
+    const ptrdiff_t npg = p->np + pgd->p->np;
 
     MPI_Comm comm = finder->priv->comm;
 
@@ -316,6 +333,7 @@ _fof_global_merge(
     MPI_Allreduce(MPI_IN_PLACE, &npmax, 1, MPI_LONG, MPI_MAX, comm);
 
     /* initialize minid, used as a global tag of groups as we merge */
+#pragma omp parallel for schedule(static) num_threads(nth) if(nth > 1)
     for(i = 0; i < p->np; i ++) {
         /* assign unique ID to each particle; could use a better scheme with true offsets */
         minid[i] = finder->tags ? finder->tags[i] : i + finder->priv->ThisTask * npmax;
@@ -331,12 +349,21 @@ _fof_global_merge(
     p->minid = NULL;
 
     /* copy over to minid for storage; FIXME: allow overriding  */
+#pragma omp parallel for schedule(static) num_threads(nth) if(nth > 1)
     for(i = 0; i < pgd->p->np; i ++) {
         minid[i + p->np] = pgd->p->minid[i];
     }
 
     /* reduce the minid of the head items according to the local connection. */
 
+    if(nth > 1) {
+        /* one pass: head[i] is the root, so every member's value reaches its root's minimum (a second pass would
+         * find nothing more, as the loop below does) */
+#pragma omp parallel for schedule(static) num_threads(nth)
+        for(i = 0; i < npg; i ++) {
+            if(head[i] != i) _atomic_min_u64(&minid[head[i]], minid[i]);
+        }
+    } else
     while(1) {
         size_t nmerge = 0;
         for(i = 0; i < p->np + pgd->p->np; i ++) {
@@ -368,6 +395,7 @@ _fof_global_merge(
          * the minid and task of the current head. such that
          * they will connect to the other ranks correctly */
 
+#pragma omp parallel for schedule(static) num_threads(nth) if(nth > 1)
         for(i = 0; i < pgd->p->np; i ++) {
             pgd->p->minid[i] = minid[head[i + p->np]];
         }
@@ -397,16 +425,26 @@ _fof_global_merge(
 
         if(nmerged == 0) break;
 
+        ptrdiff_t broken = -1;
+#pragma omp parallel for schedule(static) num_threads(nth) if(nth > 1) reduction(max:broken)
         for(i = 0; i < p->np + pgd->p->np; i ++) {
-            if(minid[i] < minid[head[i]]) {
-                fastpm_raise(-1, "p->fof invariance is broken i = %td np = %td\n", i, p->np);
-            }
+            if(minid[i] < minid[head[i]] && i > broken) broken = i;
+        }
+        if(broken >= 0) {
+            fastpm_raise(-1, "p->fof invariance is broken i = %td np = %td\n", broken, p->np);
         }
 
         iter++;
     }
 
     /* previous loop only updated head[i]; now make sure every particles has the correct minid. */
+    if(nth > 1) {
+        /* the roots keep theirs (head[r] = r); the others copy their root's */
+#pragma omp parallel for schedule(static) num_threads(nth)
+        for(i = 0; i < npg; i ++) {
+            if(head[i] != i) minid[i] = minid[head[i]];
+        }
+    } else
     for(i = 0; i < p->np + pgd->p->np; i ++) {
         minid[i] = minid[head[i]];
     }
@@ -1268,7 +1306,7 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
     FastPMStore savebuff[1];
     fastpm_store_init(savebuff, p->name, np_and_ghosts, COLUMN_MINID, FASTPM_MEMORY_STACK);
 
-    _fof_global_merge (finder, p, pgd, savebuff->minid, head);
+    _fof_global_merge (finder, p, pgd, savebuff->minid, head, threaded ? nth : 1);
     tt[3] = MPI_Wtime();
     double tr[6];   /* the rest: assign, empty halos, basic attributes (their particle loop), length cut, extended (loop) */
 
