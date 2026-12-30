@@ -6453,6 +6453,39 @@ time to output 40 [s] & 1\,169 & 1\,068 & 1\,134 & 1\,128\\
 v50 holds 0.5--0.6\,GB less than v49 (about 4\,GB at $2048^3$) and no more than v41. The times are those of a shared
 node; t12 compares v49 and v50 over the whole run.
 
+\paragraph{v49 and v50 over the whole run} (kdfast/t12, job 2540270, node4; 16 ranks on the 23 cores 169--191
+pinned, one after the other, \code{halo_otf_fof_cores} and \code{force_readout_cores} 46, without huge pages, as the
+$2048^3$ run). f50 (v50) against f49 (v49): the 303 \code{fofso} and \code{links} files and the 69 $P(k)$ files the
+same; walls 2\,710.9 and 2\,716.8\,s, the large parts within 1--2\% either way (fof+ids 642.8 and 636.0, SO 208.2 and
+206.3, fields 1\,307.6 and 1\,317.4, readout 52.6 and 52.6, the force's r2c and c2r 227.1 and 231.2\,s). The memory, as in m2, beside the twin (v24j, the build of the
+$2048^3$ run 2540159; 16 ranks, unpinned) and t7 q8 (v41 without huge pages); GB summed over the ranks, the
+stages' rows the largest peak over the 101 outputs:
+\begin{center}{\small
+\begin{tabular}{lrrrr}
+\toprule
+ & twin (v24j) & q8 (v41) & f49 (v49) & f50 (v50)\\
+\midrule
+force peak, mean over outputs 10--24 & 12.943 & 12.982 & 13.401 & 12.807\\
+force peak, mean over outputs 25--40 & 11.692 & 11.500 & 12.110 & 11.450\\
+force peak, mean over outputs 41--100 & 9.778 & 9.754 & 10.230 & 9.741\\
+force peak, largest & 13.230 & 13.177 & 13.588 & 13.141\\
+resident, mean over outputs 10--24 & 7.517 & 7.550 & 7.974 & 7.398\\
+resident, mean over outputs 41--100 & 7.515 & 7.490 & 7.966 & 7.482\\
+first FOF & 11.24 & 10.96 & 11.38 & 10.96\\
+the split's FOF (\code{splitfof}) & 11.49 & 11.41 & 11.68 & 11.38\\
+\code{split_ll2} & 11.76 & 11.69 & 11.97 & 11.72\\
+\bottomrule
+\end{tabular}}
+\end{center}
+v50's memory is v24j's, row by row, and below v49's by 0.45--0.66\,GB in the force steps and at rest and by
+0.25--0.42\,GB in the halo stages: a $2048^3$ run of v50 should need what
+2540159 needed (peak PSS 737\,GB, least MemAvailable 17.8\,GiB, in the force steps). Huge pages: t11 c49 is f49 with
+them, 2\,768.0\,s against 2\,710.9, its FFTs the slower (the force's r2c and c2r 242.6 against 227.1\,s, fields
+1\,334.9 against 1\,307.6): the node's load hides t7's 1.6\%, and the $2048^3$ run keeps them off. The projection
+from f50 is 18\,571\,s (5.2\,h, 990 core-hours), its fields 2\,881\,s from 1\,317 at $512^3$ (t7's fields, before
+the 96-core \code{vahc} job shared the node, give 2\,416); from t7's parts and the gains since, $\approx18\,150$\,s
+(above). So 5.0--5.2\,h and 970--990 core-hours on one node, $\approx50$ times fewer than pkdgrav3's $\approx50\,000$.
+
 \paragraph{v49's halos against v24j's} (\code{job_stats.pbs}, job 2540267; t10 b49 against the twin, the reference
 of every test): 301 of 303 files differ, and the statistics are those of v29 against v27 (ident 0.020, match 0.990,
 rms $\Delta\log_{10}M$ 0.030, rms $\Delta x$ 5.5\,kpc/$h$, hmf 0.029; above): the one-pass readout's ulps, at the noise
