@@ -31,6 +31,15 @@ typedef struct {
 int
 fastpm_fof_thread_count(int nthreads, double load, MPI_Comm comm);
 
+/* the same budget shared by the costs measured at the previous call with this key (libfastpm/fof_shares.c): a
+ * linking length for the local FOF, a negative key for other steps; n: this call's particles */
+int
+fastpm_fof_share_threads(int nthreads, double key, double n, MPI_Comm comm);
+
+/* record a call's cost under key: n particles, serial seconds, thread seconds */
+void
+fastpm_fof_share_record_cost(double key, double n, double serial, double threadtime);
+
 /* linking length is in absolute units (aka not b, but b * mean_sep)*/
 void
 fastpm_fof_init(FastPMFOFFinder * finder,

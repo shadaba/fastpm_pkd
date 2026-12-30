@@ -8,7 +8,9 @@
  * predicted to take n (a + b / T). The node's budget goes one thread at a time to the rank with the largest
  * prediction (ties: the lowest rank), every rank at least one. Without a record on every rank of the node (the first
  * call at a linking length) the shares are fastpm_fof_thread_count's. FASTPM_FOF_SHARE=count always uses
- * fastpm_fof_thread_count. The groups do not depend on the threads (fof_slabs.c), so neither do the halos. */
+ * fastpm_fof_thread_count. The groups do not depend on the threads (fof_slabs.c), so neither do the halos.
+ * Other threaded steps whose results do not depend on the threads use the same rule under a key of their own
+ * (fastpm_fof_share_record_cost; the halo finder's SO step: a negative key). */
 #include <stdlib.h>
 #include <string.h>
 #include <mpi.h>
@@ -38,12 +40,18 @@ share_slot(double ll, int create)
 }
 
 void
+fastpm_fof_share_record_cost(double key, double n, double serial, double threadtime)
+{
+    int k = share_slot(key, 1);
+    if(k < 0) return;
+    share_hist[k].a = n > 0 ? serial / n : 0;
+    share_hist[k].b = n > 0 ? threadtime / n : 0;
+}
+
+void
 fastpm_fof_share_record(double ll, double n, const FastPMFOFSlabStats * st)
 {
-    int k = share_slot(ll, 1);
-    if(k < 0) return;
-    share_hist[k].a = n > 0 ? (st->tsort + st->tstitch) / n : 0;
-    share_hist[k].b = n > 0 ? st->tslabsum / n : 0;
+    fastpm_fof_share_record_cost(ll, n, st->tsort + st->tstitch, st->tslabsum);
 }
 
 int

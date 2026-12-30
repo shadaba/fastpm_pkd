@@ -2709,12 +2709,14 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     cell_list_build(cl, p, pp, L);
     tsu[2] = MPI_Wtime();
     /* with FOF threads (halo_otf_fof_threads / _cores) the sphere loops of the SO and spheres steps run on threads too,
-     * as many as the rank's share of the node by its particles; each query is summed alone (in the cell list's order),
-     * so the result does not depend on the threads */
+     * as many as the rank's share of the node: by the loops' thread time a particle at the previous output (by its
+     * particles at the first; libfastpm/fof_shares.c, key SO_SHARE_KEY); each query is summed alone (in the cell
+     * list's order), so the result does not depend on the threads */
+    const double SO_SHARE_KEY = -1.0;
     int nso = 1;
     {
         int req = P->fof_cores > 0 ? -P->fof_cores : P->fof_threads;
-        if(req != 0) nso = fastpm_fof_thread_count(req, (double) p->np, comm);
+        if(req != 0) nso = fastpm_fof_share_threads(req, SO_SHARE_KEY, (double) p->np, comm);
         if(nso < 1) nso = 1;
     }
     /* tsb: start of the centre, pass 1, pass 1b, the host rule, pass 2; tso[1, 3, 5, 7]: their sphere loops */
@@ -3195,6 +3197,8 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
 #undef OWN_KEY
     LAP(4);
     otf_mem(comm, snap, "spheres");
+    /* the sphere loops' thread time, for the next output's shares */
+    fastpm_fof_share_record_cost(SO_SHARE_KEY, (double) p->np, 0, (tso[1] + tso[3] + tso[5] + tso[7]) * nso);
     {   /* SO and spheres step timers: set-up (decomposition, cell list), centre, pass 1, pass 1b, their sphere loops,
          * the spheres loop; max/mean over ranks */
         double v[11] = {tsb[0] - tso0, tsb[1] - tsb[0], tso[1], tsb[2] - tsb[1], tso[3], tsb[3] - tsb[2], tso[5], tso[7],
