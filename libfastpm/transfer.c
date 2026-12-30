@@ -3,6 +3,7 @@
 #include <fastpm/libfastpm.h>
 #include <fastpm/logging.h>
 #include "pmpfft.h"
+#include "pmkrows.h"
 
 void
 fastpm_apply_smoothing_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to, double sml)
@@ -174,6 +175,31 @@ fastpm_apply_decic_cic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to)
                 kcic[d][i] = pow(cic, 2);
             }
         }
+        if(pm_kiter_fast_axis(pm) == 0) {
+            /* rows along x (pmkrows.h): the loop below, mode by mode */
+            PMKRow row;
+            while(pm_kiter_next_row(&kiter, &row)) {
+                const double * d0 = kdecic[0] + row.iabs[0], * c0 = kcic[0] + row.iabs[0];
+                const double d1 = kdecic[1][row.iabs[1]], d2 = kdecic[2][row.iabs[2]];
+                const double c1 = kcic[1][row.iabs[1]], c2 = kcic[2][row.iabs[2]];
+                FastPMFloat * f = from + row.ind, * t = to + row.ind;
+                ptrdiff_t r;
+                for(r = 0; r < row.n; r ++) {
+                    double sdecic = 1.0, scic = 1.0;
+                    sdecic *= d0[r];
+                    sdecic *= d1;
+                    sdecic *= d2;
+                    scic *= c0[r];
+                    scic *= c1;
+                    scic *= c2;
+                    t[2 * r + 0] = f[2 * r + 0] * sdecic;
+                    t[2 * r + 1] = f[2 * r + 1] * sdecic;
+                    __asm__ __volatile__("" ::: "memory");
+                    t[2 * r + 0] = t[2 * r + 0] * scic;
+                    t[2 * r + 1] = t[2 * r + 1] * scic;
+                }
+            }
+        } else
         for(;
             !pm_kiter_stop(&kiter);
             pm_kiter_next(&kiter)) {
@@ -252,6 +278,29 @@ fastpm_apply_laplace_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to, int
         PMKIter kiter;
         pm_kiter_init(pm, &kiter);
         float ** kklist [3] = {kiter.kk, kiter.kk_finite, kiter.kk_finite2};
+        if(pm_kiter_fast_axis(pm) == 0) {
+            /* rows along x (pmkrows.h): the loop below, mode by mode */
+            PMKRow row;
+            while(pm_kiter_next_row(&kiter, &row)) {
+                const float * t0 = kklist[order][0] + row.iabs[0];
+                const double k1 = kklist[order][1][row.iabs[1]], k2 = kklist[order][2][row.iabs[2]];
+                FastPMFloat * f = from + row.ind, * t = to + row.ind;
+                ptrdiff_t r;
+                for(r = 0; r < row.n; r ++) {
+                    double kk_finite = 0;
+                    kk_finite += t0[r];
+                    kk_finite += k1;
+                    kk_finite += k2;
+                    if(LIKELY(kk_finite != 0)) {
+                        t[2 * r + 0] = f[2 * r + 0] * (1 / kk_finite);
+                        t[2 * r + 1] = f[2 * r + 1] * (1 / kk_finite);
+                    } else {
+                        t[2 * r + 0] = 0;
+                        t[2 * r + 1] = 0;
+                    }
+                }
+            }
+        } else
         for(;
             !pm_kiter_stop(&kiter);
             pm_kiter_next(&kiter)) {
