@@ -6328,8 +6328,20 @@ thread), so three times gains no more than two. The setting for production is th
 $2048^3$: about $-10\%$ of fof+ids and $-12\%$ of the SO step, $\approx1\,000$\,s of the projection below; the
 memory of the FOF stage grows by 0.4\% summed over the ranks and stays below the run's peak (the force).
 
-\paragraph{The serial loops of the FOF and of the SO set-up on threads} (bin/v46, v47, v48; commits
-\code{f8fbde9}, \code{b4bd35d}, \code{d7e38a4}). With o46's threads the busiest rank of the $z=0$ output holds 11 of
+\paragraph{The $512^3$ test of v45 and of oversubscribed readout cores} (kdfast/t9, job 2540256; v45, 16 ranks, the
+23 cores 169--191 pinned, the variants one after the other, huge pages, $P(k)$ on, \code{halo_otf_fof_cores} = 46).
+p46 reads the force out on \code{force_readout_cores} = 23, r46 on 46. All 303 halo, link and value-added files
+and the 69 $P(k)$ files are the same. Walls 3\,053 and 2\,888\,s; p46 shared the node with three build checks of
+v46--v48 (16 unpinned cores, about 2\,min each), and the force's FFTs, which do not depend on the setting, took
+9--11\% longer in it, so the walls compare node loads as much as settings. The readout's own clocks do: the
+force's readout 73.1 against 57.0\,s (max over ranks; means 58.0 and 53.5) and the wait after it for the slowest
+rank (\code{reduce}) 32.6 against 11.7\,s, together 105.7 against 68.7\,s ($-35\%$), as the readout's threads,
+shared by particles, are freed by the ranks that finish first. With v45 the links step takes 28.2\,s over the run,
+against 61.7 with v44 (t8 o46): the radix sort. Production: \code{force_readout_cores} = \code{halo_otf_fof_cores}
+= twice the cores.
+
+\paragraph{The serial loops of the FOF and of the SO set-up on threads} (bin/v46--v49; commits
+\code{f8fbde9}, \code{b4bd35d}, \code{d7e38a4}, \code{8842978}). With o46's threads the busiest rank of the $z=0$ output holds 11 of
 the 46 (mean 2.88), and the parts of each FOF call that ran on one thread left the other ten idle on the critical
 path: the slab counts and grouping (``sort'', 0.53\,s at $z=0$), the two passes that gather the particles near the
 cuts (``stitch'', 0.75\,s), the halo assignment (0.18\,s) and the merge's particle loops; and in the SO set-up the cell
@@ -6352,10 +6364,16 @@ $\approx9\%$ of the wall. Now:
   \item v48, \code{fof_slabs.c}: the counting pass writes each index's slab into its top bits (indices $<2^{48}$),
     so the cycle leader reads the slab from the entry in hand instead of fetching the position again and searching
     the cuts; the same moves, the bits cleared after it.
+  \item v49, \code{fof_slabs.c}: canonical roots on the threads when a rank has 4 or more: every index to its current
+    root (roots marked $-1-r$), each member raises its root's value to $-1-i$ by atomic maximum, then members and
+    roots take the smallest index. The result (each group's smallest index, the tree flat) is unique, so the same
+    \code{head}. On 2 threads the four passes are slower than the one-thread loop (random forests of $2\times10^7$
+    entries: 0.14\,s on one thread, 0.21 on 2, 0.11 on 4, 0.06 on 8; \code{tools/fofbench_cr/crtest.c}, 0 of 92
+    forests differ). Its time is now in the FOF threads line (\code{roots}).
 \end{itemize}
 Every loop computes integers or moves data, so the files cannot change: at $64^3$ (4 ranks) the 50 halo, link,
 field and $P(k)$ files equal N1's with 1, 2, 3 and 4 FOF threads (8 to 32 slabs a rank), and without FOF threads
-bin/v40's; the pawna build checks (2540258, 2540259, 2540261, against v45) pass.
+bin/v40's; the pawna build checks against v45 (2540258, 2540259, 2540261; v49's 2540263 after t9) pass.
 
 \paragraph{Where the $2048^3$ run's memory is tightest.} In the r3 run with the ramp (2540159, bin/v24j;
 \code{prod2048/r3_ysl15jr/meminfo.tsv}, the node's MemAvailable every second, mapped onto the log's memory
