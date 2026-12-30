@@ -6419,6 +6419,28 @@ where ranks wait do not move (local FOF of pass 0 203.2 and 203.3\,s, its merge 
 fof+ids 639.4 and 635.0); the difference is in the FFTs (fields' c2r 1\,025 and 1\,012, the force's r2c and c2r 245 and 238),
 which all ranks run at once: the node's load. Production keeps the default.
 
+\paragraph{The memory of v44's aligned blocks, and v50} Since t8 the $512^3$ runs hold more memory: summed over the 16
+ranks, the resident memory before the halo step at outputs 40--100 is 7.32--7.54\,GB with v39 and v41 (t6 r8, t7 q8
+and h8) and 7.69--8.10\,GB with v44--v49 (t8 b23, t9 r46, t10 a45 and b49, t11 c49 and y49), and the force steps' peak
+before outputs 20 and 60 12.86--13.08 against 13.22--13.56\,GB. \code{job_memtest.pbs} (job 2540266, m1) runs the
+configuration of t10 to the SO stage of the first output: v41 with and without pinning 12.85/7.32 and 12.86/7.33\,GB
+(force peak / resident), v42 12.78/7.25, v43 12.83/7.28, v44 12.94/7.42, v49 12.97/7.48 (13.05/7.57 unpinned). So
+the step is v44, whose \code{posix_memalign} gives the floating blocks below 16\,MB their 64-byte alignment: glibc
+carves the aligned block out of a larger chunk and frees a fragment at each end, small allocations (the blocks' own
+entries among them) settle there, and freed blocks no longer merge; the growth over the outputs fits that. At 32
+ranks the first output shows the opposite (v41 15.32/10.02, v49 14.86/9.54\,GB): the heap's state depends on its
+history. Per rank the 512$^3$ excess is 20--40\,MB; the $2048^3$ ranks hold the same field grids per rank (and
+larger particle and mesh blocks, which are mapped), so $\approx3$--5\,GB at 128 ranks, from a margin of 17.8\,GiB.
+v50 (commit \code{1e28ac9}) allocates such a block 64 bytes larger with \code{malloc} and rounds the pointer up, which
+keeps the alignment (and so FFTW's plans and every bit) without the fragments; $64^3$: the 50 files the same as N1
+with 1, 2 and 4 FOF threads and as bin/v40 without. Its memory is measured in m2 (below).
+
+\paragraph{v49's halos against v24j's} (\code{job_stats.pbs}, job 2540267; t10 b49 against the twin, the reference
+of every test): 301 of 303 files differ, and the statistics are those of v29 against v27 (ident 0.020, match 0.990,
+rms $\Delta\log_{10}M$ 0.030, rms $\Delta x$ 5.5\,kpc/$h$, hmf 0.029; above): the one-pass readout's ulps, at the noise
+floor of another number of ranks, and no change since. So the mass map calibrated on the v24j twins
+(\code{calib/cpaint_L200N2048_ysl15v24jr105_hc.json}) applies to v49's halos as to those of another run of v24j.
+
 \paragraph{Where the $2048^3$ run's memory is tightest.} In the r3 run with the ramp (2540159, bin/v24j;
 \code{prod2048/r3_ysl15jr/meminfo.tsv}, the node's MemAvailable every second, mapped onto the log's memory
 checkpoints by time) the twelve lowest MemAvailable samples, 17.8--19.6\,GiB, all fall in force steps, about 90\,s
