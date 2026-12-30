@@ -6,8 +6,10 @@
 # Are a PM's PFFT plans the same from one creation to the next (pkdcompare/tools/fftplans/pmtune.c)? With the tree's
 # libfastpm (PFFT_ESTIMATE | PFFT_TUNE) and with a copy whose pmpfft.c plans without PFFT_TUNE.
 #   qsub [-v SIZES="32 64 128 256 512",REP=12,NP=16] job_pmtune.pbs
+# CASES="MB:sizes;MB:sizes;...": instead, one run of the tree's library per case (MB 0: floating memory), to see whether a
+# size's bits depend on the memory mode or on the PMs created before it in the same process (FFTW's planner memo)
 set -u
-SIZES=${SIZES:-32 64 128 256 512}; REP=${REP:-12}; NP=${NP:-16}
+SIZES=${SIZES:-32 64 128 256 512}; REP=${REP:-12}; NP=${NP:-16}; CASES=${CASES:-}
 SRC=/storage/shadab/fastpm_dev/fastpm_pkd
 DEPS=/storage/shadab/fastpm_dev/deps/pfft_v24i
 W=/storage/shadab/fastpm_dev/fftplans
@@ -20,19 +22,36 @@ rsync -a --exclude '/depends/src' --exclude '/depends/double' --exclude '/depend
       --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/t/
 sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/t/Makefile.local
 rm -rf $LOC/t/depends/install && cp -rp $DEPS/install $LOC/t/depends/install && cp -p $DEPS/libfastpm-dep.a $LOC/t/depends/ && touch $LOC/t/depends/libfastpm-dep.a
-cp -rp $LOC/t $LOC/n
-sed -i 's/| PFFT_TUNE//' $LOC/n/libfastpm/pmpfft.c
-echo "PFFT_TUNE left in the copy: $(grep -c 'PFFT_TUNE' $LOC/n/libfastpm/pmpfft.c)"
-for v in t n; do
+VS="t"
+if [ -z "$CASES" ]; then
+  VS="t n"
+  cp -rp $LOC/t $LOC/n
+  sed -i 's/| PFFT_TUNE//' $LOC/n/libfastpm/pmpfft.c
+  echo "PFFT_TUNE left in the copy: $(grep -c 'PFFT_TUNE' $LOC/n/libfastpm/pmpfft.c)"
+fi
+for v in $VS; do
   ( cd $LOC/$v/libfastpm && make -j16 > $LOC/lib_$v.log 2>&1 ) || { echo "libfastpm $v build failed"; tail -20 $LOC/lib_$v.log; exit 1; }
+  # compiled by a short name: pm_alloc's bookkeeping prints __FILE__ into a short buffer
+  cp $W/pmtune.c $LOC/$v/pmtune.c
   ( cd $LOC/$v && mpicc -O3 -march=native -g -fopenmp -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32 -I api -I libfastpm \
-      -I depends/install/include pkdcompare/tools/fftplans/pmtune.c libfastpm/libfastpm.a depends/libfastpm-dep.a -lgsl -lgslcblas -lm \
+      -I depends/install/include pmtune.c libfastpm/libfastpm.a depends/libfastpm-dep.a -lgsl -lgslcblas -lm \
       -o $LOC/pmtune_$v ) || exit 1
 done
 export OMP_NUM_THREADS=1
 echo "node $(hostname) $(date); load $(cat /proc/loadavg)" | tee $W/pmtune.$J.txt
+if [ -n "$CASES" ]; then
+  IFS=';' read -ra CS <<< "$CASES"
+  for c in "${CS[@]}"; do
+    echo "== the tree, memory bound ${c%%:*} MB (0: floating), sizes in order: ${c#*:}" | tee -a $W/pmtune.$J.txt
+    ( cd $LOC && mpirun --bind-to core -np $NP ./pmtune_t ${c%%:*} $REP ${c#*:} 2>&1 | grep '^pmtune' | tee -a $W/pmtune.$J.txt )
+  done
+  echo "done $(date)" | tee -a $W/pmtune.$J.txt
+  exit 0
+fi
 echo "== with PFFT_TUNE (the tree)" | tee -a $W/pmtune.$J.txt
-( cd $LOC && mpirun --bind-to core -np $NP ./pmtune_t 2400 $REP $SIZES 2>&1 | grep '^pmtune' | tee -a $W/pmtune.$J.txt )
+( cd $LOC && mpirun --bind-to core -np $NP ./pmtune_t 0 $REP $SIZES 2>&1 | grep '^pmtune' | tee -a $W/pmtune.$J.txt )
+echo "== with PFFT_TUNE, the PM's small arrays at other alignments (PMTUNE_SHIFT=1)" | tee -a $W/pmtune.$J.txt
+( cd $LOC && mpirun --bind-to core -np $NP -x PMTUNE_SHIFT=1 ./pmtune_t 0 $REP $SIZES 2>&1 | grep '^pmtune' | tee -a $W/pmtune.$J.txt )
 echo "== without PFFT_TUNE" | tee -a $W/pmtune.$J.txt
-( cd $LOC && mpirun --bind-to core -np $NP ./pmtune_n 2400 $REP $SIZES 2>&1 | grep '^pmtune' | tee -a $W/pmtune.$J.txt )
+( cd $LOC && mpirun --bind-to core -np $NP ./pmtune_n 0 $REP $SIZES 2>&1 | grep '^pmtune' | tee -a $W/pmtune.$J.txt )
 echo "done $(date)" | tee -a $W/pmtune.$J.txt

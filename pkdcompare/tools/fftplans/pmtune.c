@@ -4,6 +4,9 @@
  * coarse field meshes anew in every output. This makes a transposed PM REP times per size, transforms the same input
  * (c2r of a fixed k-space field, r2c in place of a fixed real field) and prints a hash of each result.
  *
+ * With PMTUNE_SHIFT=1 every creation is preceded by a held malloc of 16 (rep + 1) bytes and one of 1 MB + 16 rep, so
+ * that the PM's small arrays (below fastpm_memory's mmap threshold: plain malloc) start at other alignments.
+ *
  *   mpirun -np 16 pmtune MB REP N1 [N2 ...]
  */
 #include <stdio.h>
@@ -46,15 +49,28 @@ main(int argc, char ** argv)
         if(r == 0) fprintf(stderr, "usage: pmtune MB REP N1 [N2 ...]\n");
         MPI_Abort(comm, 1);
     }
-    libfastpm_set_memory_bound((size_t) atol(argv[1]) * 1024 * 1024);
+    /* MB 0: unbounded (floating) memory, as production: below 16 MB a PM array is a plain malloc */
+    if(atol(argv[1]) > 0) libfastpm_set_memory_bound((size_t) atol(argv[1]) * 1024 * 1024);
     int REP = atoi(argv[2]);
     int a;
     for(a = 3; a < argc; a ++) {
         int N = atoi(argv[a]);
         uint64_t hc[64], hr[64];
         int rep, nc = 0, nr = 0;
+        const char * sh = getenv("PMTUNE_SHIFT");
+        void * hold[2 * 64];
+        int nhold = 0;
         for(rep = 0; rep < REP && rep < 64; rep ++) {
+            if(sh && atoi(sh) > 0) {
+                hold[nhold ++] = malloc(16 * (rep + 1));
+                hold[nhold ++] = malloc((1 << 20) + 16 * rep);
+            }
             PM * pm = fastpm_create_pm(N, 0, 1, 100.0, comm);
+            if(r == 0 && sh) {
+                FastPMFloat * probe = pm_alloc(pm);
+                printf("pmtune: N %d rep %d: a PM array at %% 64 = %d\n", N, rep, (int) ((uintptr_t) probe % 64));
+                pm_free(pm, probe);
+            }
             FastPMFloat * x = pm_alloc(pm);
             /* c2r of a fixed field: the value of each mode from its global index (hermitian symmetry is not needed
              * for the bits to be comparable) */
@@ -95,6 +111,7 @@ main(int argc, char ** argv)
             for(j = 0; j < rep && hr[j] != hr[rep]; j ++);
             if(j == rep) nr ++;
         }
+        while(nhold > 0) free(hold[-- nhold]);
         if(r == 0) {
             printf("pmtune: N %d, %d creations: %d distinct c2r results, %d distinct r2c results;", N, REP, nc, nr);
             for(rep = 0; rep < REP && rep < 64; rep ++) printf(" %04llx/%04llx", (unsigned long long) (hc[rep] & 0xffff),

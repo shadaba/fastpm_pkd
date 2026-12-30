@@ -220,7 +220,13 @@ fastpm_memory_alloc0(FastPMMemory * m, size_t s, enum FastPMMemoryLocation pool)
                 }
                 entry->mapped = 1;
             } else {
-                entry->p = _sys_malloc(m, s);
+                /* 64-byte aligned, as the blocks of a pool (4096) and of the mmap above are: FFTW makes a plan for the
+                 * alignment of the arrays it is planned on, and malloc's alignment depends on the heap's history, so
+                 * the transforms of a PM below the threshold (the value-added fields' coarse grids) changed bits from
+                 * one run to the next (tools/fftplans/pmtune.c) */
+                if(posix_memalign(&entry->p, 64, s) != 0) {
+                    _sys_abort(m);
+                }
             }
         break;
     }
