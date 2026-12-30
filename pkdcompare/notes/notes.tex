@@ -6086,6 +6086,83 @@ periodic boundary, some with repeated entries; 390\,000 queries, 52\,000 of them
 (\code{FASTPM_FRAGTREE_NMIN}, \code{FASTPM_FRAGTREE_LEAF}): all outputs the same, and with
 \code{FASTPM_FRAGTREE_CHECK} (the scan as well) 0 of 48\,242 particles with another entry.
 
+At $512^3$ (kdfast/ftcheck, job 2540211, bin/v31; outputs $z=1$, 0.5 and 0 on 16 ranks, leaf 8, $P(k)$ off) the
+check finds 0 of 2\,780\,255, 5\,013\,606 and 6\,585\,499 particles with another entry; the trees of 266, 522 and 468
+cores take 0.31, 0.51 and 0.44\,s on rank 0, and \code{split_ll2} 1.50, 2.01 and 2.63\,s instead of 1.58, 2.80 and
+3.91. Three of the nine files differ from v30b's, in both v31 runs (trees alone, and trees with the check); the
+directories were on the node's disk and are gone, so which files is not known: the \code{vahc} tables, which change
+from run to run (above), would explain it.
+
+\paragraph{The $512^3$ test of v29} (kdfast/t4, job 2540209, node4; v27, v25b and v29 at once, 16 ranks each, leaf 8,
+$P(k)$ off; sums over the 101 outputs, memory as above):
+\begin{center}{\small
+\begin{tabular}{llrrrrrr}
+\toprule
+run & build & halo\_otf [s] & fof+ids [s] & SO [s] & fields [s] & first FOF [GB] & wall [s]\\
+\midrule
+t4 c8 & v27 & 3\,128 & 897 & 293 & 1\,821 & 10.92 & 4\,014\\
+t4 p8 & v25b & 3\,321 & 1\,101 & 294 & 1\,809 & 13.04 & 4\,211\\
+t4 f8 & v29 & 2\,993 & 823 & 276 & 1\,777 & 10.92 & 3\,697\\
+\bottomrule
+\end{tabular}}
+\end{center}
+v27's slab copies take the first FOF's memory below the twin's (10.92 against 11.24\,GB) and its slowest slab in pass
+0 from 270 to 28\,s; its \code{fofso} and \code{links} files are the twin's in all 202. v29 saves 317\,s of v27's wall,
+175 of them in the force (459 against 634\,s): the readout's slowest rank 96.9 against 212.6\,s, the reduction 27.5
+against 63.8, the ghosts 15.6 against 74.5; the transfers (44 and 45\,s), r2c (102, 98) and c2r (99) are unchanged,
+and so are the field kernels (6.85 and 6.82\,s an output at $z=0$): the inline iterator gained nothing on pawna (the
+row loops below). A fourth variant, v27 on 12 ranks as a noise floor, stopped at once: 12 ranks make a $4\times3$
+process mesh, which does not divide the 512 mesh (8 or 32 ranks do).
+
+\paragraph{The halo attributes on the FOF threads} (commit \code{268f8b3}, bin/v32). After the merge the FOF sums the
+halos' basic and extended attributes over their particles on one thread per rank: the ``rest'' of the three passes,
+59, 41 and 13\,s at $512^3$ (t4 c8), 2\,246\,s at $2048^3$. These particle loops now run on the rank's FOF threads:
+the halos are cut into ranges of about equal particle counts, every thread scans the particles in order and adds those
+of its halos into a one-row store of its own, so each halo's sums run in the same order as on one thread
+(\code{FASTPM_FOF_ATTR_THREADS} sets the count for tests). The log gives the parts of the rest (assignment, empty
+halos, basic attributes and their particle loop, the length cut, extended attributes and their loop). Checks: $64^3$
+with 3 and 7 threads and \code{halo_otf_fof_cores} 11, every file the same; build v32 (2540213), every check.
+
+\paragraph{The k-space loops by rows} (\code{libfastpm/pmkrows.h}, commit \code{7b7fea2}, bin/v33). On pawna a loop
+over \code{PMKIter} costs about 19\,ns a mode whatever it does: the Laplace pass, the decic/cic round trip and the
+halo finder's gradient loop take 18.9, 18.6 and 20.2\,ns a mode on one rank (mesh 256; gcc 11.4, \code{-O3
+-march=native}; \code{tools/fftplans/kloops.c}), against 2.3, 3.3 and 1.8 on the laptop (mesh 256, 2 ranks). Making \code{pm_kiter_stop} inline as well
+changed nothing (job 2540215); the same Laplace pass written as three nested loops takes 1.6\,ns (2540217). The
+rows of \code{pmkrows.h} hand out a thread's modes in the iterator's order as runs along the fastest axis ($x$ in the
+transposed layout, which every force and field mesh has), and the loop body is the same. The force's Laplace pass
+and round trip and the halo finder's field loops now use them: the CIC deconvolution, both $b_1$ passes, the kernel
+products, the gradient loops, the potential, and the coarse grids' packing and loops (the field loops without
+gradients, not used in production, are unchanged). The bits are the same: products and quotients are the same
+operations, and the denominators $s_x^2+s_y^2+s_z^2+\epsilon$ keep $s_y$ and $s_z$ in variables hidden from the
+optimiser (an empty \code{asm}), because gcc moves the products of loop invariants out of the loop and then fuses
+the sum into other FMAs. The deconvolution reads its sinc factors from tables per axis instead of computing three
+sines a mode (the same values). On pawna (2540219) the Laplace pass and the round trip take 1.44 and 1.52\,ns a mode
+on one rank; with 16 ranks on node4, 3.6--4.9 and 2.2--2.5, which is what a plain copy costs (3.4--4.9): the loops
+are now limited by memory. The hashes are the old ones. Checks: $64^3$ with fields (gradients, with and without
+coarse grids, 1 and 3 field threads), 0 of 61 files differ; build v33 (2540218), every check, fields on: 0 of 19
+files differ. The gradient field kernels take 0.06 instead of 0.79\,s at $64^3$, and 0.09 instead of 0.57 on threads.
+
+\paragraph{Thread shares by measured cost} (\code{libfastpm/fof_shares.c}, commit \code{fd80528}, bin/v34; the SO
+step, bin/v36). The node's FOF cores went to the ranks by particle count, but the FOF's cost per particle depends on
+the density: at $2048^3$ (2540159) the slab work of pass 0 has max/mean 1.62 over the ranks (20\,475 against
+12\,609\,s over the outputs), and the slowest rank's wall time, 12\,280\,s, is that of its longest slab, as for a rank
+on one thread: a rank with fewer particles but a cluster. Each rank now keeps, for each linking length, its last
+serial time (grouping by slab, stitch) and thread time (the slabs) per particle; its next local FOF of $n$ particles
+on $T$ threads is predicted to take $n(a+b/T)$, and the node's budget goes one thread at a time to the largest
+prediction. At the first output, and with \code{FASTPM_FOF_SHARE=count}, the shares are the old ones. The SO step's
+sphere loops, which answer each query alone, use the same rule under a key of their own (their thread time at the
+previous output). The groups and the SO values do not depend on the threads. Checks: $64^3$ with
+\code{halo_otf_fof_cores} 7 under both rules, every file the same; a 4-rank test of the rule (rank 2 with four times
+the cost per particle gets 4 of 8 threads: 2/1/4/1 instead of 2/2/2/2); builds v34 and v36, every check. bin/v35 adds a
+log line with the SO set-up's parts (the field mesh, the decomposition, the cell list).
+
+\paragraph{The readout on threads} (\code{force_readout_cores}, commit \code{ae20fd5}, bin/v37). The force's one-pass
+readout ran on the default team, one thread with \code{OMP_NUM_THREADS=1}, while a third of a $2048^3$ node's cores
+are idle in the force. \code{force_readout_cores} = $n$ (lua; default 0, as before) shares $n$ cores per node by the
+ranks' particles and ghosts. Each particle's values are its own, so they do not depend on the threads; the ghosts and
+the painting, whose threads would change the order of sums, stay on one. Check: $64^3$ on 4 ranks with 7 and 16
+cores, every file the same; the readout clock (mean over ranks) 0.28\,s becomes 0.19 and 0.14.
+
 \section{Operational notes}
 %======================================================================
 \begin{itemize}
