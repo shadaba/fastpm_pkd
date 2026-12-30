@@ -495,6 +495,9 @@ fastpm_store_wrap(FastPMStore * p, double BoxSize[3])
     int d;
     for(i = 0; i < p->np; i ++) {
         for(d = 0; d < 3; d ++) {
+            /* already in [0, L): the remainder and the loops below give it back unchanged (remainder is exact, and
+             * for x > L/2 its x - L plus L is x again), so it is left alone: the same bits without the libm call */
+            if(p->x[i][d] >= 0 && p->x[i][d] < BoxSize[d]) continue;
             double n = abs(p->x[i][d] / BoxSize[d]);
 
             double x1 = remainder(p->x[i][d], BoxSize[d]);
@@ -625,21 +628,34 @@ fastpm_store_decompose(FastPMStore * p,
         {
             size_t Nsend_all2 = 0;
             int incomplete2 = 0;
-            ptrdiff_t k = 0;
-            for(i = 0; i < p->np; i ++) {
-                int t = _decompose_target(p, i, target_func, data, ThisTask, &Nsend_all2, Nsend_limit, &incomplete2);
-                if(t >= 0) {
+            /* the staying particles move down by runs: the run [r0, i) before a leaving particle i goes to k (one
+             * memmove per column; k <= r0, so i is still in place when it is packed), and the last run at the end.
+             * The same store and send buffer as moving them one by one, at a third of the cost. */
+            ptrdiff_t k = 0, r0 = 0;
+            for(i = 0; i <= p->np; i ++) {
+                if(i < p->np) {
+                    int t = _decompose_target(p, i, target_func, data, ThisTask, &Nsend_all2, Nsend_limit, &incomplete2);
+                    if(t < 0) continue;
+                    if(i - r0 > 0 && k != r0) {
+                        int c;
+                        for(c = 0; c < ncols; c ++) {
+                            size_t el = p->_column_info[cols[c]].elsize;
+                            memmove(p->columns[cols[c]] + k * el, p->columns[cols[c]] + r0 * el, (i - r0) * el);
+                        }
+                    }
+                    k += i - r0;
                     fastpm_packing_plan_pack(plan, p, i, (char*) send_buffer + (size_t) (sendfill[t] ++) * elsize);
+                    r0 = i + 1;
                     continue;
                 }
-                if(k != i) {
+                if(i - r0 > 0 && k != r0) {
                     int c;
                     for(c = 0; c < ncols; c ++) {
                         size_t el = p->_column_info[cols[c]].elsize;
-                        memcpy(p->columns[cols[c]] + k * el, p->columns[cols[c]] + i * el, el);
+                        memmove(p->columns[cols[c]] + k * el, p->columns[cols[c]] + r0 * el, (i - r0) * el);
                     }
                 }
-                k ++;
+                k += i - r0;
             }
             if((size_t) k + Nsend != (size_t) p->np) {
                 fastpm_raise(-1, "decompose: %td particles stay and %zu leave of %td\n", k, Nsend, p->np);

@@ -1,0 +1,13 @@
+#!/bin/bash -l
+#PBS -N bdec
+#PBS -l select=1:ncpus=2:mpiprocs=1:mem=4gb
+#PBS -l walltime=00:10:00
+#PBS -j oe
+# the decomposition's per-particle passes on one core (pkdcompare/tools/fftplans/bdec.c), gcc -O3 -march=native
+W=/storage/shadab/fastpm_dev/fftplans
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+LOC=/var/tmp/shadab_bdec_${PBS_JOBID%%.*}; mkdir -p $LOC && trap 'rm -rf $LOC' EXIT
+gcc -O3 -march=native -g -o $LOC/bdec $W/bdec.c -lm || exit 1
+J=${PBS_JOBID%%.*}
+{ echo "node $(hostname) $(date); load $(cat /proc/loadavg)"; gcc --version | head -1
+  for f in 0.001 0.01; do taskset -c 0 $LOC/bdec 8000000 $f; done; } > $W/bdec.$J.txt 2>&1
