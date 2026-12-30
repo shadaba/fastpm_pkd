@@ -1,0 +1,47 @@
+#!/bin/bash -l
+#PBS -N kloops
+#PBS -l select=1:ncpus=16:mpiprocs=16:mem=40gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# k-space loops (pkdcompare/tools/fftplans/kloops.c) with two libfastpm trees on pawna: the tree (new) and the tree
+# with the files in $OLD (old: their earlier versions); each kloops is compiled against its own tree's pmpfft.h.
+# Builds in node-local scratch with the production PFFT/FFTW (deps/pfft_v24i) and the tree's flags.
+#   qsub [-v OLD=<dir>,MESHES="512 1024",NP=16,REPS=5] job_kloops.pbs
+set -u
+OLD=${OLD:-/storage/shadab/fastpm_dev/fftplans/old}; MESHES=${MESHES:-512 1024}; NP=${NP:-16}; REPS=${REPS:-5}
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+DEPS=/storage/shadab/fastpm_dev/deps/pfft_v24i
+W=/storage/shadab/fastpm_dev/fftplans
+LOC=/var/tmp/shadab_kloops_${PBS_JOBID%%.*}
+mkdir -p $W $LOC && trap 'cd / && rm -rf $LOC' EXIT
+source $SRC/env_pawna.sh
+J=${PBS_JOBID%%.*}
+for t in new old; do
+  rsync -a --exclude '/depends/src' --exclude '/depends/double' --exclude '/depends/single' --exclude '/depends/download' \
+        --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+        --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/$t/
+  sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/$t/Makefile.local
+  rm -rf $LOC/$t/depends/install && cp -rp $DEPS/install $LOC/$t/depends/install && cp -p $DEPS/libfastpm-dep.a $LOC/$t/depends/ && touch $LOC/$t/depends/libfastpm-dep.a
+  [ $t = old ] && for f in $OLD/*; do cp -p $f $LOC/old/libfastpm/$(basename $f); done
+  ( cd $LOC/$t/libfastpm && make -j16 > $LOC/$t.lib.log 2>&1 ) || { echo "$t: libfastpm build failed"; tail -20 $LOC/$t.lib.log; exit 1; }
+  ( cd $LOC/$t && mpicc -O3 -march=native -g -fopenmp -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32 -I api -I libfastpm \
+      -I depends/install/include pkdcompare/tools/fftplans/kloops.c libfastpm/libfastpm.a depends/libfastpm-dep.a -lgsl -lgslcblas -lm \
+      -o $LOC/kloops_$t ) || exit 1
+done
+echo "node $(hostname) $(date); old files: $(cd $OLD && md5sum * | cut -c1-12 | tr '\n' ' '); new: $(cd $SRC/libfastpm && md5sum $(ls $OLD) | cut -c1-12 | tr '\n' ' ')" | tee $W/kloops.$J.txt
+export OMP_NUM_THREADS=1
+cd $LOC
+{ echo "cpu MHz (rounded to 100) before: $(grep MHz /proc/cpuinfo | awk '{print int($4/100)*100}' | sort -n | uniq -c | tr '\n' ' ')";
+  echo "governor: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null) driver: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver 2>/dev/null)";
+  echo "load: $(cat /proc/loadavg)"; } | tee -a $W/kloops.$J.txt
+for t in old new; do
+  echo "$t 1 rank: $(mpirun --bind-to core -np 1 $LOC/kloops_$t 256 $REPS 2048 2>&1 | grep '^kloops')" | tee -a $W/kloops.$J.txt
+done
+for N in $MESHES; do
+  mb=$(( (N * N * (N + 2) * 4 * 3 / NP + (1 << 20) * 1024) / (1 << 20) ))
+  for t in old new old new; do
+    echo "$t: $(mpirun --bind-to core -np $NP $LOC/kloops_$t $N $REPS $mb 2>&1 | grep '^kloops')" | tee -a $W/kloops.$J.txt
+  done
+done
+echo "cpu MHz (rounded to 100) after: $(grep MHz /proc/cpuinfo | awk '{print int($4/100)*100}' | sort -n | uniq -c | tr '\n' ' ')" | tee -a $W/kloops.$J.txt
+echo "done $(date)" | tee -a $W/kloops.$J.txt
