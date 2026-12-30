@@ -2700,10 +2700,14 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     int fftprev = ntfft > 1 ? pm_set_fft_threads(ntfft) : 0;   /* the FFT plans of pp on ntfft threads */
     PM * pp = fastpm_create_pm(P->pp_grid, fastpm->config->NprocY, 1, L, comm);
     if(ntfft > 1) pm_set_fft_threads(fftprev);
+    double tsu[3];   /* the set-up's parts: the mesh, the decomposition, the cell list */
+    tsu[0] = MPI_Wtime();
     if(0 != fastpm_store_decompose(p, (fastpm_store_target_func) FastPMTargetPM, pp, comm))
         fastpm_raise(-1, "halo_otf: out of particle storage space in the value-added decomposition\n");
+    tsu[1] = MPI_Wtime();
     CellList cl[1];
     cell_list_build(cl, p, pp, L);
+    tsu[2] = MPI_Wtime();
     /* with FOF threads (halo_otf_fof_threads / _cores) the sphere loops of the SO and spheres steps run on threads too,
      * as many as the rank's share of the node by its particles; each query is summed alone (in the cell list's order),
      * so the result does not depend on the threads */
@@ -3205,6 +3209,11 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
                     "iterations) pass1 %.2f/%.2f (loop %.2f/%.2f) pass1b %.2f/%.2f (loop %.2f/%.2f); spheres loop %.2f/%.2f; "
                     "threads %g/%.2f\n", mx[0], m[0], mx[1], m[1], mx[2], m[2], (int) mx[9], mx[3], m[3], mx[4], m[4],
                     mx[5], m[5], mx[6], m[6], mx[7], m[7], mx[8], m[8]);
+        double u[3] = {tsu[0] - tso0, tsu[1] - tsu[0], tsu[2] - tsu[1]}, ux[3], us[3];
+        MPI_Allreduce(u, ux, 3, MPI_DOUBLE, MPI_MAX, comm);
+        MPI_Allreduce(u, us, 3, MPI_DOUBLE, MPI_SUM, comm);
+        fastpm_info("halo_otf SO set-up (s, max/mean over ranks): mesh %.2f/%.2f decomposition %.2f/%.2f cell list "
+                    "%.2f/%.2f\n", ux[0], us[0] / NTask, ux[1], us[1] / NTask, ux[2], us[2] / NTask);
     }
 
     /* ---------------- 5. value-added fields */
