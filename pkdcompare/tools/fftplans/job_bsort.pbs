@@ -1,0 +1,13 @@
+#!/bin/bash -l
+#PBS -N bsort
+#PBS -l select=1:ncpus=2:mpiprocs=1:mem=8gb
+#PBS -l walltime=00:10:00
+#PBS -j oe
+# the merger links key sort, qsort against a radix sort (pkdcompare/tools/fftplans/bsort.c), one core
+W=/storage/shadab/fastpm_dev/fftplans
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+LOC=/var/tmp/shadab_bsort_${PBS_JOBID%%.*}; mkdir -p $LOC && trap 'rm -rf $LOC' EXIT
+gcc -O3 -march=native -g -o $LOC/bsort $W/bsort.c -lm || exit 1
+J=${PBS_JOBID%%.*}
+{ echo "node $(hostname) $(date); load $(cat /proc/loadavg)"; gcc --version | head -1; ldd --version | head -1
+  for n in 10000000 33000000; do taskset -c 0 $LOC/bsort $n; done; } > $W/bsort.$J.txt 2>&1

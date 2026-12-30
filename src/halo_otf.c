@@ -48,6 +48,7 @@
 #include "../libfastpm/pmghosts.h"
 #include "halo_otf.h"
 #include "fragtree.h"
+#include "otf_radix.h"
 
 /* temporary per-particle arrays of the split from anonymous maps, unmapped when done: glibc's malloc keeps freed
  * blocks below its (dynamic) mmap threshold in the heap, resident (bin/v24e at 512^3: 0.2-0.3 GB summed after
@@ -2280,7 +2281,7 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         for(t = 0; t < nvp; t ++)
             if(KEY_OK(p->hprev[vpi[t]]))
                 key[npair ++] = ((uint64_t) p->hprev[vpi[t]] << 32) | (uint64_t) (VFLAG | (uint32_t) vgid[t]);
-        qsort(key, npair, sizeof(uint64_t), cmp_u64);
+        otf_radix_u64(key, npair);   /* qsort's order (cmp_u64), 8 times faster */
         Pair * pr = malloc(sizeof(Pair) * (npair + 1));
         size_t nu = 0, a = 0;
         while(a < npair) {
