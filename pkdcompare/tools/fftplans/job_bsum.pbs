@@ -1,0 +1,13 @@
+#!/bin/bash -l
+#PBS -N bsum
+#PBS -l select=1:ncpus=2:mpiprocs=1:mem=4gb
+#PBS -l walltime=00:10:00
+#PBS -j oe
+# the force diagnostics' summary loop, fmin/fmax against comparisons (pkdcompare/tools/fftplans/bsum.c), one core
+W=/storage/shadab/fastpm_dev/fftplans
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+LOC=/var/tmp/shadab_bsum_${PBS_JOBID%%.*}; mkdir -p $LOC && trap 'rm -rf $LOC' EXIT
+gcc -O3 -march=native -g -o $LOC/bsum $W/bsum.c -lm || exit 1
+J=${PBS_JOBID%%.*}
+{ echo "node $(hostname) $(date); load $(cat /proc/loadavg)"; gcc --version | head -1; ldd --version | head -1
+  taskset -c 0 $LOC/bsum 16500000; objdump -d $LOC/bsum | awk '/<summ_old>:/,/^$/' | grep -c "call.*fm[ai][nx]"; } > $W/bsum.$J.txt 2>&1

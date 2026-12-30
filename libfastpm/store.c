@@ -889,6 +889,12 @@ fastpm_store_fill(FastPMStore * p, PM * pm, double * shift, ptrdiff_t * Nc)
     _fastpm_store_fill_rand(p, pm_comm(pm));
 }
 
+/* fmin and fmax as glibc's on x86-64 computes them (minsd / maxsd: the second argument on ties, the first if the
+ * second is a NaN), inline: without -ffast-math gcc calls libm for each (on pawna 14.2 against 3.1 ns a particle for the
+ * position range of the force's diagnostics, the same bits; tools/fftplans/bsum.c) */
+static inline double summary_min(double x, double y) { return (x < y || y != y) ? x : y; }
+static inline double summary_max(double x, double y) { return (x > y || y != y) ? x : y; }
+
 void
 fastpm_store_summary(FastPMStore * p,
         FastPMColumnTags attribute,
@@ -947,8 +953,8 @@ fastpm_store_summary(FastPMStore * p,
                     tsum1[d] += value;
                     tsum2[d] += value * value;
                 }
-                if(need_min) tmin[d] = fmin(tmin[d], value);
-                if(need_max) tmax[d] = fmax(tmax[d], value);
+                if(need_min) tmin[d] = summary_min(tmin[d], value);
+                if(need_max) tmax[d] = summary_max(tmax[d], value);
             } 
         }
         #pragma omp critical
