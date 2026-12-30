@@ -6285,6 +6285,16 @@ alignment of the one it was planned on. The force's and the field step's own mes
 the same (two runs); build check 2540246, old against new, 0 differ (the 19 field files and 42 $P(k)$ files
 included). The $512^3$ check, two runs of v44 compared byte for byte, is t8 below.
 
+\paragraph{The merger links' sort} (bin/v45, commit \code{f57b6a9}). The links step counts, for every particle in a
+halo, the pair (its previous halo, its new halo) as one 64-bit key, and sorted the keys with \code{qsort} and a
+comparison callback: 112--118\,ns a key on pawna (glibc 2.35's merge sort), 1.1\,s for the $10^7$ keys of the fullest
+rank at $z=0$ at $512^3$, nearly all of the step (1.05\,s). v45 sorts them with an LSD radix sort (16-bit digits, a
+digit shared by every key skipped; \code{src/otf_radix.h}): 14\,ns a key (one core, \code{tools/fftplans/bsort.c},
+job 2540253, keys shaped like the links': 0.14 against 1.12\,s for $10^7$ keys, 0.46 against 3.90\,s for
+$3.3\times10^7$, as at $2048^3$), the same array byte for byte, as any sort of plain integers; its buffer of $n$ keys
+is what glibc's merge sort allocates. At $2048^3$ that is $\approx3.4$\,s an output at low redshift, a few hundred
+seconds of the links' 518. $64^3$: 50 files the same; build check 2540254.
+
 \paragraph{The $2048^3$ time projected} (\code{tools/project2048.py}): each part of the $2048^3$ run (v24j) scaled by its
 ratio at $512^3$, new build against the twin; parts of unchanged code (paint, r2c, c2r, the density transfer, drift,
 kick) kept at ratio 1, since the $512^3$ variants share a node and the twin ran alone (their FFTs are 15\% slower);
