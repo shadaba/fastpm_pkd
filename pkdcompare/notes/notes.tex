@@ -6328,6 +6328,35 @@ thread), so three times gains no more than two. The setting for production is th
 $2048^3$: about $-10\%$ of fof+ids and $-12\%$ of the SO step, $\approx1\,000$\,s of the projection below; the
 memory of the FOF stage grows by 0.4\% summed over the ranks and stays below the run's peak (the force).
 
+\paragraph{The serial loops of the FOF and of the SO set-up on threads} (bin/v46, v47, v48; commits
+\code{f8fbde9}, \code{b4bd35d}, \code{d7e38a4}). With o46's threads the busiest rank of the $z=0$ output holds 11 of
+the 46 (mean 2.88), and the parts of each FOF call that ran on one thread left the other ten idle on the critical
+path: the slab counts and grouping (``sort'', 0.53\,s at $z=0$), the two passes that gather the particles near the
+cuts (``stitch'', 0.75\,s), the halo assignment (0.18\,s) and the merge's particle loops; and in the SO set-up the cell
+list's counting sort and the permutation of the store (0.43\,s an output). Summed over the run (t8 o46, the slowest
+rank of each call) these are 71, 90 and 38\,s, the merge loops an estimated 20\,s (not timed apart) and the cell list 44\,s:
+$\approx9\%$ of the wall. Now:
+\begin{itemize}
+  \item v46, \code{fof_slabs.c}: the slab counts on the threads (a row of counts each); the cut layers' two passes
+    over the slabs on the threads, each slab's two parts at offsets computed from the counts. Layer $c$ holds the
+    particles of slab $c-1$ near cut $c$ and then those of slab $c$ (layer 0: those of slab 0, then of slab $S-1$),
+    each in slab order: the order of the one-thread passes, so the same arrays.
+  \item v46, \code{fof.c} \code{_assign_halo_attr}: counts and flags at the roots by atomic updates (integers and
+    flags), the halo indices numbered in index order by a scan over contiguous pieces.
+  \item v46, \code{halo_otf.c}: the cell list's stable counting sort on the SO threads (each thread a contiguous
+    piece; its slots in every cell follow the lower pieces': the one-thread order; 4\,bytes a cell a thread, 4\,MB a
+    thread at $2048^3$) and the store permuted on them (the same gathers into one buffer).
+  \item v47, \code{fof.c}: the merge's set-up and copies, the local reduction (atomic minima at the roots: one pass,
+    the same minima), the invariance check and the final copy on the threads. With the threaded local FOF every
+    \code{head[i]} is its group's root, so the loops only read the roots and write their own entries.
+  \item v48, \code{fof_slabs.c}: the counting pass writes each index's slab into its top bits (indices $<2^{48}$),
+    so the cycle leader reads the slab from the entry in hand instead of fetching the position again and searching
+    the cuts; the same moves, the bits cleared after it.
+\end{itemize}
+Every loop computes integers or moves data, so the files cannot change: at $64^3$ (4 ranks) the 50 halo, link,
+field and $P(k)$ files equal N1's with 1, 2, 3 and 4 FOF threads (8 to 32 slabs a rank), and without FOF threads
+bin/v40's; the pawna build checks (2540258, 2540259, 2540261, against v45) pass.
+
 \paragraph{Where the $2048^3$ run's memory is tightest.} In the r3 run with the ramp (2540159, bin/v24j;
 \code{prod2048/r3_ysl15jr/meminfo.tsv}, the node's MemAvailable every second, mapped onto the log's memory
 checkpoints by time) the twelve lowest MemAvailable samples, 17.8--19.6\,GiB, all fall in force steps, about 90\,s
