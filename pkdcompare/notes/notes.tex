@@ -6189,6 +6189,28 @@ now one \code{memmove} per run between two leaving ones. On pawna (bench \code{t
 11.4, one core, $8\times10^6$ particles) the wrap takes 2.2 instead of 34.4\,ns a particle (the same bits, with $-0$,
 $L/2$ and $L$ among the values) and the move-down 7--8 instead of 24--26. Check: $64^3$, all 50 files the same.
 
+\paragraph{One force step at $2048^3$} (2540159's log, the force at $a=0.1509$, 121\,s in all). The decomposition
+6\,s, then 4.4\,s until the force begins, against 0.14\,s at $512^3$ (t4): the force mesh is allocated there, 2.1\,GB
+a rank at $2048^3$ against 0.27\,GB, as a fresh mmap (zero already, backed page by page on first touch) which
+\code{pm_alloc} then zero-filled a second time; the diagnostics (position range, velocity dispersion) 3.1\,s; the
+three passes of the ghost search 2.4, 2.4 and 2.6\,s, 36--39\,ns a particle each, against 7--9 at $512^3$, because the
+skip of particles whose window lies inside the rank's cells (commit \code{2217498}, 2026-12-29) came after bin/v24j:
+every build since v25b has it, so at $2048^3$ the ghosts should take about 2 instead of 8.8\,s a force (600\,s of the
+run). Then painting and r2c, the event (12.1\,s of $P(k)$), and 54\,s from the cic transfer to the readout and its
+reduction.
+
+\paragraph{The mesh's second zero-fill, the diagnostics, huge pages} (commits \code{9d2a03b} and \code{c73b19c},
+bin/v40 and v41). \code{pm_alloc} no longer zero-fills a mesh that is a fresh mmap of its own (the kernel's pages are
+zero); \code{fastpm_store_summary} computes only the statistics asked for (min/max for the positions, the sums for
+the velocities and forces), each as before. Check: one rank, $64^3$ with a force mesh of $192^3$ (so that the meshes are
+mapped), v40 against v39: the 50 files and the 123 diagnostic log lines the same. The compute nodes give transparent
+huge pages only to ranges that ask for them (\code{enabled} and \code{defrag} are \code{madvise}; probe job 2540232
+on node4, kernel 6.8, glibc 2.35); with \code{FASTPM_THP=1} (v41, off by default) \code{pm_alloc} asks for them for
+mapped meshes, which are written whole and freed at every force: 1\,000 instead of 520\,000 page faults a rank for the
+$2048^3$ force mesh, and fewer TLB misses in the FFTs' strided passes. Their cost: compaction when the node's memory is
+fragmented and nearly full, which is why they are off by default. The $512^3$ test t7 (2540235; $P(k)$ at every force,
+readout cores 24, as production) compares v41, with and without them, against v39.
+
 \section{Operational notes}
 %======================================================================
 \begin{itemize}
