@@ -46,6 +46,9 @@ def main():
     ap.add_argument('--old', required=True)
     ap.add_argument('--new', required=True)
     ap.add_argument('--wall', type=float, default=None, help='the 2048^3 run\'s wall time [s] (default: evolve clock)')
+    ap.add_argument('--unchanged', default='', help='comma-separated labels (as printed, up to the first space after '
+                    'the clock name, e.g. "force r2c,force c2r") whose code the builds share: ratio 1, so that the load '
+                    'of the node in the 512^3 runs does not enter')
     a = ap.parse_args()
     B, Bc, nb = load(a.big)
     O, Oc, no = load(a.old)
@@ -55,13 +58,18 @@ def main():
     print('%-34s %10s %10s %10s %8s %10s' % ('part', '2048 old', '512 old', '512 new', 'ratio', '2048 new'))
     tot_old = tot_new = 0.0
 
+    keep = [u.strip() for u in a.unchanged.split(',') if u.strip()]
+
     def row(label, b, o, n):
         nonlocal tot_old, tot_new
         if b is None or o is None or n is None or o <= 0:
             print('%-34s %10s %10s %10s' % (label, b, o, n))
             return
         r = n / o
-        print('%-34s %10.0f %10.1f %10.1f %8.3f %10.0f' % (label, b, o, n, r, b * r))
+        fixed = any(label.startswith(u) for u in keep)
+        if fixed:
+            r = 1.0
+        print('%-34s %10.0f %10.1f %10.1f %8.3f %10.0f%s' % (label, b, o, n, r, b * r, '  (unchanged code: 1)' if fixed else ''))
         tot_old += b
         tot_new += b * r
     for p in HALO:
@@ -77,6 +85,10 @@ def main():
     tot_new += fb - parts
     for name, func in OTHER:
         row('%s (%s)' % (name, func), clock(Bc, name, func), clock(Oc, name, func), clock(Nc, name, func))
+    # the snapshots' set-up and undoing (drift, kick, units, the wraps) and the .pkc subsamples: the interpolation
+    # clock (mean over ranks) less the halo finder's steps (rank 0's)
+    snap = lambda c, h: clock(c, 'interpolation', 'fastpm_do_interpolation') - sum(h[p] for p in HALO)
+    row('snapshots (interpolation - halo_otf)', snap(Bc, B), snap(Oc, O), snap(Nc, N))
     rest = wall - tot_old
     print('%-34s %10.0f %10s %10s %8s %10.0f' % ('rest of the wall (kept)', rest, '', '', '', rest))
     print('%-34s %10.0f %10s %10s %8s %10.0f  (%.1f h, %.0f core-h on 192 cores)'
