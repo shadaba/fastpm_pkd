@@ -14,6 +14,9 @@ cd /storage/shadab/fastpm_dev/kdfast
 for p in $PAIRS; do
   t=${p%%:*}; r=${p##*:}; o=stats_$(echo $t | tr / _)_vs_$(echo $r | tr / _).txt
   echo "== $t against $r $(date)"
+  n=0; d=0; dl=""   # byte for byte, by kind of file
+  for f in $r/halos/*; do n=$((n + 1)); cmp -s $f $t/halos/$(basename $f) || { d=$((d + 1)); dl="$dl ${f##*.}"; }; done
+  echo "bytes: $n files, $d differ; kinds:$(echo $dl | tr ' ' '\n' | sort | uniq -c | tr '\n' ' ')"
   $PY $T/cmp_halo_stats.py --box 50 --a $A $r/halos $t/halos > $o 2>&1; echo "rc=$?"
   tail -4 $o
 done

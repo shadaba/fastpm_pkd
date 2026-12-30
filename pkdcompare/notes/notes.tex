@@ -6142,6 +6142,47 @@ are now limited by memory. The hashes are the old ones. Checks: $64^3$ with fiel
 coarse grids, 1 and 3 field threads), 0 of 61 files differ; build v33 (2540218), every check, fields on: 0 of 19
 files differ. The gradient field kernels take 0.06 instead of 0.79\,s at $64^3$, and 0.09 instead of 0.57 on threads.
 
+\paragraph{The $512^3$ test of the rows} (kdfast/t5, job 2540220, node4; v29, v33, and v33 on 32 ranks, leaf 8, $P(k)$
+off; sums over the 101 outputs):
+\begin{center}{\small
+\begin{tabular}{llrrrrrrrr}
+\toprule
+run & build & ranks & wall [s] & halo\_otf & fof+ids & SO & fields & field kernels & force event\\
+\midrule
+t5 f8 & v29 & 16 & 3\,742 & 3\,025 & 826 & 278 & 1\,802 & 697 & 64.9\\
+t5 r8 & v33 & 16 & 2\,994 & 2\,366 & 784 & 283 & 1\,184 & 72 & 3.6\\
+t5 n32 & v33 & 32 & 2\,318 & 1\,950 & 872 & 360 & 625 & 43 & 1.9\\
+\bottomrule
+\end{tabular}}
+\end{center}
+The rows save 748\,s (20\%) of v29's wall: the field kernels 697 against 72\,s, their coarse grids 211 against 138,
+the force event (the round trip) 64.9 against 3.6, the potential transfer 44 against 4.5; the attributes on the FOF
+threads (v32) take the rest of pass 0 from 60.3 to 50.5\,s. What is left at $512^3$: the field step's c2r (913\,s), the
+FOF (pass 0: local 246\,s, mean over ranks 182; its merge, 134\,s, is mostly ranks waiting for the slowest local
+FOF: in the $2048^3$ log the merge's iterations take 0.4 of its 33\,s), the SO (283\,s; its centre loops 138\,s against a
+mean of 85) and the force's FFTs (r2c 108, c2r 106\,s). With 32 ranks and 24 FOF cores every rank has one thread,
+none to share, and the imbalance grows: pass 0 local 270\,s against a mean of 123, the SO's centre loops 231 against 62.
+
+r8's 303 halo, link and value-added files equal f8's byte for byte (\code{tools/cmp_halo_stats.py}, job 2540236), so
+the rows (v33) change no bit at $512^3$ either. The 32-rank run is the noise floor for the one-pass readout of v29,
+whose values differ from the four passes' in one to a few ulp for $\approx4\times10^{-7}$ of the particles (above):
+two runs that differ only by rounding find the same halos, with differences that grow by chaos. Worst over the 101
+outputs, halos with $N_\mathrm{fof}\ge100$ ($\code{ident}$: the same $N_\mathrm{fof}$, position and $M_\mathrm{vir}$
+bit for bit; \code{match}: mutual nearest neighbours within $0.5\Mpch$ and a factor 2 in $M_\mathrm{fof}$; hmf: the
+largest $|N/N_\mathrm{ref}-1|$ in bins of 0.25 dex with at least 100 halos):
+\begin{center}{\small
+\begin{tabular}{lrrrrr}
+\toprule
+pair & ident & match & rms $\Delta\log_{10}M$ & rms $\Delta x$ [kpc/h] & hmf\\
+\midrule
+v29 against v27 (readout ulps; t4 f8, c8) & 0.020 & 0.990 & 0.030 & 5.5 & 0.029\\
+32 against 16 ranks (t5 n32, r8) & 0.004 & 0.987 & 0.035 & 6.4 & 0.037\\
+\bottomrule
+\end{tabular}}
+\end{center}
+The readout's ulps move the halos less than another number of ranks does, which no production setting fixes either:
+the difference is at the noise floor.
+
 \paragraph{Thread shares by measured cost} (\code{libfastpm/fof_shares.c}, commit \code{fd80528}, bin/v34; the SO
 step, bin/v36). The node's FOF cores went to the ranks by particle count, but the FOF's cost per particle depends on
 the density: at $2048^3$ (2540159) the slab work of pass 0 has max/mean 1.62 over the ranks (20\,475 against
