@@ -304,7 +304,13 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
     }
 
     /* the active indices, grouped by slab in place (cycle leader): ind[st[s] .. st[s + 1]) are slab s. The counts on
-     * the threads (each its own row of counts; integer sums, so the same counts) */
+     * the threads (each its own row of counts; integer sums, so the same counts). The counting pass also writes each
+     * index's slab into the index's top bits (indices < 2^48, slabs < 2^14), so that the cycle leader reads the slab
+     * from the entry in hand instead of fetching the position and searching the cuts again; it makes the same moves,
+     * and the bits are cleared after it: the same ind. */
+#define SLAB_TAG_SHIFT 48
+    const ptrdiff_t tagmask = ((ptrdiff_t) 1 << SLAB_TAG_SHIFT) - 1;
+    const int tagged = in->dims[0] <= tagmask && S < (1 << 14);
     ptrdiff_t * st = calloc(S + 1, sizeof(ptrdiff_t));
     ptrdiff_t * nx = malloc(sizeof(ptrdiff_t) * S);
     {
@@ -318,7 +324,11 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
             ptrdiff_t * c = cnt + (size_t) th * (S + 1);
             ptrdiff_t kk;
 #pragma omp for schedule(static)
-            for(kk = 0; kk < n; kk ++) c[slab_find(kd_array_get(in, ind[kk], axis), cuts, S) + 1] ++;
+            for(kk = 0; kk < n; kk ++) {
+                int b = slab_find(kd_array_get(in, ind[kk], axis), cuts, S);
+                c[b + 1] ++;
+                if(tagged) ind[kk] |= (ptrdiff_t) b << SLAB_TAG_SHIFT;
+            }
         }
         int t2, s2;
         for(t2 = 0; t2 < T; t2 ++) for(s2 = 0; s2 <= S; s2 ++) st[s2] += cnt[(size_t) t2 * (S + 1) + s2];
@@ -330,7 +340,7 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
     for(s = 0; s < S; s ++) {
         while(nx[s] < st[s + 1]) {
             ptrdiff_t v = ind[nx[s]];
-            int b = slab_find(kd_array_get(in, v, axis), cuts, S);
+            int b = tagged ? (int) (v >> SLAB_TAG_SHIFT) : slab_find(kd_array_get(in, v, axis), cuts, S);
             if(b == s) {
                 nx[s] ++;
             } else {
@@ -340,6 +350,11 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
         }
     }
     free(nx);
+    if(tagged) {
+#pragma omp parallel for schedule(static) num_threads(T)
+        for(k = 0; k < n; k ++) ind[k] &= tagmask;
+    }
+#undef SLAB_TAG_SHIFT
     /* the densest slabs first (count / width; the counts are about equal), so that dynamic scheduling ends evenly */
     int * order = malloc(sizeof(int) * S);
     double * key = malloc(sizeof(double) * S);
