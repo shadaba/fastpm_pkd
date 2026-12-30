@@ -6295,6 +6295,39 @@ $3.3\times10^7$, as at $2048^3$), the same array byte for byte, as any sort of p
 is what glibc's merge sort allocates. At $2048^3$ that is $\approx3.4$\,s an output at low redshift, a few hundred
 seconds of the links' 518. $64^3$: 50 files the same; build check 2540254.
 
+\paragraph{The $512^3$ test of oversubscribed FOF cores, and of v44} (kdfast/t8, job 2540251, node4 shared with
+a 96-core \code{vahc} job; v44, 16 ranks, leaf 8, huge pages, $P(k)$ on; the three variants one after the other,
+each pinned to the same 23 cores, 169--191, with \code{taskset}: pawna does not confine a job to its cores). b23 has
+\code{halo_otf_fof_cores} = 23 (1.44 cores a rank, as production's 192 for 128 ranks), o46 and o69 twice and three
+times as many threads as cores, so that the cores of the ranks that finish first serve the others (the shares stay
+by cost; the FOF and SO results do not depend on the threads). \emph{All 303 halo, link and value-added files and the
+69 $P(k)$ files of o46 and o69 equal b23's byte for byte}: with v44 the \code{vahc} tables repeat from run to run
+(86--99 of 101 differed between any two runs before). Walls 2\,924, 2\,938 and 2\,917\,s; sums over the outputs [s]:
+\begin{center}{\small
+\begin{tabular}{lrrr}
+\toprule
+ & b23 & o46 & o69\\
+\midrule
+fof+ids & 744.2 & 675.6 & 674.6\\
+FOF pass 0: local, merge & 246.7, 139.2 & 211.8, 103.2 & 207.0, 89.9\\
+FOF pass 0: sort, stitch & 22.6, 32.9 & 38.8, 45.9 & 52.4, 59.2\\
+SO; its centre loops & 255.4; 139.1 & 223.6; 104.4 & 216.3; 101.3\\
+fields & 1\,321.5 & 1\,422.4 & 1\,372.1\\
+force & 402.5 & 417.4 & 456.4\\
+FOF-stage peak, summed / largest rank (GB) & 11.47 / 1.29 & 11.51 / 1.36 & 11.55 / 1.45\\
+\bottomrule
+\end{tabular}}
+\end{center}
+Output by output the gain is systematic: the median ratio of fof+ids to b23's is 0.903 (o46; faster in 90\% of the
+101 outputs) and 0.911 (o69; 98\%), of the SO step 0.880 and 0.858 (93 and 98\%), while the fields, which do not use
+these threads, keep a median of 0.994 and 0.985. Their sums and the force's are higher in o46 and o69 because of bursts
+on the shared node: from force 34 to 47 of o69 (45 to 56 of o46) the gap from the ghosts' last exchange to the
+force's diagnostics takes 3--14 instead of 2.3--2.7\,s, at other times in each run, and single outputs' fields take
+17--18 instead of 13\,s. The serial parts of the FOF (the grouping by slab and the stitch) grow with the slabs (8 a
+thread), so three times gains no more than two. The setting for production is therefore twice the cores, 384 at
+$2048^3$: about $-10\%$ of fof+ids and $-12\%$ of the SO step, $\approx1\,000$\,s of the projection below; the
+memory of the FOF stage grows by 0.4\% summed over the ranks and stays below the run's peak (the force).
+
 \paragraph{The $2048^3$ time projected} (\code{tools/project2048.py}): each part of the $2048^3$ run (v24j) scaled by its
 ratio at $512^3$, new build against the twin; parts of unchanged code (paint, r2c, c2r, the density transfer, drift,
 kick) kept at ratio 1, since the $512^3$ variants share a node and the twin ran alone (their FFTs are 15\% slower);
