@@ -6183,6 +6183,53 @@ v29 against v27 (readout ulps; t4 f8, c8) & 0.020 & 0.990 & 0.030 & 5.5 & 0.029\
 The readout's ulps move the halos less than another number of ranks does, which no production setting fixes either:
 the difference is at the noise floor.
 
+\paragraph{The $512^3$ test of the decomposition, the shares and the readout cores} (kdfast/t6, job 2540231, node4; v39
+on 16 ranks, leaf 8, $P(k)$ off: a8 with the count rule, \code{FASTPM_FOF_SHARE=count}; s8 with the FOF and SO cost
+shares, v39's default; r8 as s8 with \code{force_readout_cores} = 24). All 202 \code{fofso} and \code{links} files of
+s8 and r8 equal a8's byte for byte; 99 and 98 of the 101 \code{vahc} tables differ, which they do between any two runs
+(above). Sums over the 101 outputs, solver clocks as max/mean over ranks [s]:
+\begin{center}{\small
+\begin{tabular}{lrrrr}
+\toprule
+ & t5 r8 (v33) & t6 a8 (v39) & t6 s8 & t6 r8\\
+\midrule
+evolve & 2\,981 & 2\,836 & 2\,815 & 2\,788\\
+decomposition & 49.6/49.5 & 11.9/11.9 & 11.8/11.8 & 11.7/11.7\\
+interpolation & 2\,497/2\,477 & 2\,391/2\,384 & 2\,352/2\,345 & 2\,367/2\,360\\
+transition summaries (\code{beforetransit}) & 36.6/24.0 & 18.2/12.0 & 16.4/11.1 & 16.0/10.5\\
+fof+ids & 784 & 723 & 721 & 716\\
+FOF pass 0: local, merge & 246, 134 & 244, 134 & 238, 127 & 238, 126\\
+SO; its centre loops (mean) & 283; 138 (85) & 292; 145 (88) & 271; 127 (89) & 267; 126 (89)\\
+readout & 101.0/72.5 & 97.5/69.5 & 97.0/69.8 & 65.3/54.9\\
+reduction of the ghosts' values & 48.5/31.8 & 52.4/31.5 & 44.3/28.8 & 32.2/17.6\\
+force & 381 & 376 & 393 & 353\\
+\bottomrule
+\end{tabular}}
+\end{center}
+v39's decomposition saves 38\,s in the forces and its wrap 93\,s in the outputs: every output wraps the whole store
+four times outside the forces (setting up the snapshot, the first FOF's and \code{split_ll2}'s \code{fastpm_fof_init},
+undoing the snapshot), each a pass of 34\,ns a particle on the fullest rank before. Between two outputs without a
+force the gap from one halo finder to the next snapshot is 0.43 instead of 1.13\,s, and the wait for the slowest
+rank's snapshot 0.07 instead of 0.22\,s. At $2048^3$ (107 million particles on the fullest rank at $z=0$) these
+wraps cost $\approx12$\,s an output, $\approx1\,200$\,s in all, and the forces' 245\,s: the gain there is about
+1\,360\,s, not the 250--300\,s estimated from the decomposition alone. The SO cost shares take the SO's centre loops
+from 145 to 127\,s (mean 88). The FOF cost shares change little (pass 0 local 238 against 244\,s, mean 181): with 24
+FOF cores on 16 ranks a rank has one, two or three threads, and whole threads cannot balance it further. The readout
+cores take the slowest rank's readout from 97.0 to 65.3\,s and the reduction from 44.3 to 32.2: the force 40\,s.
+
+\paragraph{The $2048^3$ time projected} (\code{tools/project2048.py}): each part of the $2048^3$ run (v24j) scaled by its
+ratio at $512^3$, new build against the twin; parts of unchanged code (paint, r2c, c2r, the density transfer, drift,
+kick) kept at ratio 1, since the $512^3$ variants share a node and the twin ran alone (their FFTs are 15\% slower);
+the snapshots' part is the interpolation clock less the halo finder's steps. With t6 r8: 20\,071\,s, 5.6\,h, 1\,070
+core-hours on 192 cores (the run took 47\,832\,s), against $\approx50\,000$ for pkdgrav3: fof+ids 6\,980, fields
+2\,686, SO 2\,557, write 1\,431 (at $2048^3$ the files dominate the write step, and the POSIX writes make them three
+times faster: nearer 700), r2c 1\,416, c2r 1\,205, readout 585, snapshots 412, links 500, the rest of the wall 960.
+That rest holds per force the mesh's allocation (4.4\,s at $2048^3$: the zero-fill, which is also the pages' first
+touch) and the diagnostics (3.1\,s), together $\approx510$\,s over 68 forces. v40 removes one of the two zero-fills
+(the kernel's, at the first touch, moves to the paint) and computes only the statistics printed; huge pages (v41)
+cut the page faults. Their gain is measured in t7 at $512^3$, where the mesh of a rank is 8 times smaller. The force
+event, 30\,s with $P(k)$ off, is $\approx300$\,s with it (v38's rows).
+
 \paragraph{Thread shares by measured cost} (\code{libfastpm/fof_shares.c}, commit \code{fd80528}, bin/v34; the SO
 step, bin/v36). The node's FOF cores went to the ranks by particle count, but the FOF's cost per particle depends on
 the density: at $2048^3$ (2540159) the slab work of pass 0 has max/mean 1.62 over the ranks (20\,475 against
