@@ -1,0 +1,38 @@
+#!/bin/bash -l
+#PBS -N pmtune
+#PBS -l select=1:ncpus=16:mpiprocs=16:mem=40gb
+#PBS -l walltime=00:40:00
+#PBS -j oe
+# Are a PM's PFFT plans the same from one creation to the next (pkdcompare/tools/fftplans/pmtune.c)? With the tree's
+# libfastpm (PFFT_ESTIMATE | PFFT_TUNE) and with a copy whose pmpfft.c plans without PFFT_TUNE.
+#   qsub [-v SIZES="32 64 128 256 512",REP=12,NP=16] job_pmtune.pbs
+set -u
+SIZES=${SIZES:-32 64 128 256 512}; REP=${REP:-12}; NP=${NP:-16}
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+DEPS=/storage/shadab/fastpm_dev/deps/pfft_v24i
+W=/storage/shadab/fastpm_dev/fftplans
+LOC=/var/tmp/shadab_pmtune_${PBS_JOBID%%.*}
+mkdir -p $W $LOC && trap 'cd / && rm -rf $LOC' EXIT
+source $SRC/env_pawna.sh
+J=${PBS_JOBID%%.*}
+rsync -a --exclude '/depends/src' --exclude '/depends/double' --exclude '/depends/single' --exclude '/depends/download' \
+      --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+      --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/t/
+sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/t/Makefile.local
+rm -rf $LOC/t/depends/install && cp -rp $DEPS/install $LOC/t/depends/install && cp -p $DEPS/libfastpm-dep.a $LOC/t/depends/ && touch $LOC/t/depends/libfastpm-dep.a
+cp -rp $LOC/t $LOC/n
+sed -i 's/| PFFT_TUNE//' $LOC/n/libfastpm/pmpfft.c
+echo "PFFT_TUNE left in the copy: $(grep -c 'PFFT_TUNE' $LOC/n/libfastpm/pmpfft.c)"
+for v in t n; do
+  ( cd $LOC/$v/libfastpm && make -j16 > $LOC/lib_$v.log 2>&1 ) || { echo "libfastpm $v build failed"; tail -20 $LOC/lib_$v.log; exit 1; }
+  ( cd $LOC/$v && mpicc -O3 -march=native -g -fopenmp -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32 -I api -I libfastpm \
+      -I depends/install/include pkdcompare/tools/fftplans/pmtune.c libfastpm/libfastpm.a depends/libfastpm-dep.a -lgsl -lgslcblas -lm \
+      -o $LOC/pmtune_$v ) || exit 1
+done
+export OMP_NUM_THREADS=1
+echo "node $(hostname) $(date); load $(cat /proc/loadavg)" | tee $W/pmtune.$J.txt
+echo "== with PFFT_TUNE (the tree)" | tee -a $W/pmtune.$J.txt
+( cd $LOC && mpirun --bind-to core -np $NP ./pmtune_t 2400 $REP $SIZES 2>&1 | grep '^pmtune' | tee -a $W/pmtune.$J.txt )
+echo "== without PFFT_TUNE" | tee -a $W/pmtune.$J.txt
+( cd $LOC && mpirun --bind-to core -np $NP ./pmtune_n 2400 $REP $SIZES 2>&1 | grep '^pmtune' | tee -a $W/pmtune.$J.txt )
+echo "done $(date)" | tee -a $W/pmtune.$J.txt

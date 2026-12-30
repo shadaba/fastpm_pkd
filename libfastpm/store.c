@@ -408,11 +408,8 @@ fastpm_store_destroy(FastPMStore * p)
     fastpm_memory_free(p->mem, p->_base);
 }
 
-static void permute(void * data, int np, size_t elsize, int * ind) {
-    void * tmp = malloc(elsize * np);
-    if(!tmp) {
-        fastpm_raise(-1, "No memory for permuting\n");
-    }
+/* tmp: a buffer of at least elsize * np bytes */
+static void permute(void * data, int np, size_t elsize, int * ind, void * tmp) {
     int i;
     char * t = tmp;
     const char * d = data;
@@ -432,16 +429,27 @@ static void permute(void * data, int np, size_t elsize, int * ind) {
     }
 #undef PERMUTE_COPY
     memcpy(data, tmp, np * elsize);
-    free(tmp);
 }
 
+/* one buffer of the largest column for all columns: a fresh one per column is an mmap above glibc's threshold, faulted
+ * and zeroed by the kernel at every column (on pawna 0.74 against 0.39 s for the five production columns of 16.5
+ * million particles, tools/fftplans/bperm.c); the same copies and the same peak memory */
 void fastpm_store_permute(FastPMStore * p, int * ind)
 {
     int c;
+    size_t elmax = 0;
+    for(c = 0; c < 32; c ++)
+        if(p->columns[c] && p->_column_info[c].elsize > elmax) elmax = p->_column_info[c].elsize;
+    if(elmax == 0) return;
+    void * tmp = malloc(elmax * p->np + 1);
+    if(!tmp) {
+        fastpm_raise(-1, "No memory for permuting\n");
+    }
     for(c = 0; c < 32; c ++) {
         if(!p->columns[c]) continue;
-        permute(p->columns[c], p->np, p->_column_info[c].elsize, ind);
+        permute(p->columns[c], p->np, p->_column_info[c].elsize, ind, tmp);
     }
+    free(tmp);
 }
 
 

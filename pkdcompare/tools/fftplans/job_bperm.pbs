@@ -1,0 +1,13 @@
+#!/bin/bash -l
+#PBS -N bperm
+#PBS -l select=1:ncpus=2:mpiprocs=1:mem=8gb
+#PBS -l walltime=00:15:00
+#PBS -j oe
+# fastpm_store_permute on the production columns, one core (pkdcompare/tools/fftplans/bperm.c), gcc -O3 -march=native
+W=/storage/shadab/fastpm_dev/fftplans
+source /storage/shadab/fastpm_dev/fastpm_pkd/env_pawna.sh
+LOC=/var/tmp/shadab_bperm_${PBS_JOBID%%.*}; mkdir -p $LOC && trap 'rm -rf $LOC' EXIT
+gcc -O3 -march=native -g -o $LOC/bperm $W/bperm.c -lm || exit 1
+J=${PBS_JOBID%%.*}
+{ echo "node $(hostname) $(date); load $(cat /proc/loadavg)"; gcc --version | head -1
+  for j in 0.5 2; do taskset -c 0 $LOC/bperm 16500000 $j; done; } > $W/bperm.$J.txt 2>&1
