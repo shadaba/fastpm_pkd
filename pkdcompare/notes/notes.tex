@@ -6163,6 +6163,32 @@ ranks' particles and ghosts. Each particle's values are its own, so they do not 
 the painting, whose threads would change the order of sums, stay on one. Check: $64^3$ on 4 ranks with 7 and 16
 cores, every file the same; the readout clock (mean over ranks) 0.28\,s becomes 0.19 and 0.14.
 
+\paragraph{The force's $P(k)$ by rows} (commit \code{dd14b1d}, bin/v38). With $P(k)$ at every force (as in
+production), the force event runs the decic transfer, the $P(k)$ and the cic transfer on the force mesh, all three
+still on the iterator; at $2048^3$ (2540159) the event took 1\,539\,s, 834 of them in the $P(k)$ (68 forces, 12.3\,s
+each: 46\,ns a mode for the $2.7\times10^8$ modes of a rank). The two transfers get the rows of the fused round trip,
+and the $P(k)$ goes over rows in the iterator's order, with plain adds on one thread (the atomics' bits: the products
+$w\,P$ and $w\,k$ are exact, $w$ being 1 or 2) and atomics as before on several. kloops on node4 (2540228; 16 ranks,
+mesh 1024, ns a mode, old against new): decic 14.1 against 3.1--3.4, cic 13.8 against 3.2--3.4, $P(k)$ 43.6 against
+6.7; on one rank (mesh 256) 13.8 against 0.40, 13.7 against 0.41 and 39.4 against 5.9; the same hashes. At $2048^3$ the
+event's loops go from about 72 to 13\,ns a mode, about 1\,070\,s of the run. Checks: $64^3$, 8 halo/link and 42 $P(k)$
+files the same; the old loop against the rows on transposed and untransposed meshes ($16^3$, $24^3$, $40^3$; 1, 4 and 6
+ranks), the same bits; the pawna build check now also compares the $P(k)$ files (v38: 42, 0 differ).
+
+The weight of a mode in FastPM's $P(k)$ tests the local index along $z$ (\code{kiter.i[2]}), not $k_z$: in the force
+mesh's $k$ space $z$ is split over ranks (at $16^3$ on 4 ranks, ranks 1 and 3 hold $k_z=5$--8), so the first $z$ plane
+of every rank but the first gets weight 1 instead of 2, and the Nyquist plane 2 instead of 1. Both are at $k_z$ of a
+rank's first plane or above ($k \ge 256\,k_f \approx 8\,h\,$Mpc$^{-1}$ at $2048^3$), so the $P(k)$ below that is not
+affected; the rows keep it, so that the files stay the same.
+
+\paragraph{The decomposition} (commit \code{91e543e}, bin/v39). Before each force the particles are wrapped into the
+box and moved to their ranks: 475\,s at $2048^3$ (7\,s a force), 50.7\,s at $512^3$. The wrap called \code{remainder}
+for every coordinate; for $0\le x<L$ it gives back $x$ (it is exact, and for $x>L/2$ its $x-L$ plus $L$ is $x$ again),
+so those are left alone. The staying particles were moved down one at a time with a \code{memcpy} call per column;
+now one \code{memmove} per run between two leaving ones. On pawna (bench \code{tools/fftplans/bdec.c}, 2540229: gcc
+11.4, one core, $8\times10^6$ particles) the wrap takes 2.2 instead of 34.4\,ns a particle (the same bits, with $-0$,
+$L/2$ and $L$ among the values) and the move-down 7--8 instead of 24--26. Check: $64^3$, all 50 files the same.
+
 \section{Operational notes}
 %======================================================================
 \begin{itemize}
@@ -6571,6 +6597,16 @@ cores, every file the same; the readout clock (mean over ranks) 0.28\,s becomes 
   \item[2026-12-29, 20:45] 2540159's post phase done at 20:31 (all rc 0; ``The post phase and bin/v23''): above
     $z\approx0.5$ the ramp run is much closer to pkdgrav3 than bin/v23 (power, host bias and $r$, own masses), at
     $z\le0.4$ the same.
+  \item[2026-12-30, 08:40] Halo finder and force (Section~\ref{sec:kdfast}): the one-pass readout (v28, v29: about
+    $4\times10^{-7}$ of the values differ by ulps on pawna, so runs are no longer byte-equal to v27's), the inline
+    iterator, ghosts and store copies, the fused round trip (v30b), kd trees for the nearest finer core (v31), the
+    attributes on the FOF threads (v32), the k-space loops by rows (v33: on pawna a loop over the iterator cost
+    19\,ns a mode whatever its body; rows take 1.4\,ns on one rank), thread shares by measured cost for the FOF and
+    the SO (v34, v36), the SO set-up's parts in the log (v35), the readout on threads (v37,
+    \code{force_readout_cores}), the force's $P(k)$ and its transfers by rows (v38), the decomposition's wrap and
+    move-down (v39); every build byte-identical to the one before in every check. $512^3$ tests t4 (2540209: v29
+    saves 317\,s of v27's 4\,014), t5 (2540220: v29, v33 and v33 on 32 ranks as a noise floor) and t6 (2540231: v39
+    with the old shares, the cost shares, and the cost shares with readout threads).
 \end{description}
 
 \end{document}
