@@ -11,7 +11,10 @@
 FastPMFloat * pm_alloc_details(PM * pm, const char * file, const int line)
 {
     void * p = fastpm_memory_alloc_details(pm->mem, "PMAlloc", sizeof(FastPMFloat) * pm->allocsize, FASTPM_MEMORY_HEAP, file, line);
-    memset(p, 0, pm->allocsize * sizeof(FastPMFloat));
+    /* a block of its own from an anonymous mmap is zero already: the memset would write it a second time (at 2048^3
+     * 2.1 GB a rank at every force); the pages are then backed where they are first written */
+    if(!fastpm_memory_is_mapped(pm->mem, p))
+        memset(p, 0, pm->allocsize * sizeof(FastPMFloat));
     return p;
 }
 

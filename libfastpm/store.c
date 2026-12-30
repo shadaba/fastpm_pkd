@@ -908,6 +908,13 @@ fastpm_store_summary(FastPMStore * p,
         rsum2[d] = 0;
     }
     ptrdiff_t i;
+    /* only the statistics fmt asks for: min ('<'), max ('>'), the sums (the rest); each computed as before */
+    int need_min = 0, need_max = 0, need_sum = 0;
+    for(i = 0; i < strlen(fmt); i ++) {
+        if(fmt[i] == '<') need_min = 1;
+        else if(fmt[i] == '>') need_max = 1;
+        else need_sum = 1;
+    }
 
 #pragma omp parallel
     {
@@ -928,10 +935,12 @@ fastpm_store_summary(FastPMStore * p,
             for(d =0; d < nmemb; d++) {
                 double value = f4 ? (double) ((const float *) (p->columns[ci] + i * elsize))[d]
                                   : p->_column_info[ci].to_double(p, i, ci, d);
-                tsum1[d] += value;
-                tsum2[d] += value * value;
-                tmin[d] = fmin(tmin[d], value);
-                tmax[d] = fmax(tmax[d], value);
+                if(need_sum) {
+                    tsum1[d] += value;
+                    tsum2[d] += value * value;
+                }
+                if(need_min) tmin[d] = fmin(tmin[d], value);
+                if(need_max) tmax[d] = fmax(tmax[d], value);
             } 
         }
         #pragma omp critical
