@@ -1212,8 +1212,9 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
     double ntree = (double) finder->priv->tree.ind_size;   /* the particles linked (active ones only, with a mask) */
     FastPMFOFSlabStats sst = {.threads = 1, .slabs = 1};
     if(threaded) {
-        int nth = fastpm_fof_thread_count(finder->nthreads, ntree, finder->priv->comm);
+        int nth = fastpm_fof_share_threads(finder->nthreads, linkinglength, ntree, finder->priv->comm);
         fastpm_fof_slabs(&finder->priv->tree, linkinglength, head, nth, _fof_slab_axis(finder->pm), &sst);
+        fastpm_fof_share_record(linkinglength, ntree, &sst);
         fastpm_fof_canonical_roots(head, np_and_ghosts);
     } else {
         kd_fof(finder->priv->root, linkinglength, head);

@@ -32,4 +32,13 @@ fastpm_fof_canonical_roots(ptrdiff_t * head, ptrdiff_t n);
  * node in proportion to load (collective over comm) */
 int
 fastpm_fof_thread_count(int nthreads, double load, MPI_Comm comm);
+
+/* threads of this rank for a local FOF of n particles at linking length ll: nthreads if >= 0; if < 0, the budget of
+ * -nthreads cores per node shared by the costs measured at the previous call at ll (fof_shares.c; collective over
+ * comm); fastpm_fof_share_record stores this call's costs (st from fastpm_fof_slabs) */
+int
+fastpm_fof_share_threads(int nthreads, double ll, double n, MPI_Comm comm);
+
+void
+fastpm_fof_share_record(double ll, double n, const FastPMFOFSlabStats * st);
 #endif

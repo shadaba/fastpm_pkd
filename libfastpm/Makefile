@@ -45,6 +45,7 @@ LIBSOURCES = libfastpm.c \
     string.c \
     fof.c \
     fof_slabs.c \
+    fof_shares.c \
     fof_kdfast.c \
     fof_kdslab.c \
     rfof.c \
