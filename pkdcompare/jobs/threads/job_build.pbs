@@ -80,6 +80,10 @@ n=0; d=0
 for f in old/halos/*; do n=$((n + 1)); cmp -s $f new/halos/$(basename $f) || { d=$((d + 1)); log "check64 old/new differ: $(basename $f)"; }; done
 log "check64 ysl15 old against new: $n halo/link files, $d differ (expected: $EXPECT)"
 [ "$EXPECT" = same ] && [ $d -ne 0 ] && rc=1
+n=0; d=0   # the force's P(k) at every step (write_powerspectrum)
+for f in old/powerspec_*; do [ -e "$f" ] || continue; n=$((n + 1)); cmp -s $f new/$(basename $f) || { d=$((d + 1)); log "check64 old/new P(k) differ: $(basename $f)"; }; done
+log "check64 ysl15 old against new: $n P(k) files, $d differ (expected: $EXPECT)"
+[ "$EXPECT" = same ] && [ $d -ne 0 ] && rc=1
 if [ "$THREADS" = 1 ]; then
     for run in t4 c8; do
         n=0; d=0

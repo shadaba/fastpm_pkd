@@ -95,6 +95,24 @@ fastpm_apply_decic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to)
                 kernel[d][i] = 1.0 / pow(cic, 2);
             }
         }
+        if(pm_kiter_fast_axis(pm) == 0) {
+            /* rows along x (pmkrows.h): the loop below, mode by mode (products only, in its order) */
+            PMKRow row;
+            while(pm_kiter_next_row(&kiter, &row)) {
+                const double * k0 = kernel[0] + row.iabs[0];
+                const double k1 = kernel[1][row.iabs[1]], k2 = kernel[2][row.iabs[2]];
+                FastPMFloat * f = from + row.ind, * t = to + row.ind;
+                ptrdiff_t r;
+                for(r = 0; r < row.n; r ++) {
+                    double smth = 1.0;
+                    smth *= k0[r];
+                    smth *= k1;
+                    smth *= k2;
+                    t[2 * r + 0] = f[2 * r + 0] * smth;
+                    t[2 * r + 1] = f[2 * r + 1] * smth;
+                }
+            }
+        } else
         for(;
             !pm_kiter_stop(&kiter);
             pm_kiter_next(&kiter)) {
@@ -133,6 +151,24 @@ fastpm_apply_cic_transfer(PM * pm, FastPMFloat * from, FastPMFloat * to)
                 kernel[d][i] = pow(cic, 2);
             }
         }
+        if(pm_kiter_fast_axis(pm) == 0) {
+            /* rows along x (pmkrows.h): the loop below, mode by mode (products only, in its order) */
+            PMKRow row;
+            while(pm_kiter_next_row(&kiter, &row)) {
+                const double * k0 = kernel[0] + row.iabs[0];
+                const double k1 = kernel[1][row.iabs[1]], k2 = kernel[2][row.iabs[2]];
+                FastPMFloat * f = from + row.ind, * t = to + row.ind;
+                ptrdiff_t r;
+                for(r = 0; r < row.n; r ++) {
+                    double smth = 1.0;
+                    smth *= k0[r];
+                    smth *= k1;
+                    smth *= k2;
+                    t[2 * r + 0] = f[2 * r + 0] * smth;
+                    t[2 * r + 1] = f[2 * r + 1] * smth;
+                }
+            }
+        } else
         for(;
             !pm_kiter_stop(&kiter);
             pm_kiter_next(&kiter)) {

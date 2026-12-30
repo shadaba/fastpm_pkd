@@ -6,6 +6,8 @@
  *   nested    laplace as nested loops over the rank's k region in memory order, without the iterator (its hash must
  *             equal laplace's)
  *   stream    y = 2 x over the rank's array (the memory traffic of a pass: ns per complex mode)
+ *   decic, cic fastpm_apply_decic_transfer, fastpm_apply_cic_transfer (the force event with P(k), around it)
+ *   pk        fastpm_powerspectrum_init_from_delta (the force's P(k)); its hash is of the bins (f, k, Nmodes)
  * and a hash of each result (to compare builds bit for bit). job_kloops.pbs builds it against two libfastpm trees.
  *   mpirun -np <ranks> kloops <Nmesh> [reps] [memory per rank, MB]
  * Times: the slowest rank's, best of the reps; ns per mode of the rank's share. */
@@ -111,11 +113,11 @@ main(int argc, char ** argv)
     double * S01 = malloc(sizeof(double) * N), * S2 = malloc(sizeof(double) * N);
     for(i = 0; i < N; i ++) S01[i] = S2[i] = sin(2 * M_PI * (i < N / 2 ? i : i - N) / N);
     double modes = (double) pm->ORegion.total;
-    double best[5] = {1e30, 1e30, 1e30, 1e30, 1e30};
-    uint64_t hs[5] = {0, 0, 0, 0, 0};
+    double best[8] = {1e30, 1e30, 1e30, 1e30, 1e30, 1e30, 1e30, 1e30};
+    uint64_t hs[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     int rep, k;
     for(rep = 0; rep < reps; rep ++) {
-        for(k = 0; k < 5; k ++) {
+        for(k = 0; k < 8; k ++) {
             memset(y, 0, sizeof(y[0]) * pm->allocsize);   /* hashes: only what the loop writes */
             MPI_Barrier(comm);
             double t0 = MPI_Wtime();
@@ -124,18 +126,39 @@ main(int argc, char ** argv)
             if(k == 2) grad_loop(pm, x, y, S01, S2, 1, 1e-30);
             if(k == 3) laplace_nested(pm, x, y);
             if(k == 4) stream(pm, x, y);
+            if(k == 5) fastpm_apply_decic_transfer(pm, x, y);
+            if(k == 6) fastpm_apply_cic_transfer(pm, x, y);
+            FastPMPowerSpectrum ps;
+            if(k == 7) fastpm_powerspectrum_init_from_delta(&ps, pm, x, x);
             double t = MPI_Wtime() - t0;
             MPI_Allreduce(MPI_IN_PLACE, &t, 1, MPI_DOUBLE, MPI_MAX, comm);
             if(t < best[k]) best[k] = t;
-            if(rep == 0) hs[k] = hash_field(pm, y, comm);
+            if(rep == 0 && k < 7) hs[k] = hash_field(pm, y, comm);
+            if(k == 7) {
+                if(rep == 0) {   /* the same on every rank after the library's reductions */
+                    uint64_t h = 1469598103934665603ULL;
+                    const double * arr[3] = {ps.base.f, ps.base.k, ps.Nmodes};
+                    int a; size_t b, j;
+                    for(a = 0; a < 3; a ++) for(j = 0; j < ps.base.size; j ++) {
+                        unsigned char c[8];
+                        memcpy(c, &arr[a][j], 8);
+                        for(b = 0; b < 8; b ++) h = (h ^ c[b]) * 1099511628211ULL;
+                    }
+                    hs[7] = h;
+                }
+                fastpm_powerspectrum_destroy(&ps);
+            }
         }
     }
     if(ThisTask == 0)
         printf("kloops: Nmesh %d (%.3g modes a rank): laplace %.2f ns/mode, roundtrip %.2f, grad %.2f, laplace nested %.2f, "
-               "stream %.2f; hashes %016llx %016llx %016llx %016llx\n",
+               "stream %.2f, decic %.2f, cic %.2f, pk %.2f; hashes %016llx %016llx %016llx %016llx, decic %016llx cic %016llx "
+               "pk %016llx\n",
                N, modes, best[0] / modes * 1e9, best[1] / modes * 1e9, best[2] / modes * 1e9, best[3] / modes * 1e9,
-               best[4] / modes * 1e9, (unsigned long long) hs[0], (unsigned long long) hs[1], (unsigned long long) hs[2],
-               (unsigned long long) hs[3]);
+               best[4] / modes * 1e9, best[5] / modes * 1e9, best[6] / modes * 1e9, best[7] / modes * 1e9,
+               (unsigned long long) hs[0], (unsigned long long) hs[1], (unsigned long long) hs[2],
+               (unsigned long long) hs[3], (unsigned long long) hs[5], (unsigned long long) hs[6],
+               (unsigned long long) hs[7]);
     free(S2); free(S01);
     pm_free(pm, y); pm_free(pm, x);
     fastpm_free_pm(pm);

@@ -11,6 +11,10 @@
 #include <fastpm/string.h>
 
 #include "pmpfft.h"
+#include "pmkrows.h"
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 void
 fastpm_powerspectrum_init(FastPMPowerSpectrum * ps, const size_t size)
@@ -62,48 +66,76 @@ fastpm_powerspectrum_init_from_delta(FastPMPowerSpectrum * ps, PM * pm, const Fa
 #pragma omp parallel
     {
         PMKIter kiter;
-        for(pm_kiter_init(ps->pm, &kiter);
-            !pm_kiter_stop(&kiter);
-            pm_kiter_next(&kiter)) {
+        pm_kiter_init(ps->pm, &kiter);
+        /* by rows (pmkrows.h) instead of pm_kiter_next: the modes in the iterator's order and the same values for each
+         * (kk is an exact integer, so the axes not along the row are summed once per row). On one thread the sums are
+         * plain adds in that order, which give the atomics' bits (w * value and w * k are exact, w being 1 or 2); on
+         * several, atomics as before. The weight tests the local index along z, kiter.i[2] = iabs[2] - ORegion.start[2],
+         * as the loop did: with z split over ranks in k space, a rank's first z plane gets 1 (and the Nyquist plane
+         * 2) although only kz = 0 and kz = Nmesh/2 should; kept, so that the values stay the same. */
+#ifdef _OPENMP
+        const int one = omp_get_num_threads() == 1;
+#else
+        const int one = 1;
+#endif
+        const int fast = pm_kiter_fast_axis(pm);
+        const ptrdiff_t z0 = pm->ORegion.start[2];
+        PMKRow row;
+        while(pm_kiter_next_row(&kiter, &row)) {
             int d;
-            ptrdiff_t kk = 0.;
+            ptrdiff_t kkrest = 0;
             for(d = 0; d < 3; d++) {
-                double ik = kiter.iabs[d];
+                if(d == fast) continue;
+                double ik = row.iabs[d];
                 if(ik > pm->Nmesh[d] / 2) ik -= pm->Nmesh[d];
-                kk += ik * ik;
+                kkrest += ik * ik;
             }
+            const ptrdiff_t nf = pm->Nmesh[fast];
+            ptrdiff_t r;
+            for(r = 0; r < row.n; r ++) {
+                ptrdiff_t ia[3] = {row.iabs[0], row.iabs[1], row.iabs[2]};
+                ia[fast] += r;
+                double ikf = ia[fast];
+                if(ikf > nf / 2) ikf -= nf;
+                ptrdiff_t kk = kkrest;
+                kk += ikf * ikf;
 
-            ptrdiff_t ind = kiter.ind;
+                ptrdiff_t ind = row.ind + 2 * r;
 
-            ptrdiff_t bin = ((ptrdiff_t)floor(sqrt(kk))) - 2;
-            if(bin < 0) bin = 0;
-            while((bin + 1) * (bin + 1) <= kk) {
-                bin ++;
-            }
+                ptrdiff_t bin = ((ptrdiff_t)floor(sqrt(kk))) - 2;
+                if(bin < 0) bin = 0;
+                while((bin + 1) * (bin + 1) <= kk) {
+                    bin ++;
+                }
 
-            double k = sqrt(kk) * k0;
+                double k = sqrt(kk) * k0;
 
-            if(bin >= 0 && bin < ps->base.size) {
-                double real1 = delta1_k[ind + 0];
-                double imag1 = delta1_k[ind + 1];
-                double real2 = delta2_k[ind + 0];
-                double imag2 = delta2_k[ind + 1];
-                double value = real1 * real2 + imag1 * imag2;
-                int w = 2;
+                if(bin >= 0 && bin < ps->base.size) {
+                    double real1 = delta1_k[ind + 0];
+                    double imag1 = delta1_k[ind + 1];
+                    double real2 = delta2_k[ind + 0];
+                    double imag2 = delta2_k[ind + 1];
+                    double value = real1 * real2 + imag1 * imag2;
+                    int w = 2;
 
-                if(kiter.i[2] == 0 || kiter.i[2] == pm->Nmesh[2] / 2) w = 1;
+                    if(ia[2] - z0 == 0 || ia[2] - z0 == pm->Nmesh[2] / 2) w = 1;
 
-                if(kiter.iabs[0] == 0 &&
-                   kiter.iabs[1] == 0 &&
-                   kiter.iabs[2] == 0) {
+                    if(ia[0] == 0 &&
+                       ia[1] == 0 &&
+                       ia[2] == 0) {
 
-                } else {
-                    #pragma omp atomic
-                    ps->Nmodes[bin] += w;
-                    #pragma omp atomic
-                    ps->base.f[bin] += w * value; /// cic;
-                    #pragma omp atomic
-                    ps->base.k[bin] += w * k;
+                    } else if(one) {
+                        ps->Nmodes[bin] += w;
+                        ps->base.f[bin] += w * value; /// cic;
+                        ps->base.k[bin] += w * k;
+                    } else {
+                        #pragma omp atomic
+                        ps->Nmodes[bin] += w;
+                        #pragma omp atomic
+                        ps->base.f[bin] += w * value; /// cic;
+                        #pragma omp atomic
+                        ps->base.k[bin] += w * k;
+                    }
                 }
             }
         }

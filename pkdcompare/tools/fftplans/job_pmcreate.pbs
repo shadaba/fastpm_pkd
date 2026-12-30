@@ -1,0 +1,30 @@
+#!/bin/bash -l
+#PBS -N pmcreate
+#PBS -l select=1:ncpus=16:mpiprocs=16:mem=40gb
+#PBS -l walltime=00:30:00
+#PBS -j oe
+# The cost of making and freeing a PM (PFFT plans with PFFT_ESTIMATE | PFFT_TUNE) against one c2r
+# (pkdcompare/tools/fftplans/pmcreate.c), built in node-local scratch with the tree's libfastpm and deps/pfft_v24i.
+#   qsub [-v SIZES="1024 512 256 128 64 32",NP=16] job_pmcreate.pbs
+set -u
+SIZES=${SIZES:-1024 512 256 128 64 32}; NP=${NP:-16}
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+DEPS=/storage/shadab/fastpm_dev/deps/pfft_v24i
+W=/storage/shadab/fastpm_dev/fftplans
+LOC=/var/tmp/shadab_pmcreate_${PBS_JOBID%%.*}
+mkdir -p $W $LOC && trap 'cd / && rm -rf $LOC' EXIT
+source $SRC/env_pawna.sh
+J=${PBS_JOBID%%.*}
+rsync -a --exclude '/depends/src' --exclude '/depends/double' --exclude '/depends/single' --exclude '/depends/download' \
+      --exclude '.objs' --exclude '*.o' --exclude 'src/fastpm' --exclude 'src/fastpm-fof' --exclude 'src/fastpm-rfof' \
+      --exclude 'src/fastpm-lua' --exclude 'libfastpm/libfastpm.a' --exclude 'libfastpmio/libfastpmio.a' $SRC/ $LOC/t/
+sed -i 's/^CPPFLAGS = -DFASTPM_FFT_PRECISION=32/CPPFLAGS = -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32/' $LOC/t/Makefile.local
+rm -rf $LOC/t/depends/install && cp -rp $DEPS/install $LOC/t/depends/install && cp -p $DEPS/libfastpm-dep.a $LOC/t/depends/ && touch $LOC/t/depends/libfastpm-dep.a
+( cd $LOC/t/libfastpm && make -j16 > $LOC/lib.log 2>&1 ) || { echo "libfastpm build failed"; tail -20 $LOC/lib.log; exit 1; }
+( cd $LOC/t && mpicc -O3 -march=native -g -fopenmp -DFASTPM_FFT_PRECISION=32 -DFASTPM_POS_PRECISION=32 -I api -I libfastpm \
+    -I depends/install/include pkdcompare/tools/fftplans/pmcreate.c libfastpm/libfastpm.a depends/libfastpm-dep.a -lgsl -lgslcblas -lm \
+    -o $LOC/pmcreate ) || exit 1
+export OMP_NUM_THREADS=1
+echo "node $(hostname) $(date); load $(cat /proc/loadavg)" | tee $W/pmcreate.$J.txt
+mpirun --bind-to core -np $NP $LOC/pmcreate 2400 $SIZES 2>&1 | grep '^pmcreate' | tee -a $W/pmcreate.$J.txt
+echo "done $(date)" | tee -a $W/pmcreate.$J.txt
