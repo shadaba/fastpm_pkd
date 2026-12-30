@@ -6410,6 +6410,15 @@ $\approx52$ times fewer than pkdgrav3's $\approx50\,000$ (the old $2048^3$ run: 
 1\,393\,s; with POSIX writes it is nearer 700. Where the time goes: fof+ids 6\,240 (34\%), the force 4\,080 (FFTs
 2\,620), fields 2\,420, SO 1\,980, write 1\,390, the rest of the wall 790, snapshots 420.
 
+\paragraph{Waiting ranks that yield} (kdfast/t11, job 2540265; v49, 16 ranks on the 23 cores 169--191 pinned, one
+after the other, \code{halo_otf_fof_cores} and \code{force_readout_cores} 46, huge pages). With twice as many threads
+as cores, a rank that waits for the slowest one spins in Open MPI's progress loop on a core the busy rank's threads
+could use; \code{OMPI_MCA_mpi_yield_when_idle=1} makes it yield (Open MPI sets it only when \code{mpirun} itself sees
+more ranks than slots). c49 without, y49 with: the same 303 and 69 files; walls 2\,768 and 2\,727\,s, but the parts
+where ranks wait do not move (local FOF of pass 0 203.2 and 203.3\,s, its merge 108.8 and 106.7, SO 207.4 and 207.3,
+fof+ids 639.4 and 635.0); the difference is in the FFTs (fields' c2r 1\,025 and 1\,012, the force's r2c and c2r 245 and 238),
+which all ranks run at once: the node's load. Production keeps the default.
+
 \paragraph{Where the $2048^3$ run's memory is tightest.} In the r3 run with the ramp (2540159, bin/v24j;
 \code{prod2048/r3_ysl15jr/meminfo.tsv}, the node's MemAvailable every second, mapped onto the log's memory
 checkpoints by time) the twelve lowest MemAvailable samples, 17.8--19.6\,GiB, all fall in force steps, about 90\,s

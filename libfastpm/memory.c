@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -11,6 +12,7 @@
 
 struct MemoryBlock {
     void * p;
+    void * raw; /* a floating block below the mmap threshold: malloc's pointer (p is raw rounded up to 64 bytes) */
     size_t size;
     MemoryBlock * prev; /* pointer to previous block */
     int mapped; /* 1: anonymous mmap (zero filled, pages backed on first touch) */
@@ -202,6 +204,7 @@ fastpm_memory_alloc0(FastPMMemory * m, size_t s, enum FastPMMemoryLocation pool)
     }
     entry->size = s;
     entry->mapped = 0;
+    entry->raw = NULL;
 
     switch(loc) {
         case FASTPM_MEMORY_HEAP:
@@ -223,10 +226,16 @@ fastpm_memory_alloc0(FastPMMemory * m, size_t s, enum FastPMMemoryLocation pool)
                 /* 64-byte aligned, as the blocks of a pool (4096) and of the mmap above are: FFTW makes a plan for the
                  * alignment of the arrays it is planned on, and malloc's alignment depends on the heap's history, so
                  * the transforms of a PM below the threshold (the value-added fields' coarse grids) changed bits from
-                 * one run to the next (tools/fftplans/pmtune.c) */
-                if(posix_memalign(&entry->p, 64, s) != 0) {
+                 * one run to the next (tools/fftplans/pmtune.c). Rounded up by hand in a block 64 bytes larger, not by
+                 * posix_memalign: glibc's carves the aligned block out of a larger chunk and frees a fragment at each
+                 * end, small allocations (the blocks' own entries among them) settle there, and the freed blocks no
+                 * longer merge: the resident memory of a 512^3 run on 16 ranks grew by 0.4-0.6 GB over the outputs,
+                 * and the force's peak by 0.3-0.5 GB (kdfast t8-t11 against t7, memtest m1) */
+                entry->raw = malloc(s + 64);
+                if(entry->raw == NULL) {
                     _sys_abort(m);
                 }
+                entry->p = (void *) (((uintptr_t) entry->raw + 63) & ~(uintptr_t) 63);
             }
         break;
     }
@@ -329,7 +338,7 @@ fastpm_memory_free(FastPMMemory * m, void * p)
                     if(entry->mapped)
                         munmap(entry->p, entry->size);
                     else
-                        free(entry->p);
+                        free(entry->raw);
                 break;
             }
             goto exit;
