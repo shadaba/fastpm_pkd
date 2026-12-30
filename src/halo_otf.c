@@ -507,8 +507,54 @@ typedef struct {
     int64_t * start;  /* ncx * ncy * M + 1 */
 } CellList;
 
+/* fastpm_store_permute (store.c) on nth threads: the same gathers into one buffer of the largest column, then the
+ * copies back; pure data movement, so the same bytes for any number of threads */
 static void
-cell_list_build(CellList * cl, FastPMStore * p, PM * pp, double L)
+store_permute_threads(FastPMStore * p, const int * perm, int nth)
+{
+    int c;
+    size_t elmax = 0;
+    for(c = 0; c < 32; c ++)
+        if(p->columns[c] && p->_column_info[c].elsize > elmax) elmax = p->_column_info[c].elsize;
+    if(elmax == 0) return;
+    char * tmp = malloc(elmax * p->np + 1);
+    if(!tmp) fastpm_raise(-1, "halo_otf: no memory for permuting\n");
+    const ptrdiff_t np = p->np;
+    for(c = 0; c < 32; c ++) {
+        if(!p->columns[c]) continue;
+        const size_t es = p->_column_info[c].elsize;
+        char * d = p->columns[c];
+        ptrdiff_t i;
+        /* copies of a constant size for the column sizes in use, as store.c's permute */
+#define PERM_GATHER(N) _Pragma("omp parallel for schedule(static) num_threads(nth) if(nth > 1)") \
+        for(i = 0; i < np; i ++) memcpy(tmp + (size_t) i * N, d + (size_t) perm[i] * N, N); break
+        switch(es) {
+            case 1: PERM_GATHER(1);
+            case 4: PERM_GATHER(4);
+            case 8: PERM_GATHER(8);
+            case 12: PERM_GATHER(12);
+            case 24: PERM_GATHER(24);
+            case 36: PERM_GATHER(36);
+            default: PERM_GATHER(es);
+        }
+#undef PERM_GATHER
+        /* the copy back in nth contiguous pieces */
+        int t;
+#pragma omp parallel for schedule(static, 1) num_threads(nth) if(nth > 1)
+        for(t = 0; t < nth; t ++) {
+            size_t a = (size_t) (np * (int64_t) t / nth) * es, b = (size_t) (np * (int64_t) (t + 1) / nth) * es;
+            memcpy(d + a, tmp + a, b - a);
+        }
+    }
+    free(tmp);
+}
+
+/* The cell list: the particles of each cell together, the cells in order, ascending index within a cell (a stable
+ * counting sort), and the store permuted to that order. On nth threads: each thread takes a contiguous piece of the
+ * particles, counts its keys per cell, and writes its particles after those of the lower pieces in every cell, which
+ * is the order of the one-thread sort; the counts cost 4 bytes a cell a thread. */
+static void
+cell_list_build(CellList * cl, FastPMStore * p, PM * pp, double L, int nth)
 {
     int M = (int) (L / 0.4);
     if(M > 1024) M = 1024;
@@ -526,26 +572,46 @@ cell_list_build(CellList * cl, FastPMStore * p, PM * pp, double L)
     int64_t ncell = (int64_t) cl->ncx * cl->ncy * M;
     cl->start = calloc(ncell + 1, sizeof(int64_t));
     int * key = malloc(sizeof(int) * (p->np + 1));
-    ptrdiff_t i;
-    for(i = 0; i < p->np; i ++) {
-        int ix = (int) floor(p->x[i][0] / cl->cs) - cl->cx0;
-        int iy = (int) floor(p->x[i][1] / cl->cs) - cl->cy0;
-        int iz = (int) floor(p->x[i][2] / cl->cs);
-        if(ix < 0) ix = 0; if(ix >= cl->ncx) ix = cl->ncx - 1;
-        if(iy < 0) iy = 0; if(iy >= cl->ncy) iy = cl->ncy - 1;
-        if(iz < 0) iz = 0; if(iz >= M) iz = M - 1;
-        key[i] = (int) (((int64_t) ix * cl->ncy + iy) * M + iz);
-        cl->start[key[i] + 1] ++;
+    if(nth < 1) nth = 1;
+    const ptrdiff_t np = p->np;
+    int32_t * cnt = calloc((size_t) nth * ncell + 1, sizeof(int32_t));   /* thread t's counts at cnt[t * ncell] */
+    int t;
+#pragma omp parallel for schedule(static, 1) num_threads(nth) if(nth > 1)
+    for(t = 0; t < nth; t ++) {
+        int32_t * ct = cnt + (size_t) t * ncell;
+        ptrdiff_t i;
+        for(i = np * (int64_t) t / nth; i < np * (int64_t) (t + 1) / nth; i ++) {
+            int ix = (int) floor(p->x[i][0] / cl->cs) - cl->cx0;
+            int iy = (int) floor(p->x[i][1] / cl->cs) - cl->cy0;
+            int iz = (int) floor(p->x[i][2] / cl->cs);
+            if(ix < 0) ix = 0; if(ix >= cl->ncx) ix = cl->ncx - 1;
+            if(iy < 0) iy = 0; if(iy >= cl->ncy) iy = cl->ncy - 1;
+            if(iz < 0) iz = 0; if(iz >= M) iz = M - 1;
+            key[i] = (int) (((int64_t) ix * cl->ncy + iy) * M + iz);
+            ct[key[i]] ++;
+        }
     }
+    /* cell starts, and each thread's first slot in each cell (its counts become its offsets) */
     int64_t c;
-    for(c = 0; c < ncell; c ++) cl->start[c + 1] += cl->start[c];
-    int64_t * fill = malloc(sizeof(int64_t) * (ncell + 1));
-    memcpy(fill, cl->start, sizeof(int64_t) * (ncell + 1));
+    for(c = 0; c < ncell; c ++) {
+        int64_t base = cl->start[c];
+        for(t = 0; t < nth; t ++) {
+            int32_t x = cnt[(size_t) t * ncell + c];
+            cnt[(size_t) t * ncell + c] = (int32_t) base;
+            base += x;
+        }
+        cl->start[c + 1] = base;
+    }
     int * perm = malloc(sizeof(int) * (p->np + 1));
-    for(i = 0; i < p->np; i ++) perm[fill[key[i]] ++] = i;
-    free(fill);
+#pragma omp parallel for schedule(static, 1) num_threads(nth) if(nth > 1)
+    for(t = 0; t < nth; t ++) {
+        int32_t * ot = cnt + (size_t) t * ncell;
+        ptrdiff_t i;
+        for(i = np * (int64_t) t / nth; i < np * (int64_t) (t + 1) / nth; i ++) perm[ot[key[i]] ++] = (int) i;
+    }
+    free(cnt);
     free(key);
-    fastpm_store_permute(p, perm);
+    store_permute_threads(p, perm, nth);
     free(perm);
 }
 
@@ -2705,14 +2771,10 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
     tsu[0] = MPI_Wtime();
     if(0 != fastpm_store_decompose(p, (fastpm_store_target_func) FastPMTargetPM, pp, comm))
         fastpm_raise(-1, "halo_otf: out of particle storage space in the value-added decomposition\n");
-    tsu[1] = MPI_Wtime();
-    CellList cl[1];
-    cell_list_build(cl, p, pp, L);
-    tsu[2] = MPI_Wtime();
     /* with FOF threads (halo_otf_fof_threads / _cores) the sphere loops of the SO and spheres steps run on threads too,
      * as many as the rank's share of the node: by the loops' thread time a particle at the previous output (by its
      * particles at the first; libfastpm/fof_shares.c, key SO_SHARE_KEY); each query is summed alone (in the cell
-     * list's order), so the result does not depend on the threads */
+     * list's order), so the result does not depend on the threads. The cell list is built on them too. */
     const double SO_SHARE_KEY = -1.0;
     int nso = 1;
     {
@@ -2720,6 +2782,10 @@ halo_otf_run(HaloOTFParams * P, HaloOTFState * S, FastPMSolver * fastpm, FastPMS
         if(req != 0) nso = fastpm_fof_share_threads(req, SO_SHARE_KEY, (double) p->np, comm);
         if(nso < 1) nso = 1;
     }
+    tsu[1] = MPI_Wtime();   /* the shares (two small collectives) count as decomposition */
+    CellList cl[1];
+    cell_list_build(cl, p, pp, L, nso);
+    tsu[2] = MPI_Wtime();
     /* tsb: start of the centre, pass 1, pass 1b, the host rule, pass 2; tso[1, 3, 5, 7]: their sphere loops */
     double tsb[5] = {MPI_Wtime(), 0, 0, 0, 0}, tso[8] = {0}, tq0;
     int nshrink = 0;

@@ -303,10 +303,27 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
         return;
     }
 
-    /* the active indices, grouped by slab in place (cycle leader): ind[st[s] .. st[s + 1]) are slab s */
+    /* the active indices, grouped by slab in place (cycle leader): ind[st[s] .. st[s + 1]) are slab s. The counts on
+     * the threads (each its own row of counts; integer sums, so the same counts) */
     ptrdiff_t * st = calloc(S + 1, sizeof(ptrdiff_t));
     ptrdiff_t * nx = malloc(sizeof(ptrdiff_t) * S);
-    for(k = 0; k < n; k ++) st[slab_find(kd_array_get(in, ind[k], axis), cuts, S) + 1] ++;
+    {
+        ptrdiff_t * cnt = calloc((size_t) T * (S + 1), sizeof(ptrdiff_t));
+#pragma omp parallel num_threads(T)
+        {
+            int th = 0;
+#ifdef _OPENMP
+            th = omp_get_thread_num();
+#endif
+            ptrdiff_t * c = cnt + (size_t) th * (S + 1);
+            ptrdiff_t kk;
+#pragma omp for schedule(static)
+            for(kk = 0; kk < n; kk ++) c[slab_find(kd_array_get(in, ind[kk], axis), cuts, S) + 1] ++;
+        }
+        int t2, s2;
+        for(t2 = 0; t2 < T; t2 ++) for(s2 = 0; s2 <= S; s2 ++) st[s2] += cnt[(size_t) t2 * (S + 1) + s2];
+        free(cnt);
+    }
     int s;
     for(s = 0; s < S; s ++) st[s + 1] += st[s];
     for(s = 0; s < S; s ++) nx[s] = st[s];
@@ -366,38 +383,45 @@ fastpm_fof_slabs(KDTree * tree, double ll, ptrdiff_t * head, int nthreads, int a
     ptrdiff_t * lofs = calloc(S + 1, sizeof(ptrdiff_t));
     double * bx = NULL;
     ptrdiff_t * bidx = NULL;
+    /* Two passes over the slabs, on the threads: count, then fill. Layer c holds the particles of slab c - 1 near cut c
+     * (its upper edge), then those of slab c near cut c (its lower edge), each in slab order; layer 0 those of slab 0,
+     * then those of slab S - 1. That is the order in which one thread filled the layers slab by slab, so each slab's
+     * two parts have fixed offsets (wlo, whi) and are filled at once: the same arrays. */
+    ptrdiff_t * nlo = calloc(S, sizeof(ptrdiff_t)), * nhi = calloc(S, sizeof(ptrdiff_t));
+    ptrdiff_t * wlo = malloc(sizeof(ptrdiff_t) * S), * whi = malloc(sizeof(ptrdiff_t) * S);
     int pass;
     for(pass = 0; pass < 2; pass ++) {
-        ptrdiff_t * fill = NULL;
         if(pass == 1) {
+            for(s = 0; s < S; s ++) lofs[s + 1] = nlo[s] + nhi[(s + S - 1) % S];
             for(s = 0; s < S; s ++) lofs[s + 1] += lofs[s];
+            for(s = 0; s < S; s ++) {
+                wlo[s] = s == 0 ? lofs[0] : lofs[s] + nhi[s - 1];
+                whi[s] = s + 1 < S ? lofs[s + 1] : lofs[0] + nlo[0];
+            }
             bx = malloc(sizeof(double) * 3 * (lofs[S] + 1));
             bidx = malloc(sizeof(ptrdiff_t) * (lofs[S] + 1));
-            fill = malloc(sizeof(ptrdiff_t) * S);
-            memcpy(fill, lofs, sizeof(ptrdiff_t) * S);
         }
-        for(s = 0; s < S; s ++) {
-            double lo = cuts[s], hi = cuts[s + 1];
-            int uselo = periodic || s > 0, usehi = periodic || s < S - 1;
-            for(k = st[s]; k < st[s + 1]; k ++) {
-                ptrdiff_t i = ind[k];
+        int s2;
+#pragma omp parallel for schedule(dynamic, 1) num_threads(T)
+        for(s2 = 0; s2 < S; s2 ++) {
+            double lo = cuts[s2], hi = cuts[s2 + 1];
+            int uselo = periodic || s2 > 0, usehi = periodic || s2 < S - 1;
+            ptrdiff_t elo = pass ? wlo[s2] : 0, ehi = pass ? whi[s2] : 0, cl = 0, ch = 0, k2;
+            for(k2 = st[s2]; k2 < st[s2 + 1]; k2 ++) {
+                ptrdiff_t i = ind[k2];
                 double z = kd_array_get(in, i, axis);
-                int c;
-                if(uselo && z - lo < llb) c = s;
-                else if(usehi && hi - z < llb) c = (s + 1) % S;
+                ptrdiff_t e;
+                if(uselo && z - lo < llb) { if(!pass) { cl ++; continue; } e = elo ++; }
+                else if(usehi && hi - z < llb) { if(!pass) { ch ++; continue; } e = ehi ++; }
                 else continue;
-                if(pass == 0) {
-                    lofs[c + 1] ++;
-                } else {
-                    ptrdiff_t e = fill[c] ++;
-                    int d;
-                    for(d = 0; d < 3; d ++) bx[3 * e + d] = kd_array_get(in, i, d);
-                    bidx[e] = i;
-                }
+                int d;
+                for(d = 0; d < 3; d ++) bx[3 * e + d] = kd_array_get(in, i, d);
+                bidx[e] = i;
             }
+            if(!pass) { nlo[s2] = cl; nhi[s2] = ch; }
         }
-        free(fill);
     }
+    free(nlo); free(nhi); free(wlo); free(whi);
     ptrdiff_t nb = lofs[S];
     free(st);
     free(order);

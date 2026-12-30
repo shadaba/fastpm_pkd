@@ -428,27 +428,38 @@ _fof_global_merge(
     #endif
 }
 
-/* set head[i] to hid*/
+/* set head[i] to hid. On nth threads (the FOF threads of the rank): the counts and flags of a group are set at its
+ * root with atomic updates (integer counts and flags: the same values in any order), and the halo indices are
+ * numbered in index order by a scan over contiguous pieces, as on one thread. Needs canonical roots (a group's root
+ * is its smallest index), as the threaded local FOF gives; one thread otherwise. */
 static size_t
-_assign_halo_attr(FastPMFOFFinder * finder, PMGhostData * pgd, ptrdiff_t * head, size_t np, size_t np_ghosts, int nmin)
+_assign_halo_attr(FastPMFOFFinder * finder, PMGhostData * pgd, ptrdiff_t * head, size_t np, size_t np_ghosts, int nmin,
+                  int nth)
 {
     ptrdiff_t * offset = fastpm_memory_alloc(finder->p->mem, "FOFOffset", sizeof(offset[0]) * (np + np_ghosts), FASTPM_MEMORY_STACK);
     uint8_t * has_remote = fastpm_memory_alloc(finder->p->mem, "FOFHasRemote", sizeof(has_remote[0]) * (np + np_ghosts), FASTPM_MEMORY_STACK);
     uint8_t * has_local = fastpm_memory_alloc(finder->p->mem, "FOFHasLocal", sizeof(has_local[0]) * (np + np_ghosts), FASTPM_MEMORY_STACK);
 
+    const ptrdiff_t n = np + np_ghosts;
+    if(nth < 1) nth = 1;
     ptrdiff_t i;
-    for(i = 0; i < np + np_ghosts; i ++) {
+#pragma omp parallel for schedule(static) num_threads(nth) if(nth > 1)
+    for(i = 0; i < n; i ++) {
         offset[i] = 0;
         has_remote[i] = 0;
         has_local[i] = 0;
     }
 
     /* set offset to number of particles in the halo */
-    for(i = 0; i < np + np_ghosts; i ++) {
+#pragma omp parallel for schedule(static) num_threads(nth) if(nth > 1)
+    for(i = 0; i < n; i ++) {
+#pragma omp atomic update
         offset[head[i]] ++;
     }
 
-    for(i = 0; i < np; i ++) {
+#pragma omp parallel for schedule(static) num_threads(nth) if(nth > 1)
+    for(i = 0; i < (ptrdiff_t) np; i ++) {
+#pragma omp atomic write
         has_local[head[i]] = 1;
     }
 
@@ -456,45 +467,72 @@ _assign_halo_attr(FastPMFOFFinder * finder, PMGhostData * pgd, ptrdiff_t * head,
     /* if the particle has a ghost, then */
     pm_ghosts_has_ghosts(pgd, has_remote);
 
-    /* if connected to a particle that has ghost */
-    for(i = 0; i < np; i ++) {
-        if(has_remote[i]) has_remote[head[i]] = 1;
+    /* if connected to a particle that has ghost (only roots are written here, and a root's own flag needs no copy, so
+     * the flags read are those of pm_ghosts_has_ghosts) */
+#pragma omp parallel for schedule(static) num_threads(nth) if(nth > 1)
+    for(i = 0; i < (ptrdiff_t) np; i ++) {
+        if(head[i] == i) continue;
+        uint8_t r;
+#pragma omp atomic read
+        r = has_remote[i];
+        if(r) {
+#pragma omp atomic write
+            has_remote[head[i]] = 1;
+        }
     }
 
     /* if connected to a ghost */
-    for(i = np; i < np + np_ghosts; i ++) {
+#pragma omp parallel for schedule(static) num_threads(nth) if(nth > 1)
+    for(i = np; i < n; i ++) {
+#pragma omp atomic write
         has_remote[head[i]] = 1;
     }
 
-    size_t it = 0;
-
-    /* assign attr index for groups at least contain 1 local particle */
-    for(i = 0; i < np + np_ghosts; i ++) {
-        /* only assign for the head */
-        if(head[i] == i && has_local[i] && (has_remote[i] || offset[i] >= nmin)) {
-            offset[i] = it;
-            it ++;
-        } else {
-            offset[i] = -1;
+    /* assign attr index for groups at least contain 1 local particle: in index order, piece by piece */
+    size_t * pc = calloc(nth + 1, sizeof(size_t));
+    int t;
+#pragma omp parallel for schedule(static, 1) num_threads(nth) if(nth > 1)
+    for(t = 0; t < nth; t ++) {
+        ptrdiff_t j;
+        size_t c = 0;
+        for(j = n * (int64_t) t / nth; j < n * (int64_t) (t + 1) / nth; j ++)
+            if(head[j] == j && has_local[j] && (has_remote[j] || offset[j] >= nmin)) c ++;
+        pc[t + 1] = c;
+    }
+    for(t = 0; t < nth; t ++) pc[t + 1] += pc[t];
+#pragma omp parallel for schedule(static, 1) num_threads(nth) if(nth > 1)
+    for(t = 0; t < nth; t ++) {
+        ptrdiff_t j;
+        size_t it = pc[t];
+        for(j = n * (int64_t) t / nth; j < n * (int64_t) (t + 1) / nth; j ++) {
+            /* only assign for the head */
+            if(head[j] == j && has_local[j] && (has_remote[j] || offset[j] >= nmin)) {
+                offset[j] = it;
+                it ++;
+            } else {
+                offset[j] = -1;
+            }
         }
     }
 
-    size_t nhalos = it;
+    size_t nhalos = pc[nth];
+    free(pc);
 
     /* update head [i] to offset[head[i]], which stores the index in the halo store for this particle. */
-    for(i = 0; i < np + np_ghosts; i ++) {
+    int bad = 0;
+#pragma omp parallel for schedule(static) num_threads(nth) if(nth > 1) reduction(|:bad)
+    for(i = 0; i < n; i ++) {
         head[i] = offset[head[i]];
         /* this will not happen if nmin == 1 */
-        if(head[i] != -1 && head[i] > nhalos) {
-            fastpm_raise(-1, "head[i] (%td) > nhalos (%td) This shall not happen.\n", head[i], nhalos);
-        }
+        if(head[i] != -1 && head[i] > (ptrdiff_t) nhalos) bad = 1;
     }
+    if(bad) fastpm_raise(-1, "head[i] > nhalos (%td) This shall not happen.\n", (ptrdiff_t) nhalos);
 
     fastpm_memory_free(finder->p->mem, has_local);
     fastpm_memory_free(finder->p->mem, has_remote);
     fastpm_memory_free(finder->p->mem, offset);
 
-    return it;
+    return nhalos;
 }
 static double
 periodic_add(double x, double wx, double y, double wy, double L)
@@ -1211,8 +1249,9 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
     tt[1] = MPI_Wtime();
     double ntree = (double) finder->priv->tree.ind_size;   /* the particles linked (active ones only, with a mask) */
     FastPMFOFSlabStats sst = {.threads = 1, .slabs = 1};
+    int nth = 1;   /* the rank's FOF threads (also for the halo assignment below) */
     if(threaded) {
-        int nth = fastpm_fof_share_threads(finder->nthreads, linkinglength, ntree, finder->priv->comm);
+        nth = fastpm_fof_share_threads(finder->nthreads, linkinglength, ntree, finder->priv->comm);
         fastpm_fof_slabs(&finder->priv->tree, linkinglength, head, nth, _fof_slab_axis(finder->pm), &sst);
         fastpm_fof_share_record(linkinglength, ntree, &sst);
         fastpm_fof_canonical_roots(head, np_and_ghosts);
@@ -1234,7 +1273,7 @@ fastpm_fof_execute(FastPMFOFFinder * finder,
     double tr[6];   /* the rest: assign, empty halos, basic attributes (their particle loop), length cut, extended (loop) */
 
     /* assign halo attr entries. This will keep only candidates that can possibly reach to nmin */
-    size_t nsegments = _assign_halo_attr(finder, pgd, head, p->np, pgd->p->np, finder->nmin);
+    size_t nsegments = _assign_halo_attr(finder, pgd, head, p->np, pgd->p->np, finder->nmin, nth);
 
     fastpm_info("Found %td halos segments >= %d particles; or cross linked. \n", nsegments, finder->nmin);
     /* create local halos */
