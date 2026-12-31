@@ -6562,6 +6562,55 @@ outputs), \code{.pkc} 70\,GB (38\,784 files), 683\,GB in all, copied to NFS with
 drain at 30\,MB/s falls behind a run this fast, and the final copy took 1\,505\,s. The tables and comparisons follow
 in the same job.
 
+\paragraph{v50's tables and its comparison with pkdgrav3 r3} (2540271's post phase; results in
+\code{results/prod2048/r3_v50/}; times from the job log's \code{/usr/bin/time} lines). After FastPM the job held the
+node 2.6\,h more: the final copy to NFS (1\,505\,s), the conversion with the calibration (\code{otf_to_parquet.py},
+3\,752\,s, largest RSS 252\,GiB), the copy of the 374\,GB of tables (1\,738\,s, 0 files differing), and the four
+comparisons side by side (\code{pk_pkc.py} 674\,s, \code{halo_cmp_pq.py} 746\,s, \code{cmp_pkc_subsample.py}
+1\,004\,s, \code{halo_pk_bins.py} 2\,277\,s). In all the node was held 29\,655\,s (8.24\,h, 1\,582 core-hours);
+without the comparisons, which production does not need, 27\,378\,s (1\,460 core-hours, 39 times fewer than
+pkdgrav3's 49\,920 with its halo chain's 6\,600). The copies need few cores and could run in a small job of their
+own. The comparison is 2540159's within its errors:
+\begin{itemize}
+  \item Host spectra (\code{halo_pk_bins.py}, the same calibrated $M_\mathrm{vir}$ edges in both codes): of the
+        1\,052 F/P ratios of auto spectra, cross spectra and biases (bins up to $10^{13}$, the four $k$ bands up to
+        $1\,h$/Mpc, the ten outputs), v50's differ from v24j's by a median of $0.16\sigma$ ($\sigma$: the
+        octant-jackknife error of v50's ratio), 90\,\% by less than $0.45\sigma$, and 3 by more than $1\sigma$ (at
+        most $1.66\sigma$, all at $0.6\le k<1$); the largest change of a ratio is 0.023. The two FastPM runs are not
+        independent, so this compares the change with the comparison's error; it is not a test of agreement.
+  \item Mass function (\code{halo_cmp_pq.py}): the ratios differ by at most $1.0\sigma$ (Poisson); the largest
+        change, 0.056, is at $z=4.91$ in $10^{12.5}$--$10^{13}$, a bin of few hosts. Matched fractions and median
+        mass offsets at $z=0$ agree to 0.001.
+  \item Matter (\code{pk_pkc.py}): the $P_F/P_P$ and $r(k)$ of the subsample differ by at most 0.001.
+\end{itemize}
+So the README's tables (\code{README_fastpm_pkd.md}) now give v50's numbers. Figs.~\ref{fig:r3pkv50auto} and
+\ref{fig:r3pkv50cross} show v50's host spectra against pkdgrav3's. At $z=0$ the auto ratio at $k<0.1$ is 0.957 at
+$10^{10}$--$10^{10.5}$ and 1.09--1.10 at $10^{11.5}$--$10^{13}$; from $k<0.1$ to $0.6\le k<1$ it changes by $-1$ to
+$+3$ points for the bins from $10^{10.5}$ to $10^{13}$ and rises by 10 for the lowest bin and for
+$10^{13}$--$10^{13.5}$. The pattern turns over with $z$. At $z=1.83$--2.82 the lowest bin has 13--14\,\% more power at
+$k<0.1$, and at 2.82 the bins of $10^{12}$--$10^{13}$ have 5--9\,\% less. The cross spectra follow from the autos:
+$R_{ij}/\sqrt{R_{ii}R_{jj}}-1$ ($R$: the F/P ratio) has a median size of 0.002 at $k<0.1$ and 0.006 at
+$0.1\le k<0.3$ (90\,\% within 0.010 and 0.029) over the ten outputs and the bins up to $10^{13}$.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/r3pk_v50_auto.pdf}
+\caption{The $2048^3$ r3 run of v50 (2540271) against pkdgrav3 r3: host auto power $P_{hh}^F/P_{hh}^P$ (Poisson
+noise removed) in bins of calibrated $M_\mathrm{vir}$, at four outputs. Shaded: octant-jackknife error. Thin dashed:
+2540159 (bin/v24j), mostly hidden under v50's lines. Grey band: $\pm2\%$. Data:
+\code{results/prod2048/r3_v50/pkbins_tables}; script: \code{tools/plot_pkbins.py} with \code{--ref}.}
+\label{fig:r3pkv50auto}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/r3pk_v50_cross.pdf}
+\caption{As Fig.~\ref{fig:r3pkv50auto}: $P_{ij}^F/P_{ij}^P$ of every pair of bins (diagonal: the autos), mode
+weighted over $k<0.1$ (top) and $0.1\le k<0.3\,h$/Mpc (bottom). Labels: the bins' lower edges in
+$\log_{10}M_\mathrm{vir}$.}
+\label{fig:r3pkv50cross}
+\end{figure}
+
 \paragraph{Thread shares by measured cost} (\code{libfastpm/fof_shares.c}, commit \code{fd80528}, bin/v34; the SO
 step, bin/v36). The node's FOF cores went to the ranks by particle count, but the FOF's cost per particle depends on
 the density: at $2048^3$ (2540159) the slab work of pass 0 has max/mean 1.62 over the ranks (20\,475 against
@@ -7057,6 +7106,10 @@ readout cores 24, as production) compares v41, with and without them, against v3
     projection was 8--11\,\% short; least MemAvailable 16.0\,GiB. \code{README_fastpm_pkd.md} (commit \code{8b72e97}):
     the branch's changes, the comparison with pkdgrav3 r3 and the calibration; the production calibration files in
     \code{calib/}.
+  \item[2026-12-31, 20:45] 2540271's post phase done (19:18; node held 8.24\,h, 1\,582 core-hours, 1\,460 without
+    the comparisons): v50's comparison with pkdgrav3 r3 is 2540159's within its errors (host spectra: median
+    $0.16\sigma$ over 1\,052 ratios). README tables now from v50; Figs.~\ref{fig:r3pkv50auto},
+    \ref{fig:r3pkv50cross}; results in \code{results/prod2048/r3_v50/}; \code{plot_pkbins.py --ref-label}.
 \end{description}
 
 \end{document}

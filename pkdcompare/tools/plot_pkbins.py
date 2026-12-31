@@ -8,7 +8,7 @@
                       matrix per output and band
 
 usage: python3 plot_pkbins.py PKBINS.json [--ref OTHER.json] [--out notes/fig/r3pk] [--binning mass|am]
-                              [--snaps 100,52,30,20] [--lmax 13.0]
+                              [--snaps 100,52,30,20] [--lmax 13.0] [--ref-label 'old run']
 """
 import argparse
 import json
@@ -150,6 +150,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('json')
     ap.add_argument('--ref')
+    ap.add_argument('--ref-label', help='legend name of --ref (default: its label, or "reference")')
     ap.add_argument('--out', default='r3pk')
     ap.add_argument('--binning', default='mass')
     ap.add_argument('--snaps', default='100,52,30,20')
@@ -162,6 +163,8 @@ def main():
     if a.ref:
         with open(a.ref) as f:
             ref = json.load(f)
+        if a.ref_label:
+            ref['label'] = a.ref_label
     snaps = [int(x) for x in a.snaps.split(',')]
     auto(J, ref, snaps, a.binning, a.lmax, a.out)
     cross(J, snaps, a.binning, a.lmax, a.bands.split(','), a.out)

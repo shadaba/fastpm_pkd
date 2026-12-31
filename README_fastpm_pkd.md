@@ -24,8 +24,12 @@ pawna node with 192 cores and 755 GiB, PBS job 2540271 on 2026-12-31.
 | Output | 683 GB of particle subsamples and halo files, then ~374 GB of Parquet tables | |
 
 - **Cost:** a FastPM run takes about 46 times fewer core-hours than pkdgrav3 alone. Turning its halo files into
-  calibrated Parquet tables takes about another hour on the node (58 min in job 2540159). Counted against
-  pkdgrav3's halo chain, that makes it about 45 times cheaper.
+  calibrated Parquet tables takes about another hour on the node (62 min in job 2540271). Counted against
+  pkdgrav3's halo chain, that makes it about 44 times cheaper.
+- **The whole job** held the node for 8.24 h (1,582 core-hours). After FastPM it copied the outputs to NFS
+  (25 min), converted the tables (62 min), copied them to NFS (29 min) and compared them with pkdgrav3 (38 min).
+  Without the comparisons, which production does not need, that is 7.6 h (1,460 core-hours), 39 times fewer than
+  pkdgrav3 with its halo chain. The copies need few cores and could run in a separate small job.
 - **Against the previous build:** the previous production-scale run (job 2540159, `bin/v24j`, 2026-12-29) took
   13.29 h. v50 is 2.4 times faster and gives the same halos up to rounding noise.
 
@@ -196,11 +200,19 @@ The comparison is FastPM r3 against the pkdgrav3 production run r3, from the sam
 - **Matching:** a pkdgrav3 host is matched if a FastPM host lies within 0.5 Rvir and the two masses are within a
   factor of 2.
 
-The numbers below come from job 2540159 (`bin/v24j`). That run had the same settings, schedule, halo finder and
-calibration as v50; v50 changes only speed and memory. At 512³, v50's halo files are byte-identical to v29–v49's. They
-match v24j's at the rounding noise floor, with 99.0% of halos matched one to one and an rms of 0.03 dex in mass. At
-2048³ the number of halos at z = 0 differs by 0.013% (10,260,488 against 10,259,174). The data are in
-`pkdcompare/results/prod2048/r3_ysl15jr/` (`cmp2048/`, `pkbins_tables/`).
+The numbers below come from job 2540271 (`bin/v50`). The data are in `pkdcompare/results/prod2048/r3_v50/`
+(`cmp2048/`, `pkbins_tables/`), and the figures of the host spectra are `pkdcompare/notes/fig/r3pk_v50_auto.pdf` and
+`r3pk_v50_cross.pdf`.
+
+The previous run, job 2540159 (`bin/v24j`, `results/prod2048/r3_ysl15jr/`), had the same settings, schedule, halo
+finder and calibration; v50 changes only speed and memory. At 512³, v50's halo files are byte-identical to v29–v49's
+and match v24j's at the rounding noise floor (99.0% of halos matched one to one, rms 0.03 dex in mass). At 2048³ the
+two runs give the same comparison with pkdgrav3:
+- The number of halos at z = 0 differs by 0.013% (10,260,488 against 10,259,174).
+- Take the F/P ratios of the host auto spectra, cross spectra and biases: bins up to 10¹³, four k bands up to
+  1 h/Mpc, the 10 outputs compared (1,052 ratios). v50's differ from v24j's by a median of 0.16σ, where σ is the
+  octant-jackknife error of the comparison. 90% differ by less than 0.45σ, and 3 by more than 1σ (at most 1.66σ,
+  all at 0.6 < k < 1). The largest change in a ratio is 0.023.
 
 ### Matter
 
@@ -208,7 +220,7 @@ P_F/P_P of the subsample, Poisson noise removed, and the cross-correlation r(k):
 
 | z | k = 0.1 | 0.3 | 1 | 2 | 3 | 5 | 8 h/Mpc | r at k = 1 / 3 / 8 |
 |---|---|---|---|---|---|---|---|---|
-| 0.00 | 1.000 | 0.995 | 0.939 | 0.855 | 0.773 | 0.640 | 0.540 | 0.9993 / 0.9842 / 0.9076 |
+| 0.00 | 1.000 | 0.995 | 0.939 | 0.855 | 0.773 | 0.640 | 0.540 | 0.9993 / 0.9843 / 0.9076 |
 | 0.38 | 1.000 | 0.996 | 0.941 | 0.853 | 0.782 | 0.676 | 0.601 | 0.9993 / 0.9875 / 0.9185 |
 | 0.79 | 1.000 | 0.998 | 0.964 | 0.898 | 0.842 | 0.750 | 0.685 | 0.9997 / 0.9926 / 0.9440 |
 | 1.24 | 1.000 | 0.999 | 0.984 | 0.942 | 0.905 | 0.841 | 0.784 | 0.9999 / 0.9970 / 0.9726 |
@@ -229,15 +241,15 @@ The bins are in log10 Mvir [Msun/h]; FastPM's mass is the calibrated one.
 
 | bin | pkdgrav3 hosts | N_F/N_P | N_F/N_P, own mass | matched | median Δlog M | b_F/b_P | P_F/P_P | r_FP |
 |---|---|---|---|---|---|---|---|---|
-| 10.0–10.5 | 1,247,878 | 1.016 | 0.621 | – | – | 0.975 ± 0.003 | 0.955 ± 0.006 | 0.958 |
-| 10.5–11.0 | 468,295 | 1.013 | 0.751 | 0.708 | −0.001 | 0.987 ± 0.007 | 0.985 ± 0.011 | 0.962 |
-| 11.0–11.5 | 172,377 | 1.005 | 0.855 | 0.877 | −0.005 | 1.016 ± 0.002 | 1.033 ± 0.005 | 0.959 |
-| 11.5–12.0 | 62,363 | 1.017 | 0.940 | 0.949 | −0.007 | 1.053 ± 0.006 | 1.095 ± 0.007 | 0.954 |
-| 12.0–12.5 | 22,333 | 1.015 | 0.993 | 0.976 | −0.004 | 1.056 ± 0.005 | 1.100 ± 0.008 | 0.949 |
-| 12.5–13.0 | 8,004 | 1.015 | 0.965 | 0.989 | −0.011 | 1.064 ± 0.021 | 1.104 ± 0.035 | 0.947 |
-| 13.0–13.5 | 2,699 | 0.974 | 0.920 | 0.989 | −0.008 | 1.029 ± 0.012 | 1.061 ± 0.025 | 0.947 |
-| 13.5–14.0 | 817 | 1.016 | 0.881 | 0.984 | −0.000 | 1.024 ± 0.024 | 1.019 ± 0.051 | 0.950 |
-| 14.0–15.0 | 229 | 0.970 (14–14.5) | 0.842 (14–14.5) | 0.991 | +0.004 | 1.000 ± 0.036 | 1.027 ± 0.085 | 0.964 |
+| 10.0–10.5 | 1,247,878 | 1.016 | 0.621 | – | – | 0.976 ± 0.003 | 0.957 ± 0.007 | 0.957 |
+| 10.5–11.0 | 468,295 | 1.013 | 0.750 | 0.708 | 0.000 | 0.988 ± 0.007 | 0.985 ± 0.012 | 0.962 |
+| 11.0–11.5 | 172,377 | 1.005 | 0.855 | 0.877 | −0.005 | 1.017 ± 0.002 | 1.033 ± 0.004 | 0.960 |
+| 11.5–12.0 | 62,363 | 1.017 | 0.940 | 0.949 | −0.007 | 1.052 ± 0.006 | 1.094 ± 0.007 | 0.954 |
+| 12.0–12.5 | 22,333 | 1.017 | 0.995 | 0.976 | −0.004 | 1.058 ± 0.007 | 1.104 ± 0.010 | 0.949 |
+| 12.5–13.0 | 8,004 | 1.013 | 0.965 | 0.988 | −0.011 | 1.059 ± 0.020 | 1.094 ± 0.033 | 0.948 |
+| 13.0–13.5 | 2,699 | 0.976 | 0.920 | 0.989 | −0.008 | 1.027 ± 0.010 | 1.053 ± 0.022 | 0.948 |
+| 13.5–14.0 | 817 | 1.011 | 0.882 | 0.984 | −0.001 | 1.019 ± 0.027 | 1.007 ± 0.054 | 0.952 |
+| 14.0–15.0 | 229 | 0.985 (14–14.5) | 0.842 (14–14.5) | 0.991 | +0.003 | 1.001 ± 0.037 | 1.017 ± 0.079 | 0.967 |
 
 ### Large-scale bias against redshift
 
@@ -245,19 +257,44 @@ b_F/b_P at k < 0.1 h/Mpc, with the mass function's worst bin below 10¹²·⁵:
 
 | z | 10¹⁰–10¹⁰·⁵ | 10¹¹–10¹¹·⁵ | 10¹²–10¹²·⁵ | 10¹³–10¹³·⁵ | N_F/N_P, worst bin below 10¹²·⁵ |
 |---|---|---|---|---|---|
-| 0.00 | 0.975 ± 0.003 | 1.016 ± 0.002 | 1.056 ± 0.005 | 1.029 ± 0.012 | 1.017 |
-| 0.22 | 0.986 ± 0.007 | 1.024 ± 0.005 | 1.072 ± 0.016 | 1.043 ± 0.018 | 1.036 |
-| 0.38 | 0.998 ± 0.002 | 1.031 ± 0.007 | 1.059 ± 0.010 | 1.025 ± 0.014 | 1.015 |
-| 0.79 | 1.027 ± 0.002 | 1.044 ± 0.007 | 1.043 ± 0.016 | 1.017 ± 0.014 | 1.024 |
-| 1.24 | 1.050 ± 0.003 | 1.046 ± 0.005 | 1.048 ± 0.015 | 0.974 ± 0.017 | 1.029 |
-| 1.83 | 1.067 ± 0.004 | 1.043 ± 0.007 | 1.004 ± 0.007 | 1.004 ± 0.018 | 1.025 |
-| 2.82 | 1.072 ± 0.005 | 1.010 ± 0.004 | 0.976 ± 0.012 | – | 1.022 |
-| 4.91 | 0.999 ± 0.005 | 0.978 ± 0.006 | 1.044 ± 0.056 | – | 1.016 |
+| 0.00 | 0.976 ± 0.003 | 1.017 ± 0.002 | 1.058 ± 0.007 | 1.027 ± 0.010 | 1.017 |
+| 0.22 | 0.988 ± 0.007 | 1.024 ± 0.005 | 1.071 ± 0.017 | 1.053 ± 0.016 | 1.035 |
+| 0.38 | 0.997 ± 0.003 | 1.031 ± 0.007 | 1.054 ± 0.009 | 1.022 ± 0.013 | 1.015 |
+| 0.79 | 1.027 ± 0.002 | 1.044 ± 0.007 | 1.045 ± 0.016 | 1.014 ± 0.016 | 1.025 |
+| 1.24 | 1.050 ± 0.003 | 1.044 ± 0.006 | 1.047 ± 0.015 | 0.969 ± 0.020 | 1.029 |
+| 1.83 | 1.066 ± 0.004 | 1.042 ± 0.007 | 1.004 ± 0.008 | 1.009 ± 0.016 | 1.025 |
+| 2.82 | 1.072 ± 0.005 | 1.008 ± 0.004 | 0.975 ± 0.010 | – | 1.023 |
+| 4.91 | 0.999 ± 0.005 | 0.979 ± 0.007 | 1.051 ± 0.056 | – | 1.016 |
+
+### Host spectra against scale and between bins
+
+P_F/P_P of the hosts' auto power at z = 0, Poisson noise removed, in the four k bands of `halo_pk_bins.py`
+(h/Mpc):
+
+| bin | k < 0.1 | 0.1–0.3 | 0.3–0.6 | 0.6–1 |
+|---|---|---|---|---|
+| 10.0–10.5 | 0.957 ± 0.007 | 0.972 ± 0.005 | 1.007 ± 0.007 | 1.062 ± 0.012 |
+| 10.5–11.0 | 0.985 ± 0.012 | 0.985 ± 0.009 | 0.989 ± 0.014 | 1.011 ± 0.012 |
+| 11.0–11.5 | 1.033 ± 0.004 | 1.034 ± 0.007 | 1.046 ± 0.006 | 1.060 ± 0.004 |
+| 11.5–12.0 | 1.094 ± 0.007 | 1.083 ± 0.007 | 1.102 ± 0.005 | 1.117 ± 0.008 |
+| 12.0–12.5 | 1.104 ± 0.010 | 1.087 ± 0.010 | 1.109 ± 0.016 | 1.121 ± 0.020 |
+| 12.5–13.0 | 1.094 ± 0.033 | 1.075 ± 0.020 | 1.076 ± 0.014 | 1.086 ± 0.021 |
+| 13.0–13.5 | 1.053 ± 0.022 | 1.086 ± 0.016 | 1.107 ± 0.018 | 1.157 ± 0.030 |
+
+- **Scale:** at z = 0, from k < 0.1 to 0.6 < k < 1 the ratio changes by −1 to +3 points for the bins from 10¹⁰·⁵ to
+  10¹³. It rises by 10 points for 10¹⁰–10¹⁰·⁵ and for 10¹³–10¹³·⁵.
+- **Redshift:** the pattern turns over with z. At z = 1.8–2.8 the 10¹⁰–10¹⁰·⁵ hosts have 13–14% more power than
+  pkdgrav3's at k < 0.1, and at z = 2.8 those of 10¹²–10¹³ have 5–9% less (`r3pk_v50_auto.pdf`).
+- **Between bins:** the cross spectrum of two bins follows from their auto spectra, R_ij ≈ √(R_ii R_jj), where R is
+  the F/P ratio. Over the 10 outputs and the bins up to 10¹³, R_ij/√(R_ii R_jj) − 1 has a median size of 0.002 at
+  k < 0.1, and 0.006 at 0.1 ≤ k < 0.3 (90% within 0.010 and 0.029) (`r3pk_v50_cross.pdf`).
+- **Correlation:** at z = 0, for the bins up to 10¹³·⁵, the two codes' host fields of one bin correlate with
+  r = 0.99–0.999 at k < 0.1 and 0.95–0.96 at 0.6 < k < 1 (noise included).
 
 ### What this shows
 
 - **Abundance and masses:** with the calibrated mass, the host mass function matches pkdgrav3's within 1.7% from
-  10¹⁰ to 10¹³ at z = 0. It stays within 3.6% below 10¹²·⁵ at every z ≤ 2.8. FastPM's own masses would undercount the
+  10¹⁰ to 10¹³ at z = 0. It stays within 3.5% below 10¹²·⁵ at every z ≤ 2.8. FastPM's own masses would undercount the
   10¹⁰ hosts by 38%.
   - Matched pairs agree in mass within 0.011 dex at z = 0.
   - They are within 0.019 dex below 10¹²·⁵ and 0.030 dex above, at every z ≤ 2.8.
@@ -271,7 +308,7 @@ b_F/b_P at k < 0.1 h/Mpc, with the mass function's worst bin below 10¹²·⁵:
     and k < 0.3 h/Mpc, R_ij/√(R_ii R_jj) is within about 1% of 1 for bins below 10¹³. So on large scales each bin
     differs from pkdgrav3 by a single bias factor.
 - **Not usable from FastPM:**
-  - Its own concentrations are 0.18–0.79 dex low at z = 0, so rs and c are painted (next section).
+  - Its own concentrations are 0.17–0.79 dex low at z = 0, so rs and c are painted (next section).
   - Vmax is 0.04–0.16 dex low and the velocity dispersion 0.04–0.24 dex low (both FastPM's own, not calibrated).
 
 ## How the calibration works
