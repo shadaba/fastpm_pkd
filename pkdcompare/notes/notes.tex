@@ -7199,6 +7199,13 @@ $z=0.1$, 0.2, 0.4 is 590, 1\,140, $2\,160\Mpch$ on a side.
     against environment (2540297), the mocks' hosts (2540298). With the production HOD FastPM's galaxies are 3--6\%
     more biased; refitted as on data their two-point statistics agree to 3.5--5\%, and with the v0.1 form also their
     bispectrum and response. Report \code{pkdcompare/report/fastpm_v50_report.pdf}.
+  \item[2027-01-01, 02:10] Matched FastPM partners of pkdgrav3 r4 and r6 for the covariance tests (the user: submit
+    both, let PBS schedule them, not ahead of other jobs): 2540300 (r4, iSeed 114160) and 2540301 (r6, 177528),
+    queued at 02:06 behind the manager's \code{rs78_14}, each for a whole node. \code{jobs/prod2048/job_fpm2048_v50.pbs}
+    is 2540271's script with the realisation and its seed from \code{qsub -v}. It stops before FastPM unless that
+    realisation's \code{p.par} has the seed and r3's other lines, but for the name, paths and run control (r6 ran on
+    swarm; its transfer table has r3's numbers). Outputs in \path{prod2048/r4_v50} and \path{prod2048/r6_v50}, then
+    the tables and the comparisons with the realisation's own pkdgrav3 products.
 \end{description}
 
 \end{document}
