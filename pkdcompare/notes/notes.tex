@@ -6521,6 +6521,47 @@ touch) and the diagnostics (3.1\,s), together $\approx510$\,s over 68 forces. v4
 cut the page faults. Their gain is measured in t7 at $512^3$, where the mesh of a rank is 8 times smaller. The force
 event, 30\,s with $P(k)$ off, is $\approx300$\,s with it (v38's rows).
 
+\paragraph{The $2048^3$ r3 run of v50} (job 2540271, \code{jobs/prod2048/job_fpm2048_r3_v50.pbs}, approved
+2026-12-31; node3, exclusive, from 11:04). FastPM ended with rc 0 after 20\,161\,s (5.60\,h, 1\,075 core-hours; 2540159:
+47\,832\,s), 46 times fewer core-hours than pkdgrav3's 49\,920. The projection, 18\,150--18\,600\,s, was 8--11\,\%
+short: the threaded parts gained less at $2048^3$ than in the $512^3$ tests. Parts at $2048^3$ in s, 2540159 / v50
+(\code{project2048.py} with the new run's own log; the last column is the projection from t12 f50; each
+column's rest is its wall less the other rows, and 2540159's wall is the span of its log, its job step 47\,832\,s):
+\begin{center}{\small
+\begin{tabular}{lrrr}
+\toprule
+ & 2540159 (v24j) & v50 & projected\\
+\midrule
+fof+ids & 25\,714 & 7\,253 & 6\,203\\
+SO & 4\,742 & 2\,649 & 1\,975\\
+fields & 3\,881 & 2\,961 & 2\,881\\
+force r2c and c2r & 2\,621 & 2\,658 & 2\,621\\
+force readout & 1\,557 & 627 & 561\\
+the force's other parts (paint, transfers, $P(k)$, reduce, ghosts) & 3\,248 & 936 & 763\\
+snapshots (interpolation) & 1\,217 & 664 & 415\\
+links, centre, spheres & 1\,042 & 649 & 527\\
+write & 1\,992 & 503 & 1\,419\\
+decomposition, drift, kick, set-up, the rest & 1\,652 & 1\,261 & 1\,206\\
+\midrule
+wall & 47\,666 & 20\,161 & 18\,571\\
+\bottomrule
+\end{tabular}}
+\end{center}
+The ratio to v24j of fof+ids is 0.282 at $2048^3$ against 0.241 at $512^3$, that of SO 0.559 against 0.417, that of
+the snapshots 0.546 against 0.341. The $512^3$ tests run 16 ranks on 23 cores of a node shared with other jobs; at
+$2048^3$ the 128 ranks fill all 192 cores, and the threaded parts, which walk memory, may be bound by the node's
+memory bandwidth (a likely cause, not measured). The write gained more than projected (0.252 against 0.712: the
+POSIX writes; $\approx700$\,s was expected). Memory: peak PSS 737.8\,GB (2540159: 737.3); least MemAvailable
+16.0\,GiB, in a force step at output 73 (2540159: 17.8\,GiB at output 65); least in the halo stages \code{split_ll2}
+44.3 (49.7), \code{splitfof} 58.8 (59.5), the first FOF 101.9 (104.9)\,GiB (\code{meminfo.tsv} mapped onto the log's
+memory checkpoints by time). So v50 holds $\approx1.8$\,GiB more than v24j at the force's tightest point at
+$2048^3$, though at $512^3$ (t12) it holds no more at any stage; not explained yet (candidates: the stacks and
+buffers of 384 FOF and readout threads, the page cache of the drain). Halos at $z=0$: 10\,260\,488 (2540159:
+10\,259\,174). Files: \code{fofso} 213\,GB, \code{links} 47, \code{vahc} 128, \code{tens} 187, \code{vpot} 38 (37
+outputs), \code{.pkc} 70\,GB (38\,784 files), 683\,GB in all, copied to NFS with 0 files differing; the 20-minute
+drain at 30\,MB/s falls behind a run this fast, and the final copy took 1\,505\,s. The tables and comparisons follow
+in the same job.
+
 \paragraph{Thread shares by measured cost} (\code{libfastpm/fof_shares.c}, commit \code{fd80528}, bin/v34; the SO
 step, bin/v36). The node's FOF cores went to the ranks by particle count, but the FOF's cost per particle depends on
 the density: at $2048^3$ (2540159) the slab work of pass 0 has max/mean 1.62 over the ranks (20\,475 against
@@ -7008,6 +7049,14 @@ readout cores 24, as production) compares v41, with and without them, against v3
     move-down (v39); every build byte-identical to the one before in every check. $512^3$ tests t4 (2540209: v29
     saves 317\,s of v27's 4\,014), t5 (2540220: v29, v33 and v33 on 32 ranks as a noise floor) and t6 (2540231: v39
     with the old shares, the cost shares, and the cost shares with readout threads).
+  \item[2026-12-31, 18:00] Halo finder (Section~\ref{sec:kdfast}): v46--v49 (the serial FOF and SO set-up loops on
+    threads, the canonical roots on threads), t9--t12 (readout cores $\times2$: readout and its wait $-35$\,\%; v49:
+    fof+ids $-7$\,\%, SO $-9$\,\%; MPI yield and huge pages: no measurable gain), the heap growth of v44--v49 and its fix
+    (v50, memtests m1, m2), v49's halos at the noise floor of v24j's. The $2048^3$ r3 run of v50 (2540271): FastPM
+    20\,161\,s, 1\,075 core-hours, 2.37 times faster than 2540159, 46 times fewer core-hours than pkdgrav3; the
+    projection was 8--11\,\% short; least MemAvailable 16.0\,GiB. \code{README_fastpm_pkd.md} (commit \code{8b72e97}):
+    the branch's changes, the comparison with pkdgrav3 r3 and the calibration; the production calibration files in
+    \code{calib/}.
 \end{description}
 
 \end{document}

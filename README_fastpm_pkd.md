@@ -152,12 +152,12 @@ Where the 5.6 h of the v50 run go (s, at 2048³):
 | FOF and particle IDs | 7,253 |
 | value-added fields | 2,961 |
 | SO | 2,649 |
-| force FFTs (r2c and c2r) | 2,659 |
-| rest of the force (paint, readout, exchanges) | 1,563 |
-| interpolation to the outputs | 665 |
+| force FFTs (r2c and c2r) | 2,658 |
+| rest of the force (paint, readout, exchanges) | 1,562 |
+| interpolation to the outputs | 664 |
 | halo-table writes | 503 |
 | links, centres, spheres | 649 |
-| the rest (decomposition, drift, kick, ICs, bookkeeping) | 1,259 |
+| the rest (decomposition, drift, kick, ICs, bookkeeping) | 1,262 |
 
 The parts add up to the measured wall, 20,161 s. Halo finding is still about 70% of the run.
 
