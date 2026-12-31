@@ -1,0 +1,36 @@
+/user/shadab/sahyadri_mocks/env/lib/python3.12/site-packages/scipy/optimize/_optimize.py:2540: RuntimeWarning: invalid value encountered in scalar multiply
+  tmp2 = (x - v) * (fx - fw)
+/user/shadab/sahyadri_mocks/env/lib/python3.12/site-packages/scipy/optimize/_optimize.py:2541: RuntimeWarning: invalid value encountered in scalar subtract
+  p = (x - v) * tmp2 - (x - w) * tmp1
+start (/user/shadab/sahyadri_mocks/repo/configs/params/sahyadri_r3_s82_fit_abacusbox_wsys_v5.txt): chi2 = 931.70
+start 0: chi2 = 292.25 (83.2 s, 73017 calls so far)
+start 1: outside prior, skipped
+start 2: outside prior, skipped
+start 3: outside prior, skipped
+best: chi2 = 292.25  (wp 289.16, n 3.09; 144 data points)
+  load_tables              wall     0.24 s  cpu     0.19 s  peak RSS 0.18 GB
+  chi2 x50                 wall     4.84 s  cpu     8.86 s  peak RSS 0.24 GB
+  fit                      wall    83.21 s  cpu  2662.64 s  peak RSS 0.25 GB
+	Command being timed: "python scripts/fit_hod.py --tables /storage/shadab/fastpm_dev/galtests/refit/tables_fpm.npz --box-target /storage/shadab/fastpm_dev/galtests/refit/target_pkd_v5/box_wp.json --start /user/shadab/sahyadri_mocks/repo/configs/params/sahyadri_r3_s82_fit_abacusbox_wsys_v5.txt --nstart 4 --outdir /storage/shadab/fastpm_dev/galtests/refit/fit_fpm_v5"
+	User time (seconds): 2672.53
+	System time (seconds): 2.88
+	Percent of CPU this job got: 2493%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:47.29
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 278360
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 60
+	Minor (reclaiming a frame) page faults: 113657
+	Voluntary context switches: 9501
+	Involuntary context switches: 5647
+	Swaps: 0
+	File system inputs: 36744
+	File system outputs: 1232
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

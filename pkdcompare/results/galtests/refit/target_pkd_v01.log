@@ -1,0 +1,43 @@
+Mr<-22.0: n=1.3800e-04  used 1104  wp(rp~0.94)=192.85  fsat=0.035
+Mr<-21.5: n=5.4663e-04  used 4373  wp(rp~0.94)=134.81  fsat=0.075
+Mr<-21.0: n=1.5624e-03  used 12499  wp(rp~0.94)=109.42  fsat=0.104
+Mr<-20.5: n=3.5344e-03  used 28275  wp(rp~0.94)=99.40  fsat=0.125
+Mr<-20.0: n=6.7176e-03  used 53741  wp(rp~0.94)=89.80  fsat=0.138
+Mr<-19.5: n=1.1097e-02  used 88776  wp(rp~0.94)=86.36  fsat=0.145
+Mr<-19.0: n=1.6458e-02  used 131661  wp(rp~0.94)=83.13  fsat=0.151
+Mr<-18.5: n=2.2477e-02  used 179814  wp(rp~0.94)=82.42  fsat=0.154
+Mr<-18.0: n=2.8892e-02  used 231138  wp(rp~0.94)=80.40  fsat=0.156
+  read                     wall     3.89 s  cpu     1.60 s  peak RSS 0.41 GB
+  populate                 wall     0.17 s  cpu     2.13 s  peak RSS 0.46 GB
+  wp[-22]                  wall     0.36 s  cpu     0.51 s  peak RSS 0.46 GB
+  wp[-21.5]                wall     0.02 s  cpu     0.73 s  peak RSS 0.46 GB
+  wp[-21]                  wall     0.07 s  cpu     2.36 s  peak RSS 0.46 GB
+  wp[-20.5]                wall     0.16 s  cpu     4.32 s  peak RSS 0.46 GB
+  wp[-20]                  wall     0.50 s  cpu    12.40 s  peak RSS 0.46 GB
+  wp[-19.5]                wall     1.22 s  cpu    30.35 s  peak RSS 0.46 GB
+  wp[-19]                  wall     2.55 s  cpu    63.74 s  peak RSS 0.46 GB
+  wp[-18.5]                wall     4.57 s  cpu   115.81 s  peak RSS 0.47 GB
+  wp[-18]                  wall     7.47 s  cpu   188.70 s  peak RSS 0.48 GB
+	Command being timed: "python scripts/box_wp_direct.py --halos /storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet/out_82_basic.parquet --params /user/shadab/sahyadri_mocks/repo/configs/params/sahyadri_r3_s82_fit_v01cutsky_fcrt_v1.txt --seed 1 --outdir /storage/shadab/fastpm_dev/galtests/refit/target_pkd_v01"
+	User time (seconds): 422.87
+	System time (seconds): 1.91
+	Percent of CPU this job got: 1398%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:30.37
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 466756
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 135285
+	Voluntary context switches: 8486
+	Involuntary context switches: 721
+	Swaps: 0
+	File system inputs: 952
+	File system outputs: 40
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

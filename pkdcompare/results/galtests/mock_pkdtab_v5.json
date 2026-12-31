@@ -1,0 +1,126 @@
+{
+ "config": {
+  "halos": {
+   "path": "/storage/shadab/fastpm_dev/galtests/halos/pkd_tab/out_82_basic.parquet",
+   "mass_column": "M200b"
+  },
+  "hod": {
+   "params": "/user/shadab/sahyadri_mocks/repo/configs/params/sahyadri_r3_s82_fit_abacusbox_wsys_v5.txt",
+   "mag_faint_extrapolate": -17
+  },
+  "mock": {
+   "mag_faint": -18.0,
+   "seed": 1,
+   "nfw_max": 1.5,
+   "colour": "gama",
+   "fraction_central": "gama",
+   "halo_props": "none"
+  },
+  "output": {
+   "path": "/storage/shadab/fastpm_dev/galtests/mocks/pkdtab_v5.parquet"
+  }
+ },
+ "halos": {
+  "source": "/storage/shadab/fastpm_dev/galtests/halos/pkd_tab/out_82_basic.parquet",
+  "snapshot": 82,
+  "sim": "Sahyadri_L200N2048/default2048/r3",
+  "n_rows_file": 8438410,
+  "n_rows_read": 8438410,
+  "hosts_only": true,
+  "mass_column": "M200b",
+  "min_mass": 151967166905.60162
+ },
+ "cosmology": {
+  "Om": 0.3137721,
+  "h": 0.6736,
+  "Ob": null,
+  "Ok": 0.0,
+  "w0": -1.0,
+  "wa": 0.0,
+  "sigma8": 0.83048239,
+  "ns": 0.9649,
+  "name": "Sahyadri_L200N2048/default2048",
+  "zmax_table": 5.0,
+  "_table": null
+ },
+ "mock": {
+  "n_central": 150227,
+  "n_satellite": 76344,
+  "mag_faint": -18.0,
+  "seed": 1,
+  "mass_column": "M200b",
+  "nfw_max": 1.5,
+  "delta": 200.0,
+  "hod": "/user/shadab/sahyadri_mocks/repo/configs/params/sahyadri_r3_s82_fit_abacusbox_wsys_v5.txt",
+  "hod_params": [
+   0.02524808803558214,
+   -0.5659855962010708,
+   0.16595864023610918,
+   -0.02998316404882487,
+   0.007993285684198452,
+   1.3339869781477753,
+   21.2816810399767,
+   1.033003778821028,
+   -1.0418559096161608,
+   0.5794718238620576,
+   1.1410009015610199,
+   -0.4621657235450325,
+   0.09697188222233867,
+   -0.004432059095304513,
+   1.0819424529969863,
+   11.448977943080415,
+   -4.861427649540916
+  ],
+  "sat_conc": 1.0,
+  "sat_trunc": 1.5,
+  "mag_faint_extrapolate": -17.0,
+  "n_halos_candidate": 194334,
+  "log_mass_min_candidate": 11.19174976707641,
+  "box": 200.0,
+  "redshift": 0.201273349750736,
+  "halo_props": [],
+  "missing": []
+ },
+ "provenance": {
+  "package": "sahyadri_mocks",
+  "version": "0.1.0",
+  "git": "78b2095",
+  "date_utc": "2026-12-31T16:57:40Z",
+  "host": "node4",
+  "python": "3.12.16",
+  "numpy": "2.5.5",
+  "numba": "0.68.1",
+  "pyarrow": "26.0.1",
+  "numba_threads": 32,
+  "argv": [
+   "/user/shadab/sahyadri_mocks/repo/src/sahyadri_mocks/cli.py",
+   "box",
+   "/storage/shadab/fastpm_dev/galtests/configs/pkdtab_v5.yaml"
+  ],
+  "cwd": "/user/shadab/sahyadri_mocks/repo"
+ },
+ "profile": {
+  "read_halos": {
+   "wall_s": 2.5195,
+   "cpu_s": 1.056,
+   "peak_rss_gb": 0.3736
+  },
+  "populate": {
+   "wall_s": 0.2561,
+   "cpu_s": 1.9791,
+   "peak_rss_gb": 0.4134
+  },
+  "halo_props": {
+   "wall_s": 0.0,
+   "cpu_s": 0.0,
+   "peak_rss_gb": 0.4134
+  },
+  "write": {
+   "wall_s": 0.4986,
+   "cpu_s": 0.1788,
+   "peak_rss_gb": 0.4134
+  }
+ },
+ "n_galaxies": 226571,
+ "number_density": 0.028321375
+}

@@ -1,0 +1,97 @@
+#!/bin/bash -l
+#PBS -N galrefit
+#PBS -l select=1:ncpus=32:mem=48gb
+#PBS -l walltime=03:00:00
+#PBS -j oe
+# HOD refit on FastPM r3 (v50) halos, as one would tune mocks to data: the target is the pkdgrav3 r3 box mock of the
+# production HOD (n(<M) and wp(rp), pimax 40, M_r < -18 ... -22 by 0.5, scripts/box_wp_direct.py of sahyadri_mocks), the
+# model is fitted on FastPM's halo tables with the tool's own fitter (scripts/build_wp_tables.py, scripts/fit_hod.py;
+# v5: 17 parameters as v5 itself; v0.1: 19 with f_c and r_t, as v0.1). Control: the same fit on pkdgrav3's own tables.
+# The fitted HODs populate the boxes (same seed, so matched hosts still share their random numbers), and gal_tests.py
+# measures the statistics of job_galtests.pbs on them. sahyadri_mocks (/user/shadab/sahyadri_mocks/repo) is used read
+# only; every output is under $W/refit. Needs $W/halos and $W/mocks of job_galtests.pbs.
+#   qsub job_galrefit.pbs    (steps whose outputs exist are skipped)
+set -u
+W=/storage/shadab/fastpm_dev/galtests
+R=$W/refit
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+SM=/user/shadab/sahyadri_mocks/repo
+FPKC=/storage/shadab/fastpm_dev/prod2048/r3_v50/run
+PKD=/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048
+PKC=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/compressed
+STEPS=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/output_steps.txt
+SNAP=82
+HP=$PKD/r3/parquet/out_${SNAP}_basic.parquet
+HF=$W/halos/fastpm/out_${SNAP}_basic.parquet
+P5=$SM/configs/params/sahyadri_r3_s82_fit_abacusbox_wsys_v5.txt
+P1=$SM/configs/params/sahyadri_r3_s82_fit_v01cutsky_fcrt_v1.txt
+mkdir -p $R/{configs,mocks,stats}
+cd $R
+log() { echo "$* $(date)" | tee -a $R/job.log; }
+run() { local name=$1; shift; /usr/bin/time -v "$@" > $R/$name.log 2>&1
+        log "$name rc=$? $(grep -E 'Elapsed|Maximum resident' $R/$name.log | tr -s ' ' | tr '\n' ' ')"; }
+log "galrefit ${PBS_JOBID:-} on $(hostname) start"
+(cd $SM && echo "sahyadri_mocks $(git rev-parse --short HEAD) $(git status --short | wc -l) changed files") >> $R/job.log
+md5sum $T/gal_stats.py $T/gal_tests.py $HF >> $R/job.log
+export OMP_NUM_THREADS=32
+mocks_env() { cd $SM && source jobs/pawna/env_pawna.sh > /dev/null 2>&1; export NUMBA_CACHE_DIR=$W/numba_cache; }
+
+# 1. targets: the pkdgrav3 box mocks of the production HODs
+for h in v5 v01; do
+    P=$P5; [ $h = v01 ] && P=$P1
+    [ -s $R/target_pkd_$h/box_wp.json ] || ( mocks_env && run target_pkd_$h python scripts/box_wp_direct.py \
+        --halos $HP --params $P --seed 1 --outdir $R/target_pkd_$h )
+done
+# 2. tables (FastPM; pkdgrav3 as the control), with the f_c x r_t grid of the tool's quick start
+for c in fpm pkd; do
+    H=$HF; [ $c = pkd ] && H=$HP
+    [ -s $R/tables_$c.npz ] || ( mocks_env && run tables_$c python scripts/build_wp_tables.py --halos $H \
+        --out $R/tables_$c.npz --truncs 0.4,0.5,0.6,0.8,1.0,1.25,1.5,2.0 )
+done
+# 3. fits
+for c in fpm pkd; do
+    [ -s $R/fit_${c}_v5/hod_params_fit.txt ] || ( mocks_env && run fit_${c}_v5 python scripts/fit_hod.py \
+        --tables $R/tables_$c.npz --box-target $R/target_pkd_v5/box_wp.json --start $P5 --nstart 4 \
+        --outdir $R/fit_${c}_v5 )
+    [ -s $R/fit_${c}_v01/hod_params_fit.txt ] || ( mocks_env && run fit_${c}_v01 python scripts/fit_hod.py \
+        --tables $R/tables_$c.npz --box-target $R/target_pkd_v01/box_wp.json --start $P1 --fit-conc --fit-trunc \
+        --nstart 4 --outdir $R/fit_${c}_v01 )
+done
+# 4. mocks of the fitted HODs (settings of job_galtests.pbs)
+mk() {  # name halos params
+    cat > $R/configs/$1.yaml <<YEOF
+halos:
+  path: $2
+  mass_column: M200b
+hod:
+  params: $3
+  mag_faint_extrapolate: -17
+mock:
+  mag_faint: -18.0
+  seed: 1
+  nfw_max: 1.5
+  colour: gama
+  fraction_central: gama
+  halo_props: none
+output:
+  path: $R/mocks/$1.parquet
+YEOF
+}
+for h in v5 v01; do
+    mk fpmfit_$h $HF $R/fit_fpm_$h/hod_params_fit.txt
+    mk pkdfit_$h $HP $R/fit_pkd_$h/hod_params_fit.txt
+    for m in fpmfit_$h pkdfit_$h; do
+        [ -s $R/mocks/$m.parquet ] || ( mocks_env && run mock_$m python -m sahyadri_mocks.cli box $R/configs/$m.yaml )
+    done
+done
+# 5. statistics (as job_galtests.pbs)
+M="pkd_v5=P:$W/mocks/pkd_v5.parquet,pkd_v01=P:$W/mocks/pkd_v01.parquet"
+M="$M,fpm_v5=F:$W/mocks/fpm_v5.parquet,fpm_v01=F:$W/mocks/fpm_v01.parquet"
+M="$M,fpmfit_v5=F:$R/mocks/fpmfit_v5.parquet,fpmfit_v01=F:$R/mocks/fpmfit_v01.parquet"
+M="$M,pkdfit_v5=P:$R/mocks/pkdfit_v5.parquet,pkdfit_v01=P:$R/mocks/pkdfit_v01.parquet"
+PAIRS=fpmfit_v5:pkd_v5,fpmfit_v01:pkd_v01,pkdfit_v5:pkd_v5,pkdfit_v01:pkd_v01,fpm_v5:pkd_v5,fpm_v01:pkd_v01
+cd $R && run galstats $PYP $T/gal_tests.py --mocks $M --pairs $PAIRS --pp $PP --fpm-pkc $FPKC --pkd-pkc $PKC \
+    --steps $STEPS --snap $SNAP --threads 32 --out $R/stats/galrefit_s$SNAP
+log "galrefit done"

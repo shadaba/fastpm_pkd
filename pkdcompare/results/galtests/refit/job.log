@@ -1,0 +1,19 @@
+galrefit 2540296.pawna on node4 start Thu Dec 31 22:46:28 IST 2026
+sahyadri_mocks 78b2095 0 changed files
+51e318e9dbbf02df5ae09cadea1123c5  /storage/shadab/fastpm_dev/tools/gal_stats.py
+cd94fa5eea80270a56761235fb50d974  /storage/shadab/fastpm_dev/tools/gal_tests.py
+95d80f3d78745e94e608723efce4affb  /storage/shadab/fastpm_dev/galtests/halos/fastpm/out_82_basic.parquet
+target_pkd_v5 rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:05.95 	Maximum resident set size (kbytes): 516336  Thu Dec 31 22:47:40 IST 2026
+target_pkd_v01 rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:30.37 	Maximum resident set size (kbytes): 466756  Thu Dec 31 22:48:11 IST 2026
+tables_fpm rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:37.87 	Maximum resident set size (kbytes): 941244  Thu Dec 31 22:51:49 IST 2026
+tables_pkd rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:45.75 	Maximum resident set size (kbytes): 955880  Thu Dec 31 22:55:35 IST 2026
+fit_fpm_v5 rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:47.29 	Maximum resident set size (kbytes): 278360  Thu Dec 31 22:57:22 IST 2026
+fit_fpm_v01 rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:42.89 	Maximum resident set size (kbytes): 261800  Thu Dec 31 22:59:05 IST 2026
+fit_pkd_v5 rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:26.39 	Maximum resident set size (kbytes): 252124  Thu Dec 31 22:59:32 IST 2026
+fit_pkd_v01 rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:22.95 	Maximum resident set size (kbytes): 260664  Thu Dec 31 23:00:55 IST 2026
+mock_fpmfit_v5 rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.97 	Maximum resident set size (kbytes): 481220  Thu Dec 31 23:00:59 IST 2026
+mock_pkdfit_v5 rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.72 	Maximum resident set size (kbytes): 444032  Thu Dec 31 23:01:01 IST 2026
+mock_fpmfit_v01 rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.99 	Maximum resident set size (kbytes): 460860  Thu Dec 31 23:01:05 IST 2026
+mock_pkdfit_v01 rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.78 	Maximum resident set size (kbytes): 413852  Thu Dec 31 23:01:08 IST 2026
+galstats rc=0 	Elapsed (wall clock) time (h:mm:ss or m:ss): 9:23.30 	Maximum resident set size (kbytes): 16677524  Thu Dec 31 23:10:32 IST 2026
+galrefit done Thu Dec 31 23:10:32 IST 2026

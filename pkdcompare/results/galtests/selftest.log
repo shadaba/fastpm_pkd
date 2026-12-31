@@ -1,0 +1,41 @@
+pair counter: _corrfunc_counts
+uniform xi(r) / Poisson sd, full box: [ 0.79  1.21  0.64 -0.39 -2.09  0.42  0.69  0.54  0.98]
+  jackknife rows (7/8 of the points): max |xi| / sd over rows [1.03 1.79 0.97 1.04 2.4  0.96 1.97 3.06 6.67]
+uniform wp(rp), pimax 40: full [-0.882 -0.004 -0.336  0.182 -0.071  0.101  0.005]; jackknife rows max |wp| 1.016
+uniform xi_0, xi_2: max |.| over rows 0.0192 0.0123
+lognormal wp: octant sums / Corrfunc wp - 1: [ 2.44e-15 -6.66e-16  2.22e-16  0.00e+00  0.00e+00  3.33e-15 -2.56e-14]
+lognormal xi: octant sums / Corrfunc xi - 1: [ 0.00e+00  0.00e+00  0.00e+00  0.00e+00 -1.78e-15  0.00e+00  0.00e+00
+  0.00e+00  2.51e-14]
+uniform P0 / (V/N) (should scatter about 0, sd ~ 1/sqrt(modes)): [-0.208  0.33   0.011  0.06  -0.111 -0.009]
+uniform bispectrum: 131 triangles, mean B n^2 = 0.5535, sd of B n^2 4.5544 (shot terms ~ 1)
+lognormal Q, equilateral: [2.44 1.4  1.61 0.14 0.72 0.38 1.37 0.44 0.58]
+lognormal shell P / sub-cube P0 at the shell centres: [0.872 1.011 1.036 1.056 1.004 0.989 0.984 0.951 0.978]
+uniform counts R = 4: mean 1.343 (expected 1.340), xi2bar -0.0034, P0 0.2601 (e^-mean 0.2611)
+uniform counts R = 8: mean 10.726 (expected 10.723), xi2bar -0.0004, P0 0.0001 (e^-mean 0.0000)
+lognormal R = 8: top-hat field variance 0.172, counts xi2bar 0.121; correlation 0.989
+uniform sub-boxes: <P_i> / noise [ 0.005 -0.012  0.002] (sd of a mean ~ 0.022); slope dP_i/d delta / noise [ 0.5  -0.06  0.06]; var delta_L 1.52e-03 (Poisson 1.60e-03)
+lognormal sub-box response: [2.78 1.87 2.21], jackknife sd [0.37 0.36 0.5 ]
+	Command being timed: "/user/shadab/sahyadri_prod/codes/venv/bin/python gal_stats.py --selftest"
+	User time (seconds): 11.08
+	System time (seconds): 40.83
+	Percent of CPU this job got: 247%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:20.97
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 458456
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 5
+	Minor (reclaiming a frame) page faults: 1001130
+	Voluntary context switches: 7887
+	Involuntary context switches: 1955
+	Swaps: 0
+	File system inputs: 944
+	File system outputs: 88
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+rc=0 Thu Dec 31 22:30:54 IST 2026

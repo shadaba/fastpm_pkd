@@ -1,0 +1,102 @@
+#!/bin/bash -l
+#PBS -N galtests
+#PBS -l select=1:ncpus=32:mem=96gb
+#PBS -l walltime=08:00:00
+#PBS -j oe
+# Galaxy-level tests of FastPM r3 (v50, job 2540271) against pkdgrav3 r3 at snapshot 82 (z = 0.2013), with BGS box mocks
+# made by the sahyadri_mocks tool (branch phase0-1-box-mocks, /user/shadab/sahyadri_mocks/repo, used read only):
+# Smith et al. HOD, production parameter files v5 (sahyadri_r3_s82_fit_abacusbox_wsys_v5) and v0.1 spectroscopic
+# (sahyadri_r3_s82_fit_v01cutsky_fcrt_v1), M_r < -18, seed 1, NFW satellites (nfw_max 1.5), GAMA colours.
+#   1. gal_stats.py --selftest (Corrfunc against the octant sums);
+#   2. fpm_hod_halos.py: FastPM hosts for the tool (calibrated M200b from pkdgrav3 r4's M200b / Mvir at fixed Mvir
+#      and c; pkdgrav3 ids on matched hosts, so they draw the same random numbers) and the control pkd_tab (pkdgrav3
+#      r3 hosts with the same M200b recipe);
+#   3. the mocks: pkd (production r3 tables, Rockstar M200b), fpm, pkd_tab, each with both HODs, and pkd with
+#      satellites on particles (1 % file of snapshot 82) as context;
+#   4. gal_tests.py: statistics for M_r < -18, -19, -20, -21 and the pairs below.
+# Only new files under $W; production tables, particles and the sahyadri_mocks repo are read only.
+#   qsub job_galtests.pbs    (steps whose outputs exist are skipped)
+set -u
+W=/storage/shadab/fastpm_dev/galtests
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process                    # production code, read only
+SM=/user/shadab/sahyadri_mocks/repo                                                    # sahyadri_mocks, read only
+FPQ=/storage/shadab/fastpm_dev/prod2048/r3_v50/pq
+FPKC=/storage/shadab/fastpm_dev/prod2048/r3_v50/run
+PKD=/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048                 # read only
+PKC=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/compressed     # read only
+STEPS=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/output_steps.txt
+SNAP=82
+mkdir -p $W/{halos,mocks,configs,stats,pkc82,numba_cache}
+cd $W
+log() { echo "$* $(date)" | tee -a $W/job.log; }
+run() { local name=$1; shift; /usr/bin/time -v "$@" > $W/$name.log 2>&1
+        log "$name rc=$? $(grep -E 'Elapsed|Maximum resident' $W/$name.log | tr -s ' ' | tr '\n' ' ')"; }
+log "galtests ${PBS_JOBID:-} on $(hostname) start"
+md5sum $T/gal_stats.py $T/gal_tests.py $T/fpm_hod_halos.py $T/halo_pk_bins.py $T/halo_cmp_pq.py $T/meshpk.py >> $W/job.log
+(cd $SM && echo "sahyadri_mocks $(git rev-parse --short HEAD) $(git status --short | wc -l) changed files") >> $W/job.log
+
+# 1. self test
+export OMP_NUM_THREADS=32
+[ -s $W/selftest.log ] || run selftest $PYP $T/gal_stats.py --selftest
+
+# 2. halo tables for the tool
+[ -s $W/halos/m200b_$SNAP.json ] || run halos $PYP $T/fpm_hod_halos.py --fpm-pq $FPQ --pkd-pq $PKD/r3/parquet \
+    --cal-pq $PKD/r4/parquet --snap $SNAP --out $W/halos
+
+# 3. mocks
+ln -sf $PKC/snap.01762.s01.0.pkc $W/pkc82/ && cp -n $STEPS $W/pkc82/output_steps.txt
+P5=$SM/configs/params/sahyadri_r3_s82_fit_abacusbox_wsys_v5.txt
+P1=$SM/configs/params/sahyadri_r3_s82_fit_v01cutsky_fcrt_v1.txt
+mk() {  # name halos_path params [particles]
+    cat > $W/configs/$1.yaml <<YEOF
+halos:
+  path: $2
+  mass_column: M200b
+hod:
+  params: $3
+  mag_faint_extrapolate: -17
+mock:
+  mag_faint: -18.0
+  seed: 1
+  nfw_max: 1.5
+  colour: gama
+  fraction_central: gama
+  halo_props: none
+output:
+  path: $W/mocks/$1.parquet
+YEOF
+    if [ "${4:-}" = particles ]; then cat >> $W/configs/$1.yaml <<YEOF
+particles:
+  pkc_dir: $W/pkc82
+  snapshot: $SNAP
+  percent: 1
+  aperture: 0.05
+  n_min: 10
+  satellites: particles
+YEOF
+    fi
+}
+mk pkd_v5 $PKD/r3/parquet/out_${SNAP}_basic.parquet $P5
+mk pkd_v01 $PKD/r3/parquet/out_${SNAP}_basic.parquet $P1
+mk fpm_v5 $W/halos/fastpm/out_${SNAP}_basic.parquet $P5
+mk fpm_v01 $W/halos/fastpm/out_${SNAP}_basic.parquet $P1
+mk pkdtab_v5 $W/halos/pkd_tab/out_${SNAP}_basic.parquet $P5
+mk pkdtab_v01 $W/halos/pkd_tab/out_${SNAP}_basic.parquet $P1
+mk pkdpart_v5 $PKD/r3/parquet/out_${SNAP}_basic.parquet $P5 particles
+mk pkdpart_v01 $PKD/r3/parquet/out_${SNAP}_basic.parquet $P1 particles
+for m in pkd_v5 pkd_v01 fpm_v5 fpm_v01 pkdtab_v5 pkdtab_v01 pkdpart_v5 pkdpart_v01; do
+    [ -s $W/mocks/$m.parquet ] && continue
+    ( cd $SM && source jobs/pawna/env_pawna.sh 2>/dev/null && export NUMBA_CACHE_DIR=$W/numba_cache \
+      && run mock_$m python -m sahyadri_mocks.cli box $W/configs/$m.yaml )
+done
+
+# 4. statistics
+M="pkd_v5=P:$W/mocks/pkd_v5.parquet,pkd_v01=P:$W/mocks/pkd_v01.parquet,fpm_v5=F:$W/mocks/fpm_v5.parquet"
+M="$M,fpm_v01=F:$W/mocks/fpm_v01.parquet,pkdtab_v5=P:$W/mocks/pkdtab_v5.parquet,pkdtab_v01=P:$W/mocks/pkdtab_v01.parquet"
+M="$M,pkdpart_v5=P:$W/mocks/pkdpart_v5.parquet,pkdpart_v01=P:$W/mocks/pkdpart_v01.parquet"
+PAIRS=fpm_v5:pkd_v5,fpm_v01:pkd_v01,pkdtab_v5:pkd_v5,pkdtab_v01:pkd_v01,pkdpart_v5:pkd_v5,pkdpart_v01:pkd_v01
+run galstats $PYP $T/gal_tests.py --mocks $M --pairs $PAIRS --pp $PP --fpm-pkc $FPKC --pkd-pkc $PKC --steps $STEPS \
+    --snap $SNAP --threads 32 --out $W/stats/galtests_s$SNAP
+log "galtests done"

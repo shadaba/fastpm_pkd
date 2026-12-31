@@ -1,0 +1,31 @@
+per log Mvir bin: n, median d, fraction |d|>0.02; median d in quartiles of b1 and of T/|U| (low -> high); mean b1 of hosts with d<-0.02, |d|<0.02, d>0.02
+  11.0-11.5 n  177085 med -0.0000 tail 0.048 (low 0.001 high 0.047) | b1 q: +0.0001 +0.0000 -0.0001 -0.0001 | T/U q: -0.0016 +0.0005 +0.0016 +0.0001 | b1 of d<-.02 0.442, mid 0.738, d>.02 0.697
+  11.5-12.0 n   63676 med -0.0001 tail 0.055 (low 0.002 high 0.053) | b1 q: -0.0000 +0.0000 -0.0002 -0.0001 | T/U q: -0.0015 +0.0007 +0.0016 -0.0005 | b1 of d<-.02 0.514, mid 0.764, d>.02 0.867
+  12.0-12.5 n   22672 med +0.0000 tail 0.067 (low 0.003 high 0.064) | b1 q: -0.0002 +0.0002 +0.0002 -0.0000 | T/U q: -0.0013 +0.0009 +0.0015 -0.0008 | b1 of d<-.02 0.298, mid 0.888, d>.02 0.946
+  12.5-13.0 n    7875 med -0.0000 tail 0.082 (low 0.005 high 0.076) | b1 q: -0.0005 +0.0000 +0.0002 +0.0001 | T/U q: -0.0011 +0.0014 +0.0008 -0.0010 | b1 of d<-.02 0.888, mid 1.024, d>.02 1.315
+  13.0-13.5 n    2566 med +0.0005 tail 0.099 (low 0.009 high 0.091) | b1 q: -0.0006 +0.0007 +0.0007 +0.0015 | T/U q: +0.0001 +0.0017 +0.0001 -0.0000 | b1 of d<-.02 1.379, mid 1.277, d>.02 1.803
+  13.5-15.5 n     888 med -0.0007 tail 0.101 (low 0.021 high 0.080) | b1 q: -0.0002 -0.0020 -0.0004 -0.0005 | T/U q: -0.0004 +0.0005 -0.0008 -0.0028 | b1 of d<-.02 2.815, mid 2.083, d>.02 3.183
+	Command being timed: "/user/shadab/sahyadri_prod/codes/venv/bin/python m200b_env.py --pkd-pq /storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet --cal-json /storage/shadab/fastpm_dev/galtests/halos/m200b_82.json --snap 82 --out /storage/shadab/fastpm_dev/galtests/m200benv/m200b_env.json"
+	User time (seconds): 2.24
+	System time (seconds): 0.51
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.80
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1427296
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 3
+	Minor (reclaiming a frame) page faults: 28019
+	Voluntary context switches: 2339
+	Involuntary context switches: 8
+	Swaps: 0
+	File system inputs: 178200
+	File system outputs: 40
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+rc=0 Thu Dec 31 22:57:16 IST 2026

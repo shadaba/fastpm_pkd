@@ -1,0 +1,57 @@
+22:35:22 matter done (68729272 particles), 341 s
+22:35:33 M_r < -18 pkd_v5: N 227539 fsat 0.337, 11 s (Fourier, pairs, rest: [3.5, 1.6, 5.3])
+22:35:42 M_r < -18 pkd_v01: N 231138 fsat 0.156, 9 s (Fourier, pairs, rest: [2.8, 1.5, 4.8])
+22:35:51 M_r < -18 fpm_v5: N 231158 fsat 0.341, 9 s (Fourier, pairs, rest: [2.8, 1.6, 4.8])
+22:36:01 M_r < -18 fpm_v01: N 234344 fsat 0.164, 9 s (Fourier, pairs, rest: [2.7, 1.6, 4.8])
+22:36:10 M_r < -18 pkdtab_v5: N 226571 fsat 0.337, 9 s (Fourier, pairs, rest: [3.1, 1.5, 4.7])
+22:36:19 M_r < -18 pkdtab_v01: N 230365 fsat 0.157, 10 s (Fourier, pairs, rest: [3.1, 1.5, 4.8])
+22:36:28 M_r < -18 pkdpart_v5: N 227539 fsat 0.337, 9 s (Fourier, pairs, rest: [2.7, 1.5, 4.4])
+22:36:37 M_r < -18 pkdpart_v01: N 231138 fsat 0.156, 9 s (Fourier, pairs, rest: [3.0, 1.5, 4.5])
+22:36:46 M_r < -19 pkd_v5: N 129456 fsat 0.336, 8 s (Fourier, pairs, rest: [2.7, 0.7, 4.6])
+22:36:54 M_r < -19 pkd_v01: N 131661 fsat 0.151, 9 s (Fourier, pairs, rest: [3.2, 0.7, 4.8])
+22:37:03 M_r < -19 fpm_v5: N 131368 fsat 0.342, 8 s (Fourier, pairs, rest: [3.2, 0.7, 4.3])
+22:37:11 M_r < -19 fpm_v01: N 133756 fsat 0.159, 9 s (Fourier, pairs, rest: [3.2, 0.7, 4.8])
+22:37:20 M_r < -19 pkdtab_v5: N 128978 fsat 0.336, 9 s (Fourier, pairs, rest: [3.2, 0.7, 4.8])
+22:37:29 M_r < -19 pkdtab_v01: N 131250 fsat 0.152, 8 s (Fourier, pairs, rest: [3.1, 0.7, 4.7])
+22:37:37 M_r < -19 pkdpart_v5: N 129456 fsat 0.336, 8 s (Fourier, pairs, rest: [3.3, 0.7, 4.4])
+22:37:46 M_r < -19 pkdpart_v01: N 131661 fsat 0.151, 9 s (Fourier, pairs, rest: [3.3, 0.7, 4.9])
+22:37:55 M_r < -20 pkd_v5: N 52214 fsat 0.282, 8 s (Fourier, pairs, rest: [3.6, 0.3, 4.2])
+22:38:03 M_r < -20 pkd_v01: N 53740 fsat 0.138, 8 s (Fourier, pairs, rest: [3.3, 0.3, 4.7])
+22:38:12 M_r < -20 fpm_v5: N 52894 fsat 0.290, 9 s (Fourier, pairs, rest: [3.6, 0.3, 4.8])
+22:38:20 M_r < -20 fpm_v01: N 54486 fsat 0.145, 8 s (Fourier, pairs, rest: [3.2, 0.3, 4.7])
+22:38:29 M_r < -20 pkdtab_v5: N 51989 fsat 0.283, 9 s (Fourier, pairs, rest: [3.4, 0.3, 4.8])
+22:38:37 M_r < -20 pkdtab_v01: N 53533 fsat 0.138, 8 s (Fourier, pairs, rest: [3.2, 0.3, 4.7])
+22:38:45 M_r < -20 pkdpart_v5: N 52214 fsat 0.282, 8 s (Fourier, pairs, rest: [3.3, 0.3, 4.6])
+22:38:53 M_r < -20 pkdpart_v01: N 53740 fsat 0.138, 8 s (Fourier, pairs, rest: [3.0, 0.3, 4.7])
+22:39:03 M_r < -21 pkd_v5: N 11688 fsat 0.192, 8 s (Fourier, pairs, rest: [3.8, 0.2, 4.2])
+22:39:10 M_r < -21 pkd_v01: N 12499 fsat 0.104, 8 s (Fourier, pairs, rest: [2.8, 0.2, 4.7])
+22:39:18 M_r < -21 fpm_v5: N 11909 fsat 0.201, 8 s (Fourier, pairs, rest: [2.8, 0.2, 4.7])
+22:39:26 M_r < -21 fpm_v01: N 12638 fsat 0.112, 8 s (Fourier, pairs, rest: [2.9, 0.2, 4.7])
+22:39:34 M_r < -21 pkdtab_v5: N 11650 fsat 0.193, 8 s (Fourier, pairs, rest: [3.2, 0.2, 4.6])
+22:39:42 M_r < -21 pkdtab_v01: N 12441 fsat 0.105, 8 s (Fourier, pairs, rest: [3.2, 0.2, 4.7])
+22:39:50 M_r < -21 pkdpart_v5: N 11688 fsat 0.192, 8 s (Fourier, pairs, rest: [3.3, 0.2, 4.7])
+22:39:58 M_r < -21 pkdpart_v01: N 12499 fsat 0.104, 8 s (Fourier, pairs, rest: [2.8, 0.2, 4.8])
+22:39:59 done, 619 s
+	Command being timed: "/user/shadab/sahyadri_prod/codes/venv/bin/python /storage/shadab/fastpm_dev/tools/gal_tests.py --mocks pkd_v5=P:/storage/shadab/fastpm_dev/galtests/mocks/pkd_v5.parquet,pkd_v01=P:/storage/shadab/fastpm_dev/galtests/mocks/pkd_v01.parquet,fpm_v5=F:/storage/shadab/fastpm_dev/galtests/mocks/fpm_v5.parquet,fpm_v01=F:/storage/shadab/fastpm_dev/galtests/mocks/fpm_v01.parquet,pkdtab_v5=P:/storage/shadab/fastpm_dev/galtests/mocks/pkdtab_v5.parquet,pkdtab_v01=P:/storage/shadab/fastpm_dev/galtests/mocks/pkdtab_v01.parquet,pkdpart_v5=P:/storage/shadab/fastpm_dev/galtests/mocks/pkdpart_v5.parquet,pkdpart_v01=P:/storage/shadab/fastpm_dev/galtests/mocks/pkdpart_v01.parquet --pairs fpm_v5:pkd_v5,fpm_v01:pkd_v01,pkdtab_v5:pkd_v5,pkdtab_v01:pkd_v01,pkdpart_v5:pkd_v5,pkdpart_v01:pkd_v01 --pp /user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process --fpm-pkc /storage/shadab/fastpm_dev/prod2048/r3_v50/run --pkd-pkc /storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/compressed --steps /storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3/output_steps.txt --snap 82 --threads 32 --out /storage/shadab/fastpm_dev/galtests/stats/galtests_s82"
+	User time (seconds): 2596.61
+	System time (seconds): 337.57
+	Percent of CPU this job got: 470%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 10:23.17
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 16675480
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 789
+	Minor (reclaiming a frame) page faults: 27866316
+	Voluntary context switches: 2028255
+	Involuntary context switches: 12236
+	Swaps: 0
+	File system inputs: 1692728
+	File system outputs: 22992
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

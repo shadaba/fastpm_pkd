@@ -1,0 +1,14 @@
+#!/bin/bash -l
+#PBS -N galhosts
+#PBS -l select=1:ncpus=2:mem=8gb
+#PBS -l walltime=00:15:00
+#PBS -j oe
+# gal_hosts.py on the 12 mocks of job_galtests.pbs and job_galrefit.pbs (read only): host masses and occupations.
+G=/storage/shadab/fastpm_dev/galtests
+cd $G/hosts
+M=$G/mocks; F=$G/refit/mocks
+md5sum gal_hosts.py > job.md5
+/usr/bin/time -v /user/shadab/sahyadri_prod/codes/venv/bin/python gal_hosts.py --thresholds=-18,-19,-20,-21 \
+  --mocks pkd_v5=$M/pkd_v5.parquet,fpm_v5=$M/fpm_v5.parquet,pkdtab_v5=$M/pkdtab_v5.parquet,fpmfit_v5=$F/fpmfit_v5.parquet,pkdfit_v5=$F/pkdfit_v5.parquet,pkd_v01=$M/pkd_v01.parquet,fpm_v01=$M/fpm_v01.parquet,pkdtab_v01=$M/pkdtab_v01.parquet,fpmfit_v01=$F/fpmfit_v01.parquet,pkdfit_v01=$F/pkdfit_v01.parquet \
+  --out $G/hosts/gal_hosts.json > $G/hosts/gal_hosts.log 2>&1
+echo "rc=$? $(date)" >> $G/hosts/gal_hosts.log

@@ -1,0 +1,120 @@
+\begin{table}[h]\centering\small
+\caption{Galaxy numbers at $z=0.2013$: pkdgrav3 counts and satellite fractions, and the ratios to them.}\label{tab:gabunddirect}
+\fitwidth{\begin{tabular}{ll rr cccccc}
+\toprule
+HOD & $M_r<$ & $N_P$ & $f_{\rm sat,P}$ & \multicolumn{2}{c}{FastPM} & \multicolumn{2}{c}{pkdgrav3, M200b recipe} & \multicolumn{2}{c}{pkdgrav3, particle satellites}\\
+ & & & & $N/N_P$ & $f_{\rm sat}/f_{\rm sat,P}$ & $N/N_P$ & $f_{\rm sat}/f_{\rm sat,P}$ & $N/N_P$ & $f_{\rm sat}/f_{\rm sat,P}$\\
+\midrule
+v5 & $-18$ & 227\,539 & 0.337 & 1.016 & 1.014 & 0.996 & 1.001 & 1.000 & 1.000\\
+ & $-19$ & 129\,456 & 0.336 & 1.015 & 1.018 & 0.996 & 1.001 & 1.000 & 1.000\\
+ & $-20$ & 52\,214 & 0.282 & 1.013 & 1.026 & 0.996 & 1.002 & 1.000 & 1.000\\
+ & $-21$ & 11\,688 & 0.192 & 1.019 & 1.047 & 0.997 & 1.006 & 1.000 & 1.000\\
+v0.1 & $-18$ & 231\,138 & 0.156 & 1.014 & 1.048 & 0.997 & 1.006 & 1.000 & 1.000\\
+ & $-19$ & 131\,661 & 0.151 & 1.016 & 1.049 & 0.997 & 1.006 & 1.000 & 1.000\\
+ & $-20$ & 53\,740 & 0.138 & 1.014 & 1.053 & 0.996 & 1.003 & 1.000 & 1.000\\
+ & $-21$ & 12\,499 & 0.104 & 1.011 & 1.079 & 0.995 & 1.015 & 1.000 & 1.000\\
+\bottomrule\end{tabular}}\end{table}
+\begin{table}[h]\centering\small
+\caption{Two-point statistics, HOD v5: ratios to pkdgrav3 in bands of $k$ [$\hMpc$], $r_p$ and $s$ [$\Mpch$] (jackknife error of the last digits in brackets). $\Delta P_2/P_0=(P_2-P_{2,P})/P_{0,P}$ at $0.2<k<0.4$.}\label{tab:g2ptv5direct}
+\fitwidth{\begin{tabular}{ll ccc cc ccc c c}
+\toprule
+ & & \multicolumn{3}{c}{$P_0$, real space} & \multicolumn{2}{c}{$P_0$, redshift space} & \multicolumn{3}{c}{$w_p(r_p)$} & $\xi_0(s)$ & $\Delta P_2/P_0$\\
+mock & $M_r<$ & $k<0.1$ & 0.3--0.6 & 0.6--1 & $k<0.1$ & 0.3--0.6 & 0.05--0.5 & 0.5--2 & 10--25 & 5--20 & 0.2--0.4\\
+\midrule
+FastPM & $-18$ & 1.094\,{\scriptsize(10)} & 1.144\,{\scriptsize(10)} & 1.146\,{\scriptsize(6)} & 1.076\,{\scriptsize(7)} & 1.081\,{\scriptsize(5)} & 1.078\,{\scriptsize(9)} & 1.141\,{\scriptsize(10)} & 1.084\,{\scriptsize(19)} & 1.077\,{\scriptsize(8)} & $-0.090$\,{\scriptsize(20)}\\
+ & $-19$ & 1.109\,{\scriptsize(10)} & 1.159\,{\scriptsize(13)} & 1.158\,{\scriptsize(6)} & 1.089\,{\scriptsize(6)} & 1.088\,{\scriptsize(5)} & 1.072\,{\scriptsize(10)} & 1.157\,{\scriptsize(11)} & 1.099\,{\scriptsize(13)} & 1.086\,{\scriptsize(9)} & $-0.102$\,{\scriptsize(21)}\\
+ & $-20$ & 1.095\,{\scriptsize(10)} & 1.151\,{\scriptsize(10)} & 1.151\,{\scriptsize(3)} & 1.077\,{\scriptsize(8)} & 1.080\,{\scriptsize(6)} & 1.054\,{\scriptsize(14)} & 1.149\,{\scriptsize(8)} & 1.076\,{\scriptsize(11)} & 1.079\,{\scriptsize(8)} & $-0.104$\,{\scriptsize(23)}\\
+ & $-21$ & 1.066\,{\scriptsize(18)} & 1.135\,{\scriptsize(11)} & 1.150\,{\scriptsize(12)} & 1.056\,{\scriptsize(15)} & 1.060\,{\scriptsize(13)} & 1.034\,{\scriptsize(37)} & 1.140\,{\scriptsize(14)} & 1.037\,{\scriptsize(31)} & 1.061\,{\scriptsize(16)} & $-0.092$\,{\scriptsize(27)}\\
+\midrule
+pkdgrav3, M200b recipe & $-18$ & 1.005\,{\scriptsize(2)} & 1.018\,{\scriptsize(3)} & 1.022\,{\scriptsize(4)} & 1.003\,{\scriptsize(1)} & 1.005\,{\scriptsize(1)} & 1.016\,{\scriptsize(3)} & 1.018\,{\scriptsize(3)} & 1.004\,{\scriptsize(4)} & 1.003\,{\scriptsize(2)} & $-0.013$\,{\scriptsize(5)}\\
+ & $-19$ & 1.009\,{\scriptsize(4)} & 1.023\,{\scriptsize(5)} & 1.027\,{\scriptsize(5)} & 1.006\,{\scriptsize(4)} & 1.007\,{\scriptsize(1)} & 1.017\,{\scriptsize(2)} & 1.023\,{\scriptsize(4)} & 1.006\,{\scriptsize(8)} & 1.005\,{\scriptsize(2)} & $-0.014$\,{\scriptsize(3)}\\
+ & $-20$ & 1.006\,{\scriptsize(6)} & 1.023\,{\scriptsize(5)} & 1.026\,{\scriptsize(5)} & 1.003\,{\scriptsize(4)} & 1.007\,{\scriptsize(2)} & 1.014\,{\scriptsize(3)} & 1.023\,{\scriptsize(5)} & 1.002\,{\scriptsize(9)} & 1.002\,{\scriptsize(3)} & $-0.013$\,{\scriptsize(6)}\\
+ & $-21$ & 0.998\,{\scriptsize(5)} & 1.015\,{\scriptsize(9)} & 1.019\,{\scriptsize(8)} & 0.995\,{\scriptsize(5)} & 0.999\,{\scriptsize(6)} & 0.993\,{\scriptsize(11)} & 1.020\,{\scriptsize(11)} & 0.989\,{\scriptsize(4)} & 1.002\,{\scriptsize(3)} & $-0.022$\,{\scriptsize(11)}\\
+\midrule
+pkdgrav3, particle satellites & $-18$ & 1.000\,{\scriptsize(1)} & 1.011\,{\scriptsize(3)} & 1.042\,{\scriptsize(11)} & 1.009\,{\scriptsize(4)} & 1.051\,{\scriptsize(5)} & 1.126\,{\scriptsize(16)} & 1.034\,{\scriptsize(13)} & 1.000\,{\scriptsize(2)} & 1.015\,{\scriptsize(2)} & $+0.052$\,{\scriptsize(10)}\\
+ & $-19$ & 1.000\,{\scriptsize(1)} & 1.010\,{\scriptsize(3)} & 1.041\,{\scriptsize(10)} & 1.010\,{\scriptsize(4)} & 1.047\,{\scriptsize(8)} & 1.117\,{\scriptsize(24)} & 1.032\,{\scriptsize(11)} & 0.999\,{\scriptsize(3)} & 1.017\,{\scriptsize(3)} & $+0.050$\,{\scriptsize(15)}\\
+ & $-20$ & 1.000\,{\scriptsize(1)} & 1.009\,{\scriptsize(3)} & 1.037\,{\scriptsize(9)} & 1.013\,{\scriptsize(6)} & 1.035\,{\scriptsize(13)} & 1.099\,{\scriptsize(28)} & 1.029\,{\scriptsize(11)} & 1.000\,{\scriptsize(4)} & 1.022\,{\scriptsize(3)} & $+0.024$\,{\scriptsize(20)}\\
+ & $-21$ & 1.000\,{\scriptsize(1)} & 1.005\,{\scriptsize(2)} & 1.025\,{\scriptsize(10)} & 1.012\,{\scriptsize(6)} & 1.006\,{\scriptsize(12)} & 1.076\,{\scriptsize(74)} & 1.026\,{\scriptsize(23)} & 0.995\,{\scriptsize(3)} & 1.015\,{\scriptsize(14)} & $+0.060$\,{\scriptsize(34)}\\
+\bottomrule\end{tabular}}\end{table}
+\begin{table}[h]\centering\small
+\caption{Two-point statistics, HOD v0.1: ratios to pkdgrav3 in bands of $k$ [$\hMpc$], $r_p$ and $s$ [$\Mpch$] (jackknife error of the last digits in brackets). $\Delta P_2/P_0=(P_2-P_{2,P})/P_{0,P}$ at $0.2<k<0.4$.}\label{tab:g2ptv01direct}
+\fitwidth{\begin{tabular}{ll ccc cc ccc c c}
+\toprule
+ & & \multicolumn{3}{c}{$P_0$, real space} & \multicolumn{2}{c}{$P_0$, redshift space} & \multicolumn{3}{c}{$w_p(r_p)$} & $\xi_0(s)$ & $\Delta P_2/P_0$\\
+mock & $M_r<$ & $k<0.1$ & 0.3--0.6 & 0.6--1 & $k<0.1$ & 0.3--0.6 & 0.05--0.5 & 0.5--2 & 10--25 & 5--20 & 0.2--0.4\\
+\midrule
+FastPM & $-18$ & 1.110\,{\scriptsize(12)} & 1.214\,{\scriptsize(39)} & 1.245\,{\scriptsize(41)} & 1.085\,{\scriptsize(6)} & 1.101\,{\scriptsize(11)} & 1.151\,{\scriptsize(31)} & 1.212\,{\scriptsize(35)} & 1.088\,{\scriptsize(15)} & 1.086\,{\scriptsize(10)} & $-0.125$\,{\scriptsize(36)}\\
+ & $-19$ & 1.119\,{\scriptsize(15)} & 1.229\,{\scriptsize(41)} & 1.262\,{\scriptsize(41)} & 1.093\,{\scriptsize(9)} & 1.106\,{\scriptsize(12)} & 1.156\,{\scriptsize(25)} & 1.233\,{\scriptsize(39)} & 1.105\,{\scriptsize(13)} & 1.092\,{\scriptsize(11)} & $-0.133$\,{\scriptsize(38)}\\
+ & $-20$ & 1.116\,{\scriptsize(17)} & 1.218\,{\scriptsize(34)} & 1.251\,{\scriptsize(31)} & 1.092\,{\scriptsize(13)} & 1.108\,{\scriptsize(7)} & 1.123\,{\scriptsize(18)} & 1.224\,{\scriptsize(34)} & 1.102\,{\scriptsize(22)} & 1.095\,{\scriptsize(13)} & $-0.114$\,{\scriptsize(36)}\\
+ & $-21$ & 1.109\,{\scriptsize(16)} & 1.193\,{\scriptsize(34)} & 1.250\,{\scriptsize(30)} & 1.092\,{\scriptsize(12)} & 1.080\,{\scriptsize(16)} & 1.108\,{\scriptsize(44)} & 1.206\,{\scriptsize(33)} & 1.097\,{\scriptsize(29)} & 1.083\,{\scriptsize(16)} & $-0.104$\,{\scriptsize(49)}\\
+\midrule
+pkdgrav3, M200b recipe & $-18$ & 1.015\,{\scriptsize(4)} & 1.047\,{\scriptsize(14)} & 1.066\,{\scriptsize(18)} & 1.010\,{\scriptsize(3)} & 1.014\,{\scriptsize(4)} & 1.048\,{\scriptsize(12)} & 1.051\,{\scriptsize(15)} & 1.010\,{\scriptsize(7)} & 1.009\,{\scriptsize(3)} & $-0.026$\,{\scriptsize(11)}\\
+ & $-19$ & 1.013\,{\scriptsize(5)} & 1.047\,{\scriptsize(15)} & 1.064\,{\scriptsize(18)} & 1.008\,{\scriptsize(4)} & 1.013\,{\scriptsize(4)} & 1.045\,{\scriptsize(11)} & 1.051\,{\scriptsize(16)} & 1.006\,{\scriptsize(5)} & 1.007\,{\scriptsize(4)} & $-0.029$\,{\scriptsize(12)}\\
+ & $-20$ & 1.009\,{\scriptsize(5)} & 1.033\,{\scriptsize(12)} & 1.044\,{\scriptsize(15)} & 1.006\,{\scriptsize(3)} & 1.008\,{\scriptsize(3)} & 1.023\,{\scriptsize(6)} & 1.035\,{\scriptsize(13)} & 1.006\,{\scriptsize(6)} & 1.005\,{\scriptsize(5)} & $-0.021$\,{\scriptsize(12)}\\
+ & $-21$ & 1.012\,{\scriptsize(8)} & 1.036\,{\scriptsize(19)} & 1.056\,{\scriptsize(29)} & 1.010\,{\scriptsize(6)} & 1.001\,{\scriptsize(5)} & 1.050\,{\scriptsize(16)} & 1.034\,{\scriptsize(20)} & 1.014\,{\scriptsize(10)} & 1.006\,{\scriptsize(6)} & $-0.026$\,{\scriptsize(16)}\\
+\midrule
+pkdgrav3, particle satellites & $-18$ & 1.000\,{\scriptsize(0)} & 1.001\,{\scriptsize(1)} & 1.005\,{\scriptsize(3)} & 1.001\,{\scriptsize(5)} & 1.005\,{\scriptsize(9)} & 1.063\,{\scriptsize(22)} & 1.019\,{\scriptsize(8)} & 1.000\,{\scriptsize(1)} & 1.001\,{\scriptsize(3)} & $+0.034$\,{\scriptsize(8)}\\
+ & $-19$ & 1.000\,{\scriptsize(0)} & 1.001\,{\scriptsize(0)} & 1.006\,{\scriptsize(2)} & 1.000\,{\scriptsize(5)} & 1.004\,{\scriptsize(12)} & 1.063\,{\scriptsize(23)} & 1.023\,{\scriptsize(9)} & 1.000\,{\scriptsize(2)} & 1.001\,{\scriptsize(5)} & $+0.030$\,{\scriptsize(11)}\\
+ & $-20$ & 1.000\,{\scriptsize(1)} & 1.001\,{\scriptsize(1)} & 1.004\,{\scriptsize(7)} & 1.005\,{\scriptsize(5)} & 1.004\,{\scriptsize(11)} & 1.045\,{\scriptsize(42)} & 1.023\,{\scriptsize(10)} & 0.999\,{\scriptsize(1)} & 1.007\,{\scriptsize(6)} & $+0.033$\,{\scriptsize(15)}\\
+ & $-21$ & 1.000\,{\scriptsize(1)} & 1.004\,{\scriptsize(2)} & 1.010\,{\scriptsize(7)} & 1.002\,{\scriptsize(3)} & 0.991\,{\scriptsize(17)} & 1.055\,{\scriptsize(94)} & 1.031\,{\scriptsize(12)} & 0.999\,{\scriptsize(3)} & 1.000\,{\scriptsize(9)} & $+0.036$\,{\scriptsize(22)}\\
+\bottomrule\end{tabular}}\end{table}
+\begin{table}[h]\centering\small
+\caption{Higher-order statistics and the response, HOD v5: ratios to pkdgrav3. $Q$: mean over the equilateral triangles and over all 131; counts in spheres of radius $R$ [$\Mpch$]; response $d\ln P/d\delta_L$ in $4^3$ sub-boxes of $50\Mpch$.}\label{tab:ghov5direct}
+\fitwidth{\begin{tabular}{ll cc ccc cc cc}
+\toprule
+ & & \multicolumn{2}{c}{$Q$} & $\bar\xi_2$ & \multicolumn{2}{c}{$S_3$} & \multicolumn{2}{c}{$S_4$} & \multicolumn{2}{c}{response}\\
+mock & $M_r<$ & equil. & all & $R=8$ & $R=4$ & $R=8$ & $R=4$ & $R=8$ & $k<0.3$ & 0.3--1\\
+\midrule
+FastPM & $-18$ & 1.070\,{\scriptsize(24)} & 1.043\,{\scriptsize(24)} & 1.113\,{\scriptsize(10)} & 1.043\,{\scriptsize(17)} & 1.052\,{\scriptsize(30)} & 1.080\,{\scriptsize(39)} & 1.132\,{\scriptsize(93)} & 1.055\,{\scriptsize(33)} & 1.044\,{\scriptsize(12)}\\
+ & $-19$ & 1.083\,{\scriptsize(30)} & 1.057\,{\scriptsize(24)} & 1.124\,{\scriptsize(11)} & 1.058\,{\scriptsize(19)} & 1.062\,{\scriptsize(30)} & 1.114\,{\scriptsize(45)} & 1.156\,{\scriptsize(88)} & 1.075\,{\scriptsize(40)} & 1.052\,{\scriptsize(16)}\\
+ & $-20$ & 1.090\,{\scriptsize(30)} & 1.061\,{\scriptsize(25)} & 1.115\,{\scriptsize(8)} & 1.071\,{\scriptsize(19)} & 1.065\,{\scriptsize(24)} & 1.136\,{\scriptsize(43)} & 1.153\,{\scriptsize(69)} & 1.062\,{\scriptsize(46)} & 1.053\,{\scriptsize(29)}\\
+ & $-21$ & 1.122\,{\scriptsize(43)} & 1.091\,{\scriptsize(33)} & 1.100\,{\scriptsize(9)} & 1.092\,{\scriptsize(36)} & 1.082\,{\scriptsize(29)} & 1.230\,{\scriptsize(88)} & 1.214\,{\scriptsize(70)} & 1.059\,{\scriptsize(37)} & 1.040\,{\scriptsize(23)}\\
+\midrule
+pkdgrav3, M200b recipe & $-18$ & 1.046\,{\scriptsize(14)} & 1.033\,{\scriptsize(12)} & 1.010\,{\scriptsize(3)} & 1.043\,{\scriptsize(12)} & 1.025\,{\scriptsize(10)} & 1.106\,{\scriptsize(28)} & 1.069\,{\scriptsize(28)} & 1.013\,{\scriptsize(12)} & 1.019\,{\scriptsize(11)}\\
+ & $-19$ & 1.060\,{\scriptsize(18)} & 1.042\,{\scriptsize(14)} & 1.013\,{\scriptsize(3)} & 1.055\,{\scriptsize(16)} & 1.032\,{\scriptsize(11)} & 1.140\,{\scriptsize(36)} & 1.090\,{\scriptsize(28)} & 1.019\,{\scriptsize(14)} & 1.025\,{\scriptsize(15)}\\
+ & $-20$ & 1.062\,{\scriptsize(20)} & 1.044\,{\scriptsize(17)} & 1.012\,{\scriptsize(3)} & 1.058\,{\scriptsize(19)} & 1.032\,{\scriptsize(13)} & 1.155\,{\scriptsize(45)} & 1.095\,{\scriptsize(36)} & 1.015\,{\scriptsize(17)} & 1.025\,{\scriptsize(20)}\\
+ & $-21$ & 1.074\,{\scriptsize(34)} & 1.049\,{\scriptsize(25)} & 1.011\,{\scriptsize(6)} & 1.062\,{\scriptsize(31)} & 1.044\,{\scriptsize(22)} & 1.191\,{\scriptsize(96)} & 1.130\,{\scriptsize(61)} & 1.023\,{\scriptsize(24)} & 1.024\,{\scriptsize(29)}\\
+\midrule
+pkdgrav3, particle satellites & $-18$ & 1.004\,{\scriptsize(9)} & 1.004\,{\scriptsize(7)} & 1.004\,{\scriptsize(1)} & 1.023\,{\scriptsize(22)} & 1.004\,{\scriptsize(5)} & 1.053\,{\scriptsize(61)} & 1.010\,{\scriptsize(14)} & 1.006\,{\scriptsize(3)} & 1.002\,{\scriptsize(27)}\\
+ & $-19$ & 1.004\,{\scriptsize(9)} & 1.004\,{\scriptsize(6)} & 1.004\,{\scriptsize(1)} & 1.023\,{\scriptsize(21)} & 1.005\,{\scriptsize(5)} & 1.059\,{\scriptsize(60)} & 1.012\,{\scriptsize(16)} & 1.008\,{\scriptsize(2)} & 1.005\,{\scriptsize(20)}\\
+ & $-20$ & 1.002\,{\scriptsize(5)} & 1.004\,{\scriptsize(5)} & 1.004\,{\scriptsize(1)} & 1.029\,{\scriptsize(21)} & 1.005\,{\scriptsize(6)} & 1.069\,{\scriptsize(52)} & 1.014\,{\scriptsize(19)} & 1.012\,{\scriptsize(5)} & 1.010\,{\scriptsize(24)}\\
+ & $-21$ & 1.004\,{\scriptsize(10)} & 1.002\,{\scriptsize(4)} & 1.003\,{\scriptsize(1)} & 1.043\,{\scriptsize(26)} & 1.006\,{\scriptsize(5)} & 1.112\,{\scriptsize(75)} & 1.019\,{\scriptsize(22)} & 1.015\,{\scriptsize(14)} & 1.002\,{\scriptsize(28)}\\
+\bottomrule\end{tabular}}\end{table}
+\begin{table}[h]\centering\small
+\caption{Higher-order statistics and the response, HOD v0.1: ratios to pkdgrav3. $Q$: mean over the equilateral triangles and over all 131; counts in spheres of radius $R$ [$\Mpch$]; response $d\ln P/d\delta_L$ in $4^3$ sub-boxes of $50\Mpch$.}\label{tab:ghov01direct}
+\fitwidth{\begin{tabular}{ll cc ccc cc cc}
+\toprule
+ & & \multicolumn{2}{c}{$Q$} & $\bar\xi_2$ & \multicolumn{2}{c}{$S_3$} & \multicolumn{2}{c}{$S_4$} & \multicolumn{2}{c}{response}\\
+mock & $M_r<$ & equil. & all & $R=8$ & $R=4$ & $R=8$ & $R=4$ & $R=8$ & $k<0.3$ & 0.3--1\\
+\midrule
+FastPM & $-18$ & 1.111\,{\scriptsize(54)} & 1.092\,{\scriptsize(54)} & 1.153\,{\scriptsize(28)} & 1.097\,{\scriptsize(53)} & 1.105\,{\scriptsize(63)} & 1.167\,{\scriptsize(94)} & 1.232\,{\scriptsize(140)} & 1.065\,{\scriptsize(75)} & 1.051\,{\scriptsize(58)}\\
+ & $-19$ & 1.125\,{\scriptsize(52)} & 1.100\,{\scriptsize(53)} & 1.161\,{\scriptsize(27)} & 1.107\,{\scriptsize(50)} & 1.108\,{\scriptsize(60)} & 1.182\,{\scriptsize(80)} & 1.232\,{\scriptsize(130)} & 1.078\,{\scriptsize(81)} & 1.067\,{\scriptsize(55)}\\
+ & $-20$ & 1.126\,{\scriptsize(67)} & 1.099\,{\scriptsize(63)} & 1.151\,{\scriptsize(22)} & 1.101\,{\scriptsize(56)} & 1.115\,{\scriptsize(59)} & 1.158\,{\scriptsize(113)} & 1.250\,{\scriptsize(150)} & 1.086\,{\scriptsize(63)} & 1.075\,{\scriptsize(43)}\\
+ & $-21$ & 1.262\,{\scriptsize(32)} & 1.211\,{\scriptsize(48)} & 1.132\,{\scriptsize(24)} & 1.202\,{\scriptsize(37)} & 1.189\,{\scriptsize(54)} & 1.376\,{\scriptsize(48)} & 1.451\,{\scriptsize(61)} & 1.127\,{\scriptsize(49)} & 1.101\,{\scriptsize(23)}\\
+\midrule
+pkdgrav3, M200b recipe & $-18$ & 1.078\,{\scriptsize(21)} & 1.067\,{\scriptsize(20)} & 1.028\,{\scriptsize(9)} & 1.084\,{\scriptsize(25)} & 1.061\,{\scriptsize(22)} & 1.159\,{\scriptsize(36)} & 1.136\,{\scriptsize(40)} & 1.029\,{\scriptsize(24)} & 1.033\,{\scriptsize(21)}\\
+ & $-19$ & 1.088\,{\scriptsize(27)} & 1.072\,{\scriptsize(26)} & 1.026\,{\scriptsize(9)} & 1.092\,{\scriptsize(31)} & 1.067\,{\scriptsize(26)} & 1.178\,{\scriptsize(55)} & 1.152\,{\scriptsize(56)} & 1.032\,{\scriptsize(26)} & 1.037\,{\scriptsize(22)}\\
+ & $-20$ & 1.077\,{\scriptsize(29)} & 1.065\,{\scriptsize(27)} & 1.017\,{\scriptsize(9)} & 1.079\,{\scriptsize(31)} & 1.058\,{\scriptsize(27)} & 1.157\,{\scriptsize(57)} & 1.146\,{\scriptsize(64)} & 1.025\,{\scriptsize(24)} & 1.033\,{\scriptsize(11)}\\
+ & $-21$ & 1.151\,{\scriptsize(61)} & 1.115\,{\scriptsize(60)} & 1.018\,{\scriptsize(12)} & 1.149\,{\scriptsize(79)} & 1.091\,{\scriptsize(47)} & 1.330\,{\scriptsize(152)} & 1.245\,{\scriptsize(111)} & 1.049\,{\scriptsize(27)} & 1.058\,{\scriptsize(21)}\\
+\midrule
+pkdgrav3, particle satellites & $-18$ & 0.996\,{\scriptsize(2)} & 0.998\,{\scriptsize(1)} & 1.000\,{\scriptsize(0)} & 1.000\,{\scriptsize(3)} & 0.998\,{\scriptsize(1)} & 0.995\,{\scriptsize(6)} & 0.996\,{\scriptsize(2)} & 1.001\,{\scriptsize(1)} & 1.000\,{\scriptsize(1)}\\
+ & $-19$ & 0.998\,{\scriptsize(1)} & 0.999\,{\scriptsize(1)} & 1.000\,{\scriptsize(1)} & 0.998\,{\scriptsize(3)} & 0.999\,{\scriptsize(1)} & 0.993\,{\scriptsize(5)} & 0.997\,{\scriptsize(1)} & 1.002\,{\scriptsize(1)} & 1.001\,{\scriptsize(2)}\\
+ & $-20$ & 0.997\,{\scriptsize(2)} & 0.999\,{\scriptsize(2)} & 1.000\,{\scriptsize(1)} & 0.991\,{\scriptsize(18)} & 0.999\,{\scriptsize(2)} & 0.976\,{\scriptsize(41)} & 0.998\,{\scriptsize(2)} & 1.002\,{\scriptsize(3)} & 0.999\,{\scriptsize(6)}\\
+ & $-21$ & 1.012\,{\scriptsize(5)} & 1.008\,{\scriptsize(4)} & 1.001\,{\scriptsize(1)} & 1.018\,{\scriptsize(22)} & 1.002\,{\scriptsize(4)} & 1.028\,{\scriptsize(80)} & 1.000\,{\scriptsize(15)} & 1.003\,{\scriptsize(5)} & 1.008\,{\scriptsize(7)}\\
+\bottomrule\end{tabular}}\end{table}
+\begin{table}[h]\centering\small
+\caption{Mode-by-mode correlation with pkdgrav3's galaxies (noise included) of the mocks of FastPM: $r$ in bands of $k$ [$\hMpc$], and the correlation of the counts in spheres of radius $R$ [$\Mpch$].}\label{tab:gcorrdirect}
+\fitwidth{\begin{tabular}{ll cccc cccc cc}
+\toprule
+ & & \multicolumn{4}{c}{real space} & \multicolumn{4}{c}{redshift space} & \multicolumn{2}{c}{counts}\\
+HOD & $M_r<$ & $<0.1$ & 0.1--0.3 & 0.3--0.6 & 0.6--1 & $<0.1$ & 0.1--0.3 & 0.3--0.6 & 0.6--1 & $R=2$ & $R=8$\\
+\midrule
+v5 & $-18$ & 0.9994 & 0.9978 & 0.9961 & 0.9931 & 0.9995 & 0.9977 & 0.9926 & 0.9787 & 0.9895 & 0.9977\\
+ & $-19$ & 0.9991 & 0.9970 & 0.9946 & 0.9911 & 0.9993 & 0.9970 & 0.9903 & 0.9728 & 0.9858 & 0.9968\\
+ & $-20$ & 0.9990 & 0.9956 & 0.9917 & 0.9863 & 0.9992 & 0.9954 & 0.9857 & 0.9617 & 0.9783 & 0.9951\\
+ & $-21$ & 0.9975 & 0.9907 & 0.9831 & 0.9748 & 0.9979 & 0.9900 & 0.9721 & 0.9333 & 0.9598 & 0.9890\\
+v0.1 & $-18$ & 0.9992 & 0.9967 & 0.9945 & 0.9917 & 0.9994 & 0.9971 & 0.9916 & 0.9782 & 0.9892 & 0.9966\\
+ & $-19$ & 0.9988 & 0.9960 & 0.9930 & 0.9896 & 0.9992 & 0.9965 & 0.9898 & 0.9728 & 0.9861 & 0.9958\\
+ & $-20$ & 0.9985 & 0.9947 & 0.9903 & 0.9856 & 0.9989 & 0.9950 & 0.9852 & 0.9633 & 0.9790 & 0.9942\\
+ & $-21$ & 0.9969 & 0.9899 & 0.9822 & 0.9747 & 0.9978 & 0.9905 & 0.9749 & 0.9422 & 0.9639 & 0.9885\\
+\bottomrule\end{tabular}}\end{table}

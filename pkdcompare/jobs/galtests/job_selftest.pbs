@@ -1,0 +1,12 @@
+#!/bin/bash -l
+#PBS -N galselftest
+#PBS -l select=1:ncpus=8:mem=16gb
+#PBS -l walltime=00:30:00
+#PBS -j oe
+# gal_stats.py --selftest on pawna (Corrfunc pair counts against the octant sums and the analytic windows), with the
+# copies of the tools in this directory (the running galtests job keeps its own).
+D=/storage/shadab/fastpm_dev/galtests/selftest
+cd $D
+md5sum gal_stats.py halo_pk_bins.py meshpk.py > $D/selftest.md5
+OMP_NUM_THREADS=8 /usr/bin/time -v /user/shadab/sahyadri_prod/codes/venv/bin/python gal_stats.py --selftest > $D/selftest.log 2>&1
+echo "rc=$? $(date)" >> $D/selftest.log

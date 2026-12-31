@@ -1,0 +1,173 @@
+439873 halos, box 200.0, z 0.201273349750736, mass M200b, Delta_mean 200.000
+f_c grid [0.5, 0.595, 0.707, 0.841, 1.0, 1.189, 1.414, 1.682, 2.0, 2.378, 2.828, 3.364, 4.0, 4.757, 5.657, 6.727, 8.0], r_t grid [0.4, 0.5, 0.6, 0.8, 1.0, 1.25, 1.5, 2.0] -> /storage/shadab/fastpm_dev/galtests/refit/tables_fpm.npz
+  load                     wall     2.30 s  cpu     1.29 s  peak RSS 0.35 GB
+  tab_tracers              wall     1.60 s  cpu     3.17 s  peak RSS 0.48 GB
+  tab_cc_los0              wall     8.70 s  cpu   227.69 s  peak RSS 0.92 GB
+  tab_cs_los0              wall    12.41 s  cpu   323.74 s  peak RSS 0.95 GB
+  tab_ss_los0              wall    18.91 s  cpu   459.41 s  peak RSS 0.96 GB
+  tab_cc_los1              wall     8.08 s  cpu   221.07 s  peak RSS 0.96 GB
+  tab_cs_los1              wall    11.41 s  cpu   313.18 s  peak RSS 0.96 GB
+  tab_ss_los1              wall    17.28 s  cpu   447.23 s  peak RSS 0.96 GB
+  tab_cc_los2              wall     7.86 s  cpu   215.73 s  peak RSS 0.96 GB
+  tab_cs_los2              wall    11.47 s  cpu   314.41 s  peak RSS 0.96 GB
+  tab_ss_los2              wall    17.38 s  cpu   452.05 s  peak RSS 0.96 GB
+  tab_one_halo             wall     5.11 s  cpu    23.62 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.5_rt0.4 wall     0.63 s  cpu    18.43 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.5_rt0.5 wall     0.65 s  cpu    18.87 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.5_rt0.6 wall     0.65 s  cpu    19.07 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.5_rt0.8 wall     0.66 s  cpu    19.40 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.5_rt1   wall     0.68 s  cpu    19.50 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.5_rt1.25 wall     0.67 s  cpu    19.53 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.5_rt1.5 wall     0.68 s  cpu    19.65 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.5_rt2   wall     0.69 s  cpu    19.82 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.594604_rt0.4 wall     0.66 s  cpu    18.70 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.594604_rt0.5 wall     0.65 s  cpu    18.81 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.594604_rt0.6 wall     0.65 s  cpu    18.95 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.594604_rt0.8 wall     0.66 s  cpu    19.22 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.594604_rt1 wall     0.68 s  cpu    19.51 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.594604_rt1.25 wall     0.69 s  cpu    19.76 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.594604_rt1.5 wall     0.68 s  cpu    19.60 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.594604_rt2 wall     0.68 s  cpu    19.69 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.707107_rt0.4 wall     0.64 s  cpu    18.50 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.707107_rt0.5 wall     0.66 s  cpu    18.92 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.707107_rt0.6 wall     0.66 s  cpu    19.08 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.707107_rt0.8 wall     0.66 s  cpu    19.30 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.707107_rt1 wall     0.67 s  cpu    19.49 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.707107_rt1.25 wall     0.67 s  cpu    19.52 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.707107_rt1.5 wall     0.67 s  cpu    19.62 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.707107_rt2 wall     0.69 s  cpu    19.86 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.840896_rt0.4 wall     0.64 s  cpu    18.56 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.840896_rt0.5 wall     0.65 s  cpu    18.93 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.840896_rt0.6 wall     0.65 s  cpu    18.96 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.840896_rt0.8 wall     0.66 s  cpu    19.29 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.840896_rt1 wall     0.67 s  cpu    19.49 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.840896_rt1.25 wall     0.67 s  cpu    19.56 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.840896_rt1.5 wall     0.67 s  cpu    19.56 s  peak RSS 0.96 GB
+  tab_one_halo_fc0.840896_rt2 wall     0.67 s  cpu    19.61 s  peak RSS 0.96 GB
+  tab_one_halo_fc1_rt0.4   wall     0.64 s  cpu    18.54 s  peak RSS 0.96 GB
+  tab_one_halo_fc1_rt0.5   wall     0.65 s  cpu    18.88 s  peak RSS 0.96 GB
+  tab_one_halo_fc1_rt0.6   wall     0.65 s  cpu    19.05 s  peak RSS 0.96 GB
+  tab_one_halo_fc1_rt0.8   wall     0.66 s  cpu    19.25 s  peak RSS 0.96 GB
+  tab_one_halo_fc1_rt1     wall     0.67 s  cpu    19.41 s  peak RSS 0.96 GB
+  tab_one_halo_fc1_rt1.25  wall     0.67 s  cpu    19.49 s  peak RSS 0.96 GB
+  tab_one_halo_fc1_rt1.5   wall     0.67 s  cpu    19.63 s  peak RSS 0.96 GB
+  tab_one_halo_fc1_rt2     wall     0.69 s  cpu    19.79 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.18921_rt0.4 wall     0.64 s  cpu    18.55 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.18921_rt0.5 wall     0.64 s  cpu    18.77 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.18921_rt0.6 wall     0.66 s  cpu    18.98 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.18921_rt0.8 wall     0.66 s  cpu    19.23 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.18921_rt1 wall     0.68 s  cpu    19.50 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.18921_rt1.25 wall     0.69 s  cpu    19.67 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.18921_rt1.5 wall     0.67 s  cpu    19.57 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.18921_rt2 wall     0.68 s  cpu    19.72 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.41421_rt0.4 wall     0.64 s  cpu    18.48 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.41421_rt0.5 wall     0.66 s  cpu    18.85 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.41421_rt0.6 wall     0.67 s  cpu    19.21 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.41421_rt0.8 wall     0.67 s  cpu    19.33 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.41421_rt1 wall     0.67 s  cpu    19.38 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.41421_rt1.25 wall     0.67 s  cpu    19.46 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.41421_rt1.5 wall     0.67 s  cpu    19.52 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.41421_rt2 wall     0.68 s  cpu    19.67 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.68179_rt0.4 wall     0.64 s  cpu    18.56 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.68179_rt0.5 wall     0.65 s  cpu    18.72 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.68179_rt0.6 wall     0.65 s  cpu    18.85 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.68179_rt0.8 wall     0.66 s  cpu    19.10 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.68179_rt1 wall     0.67 s  cpu    19.27 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.68179_rt1.25 wall     0.67 s  cpu    19.48 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.68179_rt1.5 wall     0.68 s  cpu    19.65 s  peak RSS 0.96 GB
+  tab_one_halo_fc1.68179_rt2 wall     0.67 s  cpu    19.57 s  peak RSS 0.96 GB
+  tab_one_halo_fc2_rt0.4   wall     0.63 s  cpu    18.44 s  peak RSS 0.96 GB
+  tab_one_halo_fc2_rt0.5   wall     0.64 s  cpu    18.69 s  peak RSS 0.96 GB
+  tab_one_halo_fc2_rt0.6   wall     0.65 s  cpu    18.93 s  peak RSS 0.96 GB
+  tab_one_halo_fc2_rt0.8   wall     0.66 s  cpu    19.16 s  peak RSS 0.96 GB
+  tab_one_halo_fc2_rt1     wall     0.66 s  cpu    19.27 s  peak RSS 0.96 GB
+  tab_one_halo_fc2_rt1.25  wall     0.67 s  cpu    19.44 s  peak RSS 0.96 GB
+  tab_one_halo_fc2_rt1.5   wall     0.67 s  cpu    19.47 s  peak RSS 0.96 GB
+  tab_one_halo_fc2_rt2     wall     0.68 s  cpu    19.75 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.37841_rt0.4 wall     0.64 s  cpu    18.58 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.37841_rt0.5 wall     0.64 s  cpu    18.66 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.37841_rt0.6 wall     0.65 s  cpu    18.82 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.37841_rt0.8 wall     0.66 s  cpu    19.05 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.37841_rt1 wall     0.66 s  cpu    19.25 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.37841_rt1.25 wall     0.67 s  cpu    19.46 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.37841_rt1.5 wall     0.67 s  cpu    19.46 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.37841_rt2 wall     0.67 s  cpu    19.56 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.82843_rt0.4 wall     0.63 s  cpu    18.41 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.82843_rt0.5 wall     0.64 s  cpu    18.64 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.82843_rt0.6 wall     0.65 s  cpu    18.95 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.82843_rt0.8 wall     0.66 s  cpu    19.18 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.82843_rt1 wall     0.66 s  cpu    19.17 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.82843_rt1.25 wall     0.66 s  cpu    19.29 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.82843_rt1.5 wall     0.66 s  cpu    19.38 s  peak RSS 0.96 GB
+  tab_one_halo_fc2.82843_rt2 wall     0.68 s  cpu    19.58 s  peak RSS 0.96 GB
+  tab_one_halo_fc3.36359_rt0.4 wall     0.64 s  cpu    18.41 s  peak RSS 0.96 GB
+  tab_one_halo_fc3.36359_rt0.5 wall     0.64 s  cpu    18.56 s  peak RSS 0.96 GB
+  tab_one_halo_fc3.36359_rt0.6 wall     0.65 s  cpu    18.79 s  peak RSS 0.96 GB
+  tab_one_halo_fc3.36359_rt0.8 wall     0.66 s  cpu    19.15 s  peak RSS 0.96 GB
+  tab_one_halo_fc3.36359_rt1 wall     0.66 s  cpu    19.34 s  peak RSS 0.96 GB
+  tab_one_halo_fc3.36359_rt1.25 wall     0.67 s  cpu    19.35 s  peak RSS 0.96 GB
+  tab_one_halo_fc3.36359_rt1.5 wall     0.66 s  cpu    19.35 s  peak RSS 0.96 GB
+  tab_one_halo_fc3.36359_rt2 wall     0.68 s  cpu    19.48 s  peak RSS 0.96 GB
+  tab_one_halo_fc4_rt0.4   wall     0.63 s  cpu    18.28 s  peak RSS 0.96 GB
+  tab_one_halo_fc4_rt0.5   wall     0.64 s  cpu    18.53 s  peak RSS 0.96 GB
+  tab_one_halo_fc4_rt0.6   wall     0.64 s  cpu    18.71 s  peak RSS 0.96 GB
+  tab_one_halo_fc4_rt0.8   wall     0.65 s  cpu    18.90 s  peak RSS 0.96 GB
+  tab_one_halo_fc4_rt1     wall     0.66 s  cpu    19.21 s  peak RSS 0.96 GB
+  tab_one_halo_fc4_rt1.25  wall     0.67 s  cpu    19.35 s  peak RSS 0.96 GB
+  tab_one_halo_fc4_rt1.5   wall     0.67 s  cpu    19.46 s  peak RSS 0.96 GB
+  tab_one_halo_fc4_rt2     wall     0.67 s  cpu    19.60 s  peak RSS 0.96 GB
+  tab_one_halo_fc4.75683_rt0.4 wall     0.63 s  cpu    18.35 s  peak RSS 0.96 GB
+  tab_one_halo_fc4.75683_rt0.5 wall     0.64 s  cpu    18.64 s  peak RSS 0.96 GB
+  tab_one_halo_fc4.75683_rt0.6 wall     0.66 s  cpu    18.91 s  peak RSS 0.96 GB
+  tab_one_halo_fc4.75683_rt0.8 wall     0.67 s  cpu    19.10 s  peak RSS 0.96 GB
+  tab_one_halo_fc4.75683_rt1 wall     0.67 s  cpu    19.24 s  peak RSS 0.96 GB
+  tab_one_halo_fc4.75683_rt1.25 wall     0.67 s  cpu    19.36 s  peak RSS 0.96 GB
+  tab_one_halo_fc4.75683_rt1.5 wall     0.68 s  cpu    19.41 s  peak RSS 0.96 GB
+  tab_one_halo_fc4.75683_rt2 wall     0.68 s  cpu    19.49 s  peak RSS 0.96 GB
+  tab_one_halo_fc5.65685_rt0.4 wall     0.63 s  cpu    18.35 s  peak RSS 0.96 GB
+  tab_one_halo_fc5.65685_rt0.5 wall     0.64 s  cpu    18.51 s  peak RSS 0.96 GB
+  tab_one_halo_fc5.65685_rt0.6 wall     0.64 s  cpu    18.80 s  peak RSS 0.96 GB
+  tab_one_halo_fc5.65685_rt0.8 wall     0.65 s  cpu    18.96 s  peak RSS 0.96 GB
+  tab_one_halo_fc5.65685_rt1 wall     0.65 s  cpu    19.06 s  peak RSS 0.96 GB
+  tab_one_halo_fc5.65685_rt1.25 wall     0.66 s  cpu    19.27 s  peak RSS 0.96 GB
+  tab_one_halo_fc5.65685_rt1.5 wall     0.66 s  cpu    19.30 s  peak RSS 0.96 GB
+  tab_one_halo_fc5.65685_rt2 wall     0.68 s  cpu    19.46 s  peak RSS 0.96 GB
+  tab_one_halo_fc6.72717_rt0.4 wall     0.63 s  cpu    18.16 s  peak RSS 0.96 GB
+  tab_one_halo_fc6.72717_rt0.5 wall     0.63 s  cpu    18.39 s  peak RSS 0.96 GB
+  tab_one_halo_fc6.72717_rt0.6 wall     0.64 s  cpu    18.58 s  peak RSS 0.96 GB
+  tab_one_halo_fc6.72717_rt0.8 wall     0.65 s  cpu    18.80 s  peak RSS 0.96 GB
+  tab_one_halo_fc6.72717_rt1 wall     0.65 s  cpu    18.95 s  peak RSS 0.96 GB
+  tab_one_halo_fc6.72717_rt1.25 wall     0.66 s  cpu    19.17 s  peak RSS 0.96 GB
+  tab_one_halo_fc6.72717_rt1.5 wall     0.66 s  cpu    19.26 s  peak RSS 0.96 GB
+  tab_one_halo_fc6.72717_rt2 wall     0.66 s  cpu    19.32 s  peak RSS 0.96 GB
+  tab_one_halo_fc8_rt0.4   wall     0.62 s  cpu    18.02 s  peak RSS 0.96 GB
+  tab_one_halo_fc8_rt0.5   wall     0.64 s  cpu    18.24 s  peak RSS 0.96 GB
+  tab_one_halo_fc8_rt0.6   wall     0.63 s  cpu    18.38 s  peak RSS 0.96 GB
+  tab_one_halo_fc8_rt0.8   wall     0.64 s  cpu    18.62 s  peak RSS 0.96 GB
+  tab_one_halo_fc8_rt1     wall     0.64 s  cpu    18.79 s  peak RSS 0.96 GB
+  tab_one_halo_fc8_rt1.25  wall     0.65 s  cpu    18.96 s  peak RSS 0.96 GB
+  tab_one_halo_fc8_rt1.5   wall     0.65 s  cpu    19.05 s  peak RSS 0.96 GB
+  tab_one_halo_fc8_rt2     wall     0.66 s  cpu    19.17 s  peak RSS 0.96 GB
+	Command being timed: "python scripts/build_wp_tables.py --halos /storage/shadab/fastpm_dev/galtests/halos/fastpm/out_82_basic.parquet --out /storage/shadab/fastpm_dev/galtests/refit/tables_fpm.npz --truncs 0.4,0.5,0.6,0.8,1.0,1.25,1.5,2.0"
+	User time (seconds): 5578.23
+	System time (seconds): 26.19
+	Percent of CPU this job got: 2572%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:37.87
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 941244
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 2
+	Minor (reclaiming a frame) page faults: 1484628
+	Voluntary context switches: 9553
+	Involuntary context switches: 43406
+	Swaps: 0
+	File system inputs: 192
+	File system outputs: 17976
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

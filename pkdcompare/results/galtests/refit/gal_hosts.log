@@ -1,0 +1,34 @@
+pkd_v5 -18: N 227539 fsat 0.337 <lgM>c 11.785 s 13.126 sat>13 0.557 | -19: N 129456 fsat 0.336 <lgM>c 12.042 s 13.231 sat>13 0.594 | -20: N 52214 fsat 0.282 <lgM>c 12.384 s 13.437 sat>13 0.693 | -21: N 11688 fsat 0.192 <lgM>c 12.837 s 13.848 sat>13 0.943
+fpm_v5 -18: N 231158 fsat 0.341 <lgM>c 11.784 s 13.164 sat>13 0.570 | -19: N 131368 fsat 0.342 <lgM>c 12.042 s 13.270 sat>13 0.608 | -20: N 52894 fsat 0.290 <lgM>c 12.385 s 13.475 sat>13 0.704 | -21: N 11909 fsat 0.201 <lgM>c 12.840 s 13.889 sat>13 0.947
+pkdtab_v5 -18: N 226571 fsat 0.337 <lgM>c 11.785 s 13.132 sat>13 0.557 | -19: N 128978 fsat 0.336 <lgM>c 12.041 s 13.238 sat>13 0.595 | -20: N 51989 fsat 0.283 <lgM>c 12.383 s 13.445 sat>13 0.694 | -21: N 11650 fsat 0.193 <lgM>c 12.836 s 13.860 sat>13 0.941
+fpmfit_v5 -18: N 228100 fsat 0.381 <lgM>c 11.792 s 12.999 sat>13 0.495 | -19: N 128712 fsat 0.362 <lgM>c 12.029 s 13.126 sat>13 0.540 | -20: N 51945 fsat 0.295 <lgM>c 12.345 s 13.365 sat>13 0.654 | -21: N 11794 fsat 0.189 <lgM>c 12.789 s 13.886 sat>13 0.966
+pkdfit_v5 -18: N 228088 fsat 0.345 <lgM>c 11.790 s 13.111 sat>13 0.550 | -19: N 129233 fsat 0.336 <lgM>c 12.043 s 13.219 sat>13 0.589 | -20: N 51917 fsat 0.277 <lgM>c 12.388 s 13.457 sat>13 0.705 | -21: N 11748 fsat 0.175 <lgM>c 12.838 s 13.968 sat>13 0.997
+pkd_v01 -18: N 231138 fsat 0.156 <lgM>c 11.659 s 13.640 sat>13 0.776 | -19: N 131661 fsat 0.151 <lgM>c 11.913 s 13.674 sat>13 0.788 | -20: N 53740 fsat 0.138 <lgM>c 12.295 s 13.759 sat>13 0.826 | -21: N 12499 fsat 0.104 <lgM>c 12.848 s 13.994 sat>13 0.929
+fpm_v01 -18: N 234344 fsat 0.164 <lgM>c 11.660 s 13.701 sat>13 0.790 | -19: N 133756 fsat 0.159 <lgM>c 11.913 s 13.732 sat>13 0.801 | -20: N 54486 fsat 0.145 <lgM>c 12.295 s 13.820 sat>13 0.840 | -21: N 12638 fsat 0.112 <lgM>c 12.852 s 14.055 sat>13 0.941
+pkdtab_v01 -18: N 230365 fsat 0.157 <lgM>c 11.659 s 13.653 sat>13 0.776 | -19: N 131250 fsat 0.152 <lgM>c 11.913 s 13.687 sat>13 0.789 | -20: N 53533 fsat 0.138 <lgM>c 12.294 s 13.774 sat>13 0.827 | -21: N 12441 fsat 0.105 <lgM>c 12.847 s 14.011 sat>13 0.931
+fpmfit_v01 -18: N 231190 fsat 0.129 <lgM>c 11.640 s 13.738 sat>13 0.802 | -19: N 131703 fsat 0.126 <lgM>c 11.896 s 13.764 sat>13 0.812 | -20: N 53902 fsat 0.116 <lgM>c 12.279 s 13.831 sat>13 0.842 | -21: N 12483 fsat 0.091 <lgM>c 12.832 s 14.043 sat>13 0.941
+pkdfit_v01 -18: N 231294 fsat 0.153 <lgM>c 11.663 s 13.657 sat>13 0.782 | -19: N 131468 fsat 0.151 <lgM>c 11.926 s 13.687 sat>13 0.793 | -20: N 53683 fsat 0.138 <lgM>c 12.316 s 13.765 sat>13 0.829 | -21: N 12513 fsat 0.104 <lgM>c 12.856 s 14.011 sat>13 0.944
+	Command being timed: "/user/shadab/sahyadri_prod/codes/venv/bin/python gal_hosts.py --thresholds=-18,-19,-20,-21 --mocks pkd_v5=/storage/shadab/fastpm_dev/galtests/mocks/pkd_v5.parquet,fpm_v5=/storage/shadab/fastpm_dev/galtests/mocks/fpm_v5.parquet,pkdtab_v5=/storage/shadab/fastpm_dev/galtests/mocks/pkdtab_v5.parquet,fpmfit_v5=/storage/shadab/fastpm_dev/galtests/refit/mocks/fpmfit_v5.parquet,pkdfit_v5=/storage/shadab/fastpm_dev/galtests/refit/mocks/pkdfit_v5.parquet,pkd_v01=/storage/shadab/fastpm_dev/galtests/mocks/pkd_v01.parquet,fpm_v01=/storage/shadab/fastpm_dev/galtests/mocks/fpm_v01.parquet,pkdtab_v01=/storage/shadab/fastpm_dev/galtests/mocks/pkdtab_v01.parquet,fpmfit_v01=/storage/shadab/fastpm_dev/galtests/refit/mocks/fpmfit_v01.parquet,pkdfit_v01=/storage/shadab/fastpm_dev/galtests/refit/mocks/pkdfit_v01.parquet --out /storage/shadab/fastpm_dev/galtests/hosts/gal_hosts.json"
+	User time (seconds): 2.41
+	System time (seconds): 0.41
+	Percent of CPU this job got: 86%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.25
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 802372
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 43908
+	Voluntary context switches: 2072
+	Involuntary context switches: 14
+	Swaps: 0
+	File system inputs: 83832
+	File system outputs: 72
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+rc=0 Thu Dec 31 23:05:21 IST 2026

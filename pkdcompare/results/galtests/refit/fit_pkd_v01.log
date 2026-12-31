@@ -1,0 +1,38 @@
+/user/shadab/sahyadri_mocks/env/lib/python3.12/site-packages/scipy/optimize/_optimize.py:2540: RuntimeWarning: invalid value encountered in scalar multiply
+  tmp2 = (x - v) * (fx - fw)
+/user/shadab/sahyadri_mocks/env/lib/python3.12/site-packages/scipy/optimize/_optimize.py:2541: RuntimeWarning: invalid value encountered in scalar subtract
+  p = (x - v) * tmp2 - (x - w) * tmp1
+start (/user/shadab/sahyadri_mocks/repo/configs/params/sahyadri_r3_s82_fit_v01cutsky_fcrt_v1.txt): chi2 = 213.81
+start 0: chi2 = 135.84 (21.4 s, 13718 calls so far)
+start 1: chi2 = 137.14 (26.6 s, 32839 calls so far)
+start 2: chi2 = 135.31 (32.4 s, 58689 calls so far)
+start 3: outside prior, skipped
+best: chi2 = 135.31  (wp 135.04, n 0.27; 144 data points)
+log_sat_conc = -0.0904  (f_c = 0.812)
+sat_trunc = 0.8439
+  load_tables              wall     0.18 s  cpu     0.18 s  peak RSS 0.18 GB
+  chi2 x50                 wall     0.29 s  cpu     3.61 s  peak RSS 0.22 GB
+  fit                      wall    80.38 s  cpu  2571.97 s  peak RSS 0.22 GB
+	Command being timed: "python scripts/fit_hod.py --tables /storage/shadab/fastpm_dev/galtests/refit/tables_pkd.npz --box-target /storage/shadab/fastpm_dev/galtests/refit/target_pkd_v01/box_wp.json --start /user/shadab/sahyadri_mocks/repo/configs/params/sahyadri_r3_s82_fit_v01cutsky_fcrt_v1.txt --fit-conc --fit-trunc --nstart 4 --outdir /storage/shadab/fastpm_dev/galtests/refit/fit_pkd_v01"
+	User time (seconds): 2576.67
+	System time (seconds): 1.38
+	Percent of CPU this job got: 3107%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:22.95
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 260664
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 70387
+	Voluntary context switches: 3770
+	Involuntary context switches: 1941
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 672
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

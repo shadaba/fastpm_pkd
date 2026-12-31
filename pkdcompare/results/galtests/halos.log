@@ -1,0 +1,41 @@
+hosts F 9436514 P 8438410 (cal 8478587), matched 2379831; 27 s
+pkdgrav3 test realisation: log10 M200b_rockstar / M200b_recipe and matched pairs log10 M200b_P / M200b_F
+  10.5-11.0  n   486032  recipe -0.0000 [0.0078]   pairs   375031  +0.0062 [0.0487]
+  11.0-11.5  n   177085  recipe -0.0000 [0.0072]   pairs   159963  +0.0066 [0.0366]
+  11.5-12.0  n    63676  recipe -0.0001 [0.0076]   pairs    61127  +0.0083 [0.0299]
+  12.0-12.5  n    22672  recipe +0.0000 [0.0085]   pairs    22235  +0.0059 [0.0280]
+  12.5-13.0  n     7875  recipe -0.0000 [0.0095]   pairs     7761  +0.0018 [0.0328]
+  13.0-13.5  n     2566  recipe +0.0005 [0.0101]   pairs     2522  -0.0083 [0.0348]
+  13.5-14.0  n      705  recipe -0.0005 [0.0109]   pairs      697  -0.0174 [0.0367]
+  14.0-14.5  n      164  recipe -0.0005 [0.0104]   pairs      163  -0.0168 [0.0388]
+M200b host mass function F_cal / P, F_own / P, P_tab / P (cumulative above the edge):
+  >11.0  1.0112  0.9333  0.9961
+  >11.5  1.0095  0.9773  0.9956
+  >12.0  1.0086  0.9846  0.9949
+  >12.5  1.0062  0.9405  0.9950
+  >13.0  1.0150  0.8769  0.9866
+  >13.5  1.0232  0.8256  0.9829
+  >14.0  1.0490  0.7990  0.9853
+	Command being timed: "/user/shadab/sahyadri_prod/codes/venv/bin/python /storage/shadab/fastpm_dev/tools/fpm_hod_halos.py --fpm-pq /storage/shadab/fastpm_dev/prod2048/r3_v50/pq --pkd-pq /storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet --cal-pq /storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r4/parquet --snap 82 --out /storage/shadab/fastpm_dev/galtests/halos"
+	User time (seconds): 68.22
+	System time (seconds): 4.55
+	Percent of CPU this job got: 270%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:26.88
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 8109044
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 108
+	Minor (reclaiming a frame) page faults: 355528
+	Voluntary context switches: 19869
+	Involuntary context switches: 1111
+	Swaps: 0
+	File system inputs: 2168320
+	File system outputs: 1520952
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -6,3 +6,7 @@ notes/*.fls
 notes/*.fdb_latexmk
 notes/*.synctex.gz
 __pycache__/
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc

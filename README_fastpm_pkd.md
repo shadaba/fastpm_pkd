@@ -291,6 +291,50 @@ P_F/P_P of the hosts' auto power at z = 0, Poisson noise removed, in the four k 
 - **Correlation:** at z = 0, for the bins up to 10¹³·⁵, the two codes' host fields of one bin correlate with
   r = 0.99–0.999 at k < 0.1 and 0.95–0.96 at 0.6 < k < 1 (noise included).
 
+### Galaxies: BGS box mocks
+
+Both codes' r3 boxes at snapshot 82 (z = 0.2013) were populated with the `sahyadri_mocks` HOD tool (branch
+`phase0-1-box-mocks`), using the production r3 box-mock configuration: the Smith et al. BGS HOD with parameter files
+v5 and v0.1 spectroscopic, M_r < −18, seed 1, NFW satellites. Full report: `pkdcompare/report/fastpm_v50_report.pdf`.
+
+How the FastPM mocks were made (`pkdcompare/tools/fpm_hod_halos.py`):
+- **Mass:** FastPM's M200b is not calibrated, so it is set to the calibrated Mvir times the median M200b/Mvir of
+  pkdgrav3 r4 hosts at the same Mvir and concentration.
+- **Shared random numbers:** FastPM hosts matched to a pkdgrav3 host take its id, so they draw the same random numbers
+  in the tool.
+- **Control:** pkdgrav3's own hosts with the same M200b recipe show what the recipe alone changes.
+
+With the production HOD parameters, at M_r < −18 to −21:
+- **Numbers:** FastPM has 1.1–1.9% more galaxies. Its satellite fraction is 1.4–4.7% higher (v5) and 4.8–7.9%
+  higher (v0.1).
+- **Two-point:** the galaxies are 3–6% more biased. Real-space P0 is 7–11% high at k < 0.1 and 15–16% high at
+  0.6 < k < 1 (v5; 11–12% and 25–26% for v0.1). wp is 14–16% high at r_p = 0.5–2 Mpc/h (v5). The M200b recipe accounts
+  for 0.5–3% of this; the rest is the host bias excess at 10¹¹·⁵–10¹³.
+- **Redshift space:** P0 is 6–9% high at all k. The quadrupole is more negative by 9–10% of P0 at 0.2 < k < 0.4 (more
+  pairs in fingers of god).
+- **Higher order:** Q is 4–9% high over all triangles, S3 4–9% and S4 8–23% (v5). Most of this comes from the M200b
+  recipe, which removes a positive tail of Rockstar's M200b at fixed Mvir and c, in hosts that are more biased.
+- **Response:** the galaxies' response to a long mode is 4–8% high (v5). The matter response is 0.6% low at k < 0.3.
+- **Mode by mode:** the two codes' galaxies are nearly the same field. At M_r < −18 they correlate with r = 0.9994 at
+  k < 0.1 and 0.993 at 0.6 < k < 1 (noise included).
+
+With each code's HOD refitted to pkdgrav3's n and wp, as one would fit data (the tool's `fit_hod.py`, nine thresholds
+−22 to −18):
+- **Two-point:** FastPM now matches pkdgrav3 to about 3.5% (v0.1 form) or 5% (v5 form), in real and redshift space up to
+  k = 1 h/Mpc. P0 at k < 0.1 is within −0.3 to +2.5% (v0.1). ΔP2/P0 at 0.2 < k < 0.4 is within ±0.03.
+- **Not fitted, v0.1 form** (satellite concentration and truncation free): Q, S3 and the response agree within errors
+  of a few percent. Q is 1.00–1.06, the response 0.97–1.01.
+- **Not fitted, v5 form:** Q is 0.86–0.89, S3 0.89–0.92 and the response 0.88–0.93 at M_r < −18 to −20. The fit buys
+  its wp by moving satellites into lighter hosts (f_sat 0.381 against 0.337).
+- **For covariance mocks:** refit the HOD on FastPM, with a form whose satellite profile is free. Then check the
+  bispectrum and the response, not only n and wp.
+- **Covariance itself:** it still needs matched pairs. Nine FastPM partners of the existing pkdgrav3 boxes would measure
+  its diagonal to 3.5–12% per band up to k = 1.
+
+Jobs 2540294 (same HOD) and 2540296 (refit), on node4, 32 cores, 14 and 24 min. Results: `pkdcompare/results/galtests/`.
+Tools: `fpm_hod_halos.py`, `gal_stats.py`, `gal_tests.py`, `gal_hosts.py`, `m200b_env.py`, `plot_galtests.py`,
+`plot_galhosts.py`, `galtests_tables.py`.
+
 ### What this shows
 
 - **Abundance and masses:** with the calibrated mass, the host mass function matches pkdgrav3's within 1.7% from
@@ -429,6 +473,7 @@ The script `pkdcompare/jobs/prod2048/job_fpm2048_r3_v50.pbs` is the job of 2026-
 ## Where to read more
 
 - `pkdcompare/notes/notes.pdf`: everything, with the measurements behind each number here and a dated log.
+- `pkdcompare/report/fastpm_v50_report.pdf`: the v50 validation report (matter, halos, galaxies, covariance, scaling).
 - `pkdcompare/notes/fastpm_outputs.md` and `fastpm_halo_data_model.md`: the outputs and every table column.
 - `pkdcompare/calib/README.md`: the calibration files and their accuracy.
 - `pkdcompare/notes/cpaint_problem.md`: how the concentration model was developed.

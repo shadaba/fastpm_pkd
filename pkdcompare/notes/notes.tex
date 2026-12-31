@@ -6680,6 +6680,89 @@ $2048^3$ force mesh, and fewer TLB misses in the FFTs' strided passes. Their cos
 fragmented and nearly full, which is why they are off by default. The $512^3$ test t7 (2540235; $P(k)$ at every force,
 readout cores 24, as production) compares v41, with and without them, against v39.
 
+\section{Galaxy tests on the r3 boxes}\label{sec:galaxies}
+%======================================================================
+The user asked (2026-12-31) for the full report on v50 against pkdgrav3 and for galaxy, response, small-scale and
+redshift-space tests on the existing r3 boxes, with no new FastPM runs, using the HOD tool
+\code{sahyadri_mocks} (GitLab, branch \code{phase0-1-box-mocks}). The report is
+\code{pkdcompare/report/fastpm_v50_report.pdf}; its tables and figures are those of this section.
+
+\paragraph{Mocks.} The tool's checkout on pawna (\path{/user/shadab/sahyadri_mocks/repo}, commit \code{78b2095},
+no local changes) was run, with its outputs and numba cache in \path{/storage/shadab/fastpm_dev/galtests}. The
+configurations are those of production, \path|configs/leap/bgs_box_r3_snap82_fit_{v5,v01spec}_satnfw.yaml|:
+parameter files v5 (17 values) and v0.1 spectroscopic (19, $f_c=1.0115$, $r_t=0.8699$), $M_r<-18$, seed 1,
+\code{nfw_max} 1.5, GAMA colours, mass column $M_{200b}$. Only \code{halo_props: none} differs. The r3 box mocks of production were not on pawna (the
+tool's notes place them on leap), so they were rebuilt: 227\,539 (v5) and 231\,138 (v0.1) galaxies, the production
+numbers.
+\begin{itemize}
+  \item FastPM's tables, from \code{tools/fpm_hod_halos.py}: the hosts ($\mathrm{pid}=-1$), with
+        $M_{200b}=M_\mathrm{vir,cal}\times10^{g}$. Here $g(\log M_\mathrm{vir},\log c)$ is the median
+        $\log M_{200b}/M_\mathrm{vir}$ of pkdgrav3 r4 hosts in cells of 0.1\,dex $\times$ 0.1 in $\log c$ (the mass
+        bin's median in cells of fewer than 20 hosts). Matched hosts (one to one, by \code{best_match} of
+        \code{halo_cmp_pq.py}) take pkdgrav3's id, the others FastPM's plus $2^{50}$, so the tool's random numbers
+        are common to matched pairs. 9\,436\,514 FastPM and 8\,438\,410 pkdgrav3 hosts, 2\,379\,831 matched.
+  \item Controls on pkdgrav3 r3: the same recipe on its hosts (\code{pkdtab}), and satellites on particles of the
+        1\% file (\code{pkdpart}).
+\end{itemize}
+
+\paragraph{Statistics.} The tools \code{gal_stats.py} and \code{gal_tests.py} (in \code{tools/}) were run by
+the job \path{jobs/galtests/job_galtests.pbs} (PBS 2540294, node4, 32 cores, 14\,min, 16.7\,GB peak; self-test 2540295).
+Thresholds $M_r<-18$, $-19$, $-20$, $-21$; delete-one-octant jackknife, ratios per row. $P_{0,2,4}$ (CIC $512^3$,
+$k<1$), Corrfunc pair counts with analytic randoms for $\xi$, $w_p$ ($\pi_\mathrm{max}=40$), $\xi_{0,2,4}$; the FFT shell bispectrum (shells 2--18$k_f$, 131 triangles); counts in
+spheres ($R=2$--16); the response $d\ln P/d\delta_L$ in $4^3$ and $8^3$ sub-boxes; the codes' cross spectrum and
+count correlation. The self-test (uniform, lognormal) matches Corrfunc to $10^{-14}$ and finds no jackknife bias above
+0.1\% of the counts in 12 uniform realisations. Results: \code{results/galtests/} (\code{galtests_s82.json}, the
+band numbers \code{galtests.txt}, the logs).
+
+\paragraph{Same HOD parameters} (report, Section~5.3).
+\begin{itemize}
+  \item Numbers: FastPM 1.1--1.9\% more galaxies, satellite fraction 1.4--4.7\% (v5) and 4.8--7.9\% (v0.1) higher.
+  \item Real-space $P_0$ at $k<0.1$: $1.066$--$1.109$ (v5), $1.109$--$1.119$ (v0.1); at $0.6<k<1$: 1.146--1.158 and
+        1.245--1.262. $w_p$ at 0.5--2\,$\Mpch$: 1.140--1.157 (v5), 1.206--1.233 (v0.1). The recipe alone: 0.995--1.009
+        (v5) and 1.009--1.015 (v0.1) at $k<0.1$.
+  \item Redshift space: $P_0$ 1.056--1.089 (v5) at $k<0.1$; $\Delta P_2/P_0$ at 0.2--0.4 is $-0.09$ to $-0.10$
+        (v5), $-0.10$ to $-0.13$ (v0.1); the recipe $-0.01$ to $-0.03$; particle satellites $+0.02$ to $+0.06$.
+  \item Higher order (v5): $Q$ (mean over the 131 triangles) 1.04--1.09, at $R=4$--16\,$\Mpch$ $S_3$ 1.04--1.09 and
+        $S_4$ 1.08--1.23; the recipe alone raises $Q$ by 3--5\% (v5) and 6--12\% (v0.1). On pkdgrav3 r3 (\code{tools/m200b_env.py}, PBS 2540297) the recipe's median
+        is right in every quartile of $b_1$ and $T/|U|$ (0.002\,dex), but 5--9\% of hosts lie more than 0.02\,dex
+        above it (at most 2\% below), and above $10^{12.5}$ those are 28--53\% more biased than the rest.
+  \item Response (4$^3$ sub-boxes): galaxies 1.04--1.08 (v5); matter $0.9940(25)$ at $k<0.3$, $0.9800(42)$ at
+        0.3--1.
+  \item Mode by mode ($M_r<-18$, v5, noise included): $r=0.9994$, 0.998, 0.996, 0.993 (real space),
+        0.9995, 0.998, 0.993, 0.979 (redshift space) in the bands $k<0.1$, 0.1--0.3, 0.3--0.6, 0.6--1.
+\end{itemize}
+
+\paragraph{HOD refitted on each code} (report, Section~5.4; job \code{jobs/galtests/job_galrefit.pbs}, PBS 2540296,
+node4, 32 cores, 24\,min). Target: $n$ and $w_p$ of pkdgrav3's production-HOD mocks at $M_r<-22$ to $-18$ in steps of
+0.5 (\code{box_wp_direct.py}). Fit: \code{fit_hod.py} on each code's tables (\code{build_wp_tables.py}, redshift space;
+default errors 5\% on $w_p$, 1\% on $n$, model 1.5\% and 0.5\%; $0.1<r_p<20$; 144 points; 4 starts from production;
+v0.1 with $f_c$ and $r_t$ free). Closure: the same fit on pkdgrav3's tables. Then mocks and the same statistics
+(\code{results/galtests/refit/galrefit_s82.json}); host masses of every mock with \code{tools/gal_hosts.py} (PBS
+2540298).
+\begin{itemize}
+  \item $\chi^2$: FastPM 932$\to$292 (v5), 1\,211$\to$156 (v0.1); pkdgrav3 413$\to$291, 214$\to$135. Fitted $w_p$ at
+        $-18$ to $-20$: 2.6--3.0\% rms of the target (v5), 1.3--2.4\% (v0.1); pkdgrav3 0.8--1.4\%, 1.0--1.4\%. v0.1:
+        $f_c=0.862$, $r_t=0.714$ (pkdgrav3 0.812, 0.844; production 1.0115, 0.870).
+  \item Two-point after the refit: $P_0$ at $k<0.1$ 1.006--1.037 (v5), 0.997--1.025 (v0.1); up to $k=1$ within 5\%
+        (v5) and 3.5\% (v0.1) in real and redshift space; $\Delta P_2/P_0$ at 0.2--0.4 within $\pm0.03$.
+  \item Where the galaxies go ($M_r<-18$): v5 $f_\mathrm{sat}$ 0.381 (pkdgrav3 0.337), satellites' mean $\log M_{200b}$
+        12.999 (13.126), fraction above $10^{13}$ 0.495 (0.557); v0.1 $f_\mathrm{sat}$ 0.129 (0.156), satellites'
+        hosts 0.10\,dex heavier.
+  \item Not fitted, at $-18$ to $-20$: v5 $Q$ (all) 0.86--0.89, $S_3(8)$ 0.89--0.92, $S_4(8)$ 0.76--0.81, response
+        0.92 ($k<0.3$) and 0.88--0.89 (0.3--1), errors 0.01--0.03; v0.1 $Q$ 1.00--1.06 ($\pm$0.02--0.07), $S_3(8)$
+        1.00--1.04, response 0.97--1.01 ($\pm$0.01--0.07). pkdgrav3's own refit changes them by at most 2.5\% (4\%
+        for $S_4$).
+  \item So a refit like on data gives FastPM galaxies with the right two-point statistics either way, but only the form
+        with a free satellite profile also gives the right bispectrum, moments and response.
+\end{itemize}
+
+\paragraph{Covariance and box size} (report, Sections~6 and 7). Precision of a variance ratio from $N$ matched pairs,
+$\sqrt{4(1-r^4)/(N-1)}$ with the measured $r$ ($M_r<-18$, v5, real space): 3.5, 6.6, 8.8 and 11.7\% per band
+($k<0.1$, 0.1--0.3, 0.3--0.6, 0.6--1) for $N=9$; unpaired boxes 71\%. Boxes at the same spacing, scaled from 2540271
+(85.9 bytes per particle, 1\,075 core-hours per $2048^3$): $300\Mpch$ 2.5\,TB and $\approx3\,600$ core-hours,
+$500\Mpch$ 11.5\,TB and $\approx16\,800$, $1\,000\Mpch$ 92\,TB and $\approx134\,000$; a box holding a BGS cap to
+$z=0.1$, 0.2, 0.4 is 590, 1\,140, $2\,160\Mpch$ on a side.
+
 \section{Operational notes}
 %======================================================================
 \begin{itemize}
@@ -7110,6 +7193,12 @@ readout cores 24, as production) compares v41, with and without them, against v3
     the comparisons): v50's comparison with pkdgrav3 r3 is 2540159's within its errors (host spectra: median
     $0.16\sigma$ over 1\,052 ratios). README tables now from v50; Figs.~\ref{fig:r3pkv50auto},
     \ref{fig:r3pkv50cross}; results in \code{results/prod2048/r3_v50/}; \code{plot_pkbins.py --ref-label}.
+  \item[2026-12-31, 23:30] Galaxy tests on the r3 boxes (Section~\ref{sec:galaxies}; the user: full report, galaxy,
+    response, small-scale and redshift-space tests, no new FastPM runs, the \code{sahyadri_mocks} tool): mocks with
+    the production HODs on both codes (2540294, 2540295), the HOD refit on each code (2540296), the $M_{200b}$ recipe
+    against environment (2540297), the mocks' hosts (2540298). With the production HOD FastPM's galaxies are 3--6\%
+    more biased; refitted as on data their two-point statistics agree to 3.5--5\%, and with the v0.1 form also their
+    bispectrum and response. Report \code{pkdcompare/report/fastpm_v50_report.pdf}.
 \end{description}
 
 \end{document}

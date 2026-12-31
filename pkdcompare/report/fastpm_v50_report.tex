@@ -1,0 +1,740 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage[section]{placeins}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\fitwidth}[1]{\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{#1}}
+\setlength{\emergencystretch}{3em}
+\newcommand{\Mpch}{\,h^{-1}\mathrm{Mpc}}
+\newcommand{\hMpc}{\,h\,\mathrm{Mpc}^{-1}}
+\newcommand{\Msun}{\,h^{-1}M_\odot}
+
+\title{FastPM against pkdgrav3 for the Sahyadri L200N2048 boxes\\[4pt]
+\large Validation of the \code{v50} build on the r3 initial conditions: matter, halos, galaxies,\\
+and what it means for covariance mocks}
+\author{Branch \code{pkdgrav3-ic} of \code{shadaba/fastpm_pkd}}
+\date{2026-12-31}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+FastPM was run from the initial conditions of the Sahyadri production box r3 ($L=200\Mpch$, $2048^3$ particles,
+101 outputs, seed 63048), on one pawna node. It took 1\,075 core-hours with its halo finding included, 46 times
+fewer than pkdgrav3's $\approx49\,900$. This report compares it with the pkdgrav3 production run r3 at four levels:
+matter, halos, host power spectra in mass bins, and BGS-like galaxies. The galaxies are made by the
+\code{sahyadri_mocks} HOD tool with the production parameters. Every comparison uses the same initial conditions, so
+cosmic variance cancels, and the errors are those of the difference between the codes. The last two sections say
+what this implies for covariance mocks of the DESI BGS, and how FastPM scales with box size at the same resolution.
+\end{abstract}
+
+\tableofcontents
+
+%=====================================================================================================================
+\section{Summary}\label{sec:summary}
+%=====================================================================================================================
+\begin{itemize}
+  \item \textbf{Cost} (Section~\ref{sec:cost}). The FastPM run, halo finding included, took 1\,075 core-hours: 46 times
+        fewer than pkdgrav3. With the conversion to calibrated tables it took 1\,460, 39 times fewer than pkdgrav3
+        with its halo chain. Peak memory was 738\,GB on one 768\,GB node.
+  \item \textbf{Matter} (Section~\ref{sec:matter}). The large scales are identical (ratio 1.000 at $k=0.1\hMpc$).
+        Small scales lose power: at $z=0$, 6\% at $k=1$ and 23\% at $k=3\hMpc$. The two fields still correlate with
+        $r=0.9993$ at $k=1$.
+  \item \textbf{Halos} (Section~\ref{sec:halos}).
+    \begin{itemize}
+      \item With the calibrated masses, the host mass function is within 1.7\% from $10^{10}$ to $10^{13}\Msun$
+            ($z=0$). Above $10^{11}$, 88--99\% of pkdgrav3's hosts have a FastPM counterpart.
+      \item The main difference is bias: hosts of $10^{11.5}$--$10^{12.5}$ are 5--7\% too biased at $z\le0.6$.
+      \item The host spectra in mass bins differ from pkdgrav3's by one factor per bin, flat in $k$ to within
+            $-1$ to $+3$ points for $10^{10.5}$--$10^{13}$.
+      \item The painted concentrations reproduce the concentration-dependent bias, but not each halo's
+            concentration.
+    \end{itemize}
+  \item \textbf{Galaxies with the production HOD} (Section~\ref{sec:gdirect}): the BGS mocks of the
+        \code{sahyadri_mocks} tool, on both codes, with common random numbers.
+    \begin{itemize}
+      \item FastPM's galaxies are 3--6\% more biased: $P_0$ is 7--12\% high at $k<0.1$.
+      \item Their fingers of god are stronger: $\Delta P_2/P_0=-0.09$ to $-0.13$ at $0.2<k<0.4$.
+      \item $Q$ and $S_3$ are 4--9\% high, and the response to a long mode 4--8\%.
+      \item Yet they are nearly the same field as pkdgrav3's: $r=0.9994$ at $k<0.1$ and 0.993 at $0.6<k<1$ (v5,
+            $M_r<-18$).
+    \end{itemize}
+  \item \textbf{Galaxies with the HOD refitted on FastPM, as on data} (Section~\ref{sec:grefit}).
+    \begin{itemize}
+      \item The two-point statistics agree to about 3.5\% (v0.1 form) or 5\% (v5 form), in real and redshift space up
+            to $k=1$.
+      \item With the v0.1 form, whose satellite profile is free, $Q$, $S_3$ and the response also agree, within
+            errors of a few percent.
+      \item With the v5 form they are 8--14\% low, although $n$ and $w_p$ match as well.
+    \end{itemize}
+  \item \textbf{Covariance} (Section~\ref{sec:cov}).
+    \begin{itemize}
+      \item With the v0.1 refit, the ingredients of the covariance agree: the Gaussian part (via $P^2$) to about
+            5--7\%, and the super-sample part (via the response) to about 6\%.
+      \item The covariance itself needs matched pairs: 9 FastPM partners of the existing pkdgrav3 boxes would
+            measure its diagonal to 3.5--12\% per band up to $k=1$. Nine unpaired boxes would give only 71\%.
+    \end{itemize}
+  \item \textbf{Scaling} (Section~\ref{sec:scale}).
+    \begin{itemize}
+      \item At this resolution the cost is linear in volume: 85.9 bytes and 1\,075 core-hours per $2048^3$ particles.
+      \item A box holding a BGS cap would need 590--2\,160$\Mpch$ (to $z=0.1$--0.4), that is 27\,000 to 1.4 million
+            core-hours per run.
+      \item The practical route is many one-node $200\Mpch$ boxes for the connected part, plus the Gaussian part
+            and the super-sample part from the response.
+    \end{itemize}
+\end{itemize}
+
+%=====================================================================================================================
+\section{The runs}\label{sec:runs}
+%=====================================================================================================================
+\subsection{pkdgrav3, the reference}
+The reference is the Sahyadri production run \code{Sahyadri_L200N2048/default2048/r3}: pkdgrav3 (commit
+\code{a99f6142}), $L=200\Mpch$, $N=2048^3$ ($m_p=7.76\times10^{7}\Msun$, spacing $0.098\Mpch$), 2LPT initial
+conditions at $z=49$ with seed 63048, and Planck-like flat $\Lambda$CDM ($\Omega_m=0.3138$, $h=0.6736$,
+$\sigma_8=0.8305$, $n_s=0.9649$). It ran for 260\,h on 192 cores in three jobs ($\approx49\,900$ core-hours), and
+its halo chain (Rockstar, value-added catalogues, consistent-trees) took $\approx6\,600$ more. It writes
+particle subsamples of 1, 3 and 5\% at all 101 outputs, and Rockstar halo tables in Parquet.
+
+\subsection{FastPM \code{v50}}
+FastPM runs from the same initial conditions. Its own white-noise generator is replaced by a port of pkdgrav3's,
+which draws the same phases. It uses the same linear power spectrum, growth and particle lattice. At $128^3$ the
+initial displacements of the two codes correlate at 0.999996. The run is PBS job 2540271 on 2026-12-31
+(\code{bin/v50}, commit \code{1e28ac9}).
+\begin{itemize}
+  \item \textbf{Gravity:} particle mesh on a $4096^3$ mesh (cell $0.049\Mpch$) with the \code{1_4_DIFF0} kernel.
+        It takes 67 steps from $z=49$: one per output above $z=2$, then steps growing by a factor of 1.05 up to
+        a grid of 40 steps linear in $a$. The outputs are interpolated to the 101 Sahyadri redshifts.
+  \item \textbf{Halos, found during the run:}
+    \begin{itemize}
+      \item FOF ($b=0.2$) with a phase-space split into hosts;
+      \item spherical-overdensity masses;
+      \item merger links between outputs (no subhalos);
+      \item the production value-added fields: tidal tensors and $b_1$ on several scales, potentials.
+    \end{itemize}
+  \item \textbf{Calibration:} the halo tables are calibrated to pkdgrav3 from matched-IC twins of r3, r4 and r5:
+    \begin{itemize}
+      \item $M_\mathrm{vir}$ is mapped to pkdgrav3's mass at fixed environment (FastPM's own mass is kept as
+            \code{Mvir_fastpm});
+      \item $r_s$ is painted from pkdgrav3's $P(c\,|\,M_\mathrm{vir},\text{tidal environment},b_1)$;
+      \item host status (\code{pid}) follows pkdgrav3's rule.
+    \end{itemize}
+  \item \textbf{Outputs:} particle subsamples of 0.1, 0.2 and 0.5\% at all 101 outputs. They are written in
+        pkdgrav3's \code{.pkc} format, with the same ID hash, so every FastPM subsample particle is also in
+        pkdgrav3's 1\% file. Halo tables are written in the production Parquet schema (basic, extended, vahc, tens).
+\end{itemize}
+
+\subsection{Cost and memory}\label{sec:cost}
+Table~\ref{tab:cost} compares the two runs.
+\begin{table}[h]\centering\small
+\caption{Cost of one $2048^3$ box, 101 outputs (r3). FastPM: PBS job 2540271, node3, 192 cores, 128 MPI ranks
+$\times$ 8 threads (oversubscribed for the threaded halo finder).}\label{tab:cost}
+\begin{tabular}{lrr}
+\toprule
+ & FastPM \code{v50} & pkdgrav3 production\\
+\midrule
+wall time & 5.60\,h (20\,161\,s) & 260\,h in three jobs\\
+core-hours, N-body + halos & 1\,075 & $\approx49\,900$ + $\approx6\,600$\\
+peak memory & 737.8\,GB PSS on one node & $\approx746$\,GB PSS\\
+conversion to calibrated Parquet tables & 62\,min (198 core-hours) & (in the halo chain)\\
+\bottomrule
+\end{tabular}
+\end{table}
+Table~\ref{tab:parts} splits the FastPM wall time into its parts. Halo finding (FOF, SO, links, fields, writes) is
+70\% of it. The whole job, including the copies to NFS, the table conversion and these comparisons, held the node for
+8.24\,h (1\,582 core-hours). Without the comparisons, which production does not need, the job takes 7.6\,h (1\,460
+core-hours): 39 times fewer than pkdgrav3 with its halo chain.
+\begin{table}[h]\centering\small
+\caption{Where the 20\,161\,s of the FastPM run go (from the run's own timers; they add up to the measured wall).}
+\label{tab:parts}
+\begin{tabular}{lr}
+\toprule
+part & time [s]\\
+\midrule
+FOF and particle IDs & 7\,253\\
+value-added fields & 2\,961\\
+force FFTs (r2c, c2r) & 2\,658\\
+SO masses & 2\,649\\
+rest of the force (paint, readout, exchanges) & 1\,562\\
+decomposition, drift, kick, ICs, bookkeeping & 1\,262\\
+interpolation to the outputs & 664\\
+links, centres, spheres & 649\\
+halo-table writes & 503\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================================================================
+\section{Matter}\label{sec:matter}
+%=====================================================================================================================
+FastPM's 0.8\% subsample is compared with the same particle IDs in pkdgrav3's 1\% file. Both are painted on a
+$1024^3$ grid, and the Poisson noise is removed (Figure~\ref{fig:matter}, Table~\ref{tab:matter}). The linear scales
+agree exactly: the ratio is 1.000 at $k=0.1\hMpc$ at every redshift. Below a few Mpc the particle-mesh force
+loses power. At $z=0$ the shortfall is 6\% at $k=1\hMpc$, 23\% at $k=3$ and 46\% at $k=8$. The two fields still
+correlate mode by mode with $r=0.9993$ at $k=1\hMpc$ and 0.984 at $k=3$. The shortfall is set by the force
+resolution: a mesh cell is $0.049\Mpch$, and the force is softened over a few cells.
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig/r3cmp_matter.pdf}
+\caption{Matter. (a) $P_\mathrm{FastPM}/P_\mathrm{pkdgrav3}$ of the same particles; (b) $1-r(k)$, the
+cross-correlation coefficient. Grey band: $\pm1\%$.}\label{fig:matter}
+\end{figure}
+\begin{table}[h]\centering\small
+\caption{Matter: $P_F/P_P$ at several $k$ [$\hMpc$] and the cross-correlation $r$.}\label{tab:matter}
+\begin{tabular}{lccccccc|c}
+\toprule
+$z$ & 0.1 & 0.3 & 1 & 2 & 3 & 5 & 8 & $r$ at $k=1$ / 3 / 8\\
+\midrule
+0.00 & 1.000 & 0.995 & 0.939 & 0.855 & 0.773 & 0.640 & 0.540 & 0.9993 / 0.9843 / 0.9076\\
+0.38 & 1.000 & 0.996 & 0.941 & 0.853 & 0.782 & 0.676 & 0.601 & 0.9993 / 0.9875 / 0.9185\\
+0.79 & 1.000 & 0.998 & 0.964 & 0.898 & 0.842 & 0.750 & 0.685 & 0.9997 / 0.9926 / 0.9440\\
+1.24 & 1.000 & 0.999 & 0.984 & 0.942 & 0.905 & 0.841 & 0.784 & 0.9999 / 0.9970 / 0.9726\\
+2.82 & 1.000 & 0.999 & 0.996 & 0.986 & 0.969 & 0.925 & 0.876 & 1.0000 / 0.9997 / 0.9950\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================================================================
+\section{Halos}\label{sec:halos}
+%=====================================================================================================================
+FastPM hosts ($\code{pid}=-1$, calibrated $M_\mathrm{vir}$) are compared with pkdgrav3's Rockstar hosts at 10
+outputs. A pkdgrav3 host is matched to a FastPM host when that host lies within $0.5R_\mathrm{vir}$ and the two
+masses agree within a factor of 2; the match is one to one. The errors are octant jackknife errors of the
+FastPM/pkdgrav3 ratio.
+
+\subsection{Abundance and masses}
+With the calibrated mass, the host mass function agrees with pkdgrav3's within 1.7\% from $10^{10}$ to
+$10^{13}\Msun$ at $z=0$, and within 3.5\% below $10^{12.5}$ at every $z\le2.8$ (Figure~\ref{fig:hmf},
+Table~\ref{tab:halos}). FastPM's own masses would miss 38\% of the $10^{10}$ hosts and 16\% of those above
+$10^{14}$. Matched pairs agree in mass to 0.011\,dex or better in the median at $z=0$. The scatter
+(half-width of the 16--84\% range) is 0.044\,dex at $10^{10.5}$ and 0.020--0.025\,dex above $10^{12}$.
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig/r3cmp_hmf.pdf}
+\caption{Host mass function, FastPM/pkdgrav3: (a) the calibrated $M_\mathrm{vir}$ of the tables; (b) FastPM's own
+$M_\mathrm{vir}$. Bands: jackknife errors.}\label{fig:hmf}
+\end{figure}
+\begin{table}[h]\centering\small
+\caption{Hosts at $z=0$ per bin of $\log_{10}M_\mathrm{vir}$ [$\Msun$]. $N_F/N_P$: count ratio (calibrated mass;
+FastPM's own mass in brackets). Matched: fraction of pkdgrav3 hosts with a FastPM match, and the median and
+half-width of $\log_{10}M_F/M_P$ of the pairs. Offset: median centre distance of pairs over $R_\mathrm{vir}$.
+$b_F/b_P$: large-scale bias ratio ($P_{hm}/P_{mm}$ at $k<0.1\hMpc$).}\label{tab:halos}
+\fitwidth{\begin{tabular}{lrcccccc}
+\toprule
+bin & pkdgrav3 hosts & $N_F/N_P$ & matched & $\Delta\log M$ & offset & $b_F/b_P$ & $P_F/P_P$, $k<0.1$\\
+\midrule
+10.0--10.5 & 1\,247\,878 & 1.016 (0.621) & -- & -- & -- & $0.976\pm0.003$ & $0.957\pm0.007$\\
+10.5--11.0 & 468\,295 & 1.013 (0.750) & 0.708 & $0.000\,[0.044]$ & 0.29 & $0.988\pm0.007$ & $0.985\pm0.012$\\
+11.0--11.5 & 172\,377 & 1.005 (0.855) & 0.877 & $-0.005\,[0.030]$ & 0.22 & $1.017\pm0.002$ & $1.033\pm0.004$\\
+11.5--12.0 & 62\,363 & 1.017 (0.940) & 0.949 & $-0.007\,[0.022]$ & 0.15 & $1.052\pm0.006$ & $1.094\pm0.007$\\
+12.0--12.5 & 22\,333 & 1.017 (0.995) & 0.976 & $-0.004\,[0.020]$ & 0.11 & $1.058\pm0.007$ & $1.104\pm0.010$\\
+12.5--13.0 & 8\,004 & 1.013 (0.965) & 0.988 & $-0.011\,[0.022]$ & 0.09 & $1.059\pm0.020$ & $1.094\pm0.033$\\
+13.0--13.5 & 2\,699 & 0.976 (0.920) & 0.989 & $-0.008\,[0.025]$ & 0.08 & $1.027\pm0.010$ & $1.053\pm0.022$\\
+13.5--14.0 & 817 & 1.011 (0.882) & 0.984 & $-0.001\,[0.024]$ & 0.07 & $1.019\pm0.027$ & $1.007\pm0.054$\\
+14.0--15.0 & 229 & 0.985 (0.842) & 0.991 & $+0.003\,[0.025]$ & 0.07 & $1.001\pm0.037$ & $1.017\pm0.079$\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Halo by halo}
+71\% of pkdgrav3's $10^{10.5}$--$10^{11}$ hosts have a FastPM counterpart at $z=0$. The fraction rises to 88\% at
+$10^{11}$, 95\% at $10^{11.5}$ and 98--99\% above $10^{12}$. It also rises with redshift: 87\% at
+$10^{10.5}$--$10^{11}$ at $z=0.8$. Of the unmatched pkdgrav3 hosts at $10^{10.5}$--$10^{11}$, 94\% have no FastPM
+halo near them: FastPM does not form these halos, and the calibration restores their number but not their
+positions. The centres of the matched pairs are offset by 0.07--0.3\,$R_\mathrm{vir}$ (median), less for more
+massive hosts. The bulk velocities follow pkdgrav3's, with a regression slope of 0.995--0.999 below $10^{13}$ and
+0.96 above $10^{14}$. The rms velocity error is 3.5--8\% of $|v|$ below $10^{12.5}$, rising to 40\% above
+$10^{14}$, where the hosts move slowly.
+
+\subsection{Concentrations, velocities and secondary bias}
+FastPM's own concentrations are 0.17--0.79\,dex low at $z=0$, because its halos are not resolved inside a few
+mesh cells. $V_\mathrm{max}$ is 0.04--0.16\,dex low, and the velocity dispersion is 0.04--0.24\,dex low.
+\begin{itemize}
+  \item \textbf{Painted concentrations.} The tables therefore carry painted $r_s$, drawn from pkdgrav3's
+        conditional distribution at the host's mass and environment. They reproduce the distribution of $c$ and its
+        dependence on environment: concentration-dependent bias matches pkdgrav3's within the errors below
+        $10^{13}$ (Figure~\ref{fig:split}). Halo by halo, however, the painted $c$ correlates only weakly with
+        pkdgrav3's (Spearman 0.04--0.08).
+  \item \textbf{Velocity columns.} FastPM's own $V_\mathrm{max}$ and $\sigma_v$ should not be used.
+  \item \textbf{Bias by tidal anisotropy.} The secondary bias with the tidal anisotropy $\alpha$ is FastPM's own
+        and agrees with pkdgrav3's.
+\end{itemize}
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig/r3cmp_split.pdf}
+\caption{Secondary bias: mean $b_1$ of the top minus the bottom quartile at fixed mass, split by $c$ ((a) $z=0$,
+(b) $z=0.79$) and by the tidal anisotropy $\alpha$ ((c) $z=0$).}\label{fig:split}
+\end{figure}
+
+\subsection{Large-scale bias}\label{sec:bias}
+The large-scale bias of FastPM's hosts is within 2.5\% of pkdgrav3's from $10^{10}$ to $10^{11.5}$ at $z=0$
+(Figure~\ref{fig:bias}). Hosts of $10^{11.5}$--$10^{12.5}$ are 5--7\% too biased at $z\le0.6$, and those of
+$10^{12.5}$--$10^{13}$ 3--6\%. The same excess appears when FastPM's hosts are selected by abundance (the top $N$ at
+pkdgrav3's number density), so it is not a mass-scale error. It sits in hosts near larger halos. The lowest bin is
+5--7\% too biased at $z=1.2$--2.8. This excess is the main difference that carries into the galaxies
+(Section~\ref{sec:gal}).
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig/r3cmp_bias.pdf}
+\caption{(a) Large-scale bias ratio per $M_\mathrm{vir}$ bin and redshift; (b) fraction of pkdgrav3 hosts with a
+FastPM match; (c) scatter of $\log_{10}M_F/M_P$ of the pairs.}\label{fig:bias}
+\end{figure}
+
+\subsection{Host power spectra in mass bins}\label{sec:hostpk}
+The auto spectra of FastPM's hosts in mass bins, divided by pkdgrav3's, are flat in $k$ within $-1$ to $+3$ points
+from $k<0.1$ to $0.6<k<1\hMpc$ for the bins from $10^{10.5}$ to $10^{13}$ at $z=0$
+(Figure~\ref{fig:hostpk}). The ratio rises by 10 points over that range for $10^{10}$--$10^{10.5}$ and for
+$10^{13}$--$10^{13.5}$.
+\begin{itemize}
+  \item \textbf{Between bins.} The cross spectrum of two bins follows from their auto spectra:
+        $R_{ij}\approx\sqrt{R_{ii}R_{jj}}$, where $R$ is the F/P ratio. Over the 10 outputs and the bins up to
+        $10^{13}$, $|R_{ij}/\sqrt{R_{ii}R_{jj}}-1|$ has a median of 0.002 at $k<0.1$ and 0.006 at $0.1\le k<0.3$.
+        On large scales each bin therefore differs from pkdgrav3 by a single bias factor.
+  \item \textbf{Mode by mode.} At $z=0$, for the bins up to $10^{13.5}$, the two codes' host fields of one bin
+        correlate with $r=0.99$--0.999 at $k<0.1$ and 0.95--0.96 at $0.6<k<1$, noise included.
+\end{itemize}
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig/r3pk_v50_auto.pdf}
+\caption{Host auto power, FastPM/pkdgrav3, per $M_\mathrm{vir}$ bin and redshift (Poisson noise removed; bands:
+jackknife errors). Dashed: the previous build (v24j), which gives the same halos.}\label{fig:hostpk}
+\end{figure}
+
+\subsection{Merger links}
+FastPM links its FOF hosts between outputs during the run, without subhalos. Gaps of up to 3 outputs are bridged, and
+fragments are re-linked to their progenitors. At $512^3$ in a $50\Mpch$ box (an earlier build), the links were
+compared with consistent-trees run on the same FastPM particles. The half-mass scales agree (0.422 against 0.411 at
+$10^{10}$--$10^{11}$, rising to 0.568 against 0.581 above $10^{13}$). Of the main branches of $z=0$ hosts, 3--9\%
+end early at $a>0.45$, and 26\% at $a=0.12$. The links of \code{v50} have not yet been compared with the production
+consistent-trees at $2048^3$.
+
+%=====================================================================================================================
+\section{Galaxies}\label{sec:gal}
+%=====================================================================================================================
+The question for covariance mocks is not whether FastPM's halos match pkdgrav3's, but whether its galaxies do.
+Both codes' r3 boxes at snapshot 82 ($z=0.2013$) were populated with the \code{sahyadri_mocks} HOD tool (branch
+\code{phase0-1-box-mocks}, commit \code{78b2095}), with the production configuration of its r3 box mocks, and the
+same statistics were measured on both.
+
+\subsection{The mocks}\label{sec:gmocks}
+\begin{itemize}
+  \item \textbf{HOD.} The Smith et al.\ (2024) BGS model, with the two production parameter files:
+    \begin{itemize}
+      \item v5: 17 parameters, fitted on Sahyadri r3 to an AbacusSummit box target;
+      \item v0.1 spectroscopic: 19 parameters, with the satellite concentration factor $f_c=1.01$ and truncation
+            $r_t=0.87R_{200b}$, fitted to the v0.1 cut-sky.
+    \end{itemize}
+    The settings are those of production: $M_r-5\log h<-18$, seed 1, NFW satellites (truncated at $1.5R_{200b}$ for
+    v5), GAMA colours, and $M_{200b}$ as the halo mass. Rebuilt on pkdgrav3's Rockstar hosts, the mocks have exactly
+    the production numbers of galaxies: 227\,539 (v5) and 231\,138 (v0.1).
+  \item \textbf{FastPM's $M_{200b}$.} FastPM's own $M_{200b}$ is not calibrated: at fixed $M_{200b}$ and $z=0$ it has
+    26\% fewer hosts than pkdgrav3 at $10^{10}$--$10^{10.5}$ and 14\% fewer at $10^{14}$--$10^{14.5}$. The FastPM tables were therefore given
+    $M_{200b}=M_\mathrm{vir}\times10^{g(\log M_\mathrm{vir},\log c)}$:
+    \begin{itemize}
+      \item $M_\mathrm{vir}$ is the calibrated mass and $c=R_\mathrm{vir}/r_s$ the painted concentration;
+      \item $g$ is the median $\log_{10}(M_{200b}/M_\mathrm{vir})$ of pkdgrav3's hosts in cells of 0.1\,dex in mass
+            and 0.1 in $\log c$. It is measured on realisation r4, so that nothing is tuned on the test box r3.
+    \end{itemize}
+    On pkdgrav3 r3 this recipe reproduces Rockstar's $M_{200b}$ with a median offset below 0.0005\,dex and a
+    scatter of 0.008--0.011\,dex. Matched pairs agree in $M_{200b}$ to 0.008\,dex below $10^{13}$, and FastPM's is
+    0.017\,dex high above $10^{13.5}$. At fixed $M_{200b}$, FastPM then has 0.6--1.5\% more hosts above $10^{11}$
+    to $10^{13}$, and 2--5\% more above $10^{13.5}$ and $10^{14}$ (cumulative counts).
+  \item \textbf{Common random numbers.} The tool draws every random number from (seed, halo id, stream, index). It
+    decides with them whether a central exists, its magnitude, the number of satellites, their magnitudes, their
+    radii (in units of each code's $R_{200b}$), directions and velocity deviates. FastPM hosts matched to a pkdgrav3
+    host take that host's id. There are 2.38 million such hosts: 77\% of pkdgrav3's hosts with
+    $M_\mathrm{vir}=10^{10.5}$--$10^{11}$, and more than 90\% above $10^{11}$. The two codes' mocks therefore differ only through the
+    halos, and the comparison is not limited by the noise of the HOD draws.
+  \item \textbf{Controls,} both on pkdgrav3's own hosts:
+    \begin{itemize}
+      \item \emph{recipe}: Rockstar's $M_{200b}$ replaced by the same recipe, which measures what the recipe changes;
+      \item \emph{particle satellites}: satellites put on particles of the 1\% file instead of an NFW profile, the
+            tool's other production option, to give the scale of a modelling choice.
+    \end{itemize}
+\end{itemize}
+
+\subsection{Statistics}\label{sec:gstats}
+Each catalogue is taken at $M_r<-18$, $-19$, $-20$ and $-21$. Redshift space uses the $z$ axis as the line of sight,
+$s_z=z+v_z/(aH)$. Each statistic is measured in the full box and in the 8 boxes with one octant deleted (jackknife).
+Every quoted error is the jackknife error of the FastPM/pkdgrav3 ratio (or difference) formed row by row, so the
+cosmic variance that the two codes share cancels. The tools are \code{gal_stats.py} and \code{gal_tests.py}
+(Appendix~\ref{sec:prov}); a self-test checks every estimator on uniform and lognormal points, and the pair counts
+against Corrfunc to $10^{-14}$.
+\begin{itemize}
+  \item Power spectra: CIC on $512^3$, $k<1\hMpc$, multipoles $P_0,P_2,P_4$, Poisson noise removed from $P_0$.
+  \item Pair counts (Corrfunc), with exact analytic randoms for the box and for the box less an octant:
+    \begin{itemize}
+      \item $\xi(r)$, $0.05<r<50\Mpch$;
+      \item $w_p(r_p)$, $0.05<r_p<25\Mpch$, $\pi_\mathrm{max}=40\Mpch$;
+      \item $\xi_{0,2,4}(s)$, $0.5<s<50\Mpch$, from 40 bins in $\mu$.
+    \end{itemize}
+  \item Bispectrum: an FFT shell estimator, with shells of width $2k_f$ centred at 2--18\,$k_f$
+        ($k=0.063$--$0.565\hMpc$) and 131 closed triangles. Shot noise is removed, and
+        $Q=B/(P_1P_2+P_2P_3+P_3P_1)$.
+  \item Counts in spheres of $R=2$, 4, 8 and $16\Mpch$ about $64^3$ centres: $\bar\xi_2$, $S_3$, $S_4$.
+  \item Response to a long mode: power in $4^3$ sub-boxes ($50\Mpch$) and $8^3$ ($25\Mpch$), regressed on the
+        sub-box's matter overdensity $\delta_L$ from the code's own particles. The result is $d\ln P/d\delta_L$, the
+        quantity that sets the super-sample covariance.
+  \item Mode by mode: the cross spectrum of the two codes' galaxies, $r(k)=P_{FP}/\sqrt{P_FP_P}$ with noise
+        included, and the correlation of their counts in spheres.
+\end{itemize}
+
+\subsection{Same HOD parameters}\label{sec:gdirect}
+Tables~\ref{tab:gabunddirect}--\ref{tab:gcorrdirect} and Figures~\ref{fig:greal}--\ref{fig:gcorr} give the results
+when both codes' halos are populated with the same production HOD.
+\begin{itemize}
+  \item \textbf{Abundance.} FastPM has 1.1--1.9\% more galaxies. Its satellite fraction is higher by 1.4--4.7\%
+        (relative) for v5 and by 4.8--7.9\% for v0.1. The recipe alone lowers the number by 0.3--0.5\%.
+  \item \textbf{Bias.} FastPM's galaxies are more clustered on large scales:
+    \begin{itemize}
+      \item real-space $P_0$ at $k<0.1\hMpc$ is 7--11\% high for v5 and 11--12\% for v0.1, i.e.\ the bias is 3--6\%
+            high;
+      \item $w_p$ at $10<r_p<25\Mpch$ is 4--10\% high (v5);
+      \item in redshift space $P_0$ is 6--9\% high.
+    \end{itemize}
+        This is the host bias excess of Section~\ref{sec:bias}: the BGS centrals sit in $10^{11.2}$--$10^{13}$
+        hosts, whose bias is 2--7\% high. The 2--5\% excess of massive hosts adds satellites. The recipe accounts for
+        at most 1\% of $P_0$ at $k<0.1$ (v5; 1.5\% for v0.1).
+  \item \textbf{Scale dependence.} The real-space excess grows with $k$:
+    \begin{itemize}
+      \item $P_0$ is 15--16\% high at $0.6<k<1$ for v5 and 25--26\% for v0.1;
+      \item $w_p$ is 14--16\% high at $0.5<r_p<2\Mpch$ (v5; 21--23\% for v0.1), the transition from the one-halo to
+            the two-halo term;
+      \item below $0.5\Mpch$ the excess is smaller (3--8\% for v5).
+    \end{itemize}
+        The recipe adds 2--3\% (v5) and 4--7\% (v0.1) at $0.6<k<1$.
+  \item \textbf{Redshift space.} $P_0$ is flat in $k$, because the excess one-halo pairs are spread along the line of
+        sight. The quadrupole differs in two ways:
+    \begin{itemize}
+      \item at $k<0.1$, $\Delta P_2/P_0$ is $+0.02$ to $+0.04$ (v5; $+0.01$ to $+0.03$ for v0.1), as linear theory gives
+            for a 4--5\% higher bias ($+0.023$ at $\beta\approx0.54$);
+      \item at $0.2<k<0.4$ it is $-0.09$ to $-0.10$ (v5) and $-0.10$ to $-0.13$ (v0.1): FastPM has more pairs in
+            fingers of god.
+    \end{itemize}
+        For comparison, putting the satellites on particles instead of an NFW profile changes $\Delta P_2/P_0$ there
+        by $+0.02$ to $+0.06$.
+  \item \textbf{Higher order.}
+    \begin{itemize}
+      \item The reduced bispectrum $Q$ is 4--9\% high over all triangles for v5 (7--12\% equilateral) and 9--21\% for
+            v0.1. Most of this is the $M_{200b}$ recipe, which alone raises $Q$ by 3--5\% (v5) and 6--12\% (v0.1).
+            The matter $Q$ of FastPM is 1.3\% low.
+      \item $S_3$ at $R=4$--$16\Mpch$ is 4--9\% high for v5 (recipe: 2--6\%), and $S_4$ 8--23\% (recipe: 4--19\%).
+      \item The variance of the counts, $\bar\xi_2(8\Mpch)$, is 10--12\% high (v5), as $P_0$ is; the recipe adds 1\%.
+    \end{itemize}
+        The recipe has only 0.01\,dex of scatter, yet it changes the higher-order statistics by several percent.
+        A check on pkdgrav3 r3 (\code{m200b_env.py}, job 2540297) shows why:
+        \begin{itemize}
+          \item the recipe's median is right in every quartile of $b_1$ and of $T/|U|$ (within 0.002\,dex), so
+                there is no trend with environment in the median;
+          \item but Rockstar's $M_{200b}$ has a positive tail that the recipe removes: 5--9\% of hosts lie more than
+                0.02\,dex above the recipe, and at most 2\% below;
+          \item above $10^{12.5}$ those tail hosts are 28--53\% more biased than the rest.
+        \end{itemize}
+        The recipe gives these hosts a smaller $M_{200b}$, and with it fewer satellites and a smaller $R_{200b}$,
+        which puts their satellites closer to the centre. This is the likely cause, but it has not been tested
+        directly. A recipe that keeps the scatter, for example FastPM's own $M_{200b}/M_\mathrm{vir}$ about its
+        median, would test it.
+  \item \textbf{Response.} The galaxies' $d\ln P/d\delta_L$ in $50\Mpch$ sub-boxes is 4--8\% high for v5 and 5--13\%
+        for v0.1, close to the bias excess. For matter, FastPM's response is $0.994\pm0.003$ of pkdgrav3's at $k<0.3$
+        and $0.980\pm0.004$ at $0.3<k<1$. The two codes' sub-box overdensities correlate at 0.99999.
+  \item \textbf{Mode by mode.} The two codes' galaxies are nearly the same field (Table~\ref{tab:gcorrdirect},
+        Figure~\ref{fig:gcorr}):
+    \begin{itemize}
+      \item at $M_r<-18$, noise included, $r=0.9994$, 0.998, 0.996 and 0.993 in the bands $k<0.1$, 0.1--0.3,
+            0.3--0.6 and 0.6--1 (real space), and 0.9995 to 0.979 in redshift space;
+      \item at $M_r<-21$, where shot noise is larger, $r$ falls to 0.9975--0.975;
+      \item the counts in $8\Mpch$ spheres correlate at 0.989--0.998.
+    \end{itemize}
+\end{itemize}
+\input{galt_tables_direct.tex}
+\begin{figure}[p]\centering
+\includegraphics[width=\textwidth]{fig/galt_real.pdf}
+\caption{Real space, same HOD: FastPM/pkdgrav3 for $P_0(k)$, $w_p(r_p)$ and $\xi(r)$, per threshold (bands:
+jackknife errors of the ratio). Grey: the controls on pkdgrav3's hosts at $M_r<-18$ (dashed: the $M_{200b}$ recipe;
+dotted: satellites on particles). Rows: HOD v5 and v0.1.}\label{fig:greal}
+\end{figure}
+\begin{figure}[p]\centering
+\includegraphics[width=\textwidth]{fig/galt_rsd.pdf}
+\caption{Redshift space, same HOD: $P_0$ ratio, $(P_2-P_{2,P})/P_{0,P}$, $\xi_0$ ratio and
+$(\xi_2-\xi_{2,P})/\xi_{0,P}$.}\label{fig:grsd}
+\end{figure}
+\begin{figure}[p]\centering
+\includegraphics[width=\textwidth]{fig/galt_ho.pdf}
+\caption{Higher order, HOD v5: $Q$ (equilateral, and squeezed with $k_3=2k_f$), $B$ (equilateral), and the moments of
+the counts in spheres. Dotted: matter; dashed: the $M_{200b}$ recipe on pkdgrav3's hosts.}\label{fig:gho}
+\end{figure}
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig/galt_resp.pdf}
+\caption{Response of the sub-box power to the sub-box matter overdensity, HOD v5: (a) $4^3$ and (b) $8^3$ sub-boxes
+(solid: FastPM; dashed: pkdgrav3; grey: matter); (c) FastPM/pkdgrav3 in $4^3$ sub-boxes.}\label{fig:gresp}
+\end{figure}
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig/galt_corr.pdf}
+\caption{Correlation of FastPM's and pkdgrav3's galaxies, HOD v5: $1-r(k)$ in real (a) and redshift space (b),
+noise included; (c) $1-$ the correlation of the counts in spheres.}\label{fig:gcorr}
+\end{figure}
+\FloatBarrier
+
+\subsection{HOD refitted on each code}\label{sec:grefit}
+On data, the HOD is fitted to the measured number density and $w_p(r_p)$. A mock for covariance is used in the same
+way: its HOD is fitted to the data, and its other statistics then follow from it. This test does that, with
+pkdgrav3's production-HOD mocks standing in for the data (job 2540296):
+\begin{itemize}
+  \item \textbf{Target:} $n$ and $w_p$ of pkdgrav3's mocks at nine thresholds, $M_r<-22$ to $-18$ in steps of 0.5
+        (the tool's \code{box_wp_direct.py}; $\pi_\mathrm{max}=40\Mpch$).
+  \item \textbf{Fit:} with the tool's fitter (\code{fit_hod.py}), on its halo-model tables of each code's
+        hosts (\code{build_wp_tables.py}, redshift space). Errors: the tool's defaults, 5\% on $w_p$ and 1\% on $n$ plus
+        model errors of 1.5\% and 0.5\%; $0.1<r_p<20\Mpch$, 144 data points. Four starts from the production values.
+        The v5 form keeps its 17 parameters. For v0.1 the satellite concentration factor $f_c$ and truncation $r_t$ are
+        fitted too, as in its production fit.
+  \item \textbf{Closure:} the same fit on pkdgrav3's own tables shows what the fitter itself changes.
+\end{itemize}
+Mocks with the fitted parameters were made and measured like the others (Tables~\ref{tab:gfit},
+\ref{tab:gabundrefit}--\ref{tab:gcorrrefit}; Figures~\ref{fig:grefit}--\ref{fig:ghosts}).
+
+\begin{table}[h]\centering\small
+\caption{The refits. $\chi^2$ for 144 data points, at the production values and at the best fit. ``$w_p$ rms'':
+the rms of the fitted model's $w_p$ over the target's at $0.1<r_p<20\Mpch$, at $M_r<-18$ to $-20$. $f_\mathrm{sat}$ at
+$M_r<-18$ from the mocks. --: not a parameter of the form.}\label{tab:gfit}
+\begin{tabular}{llrrcccc}
+\toprule
+form & halos & $\chi^2$ start & $\chi^2$ best & $w_p$ rms & $f_c$ & $r_t/R_{200b}$ & $f_\mathrm{sat}$\\
+\midrule
+v5 & pkdgrav3 & 413 & 291 & 0.8--1.4\% & -- & 1.5 & 0.345\\
+   & FastPM & 932 & 292 & 2.6--3.0\% & -- & 1.5 & 0.381\\
+v0.1 & pkdgrav3 & 214 & 135 & 1.0--1.4\% & 0.812 & 0.844 & 0.153\\
+     & FastPM & 1\,211 & 156 & 1.3--2.4\% & 0.862 & 0.714 & 0.129\\
+\midrule
+\multicolumn{5}{l}{production values; pkdgrav3 with them} & 1.012 & 0.870 & 0.337 (v5), 0.156 (v0.1)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{The fits.} FastPM's $\chi^2$ falls from 932 to 292 (v5) and from 1\,211 to 156 (v0.1); pkdgrav3's own
+        refit reaches 291 and 135. Most of the remaining $\chi^2$ comes from the bright thresholds ($-21.5$, $-22$),
+        where the target is noisy. At $-18$ to $-20$ the fitted $w_p$ is within 2.6--3.0\% rms of the target for v5
+        and within 1.3--2.4\% for v0.1. For pkdgrav3's own refit the figures are 0.8--1.4\% and 1.0--1.4\%.
+  \item \textbf{Two-point statistics now agree.} In real-space $P_0$ at $k<0.1\hMpc$:
+    \begin{itemize}
+      \item v0.1 form: $-0.3$ to $+2.5\%$, against $+11$--$12\%$ with the production HOD;
+      \item v5 form: $+0.6$ to $+3.7\%$, against $+7$--$11\%$.
+    \end{itemize}
+        The quadrupole excess is gone: $\Delta P_2/P_0$ at $0.2<k<0.4$ is $-0.03$ to $+0.03$, against $-0.09$ to
+        $-0.13$ with the production HOD. Redshift-space $P_0$ is within 2.5\% (v0.1) and 3.6\% (v5) at $k<0.1$.
+        $w_p$ at $r_p<0.5\Mpch$ is 3--7\% low for v0.1, but pkdgrav3's own refit is 1--5\% low there too.
+  \item \textbf{But the two forms absorb FastPM's excess differently} (Figure~\ref{fig:ghosts}):
+    \begin{itemize}
+      \item v5 puts more satellites into lighter hosts: at $M_r<-18$, $f_\mathrm{sat}$ rises from 0.337 to
+            0.381, the satellites' mean $\log M_{200b}$ drops by 0.13, and the fraction of satellites in hosts above
+            $10^{13}$ falls from 0.557 to 0.495;
+      \item v0.1 instead lowers $f_\mathrm{sat}$ to 0.129 and keeps the satellites in massive hosts (0.10\,dex
+            heavier).
+    \end{itemize}
+  \item \textbf{Statistics that were not fitted.}
+    \begin{itemize}
+      \item v0.1 form: they agree with pkdgrav3 within their errors. $Q$ over all triangles is 1.00--1.06
+            ($\pm$0.02--0.07); $S_3$ at $R=8\Mpch$ is 1.00--1.04; the response is 0.97--1.00 at $k<0.3$ and
+            0.98--1.01 at $0.3<k<1$ ($\pm$0.01--0.07).
+      \item v5 form: at $-18$ to $-20$ they are significantly low. $Q$ is 0.86--0.89, $S_3$ ($R=8$) 0.89--0.92,
+            $S_4$ ($R=8$) 0.76--0.81, and the response 0.92 at $k<0.3$ and 0.88--0.89 at $0.3<k<1$ (errors
+            0.01--0.03). At $-21$ they are within 5\%.
+      \item pkdgrav3's own refit changes all of these by at most 2.5\% at $-18$ to $-20$ (4\% for $S_4$).
+    \end{itemize}
+  \item \textbf{Mode by mode} (Table~\ref{tab:gcorrrefit}): after the refit the galaxies still correlate with
+        pkdgrav3's at $r=0.9996$, 0.998, 0.995 and 0.991 (v0.1, $M_r<-18$, real space). For v5 the values are 0.9994
+        to 0.984, slightly lower than with the same HOD, because a changed HOD selects partly different galaxies.
+\end{itemize}
+\emph{Conclusion.} Refitted like data, FastPM's galaxies reproduce pkdgrav3's two-point statistics in real and
+redshift space up to $k=1\hMpc$ to about 3.5\% (v0.1 form) and 5\% (v5 form). With an HOD that is free in its satellite profile (the v0.1 form), they also
+reproduce the bispectrum, the counts-in-spheres moments and the response within errors of a few percent. Matching
+$n$ and $w_p$ alone does not guarantee this: the v5 form matches them equally well, yet its galaxies are 8--14\% low
+in $Q$, $S_3$ and the response. The HOD form used for the mocks has to pass this test.
+
+\input{galt_tables_refit.tex}
+
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig/galt_refit.pdf}
+\caption{Two-point statistics with each code's HOD refitted to pkdgrav3's $n$ and $w_p$: FastPM / pkdgrav3 (production
+HOD). Grey dashed: pkdgrav3 refitted (the fitter's closure); dotted: FastPM with the production HOD. Bands: jackknife
+errors of the ratio; grey band: $\pm2\%$ ($\pm0.02$ in (d), (h)).}\label{fig:grefit}
+\end{figure}
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig/galt_refit_ho.pdf}
+\caption{As Figure~\ref{fig:grefit}, for the statistics that were not fitted: $Q$ of equilateral triangles, $S_3$ of
+counts in spheres and the response $d\ln P/d\delta_L$ ($4^3$ sub-boxes).}\label{fig:grefitho}
+\end{figure}
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig/galt_hosts.pdf}
+\caption{How the refitted HODs populate halos, $M_r<-18$: mean central (a, d) and satellite (b, e) occupation, and
+the distribution of the satellites' host mass (c, f). With the production HOD, FastPM's occupation equals pkdgrav3's
+by construction; only its distribution of hosts differs (dotted).}\label{fig:ghosts}
+\end{figure}
+\FloatBarrier
+
+
+
+%=====================================================================================================================
+\section{What this means for covariance mocks}\label{sec:cov}
+%=====================================================================================================================
+\subsection{A model of FastPM's galaxy field}
+Matched initial conditions allow a sharper test than comparing two sets of independent boxes. Write FastPM's galaxy
+field as pkdgrav3's times a transfer function, plus a part that does not correlate with pkdgrav3's:
+\begin{equation}
+\delta_g^F(\mathbf{k})=T(k)\,\delta_g^P(\mathbf{k})+\epsilon(\mathbf{k}),\qquad
+\frac{P_\epsilon}{P_F}=1-r^2(k).
+\end{equation}
+If $\epsilon$ is small and Gaussian, FastPM's covariance is pkdgrav3's rescaled by $T^2(k)\,T^2(k')$, plus a
+diagonal term of relative size $1-r^2$. The measured correlation (Table~\ref{tab:gcorrdirect}) gives at
+$M_r<-18$ (v5, real space, noise included) $1-r^2=0.0012$, 0.0044, 0.0078 and 0.014 in the four bands up to
+$k=1\hMpc$. In redshift space it is 0.0010, 0.0046, 0.015 and 0.042. The uncorrelated part is thus below 1.5\% of the
+power at $k<0.6$ and below 4.2\% at $k<1$. It includes the shot noise of the galaxies that the two mocks do not
+share. Almost all of FastPM's galaxy field is pkdgrav3's, rescaled.
+
+\subsection{What the tests imply}
+\begin{itemize}
+  \item \textbf{Gaussian part.} It scales as $P^2$. With the production HOD, FastPM's real-space $P_0$ is 9--15\%
+        high at $M_r<-18$ (v5), so its variance would be 20--31\% too large (16--17\% in redshift space). The
+        amplitude must therefore be refitted, as it would be on data: Section~\ref{sec:grefit}.
+  \item \textbf{Super-sample part.} $\mathrm{Cov}_\mathrm{SSC}=\sigma_b^2R(k)R(k')P(k)P(k')$, with
+        $R=d\ln P/d\delta_L$, measured directly by the sub-boxes. FastPM's galaxy response is 4--8\% high with the
+        production HOD, close to its bias excess; its matter response is 0.6\% low at $k<0.3$ and 2\% low at
+        $0.3<k<1$.
+  \item \textbf{Connected part.} It needs the trispectrum, which was not measured. Its proxies are high for v5: the
+        reduced bispectrum by 4--9\% (mean over all triangles), and $S_3$ and $S_4$ of counts in spheres
+        ($R=4$--$16\Mpch$) by 4--9\% and 8--23\%. Most of that comes from the $M_{200b}$ recipe, not from FastPM's
+        halos (Section~\ref{sec:gdirect}).
+\end{itemize}
+
+\subsection{After the refit}
+Refitted as on data, FastPM's galaxies with the v0.1 form reproduce pkdgrav3's statistics as follows:
+\begin{itemize}
+  \item \textbf{Gaussian part:} $P_0$ within 2.6\% in real space and 3.4\% in redshift space up to $k=1$, so this part
+        would be within about 5--7\%;
+  \item \textbf{Super-sample part:} the response within 3\% ($\pm$3--7\%), so this part would be within about 6\%;
+  \item \textbf{Connected part:} its proxies agree within their errors, $Q$ and $S_3$ to within 6\%.
+\end{itemize}
+With the v5 form, the Gaussian part would still be within about 10\%, but the super-sample part would be 14--23\% low
+(the response squared), and the connected part probably low too. These are single-box tests of the ingredients of
+the covariance; the covariance itself still needs the matched pairs of the next section.
+
+\subsection{How many matched pairs a direct test needs}
+A covariance can be compared directly with $N$ pairs of matched boxes. The variance ratio of a band power is then
+measured to $\sigma(\ln s_F^2/s_P^2)\approx\sqrt{4(1-\rho^2)/(N-1)}$, where $\rho=r^2$ is the correlation of the two
+codes' band powers. Table~\ref{tab:pairs} uses the measured $r$. Nine pairs would test the variance to 3.5--12\% per band
+up to $k=1$ (real space); nine unpaired boxes would give only 71\%. Nine pkdgrav3 boxes (r3--r10, r12) already have
+complete tables; each FastPM partner costs about 1\,460 core-hours with its tables, and holds one node for about
+7.6\,h.
+\begin{table}[h]\centering\small
+\caption{Precision of a variance ratio from $N$ matched pairs, $\sqrt{4(1-r^4)/(N-1)}$, with the measured $r$ of
+$M_r<-18$ galaxies (v5). Unpaired boxes: $\sqrt{4/(N-1)}$.}\label{tab:pairs}
+\begin{tabular}{lcccc|c}
+\toprule
+& $k<0.1$ & 0.1--0.3 & 0.3--0.6 & 0.6--1 & unpaired\\
+\midrule
+$N=3$, real space & 0.069 & 0.132 & 0.176 & 0.234 & 1.41\\
+$N=9$, real space & 0.035 & 0.066 & 0.088 & 0.117 & 0.71\\
+$N=9$, redshift space & 0.032 & 0.068 & 0.121 & 0.203 & 0.71\\
+$N=20$, real space & 0.022 & 0.043 & 0.057 & 0.076 & 0.46\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{What is still untested}
+\begin{itemize}
+  \item The covariance itself: this needs FastPM partners for more pkdgrav3 boxes (each run needs your approval).
+  \item Other redshifts and samples: only snapshot 82 and the two spectroscopic HODs were tested.
+  \item The $M_{200b}$ assignment: the recipe changes the higher-order statistics by several percent even on
+        pkdgrav3's halos. A calibrated $M_{200b}$ from FastPM's own mass profile, or an HOD on the calibrated
+        $M_\mathrm{vir}$, would avoid it.
+  \item Long modes beyond $50\Mpch$: the response was measured in sub-boxes of $50$ and $25\Mpch$; larger
+        sub-boxes need larger boxes.
+\end{itemize}
+
+%=====================================================================================================================
+\section{Scaling with box size at the same resolution}\label{sec:scale}
+%=====================================================================================================================
+At fixed spacing ($L/N=0.098\Mpch$) the cost is linear in volume as measured. From $512^3$ to $2048^3$, 64 times the
+particles took 62 times the core-hours. Peak memory is 85.9 bytes per particle, the force mesh included. The
+step schedule and the calibration of masses and concentrations depend on the spacing, not on the box, and carry over
+unchanged: the calibration was fitted in $50\Mpch$ twins and holds at 200. Table~\ref{tab:scale} scales the
+measured $2048^3$ run.
+\begin{table}[h]\centering\small
+\caption{FastPM boxes at the Sahyadri resolution, scaled from job 2540271 (1\,075 core-hours, 737.8\,GB). The
+core-hours are lower bounds: the FFT's $\log N$ factor adds 5--20\%, and nothing has yet run on more than one node, so
+the cost of exchanges between nodes is not measured.}\label{tab:scale}
+\begin{tabular}{rrrrr}
+\toprule
+box [$\Mpch$] & particles & peak memory & 768\,GB nodes & core-hours per run\\
+\midrule
+200 & $2048^3$ & 0.74\,TB & 1 (at its limit) & 1\,075\\
+300 & $3072^3$ & 2.5\,TB & 4 & $\approx3\,600$\\
+400 & $4096^3$ & 5.9\,TB & 8 & $\approx8\,600$\\
+500 & $5120^3$ & 11.5\,TB & 16 & $\approx16\,800$\\
+600 & $6144^3$ & 19.9\,TB & 26 & $\approx29\,000$\\
+1\,000 & $10240^3$ & 92\,TB & $\approx125$ & $\approx134\,000$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What a BGS cap needs.}
+A box that holds a cap of the survey without replication must be twice the comoving distance to the redshift
+limit. For $\Omega_m=0.3138$ that distance is 293, 571 and $1\,082\Mpch$ at $z=0.1$, 0.2 and 0.4, so the box must
+be about 590, 1\,140 and $2\,160\Mpch$ on a side. At this resolution even the $z<0.1$ box is about 27\,000 core-hours
+and 18\,TB of memory, and $z<0.4$ is about 1.4 million core-hours and 0.9\,PB. Cut-sky mocks of the whole cap at the
+Sahyadri resolution are not feasible. The volume of a cap of 9\,300\,deg$^2$ is 3, 22 and 150 times that of one
+$200\Mpch$ box to $z=0.1$, 0.2 and 0.4.
+
+\paragraph{A route that keeps the resolution.}
+\begin{itemize}
+  \item Measure the connected (small-scale) covariance per unit volume from many one-node $200\Mpch$ boxes.
+  \item Add the Gaussian part analytically, with the exact survey window.
+  \item Add the super-sample part from the response, which these boxes measure directly (Section~\ref{sec:gdirect}).
+\end{itemize}
+1\,000 boxes cost about 1.5 million core-hours with their tables (1\,460 each), about 2.6 months of all of
+pawna's 768 cores. Finding halos only at the 37
+outputs with $z\le0.5$, without the environment fields, would cut a run to about 590 core-hours. That needs an option
+to choose the outputs, and it gives up the merger links. Cut-sky mocks of the full cap would need a coarser spacing,
+set by the faintest sample used: halving the resolution is 8 times cheaper per volume, but the calibration would
+then have to be refitted (with cheap $512^3$ twins).
+
+%=====================================================================================================================
+\appendix
+\section{Provenance}\label{sec:prov}
+%=====================================================================================================================
+\begin{itemize}
+  \item \textbf{FastPM run:} PBS job 2540271 (2026-12-31), node3. Build \path{/storage/shadab/fastpm_dev/bin/v50/lean}
+        (commit \code{1e28ac9} of \code{pkdgrav3-ic}); configuration \path{results/prod2048/r3_v50/run.lua}.
+        Outputs are in \path{/storage/shadab/fastpm_dev/prod2048/r3_v50/} (\code{run/}: \code{.pkc} subsamples;
+        \code{pq/}: 405 Parquet tables).
+  \item \textbf{pkdgrav3 reference:} \path{/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048/r3}
+        (particles) and \path{/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet}
+        (Rockstar tables), read only.
+  \item \textbf{Matter and halos} (Sections~\ref{sec:matter}--\ref{sec:halos}): in job 2540271, with
+        \code{pk_pkc.py}, \code{halo_cmp_pq.py} and \code{halo_pk_bins.py}. The results are in
+        \code{results/prod2048/r3_v50/cmp2048/} and \code{pkbins_tables/}, and the figures come from
+        \code{plot_r3cmp.py}.
+  \item \textbf{Galaxies} (Section~\ref{sec:gal}): PBS job 2540294 (\code{jobs/galtests/job_galtests.pbs}, node4, 32
+        cores; 14\,min wall, 16.7\,GB peak). It ran these steps:
+    \begin{itemize}
+      \item \code{fpm_hod_halos.py}: FastPM host tables for the tool, the $M_{200b}$ recipe from pkdgrav3 r4, and the
+            control;
+      \item \code{sahyadri_mocks.cli box} (commit \code{78b2095}, no local changes): 8 mocks of 5--64\,s each;
+      \item \code{gal_tests.py} with \code{gal_stats.py}: all statistics in 10.4\,min.
+    \end{itemize}
+        The self-test (\code{gal_stats.py --selftest}, job 2540295) compares the pair counts with Corrfunc to
+        $10^{-14}$. The HOD refit ran in job 2540296 (\code{jobs/galtests/job_galrefit.pbs}). Results:
+        \code{results/galtests/} (\code{galtests_s82.json}, \code{galrefit_s82.json}, the logs and the mock
+        metadata); figures and tables from \code{plot_galtests.py} and \code{galtests_tables.py}. The deployed
+        \code{gal_stats.py} and \code{gal_tests.py} differed from the committed ones only in the self-test's Corrfunc
+        call and in the source of one grid size (same value); all job logs list the checksums.
+  \item \textbf{HOD refit} (Section~\ref{sec:grefit}): PBS job 2540296 (\code{jobs/galtests/job_galrefit.pbs},
+        node4, 32 cores, 24\,min wall). It made the targets (\code{box_wp_direct.py}), the tables
+        (\code{build_wp_tables.py}, 3.7\,min each), the fits (\code{fit_hod.py}, 0.4--1.8\,min), the 4 mocks, and
+        all statistics (9.4\,min, 16.7\,GB peak). The hosts of each mock (\code{gal_hosts.py}, job 2540298) and the
+        $M_{200b}$ residual against environment (\code{m200b_env.py}, job 2540297) took a minute each. Results:
+        \code{results/galtests/refit/}; figures from \code{plot_galtests.py} and \code{plot_galhosts.py}.
+  \item \textbf{Analysis cost:} about 21 core-hours (cores held $\times$ wall time) for all galaxy jobs, beside the
+        1\,075 of the run.
+\end{itemize}
+
+\end{document}

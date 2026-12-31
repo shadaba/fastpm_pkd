@@ -1,0 +1,13 @@
+#!/bin/bash -l
+#PBS -N m200benv
+#PBS -l select=1:ncpus=4:mem=24gb
+#PBS -l walltime=00:20:00
+#PBS -j oe
+# m200b_env.py on the pkdgrav3 r3 hosts at snapshot 82 (read only): the residual of the M200b recipe against b1 and T/|U|.
+D=/storage/shadab/fastpm_dev/galtests/m200benv
+cd $D
+md5sum m200b_env.py fpm_hod_halos.py halo_cmp_pq.py > $D/job.md5
+/usr/bin/time -v /user/shadab/sahyadri_prod/codes/venv/bin/python m200b_env.py \
+    --pkd-pq /storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet \
+    --cal-json /storage/shadab/fastpm_dev/galtests/halos/m200b_82.json --snap 82 --out $D/m200b_env.json > $D/m200b_env.log 2>&1
+echo "rc=$? $(date)" >> $D/m200b_env.log
