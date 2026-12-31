@@ -3,6 +3,8 @@
 Tools, PBS job scripts and notes for running FastPM from the same initial conditions as the
 Sahyadri pkdgrav3 production runs and comparing them.
 
+What the FastPM branch changes, how it compares with pkdgrav3 and how the calibration works: `../README_fastpm_pkd.md`.
+
 - `notes/notes.tex` (`notes.pdf`): full working notes: matched ICs, validation, sweeps, memory model, log.
 - `tools/`: `make_fastpm_lua.py` (matched FastPM parameter files), `compare_ic.py`, `pkc_to_bigfile.py`,
   `compare_snap.py` (P(k), r(k), halo counts), `bigfile_np.py`, `memmon.sh` (PSS memory monitor).

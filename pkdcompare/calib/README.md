@@ -41,7 +41,7 @@ matched-IC runs (notes, section "What FastPM can and cannot give").
     - `use`: if present, the output whose fit is used.
   - The previous OLS calibration (`"model": "ols"`, version 2) is in git history (commit ada8b73); cpaint.py still
     applies it.
-- `cpaint_L200N2048_hc.json` and `cpaint_L50N512_hc.json` (2026-12-23; use these for new tables): the two
+- `cpaint_L200N2048_hc.json` and `cpaint_L50N512_hc.json` (2026-12-23): the two
   calibrations above with Rockstar's host rule at the calibrated radius (`"host_rule": "cal"`). A halo is a host
   unless its centre lies inside the calibrated Rvir of a more massive halo, as in pkdgrav3's tables.
   - The mass map of every output is refitted on the hosts of that rule (`tools/cpaint_remap.py`, on the L50N512
@@ -51,6 +51,20 @@ matched-IC runs (notes, section "What FastPM can and cannot give").
   - `otf_to_parquet.py` takes the calibration's `host_rule` unless `--host-rule` is given.
   - r3 tables (`prod2048/r3/pq_hc`): 8,664,179 hosts at z = 0 against 8,709,008 with the in-run rule. One host lies
     inside a bigger halo's table Rvir, against 41,589 with the in-run rule (z = 0.79: 0 against 93,185).
+- `cpaint_L200N2048_ysl15v24jr105_hc.json` and `cpaint_L50N512_ysl15v24jr105_hc.json` (2026-12-29; **the production
+  calibration**, used for the 2048^3 r3 runs 2540159 and 2540271): `_hc` files as above, with the mass map refitted for
+  the current configuration.
+  - The configuration: halo finder ysl15 (`halo_otf_so_excl`, `split_rout` 1.5, `split_rsym`, `split_so` 1,
+    `split_ll2` 0.07), the 67-step ramp (`make_fastpm_lua.py --scheme outramp --ramp 1.05 --steps 40 --a-switch
+    0.3333334`), bin/v24j and every later build (their halos agree at the rounding noise floor).
+  - The concentration model is that of `cpaint_L200N2048_hc.json` (pkdgrav3 r3, r4, r5). Only the map changes:
+    FastPM's masses depend on the schedule (at 10^12 and z = 1.24 the map is 0.103 dex for 61 steps, 0.027 for the
+    ramp).
+  - Fitted on the L50N512 twins of both seeds (`jobs/prod2048/job_twin512_ysl15.pbs` with VER=v24j, TAG=r105,
+    SCHEME=outramp, ASW=0.3333334, RAMP=1.05, GRAD=1, COARSE=2), then `jobs/prod2048/job_cpysl15v24jr105.pbs` (fit,
+    the map copied into the L200 file, remap with host rule `cal`, tests). Records and md5s:
+    `results/steps512/ramp/cpysl15v24jr105`.
+  - Map at z = 0: +0.195 dex at 10^10, +0.061 at 10^11, +0.018 at 10^12, +0.035 to +0.049 above 10^13.
 
 ## Use
 
@@ -59,7 +73,7 @@ python pkdcompare/tools/cpaint_apply.py --pp <sahyadri post-process dir> --cal p
     --otf <run>/halos [--snaps all] [--seed 12345]
 ```
 
-For a FastPM run of the production box, use `cpaint_L200N2048.json`. The run's in-run vahc must match production.
+For a FastPM run of the production box in the current configuration, use `cpaint_L200N2048_ysl15v24jr105_hc.json`. The run's in-run vahc must match production.
 The defaults at N = 2048 already do: `halo_otf_pp_grid` = min(Nc, 1024) and `halo_otf_kmax_b1` = 0.1.
 
 This writes `out_<snap>.cpaint` next to each `out_<snap>.fofso`, in the sahyadri binary table format. The columns

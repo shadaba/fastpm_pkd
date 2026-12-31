@@ -1,6 +1,13 @@
 FastPM
 ======
 
+.. note::
+
+   This is the Sahyadri fork of FastPM (branch ``pkdgrav3-ic``): initial conditions identical to pkdgrav3's, an
+   in-run halo finder, outputs in the Sahyadri production formats and halo masses calibrated to pkdgrav3.
+   `README_fastpm_pkd.md <README_fastpm_pkd.md>`_ describes what it changes, how it compares with pkdgrav3 and how
+   the calibration works.
+
 CI-Status
 
 .. image:: https://github.com/fastpm/fastpm/workflows/main/badge.svg

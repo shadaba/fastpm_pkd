@@ -1,0 +1,79 @@
+#!/bin/bash -l
+#PBS -N memtest512
+#PBS -l select=1:ncpus=23:mpiprocs=16:mem=40gb:host=node4
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Where does the memory of the first output grow between builds and settings? The 512^3 twin's configuration (as
+# job_kdfast512.pbs, t10's variant settings: leaf 8, halo_otf_fof_cores 46, force_readout_cores 23, FASTPM_THP=1),
+# each variant run only to the SO stage of output STOPSNAP (default 0, ~70 s; 40: ~18 min) and then stopped; reported:
+# the halo_otf memory lines of that output (VmHWM and RSS summed over ranks, the largest rank's peak) and, per output,
+# the force steps' peak since the previous output ('before' peak) and the resident memory then ('before' now).
+# Results: memtest/<TAG>.txt.
+#   MVARIANTS (separated by '/'): name:ver:cpus:np:env  (cpus empty: not pinned; env separated by '+')
+#   qsub -v TAG=m1,MVARIANTS="u41:v41::16:FASTPM_THP=1/p41:v41:169-191:16:FASTPM_THP=1" job_memtest.pbs
+set -u
+TAG=${TAG:?}
+MVARIANTS=${MVARIANTS:?}
+STOPSNAP=${STOPSNAP:-0}
+SEED=63048
+W=/storage/shadab/fastpm_dev/kdfast
+T=/storage/shadab/fastpm_dev/tools
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process     # production code, read only
+source $SRC/env_pawna.sh
+mkdir -p $W/memtest
+OUT=$W/memtest/$TAG.txt
+LOC=/var/tmp/shadab_memtest_${PBS_JOBID%%.*}
+trap 'cd / && rm -rf $LOC' EXIT
+mkdir -p $LOC && cp /storage/shadab/fastpm_dev/sweep256/pk_z49.txt $LOC/ && cd $LOC
+log() { echo "memtest $TAG: $* $(date)" | tee -a $OUT; }
+log "node $(hostname) $LOC variants $MVARIANTS; THP $(cat /sys/kernel/mm/transparent_hugepage/enabled); numa nodes $(ls -d /sys/devices/system/node/node* | wc -l)"
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 512 50 512 0.3137721 > tables.lua || { log "tables failed"; exit 1; }
+$PY $T/make_fastpm_lua.py --nc 512 --box 50 --seed $SEED --pk pk_z49.txt --no-sort --no-snapshot --steps 40 \
+    --scheme outramp --ramp 1.05 --a-switch 0.3333334 --B 2 --np-alloc 3.0 --outputs all --extra lean_store=true \
+    --extra force_realspace_gradient=true --extra store_trim_slack=0 --extra halo_otf=\"run/halos\" --outdir run \
+    > base.lua || { log "lua failed"; exit 1; }
+cat tables.lua >> base.lua
+cat >> base.lua <<LUA
+halo_otf_split_ll = 0.1
+halo_otf_split_rfac = 1.0
+halo_otf_split_hyst = 0
+halo_otf_kmax_b1 = 0.3   -- production 0.1 is below the first k bin at L = 50
+fof_kdtree_thresh = 32
+-- ysl15 (notes sec:psplit)
+halo_otf_so_excl = true
+halo_otf_split_rout = 1.5
+halo_otf_split_rsym = true
+halo_otf_split_so = 1.0
+halo_otf_split_ll2 = 0.07
+halo_otf_field_grad = 1
+halo_otf_coarse = 2
+LUA
+export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive
+IFS='/' read -ra VS <<< "$MVARIANTS"
+for v in "${VS[@]}"; do
+    IFS=':' read -r name ver cpus np envs <<< "$v"
+    sed -e "s#\"run/#\"$name/#g" -e "s/^fof_kdtree_thresh = .*/fof_kdtree_thresh = 8/" base.lua > $name.lua
+    printf 'halo_otf_fof_cores = 46\nforce_readout_cores = 23\n' >> $name.lua
+    mkdir -p $name/halos
+    pin=(); [ -n "$cpus" ] && pin=(taskset -c "$cpus")
+    ex=(); xs=()
+    for e in ${envs//+/ }; do ex+=("$e"); xs+=(-x "${e%%=*}"); done
+    b=/storage/shadab/fastpm_dev/bin/$ver/lean/fastpm
+    t0=$(date +%s)
+    setsid env "${ex[@]}" "${pin[@]}" mpirun --bind-to none "${xs[@]}" -np $np $b $name.lua > $name.log 2>&1 &
+    pid=$!
+    while kill -0 $pid 2>/dev/null; do
+        grep -q "halo_otf memory snap $STOPSNAP SO" $name.log && break
+        [ $(( $(date +%s) - t0 )) -gt $(( 400 + 40 * STOPSNAP )) ] && break
+        sleep 1
+    done
+    kill -TERM -- -$pid 2>/dev/null; sleep 3; kill -KILL -- -$pid 2>/dev/null; wait $pid 2>/dev/null
+    log "$name: bin $ver cpus '${cpus}' np $np env '${envs}' ($(( $(date +%s) - t0 )) s); $(md5sum < $b | cut -c1-8)"
+    grep "halo_otf memory snap $STOPSNAP " $name.log | sed -E "s/.*snap [0-9]+ ([a-z0-9]+) *: peak ([0-9.]+) GB.*now ([0-9.]+) GB, largest rank peak ([0-9.]+) GB.*/  \1 peak \2 now \3 largest \4/" | tr '\n' ';' | tee -a $OUT; echo | tee -a $OUT
+    echo "  before (snap:peak/now): $(grep "halo_otf memory snap [0-9]* before" $name.log | sed -E "s/.*snap ([0-9]+) before *: peak ([0-9.]+) GB.*now ([0-9.]+) GB.*/\1:\2\/\3/" | tr '\n' ' ')" | tee -a $OUT
+    grep -m1 "Peak memory usage" $name.log | sed 's/^/  /' | tee -a $OUT
+    rm -rf $name
+done
+log "done"
