@@ -6959,13 +6959,14 @@ $z=0.1$, 0.2, 0.4 is 590, 1\,140, $2\,160\Mpch$ on a side.
         under \code{/storage/shadab/fastpm_dev} and refuses the kept paths (references, calibration twins, emulator
         inputs and models, the new run). Its log, with each path, size and time, is
         \code{fastpm_dev/disk/cleanup_20261225.log}.
-  \item Memory requests are not enforced on pawna, and node4's reservations add up to nearly all of its memory.
-        On 2027-01-01 the kernel ran out of memory there (\code{global_oom}) and killed processes at 02:39 and 03:49
-        (two python processes under our account, each $\sim$600\,GB, not from this project's jobs), 35 times between
-        18:08 and 18:38 (another user's python processes, 7--14\,GB each) and at 18:48. That last kill hit the child
-        of \code{jobs/conv/cmp_trees.py} (31\,GB) while its job used $\sim$43 of its 64\,GB. A forked child killed
-        this way sends nothing, so the parent waited until it was deleted; \code{cmp_trees.py} now checks that the
-        child is alive. To see kills: \code{journalctl -k | grep "Out of memory"} on the node.
+  \item Memory requests are not enforced on pawna, and the kernel kills the largest process when a node runs out.
+        At 18:48 on 2027-01-01, node4's jobs had reserved 753 of the 755\,GiB that PBS counts, and its processes held
+        732\,GiB of anonymous memory. The kernel ran out (\code{global_oom}) and killed the child of
+        \code{jobs/conv/cmp_trees.py} (29.5\,GiB), though its job used about 43 of its 64\,GB. Earlier that day it had
+        killed another user's processes 32 times (18:08--18:38, up to 13.7\,GiB each), and twice a python process of
+        the run manager's \code{h5pkc_chk} job 2540299 (60\,GB reserved; 564 and 575\,GiB, at 02:39 and 03:49). A
+        forked child killed this way sends nothing, so the parent waited until it was deleted; \code{cmp_trees.py}
+        now checks that the child is alive. To see kills: \code{journalctl -k | grep "Out of memory"} on the node.
   \item In a heredoc sent to the login node, \code{ssh <node> ...} reads the rest of the heredoc from stdin; use
         \code{ssh -n}.
   \item A job that others wait on with \code{depend=afterok} must exit with its tool's status. The first cap job
