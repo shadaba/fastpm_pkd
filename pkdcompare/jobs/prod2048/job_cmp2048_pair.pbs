@@ -1,0 +1,44 @@
+#!/bin/bash -l
+#PBS -N cmp2048
+#PBS -l select=1:ncpus=32:mem=64gb
+#PBS -l walltime=06:00:00
+#PBS -j oe
+# The comparisons of a 2048^3 FastPM run with its production pkdgrav3 partner (the same realisation: r3, r4, r5, r6,
+# ...), as a job of its own after the tables (qsub -W depend=afterok:<tables job>; submit_fpm2048.sh with 'cmp'): those
+# of job_fpm2048_v50.pbs (job_cmp2048.pbs: matter P(k), r(k), velocities of the subsamples; halos; job_pkbins.pbs:
+# host power in mass bins), reading FastPM's files from NFS ($R/run, $R/pq), one after another on 32 cores (2540271
+# ran them side by side on its whole node: 38 minutes, 20-38 GB each). Only for runs with a pkdgrav3 partner.
+#   qsub -N cmp2048r6 -W depend=afterok:<job> -v RR=6 job_cmp2048_pair.pbs          (RUN=<dir> as job_tables2048.pbs)
+# The production pkdgrav3 / Rockstar products are read only.
+set -u
+RR=${RR:?set RR with qsub -v}
+W=/storage/shadab/fastpm_dev/prod2048
+RUN=${RUN:-r${RR}_v50}
+R=$W/$RUN
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+PKDSIM=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048                 # read only
+PKD_PQ=/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r$RR/parquet     # read only
+PKD_PK=$PKDSIM/r$RR/compressed                                                             # read only
+STEPS=$PKDSIM/r$RR/output_steps.txt
+SNAPS=100,90,80,70,60,52,40,30,20,10
+TAG="cmp2048 r$RR"
+log() { echo "$* $(date)" | tee -a $W/job.log $R/summary.txt; }
+for d in $PKD_PQ $PKD_PK $R/pq $R/run; do [ -d $d ] || { log "$TAG: no $d: stop"; exit 1; }; done
+md5sum $T/meshpk.py $T/pk_pkc.py $T/halo_cmp_pq.py $T/cmp_pkc_subsample.py $T/halo_pk_bins.py >> $R/source_md5.txt
+run() { local d=$1 name=$2; shift 2; /usr/bin/time -v "$@" > $d/$name.log 2>&1
+        echo "$name rc=$? $(grep -E 'Elapsed|Maximum resident' $d/$name.log | tr -s ' ' | tr '\n' ' ') $(date)" | tee -a $R/summary.txt; }
+log "$TAG node $(hostname) start"
+C1=$R/cmp2048; C2=$R/pkbins_tables; mkdir -p $C1 $C2
+export OMP_NUM_THREADS=1
+run $C1 pkc_cmp_v2 $PYP $T/cmp_pkc_subsample.py --fpm $R/run --pkd $PKD_PK --pp $PP \
+    --steps 124,525,726,928,1167,1524,1928,2126 --out $C1/pkc_cmp_v2.json
+run $C1 pk $PYP $T/pk_pkc.py --pp $PP --fpm $R/run --pkd $PKD_PK --steps 124,324,525,726,928,1167,1524,1928,2126 \
+    --ng 1024 --nproc 2 --workers 16 --out $C1/pk
+run $C1 halo $PYP $T/halo_cmp_pq.py --pp $PP --fpm-pq $R/pq --pkd-pq $PKD_PQ --fpm-pkc $R/run --pkd-pkc $PKD_PK \
+    --steps $STEPS --snaps $SNAPS --ng 512 --nproc 4 --workers 8 --out $C1/halo
+( export OMP_NUM_THREADS=32
+  run $C2 pkbins $PYP $T/halo_pk_bins.py --pp $PP --fpm-pq $R/pq --pkd-pq $PKD_PQ --fpm-pkc $R/run \
+      --pkd-pkc $PKD_PK --steps $STEPS --snaps $SNAPS --ng 512 --workers 32 --out $C2/pkbins )
+log "$TAG done"

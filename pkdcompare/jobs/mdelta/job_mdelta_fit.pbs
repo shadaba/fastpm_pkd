@@ -1,0 +1,22 @@
+#!/bin/bash -l
+#PBS -N mdfit
+#PBS -l select=1:ncpus=4:mem=16gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+# The painted SO-mass model (tools/mdpaint.py) fitted per output on the production pkdgrav3 Rockstar hosts of
+# L200N2048 r3, r4, r5 (the calibration's sources; read only) by tools/mdelta_fit.py, added to a copy of the mass-map
+# and concentration calibration of the 2048^3 runs: calib/cpaint_L200N2048_ysl15v24jr105_hc.json (unchanged) ->
+# calib/cpaint_L200N2048_ysl15v24jr105_hc_md1.json. Three outputs at a time.
+set -u
+F=/storage/shadab/fastpm_dev
+T=$F/tools_dev
+C=$F/calib
+H=/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048                    # read only
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+W=$F/mdelta; cd $W
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+md5sum $T/mdpaint.py $T/mdelta_fit.py $T/cpaint.py $C/cpaint_L200N2048_ysl15v24jr105_hc.json > fit.md5
+/usr/bin/time -v $PYP $T/mdelta_fit.py --cal $C/cpaint_L200N2048_ysl15v24jr105_hc.json --pkd $H/r3,$H/r4,$H/r5 \
+    --out $C/cpaint_L200N2048_ysl15v24jr105_hc_md1.json --nproc 3 > fit.log 2>&1
+echo "rc=$? $(date)" >> fit.log
+md5sum $C/cpaint_L200N2048_ysl15v24jr105_hc_md1.json >> fit.md5

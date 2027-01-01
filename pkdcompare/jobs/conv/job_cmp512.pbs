@@ -1,0 +1,36 @@
+#!/bin/bash -l
+#PBS -N cmp512
+#PBS -l select=1:ncpus=4:mem=10gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+# The faster, lower-memory converter (tools_dev/otf_to_parquet.py) against the production one (tools/, 1.1) on the 512^3
+# twin (read only): (1) the tree step of each in its own process: identical arrays?, times, peaks, and the new one's
+# statement profile (jobs/conv/cmp_trees.py); (2) a full conversion with the new one under the memory monitor (PSS of
+# the process tree, every 2 s), compared byte for byte with the production one's (ref512_pq1, job_prof.pbs).
+set -u
+O=/storage/shadab/fastpm_dev/conv
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+CAL=/storage/shadab/fastpm_dev/calib/cpaint_L200N2048_ysl15v24jr105_hc.json
+TW=/storage/shadab/fastpm_dev/twin512/ysl15v24jr105_all_s63048/halos
+cd $O
+export OMP_NUM_THREADS=1
+md5sum $T/otf_to_parquet.py /storage/shadab/fastpm_dev/tools_dev/otf_to_parquet.py > cmp512.md5
+$PYP $O/cmp_trees.py --old $T --new /storage/shadab/fastpm_dev/tools_dev --otf $TW --pp $PP \
+    --cal $CAL --box 50 --npart 512 --nproc 4 --profile > cmp512.txt 2>&1
+echo "rc=$? $(date)" >> cmp512.txt
+rm -rf $O/new512_pq
+/usr/bin/time -v $PYP /storage/shadab/fastpm_dev/tools_dev/otf_to_parquet.py --otf $TW --out $O/new512_pq --pp $PP --cal $CAL \
+    --box 50 --npart 512 --tables basic,extended,vahc --nproc 4 --workers 1 > new512.log 2>&1 &
+pid=$!
+bash $T/memmon.sh $pid new512_mem.tsv 2
+wait $pid
+echo "rc=$? $(date)" >> new512.log
+awk '!/^#/ && $3 > m {m = $3; t = $1} END {printf "PSS peak of the process tree %.2f GB at %s s\n", m / 1e6, t}' new512_mem.tsv >> new512.log
+nd=0; nf=0
+for f in $(cd $O/ref512_pq1 && ls *.parquet); do
+    nf=$((nf + 1))
+    cmp -s $O/ref512_pq1/$f $O/new512_pq/$f || { nd=$((nd + 1)); echo "differs: $f" >> new512.log; }
+done
+echo "new512 vs ref512_pq1: $nf parquet files, $nd differ" >> new512.log

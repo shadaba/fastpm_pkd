@@ -1,0 +1,166 @@
+#!/bin/bash -l
+#PBS -N fpm2048run
+#PBS -l select=1:ncpus=192:mpiprocs=128:mem=750gb
+#PBS -l place=excl
+#PBS -l walltime=10:00:00
+#PBS -j oe
+# The FastPM run of job_fpm2048_v50.pbs (2540271 for r3, 2540300 for r4) alone, for any realisation of
+# Sahyadri_L200N2048/default2048 (qsub -v RR=<realisation>,SEED=<its pkdgrav3 iSeed>; use submit_fpm2048.sh, which
+# also submits the dependent jobs). The same binary (bin/v50/lean), ICs, schedule, finder, fields, 101 outputs and
+# saving policy, and the same seed and set-up check against the realisation's production p.par. Two changes:
+#   - the node is released after the run and its checked copy to NFS: the Parquet tables (job_tables2048.pbs, 16
+#     cores, reading the halo files from NFS) and the comparisons with pkdgrav3 (job_cmp2048_pair.pbs, partners only)
+#     are dependent jobs, so the ~2.6 h post phase of 2540271 (~500 core-hours on the whole node) is gone from here;
+#   - the in-run drain to NFS is limited to 60 MB/s instead of 30 (the run writes ~34 MB/s on average: 683 GB in
+#     5.6 h for r3; 2540271's drain fell behind, 260 GB on NFS at the end, and the final copy took 1,505 s). Each
+#     drain pass (every 20 minutes) then copies what the last 20 minutes wrote; the final copy is left with the
+#     last ~20 minutes (~40 GB, a few minutes).
+# Expected (2540271, r3): FastPM ~20,200 s, then the final copy: the node held ~5.7 h (~1,100 core-hours) instead of
+# 8.24 h. ~683 GB in prod2048/r<RR>_v50/run. Submitting a 2048^3 run needs the user's approval for that run.
+# ---- from job_fpm2048_v50.pbs (its header describes the configuration) ----
+set -u
+RR=${RR:?set RR and SEED with qsub -v}
+SEED=${SEED:?set RR and SEED with qsub -v}
+PKDSIM=/storage/shadab/sahyadri_sims/sims/Sahyadri_L200N2048/default2048        # production pkdgrav3 runs, read only
+TAG="fpm2048run r$RR"
+B=2                      # pm_nc_factor
+POT=true                 # compute_potential (.vpot and .pkc potential at z <= 0.5, as production)
+TH=8                     # fof_kdtree_thresh: leaves of 8 on the compact slab copies (fof_kdslab.c)
+NR=128
+W=/storage/shadab/fastpm_dev/prod2048
+R=$W/r${RR}_v50
+T=/storage/shadab/fastpm_dev/tools
+BIN=/storage/shadab/fastpm_dev/bin/v50/lean
+SRC=/storage/shadab/fastpm_dev/fastpm_pkd
+PY=/storage/shadab/pkdgrav3_io/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process                    # production code, read only
+S=/user/shadab/sahyadri_scratch/sims/Sahyadri_L200N2048/default2048                    # shared inputs, read only
+source $SRC/env_pawna.sh
+mkdir -p $R
+LOC=/var/tmp/shadab_fpm2048_${PBS_JOBID%%.*}
+log() { echo "$* $(date)" | tee -a $W/job.log $R/summary.txt; }
+# stopped while FastPM runs: remove the local copy (the drained part stays on NFS); after the run ($R/fastpm_rc
+# written) the copy is kept for a copy by hand
+trap 'if [ ! -e $R/fastpm_rc ]; then cd / && rm -rf $LOC; log "$TAG: stopped, local copy removed"; fi; exit 143' TERM
+avail=$(df -B1 --output=avail /var/tmp | tail -1)
+log "$TAG node $(hostname) $LOC B=$B POT=$POT TH=$TH ranks=$NR bin=$BIN local_disk_avail=$avail start"
+free -g >> $R/summary.txt
+lscpu | grep -E "^CPU\(s\)|NUMA node" >> $R/summary.txt
+{ for k in dirty_ratio dirty_background_ratio dirty_bytes dirty_background_bytes overcommit_memory; do
+      echo "vm.$k = $(cat /proc/sys/vm/$k)"; done; echo "swap:"; cat /proc/swaps; echo "/var/tmp:"; ls /var/tmp; } >> $R/summary.txt 2>&1
+# the realisation's set-up: r3's but for the seed (see the header)
+P3=$PKDSIM/r3/p.par; PR=$PKDSIM/r$RR/p.par
+pseed=$(awk '$1 == "iSeed" {print $3}' $PR)
+ign='^(iSeed|achSimName|achTfFile|iCheckInterval|iWallRunTime)\b'
+grep -vE '^\s*(#|$)' $P3 | grep -vE "$ign" | sed 's/\s*#.*//' > $R/p.par.r3.lines
+grep -vE '^\s*(#|$)' $PR | grep -vE "$ign" | sed 's/\s*#.*//' > $R/p.par.r$RR.lines
+pdiff=$(diff $R/p.par.r3.lines $R/p.par.r$RR.lines | wc -l)
+log "$TAG: $PR iSeed $pseed (SEED $SEED), lines differing from r3's: $pdiff"
+if [ "$pseed" != "$SEED" ] || [ "$pdiff" -ne 0 ]; then log "$TAG: not r3's set-up with iSeed $SEED: stop"; exit 1; fi
+# outputs: ~490 GB as in 2539704, plus ~185 GB of .tens
+if [ "$avail" -lt 750000000000 ]; then log "less than 750 GB on the node-local disk: stop"; exit 1; fi
+mkdir -p $LOC && cd $LOC
+awk '!/^#/ {print $1, $2}' $S/class_pk_z49.dat > pk_z49.txt
+cp $BIN/source_md5.txt $R/source_md5.txt; md5sum $BIN/fastpm >> $R/source_md5.txt
+
+# configuration: that of 2540052, with the steps above and the FOF threads
+SAHYADRI_LIBDIR=$PP $PY $T/otf_tables.py $PP 1024 200 2048 0.3137721 > tables.lua || { log "tables failed"; exit 1; }
+$PY $T/make_fastpm_lua.py --nc 2048 --box 200 --seed $SEED --pk pk_z49.txt --no-sort --no-snapshot --pkc --steps 40 \
+    --scheme outramp --ramp 1.05 --a-switch 0.3333334 --B $B --np-alloc 3.0 --outputs all --extra lean_store=true \
+    --extra force_realspace_gradient=true --extra store_trim_slack=0 --extra halo_otf=\"run/halos\" --outdir run > run.lua || { log "lua failed"; exit 1; }
+cat tables.lua >> run.lua        # production vahc constants (grid 1024^3, kmax_b1 = 0.1)
+cat >> run.lua <<LUA
+pkc_subsamples = {0.1, 0.2, 0.5, 99.2}
+pkc_write_percent = 0.8
+compute_potential = $POT
+pkc_pot_step = 100
+pkc_pot_maxz = 0.5
+halo_otf_split_ll = 0.1
+halo_otf_split_rfac = 1.0
+halo_otf_split_hyst = 0
+fof_kdtree_thresh = $TH
+pkc_sim_name = "fastpm_L200N2048_r$RR"
+-- ysl15 (notes sec:psplit)
+halo_otf_so_excl = true
+halo_otf_split_rout = 1.5
+halo_otf_split_rsym = true
+halo_otf_split_so = 1.0
+halo_otf_split_ll2 = 0.07
+-- the tens table (production keeps it)
+halo_otf_tens = true
+-- FOF and SO steps of halo_otf on threads: twice the 192 cores, shared by the 128 ranks by cost (notes sec:kdfast)
+halo_otf_fof_cores = 384
+-- the force's readout on threads, twice the cores (notes sec:kdfast, t9)
+force_readout_cores = 384
+-- tidal tensors and Hessians from gradients, kernels of R >= 2 coarse cells on coarse grids (notes sec:fields)
+halo_otf_field_grad = 1
+halo_otf_coarse = 2
+LUA
+grep -E "^time_step|^halo_otf_fof|^halo_otf_field|^halo_otf_coarse" run.lua >> $R/summary.txt
+cp run.lua tables.lua $R/
+mkdir -p run/halos
+
+# run; memory of the processes (PSS) every 10 s, of the node every second; outputs drained to NFS every 20 minutes
+export OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive   # passive: idle FOF threads sleep instead of spinning
+t0=$(date +%s.%N)
+/usr/bin/time -v mpirun --map-by numa --bind-to numa --report-bindings -np $NR $BIN/fastpm run.lua > run.log 2> run.time &
+pid=$!
+bash $T/memmon.sh $pid mem.tsv 10 &
+# node memory (kB) every second, and a guard: more than 6 GB swapped in over 120 s (50 MB/s: the run pages, it does
+# not just hold cold pages in swap, as 2540052 held 54 GB) stops it (a paging run takes many times longer; the node is
+# exclusive). The launcher (prterun) is the child of /usr/bin/time ($pid).
+swap0=$(awk '/^SwapFree:/ {print $2}' /proc/meminfo)
+( echo "# t_s MemAvailable_kB SwapFree_kB AnonPages_kB pswpin pswpout (SwapFree at the start $swap0)"
+  win=()
+  while kill -0 $pid 2>/dev/null; do
+      m=$(awk '/^MemAvailable:/ {a=$2} /^SwapFree:/ {s=$2} /^AnonPages:/ {n=$2} END {print a, s, n}' /proc/meminfo)
+      w=$(awk '/^pswpin / {i=$2} /^pswpout / {o=$2} END {print i, o}' /proc/vmstat)
+      echo "$(date +%s) $m $w"
+      si=${w%% *}; win+=($si); [ ${#win[@]} -gt 120 ] && win=("${win[@]:1}")
+      if [ ${#win[@]} -eq 120 ] && [ $(( (si - win[0]) * 4 )) -gt 6000000 ]; then
+          echo "# swap guard: $(( (si - win[0]) * 4 / 1000 )) MB swapped in over 120 s: stopping the run $(date)"
+          pkill -TERM -P $pid
+          break
+      fi
+      sleep 1
+  done ) > meminfo.tsv 2>&1 &
+( while kill -0 $pid 2>/dev/null; do
+      sleep 1200
+      rsync -a --exclude '*.part' --bwlimit=60000 $LOC/run/ $R/run/
+      cp $LOC/run.log $LOC/mem.tsv $LOC/meminfo.tsv $R/ 2>/dev/null
+      echo "drain $(date) $(du -sb $R/run | cut -f1) bytes on NFS, local disk avail $(df -B1 --output=avail /var/tmp | tail -1)"
+  done ) > drain.log 2>&1 &
+dpid=$!
+wait $pid; rc=$?
+t1=$(date +%s.%N)
+kill $dpid 2>/dev/null; wait $dpid 2>/dev/null
+sleep 12
+peak=$(awk '!/^#/ && $3 > m {m = $3} END {printf "%.1f", m / 1e6}' mem.tsv)
+minav=$(awk '!/^#/ && (m == "" || $2 < m) {m = $2} END {printf "%.1f", m / 1e6}' meminfo.tsv)
+log "fastpm rc=$rc wall_s=$(awk -v a=$t1 -v b=$t0 'BEGIN{printf "%.0f", a-b}') peak_pss_GB=$peak min_MemAvailable_GB=$minav"
+grep "swap guard" meminfo.tsv | tee -a $R/summary.txt
+grep -a "halo_otf snap 100 \|halo_otf snap 52 \|halo_otf snap 0 " run.log >> $R/summary.txt
+grep -a "halo_otf memory snap 100 \|halo_otf memory snap 52 " run.log >> $R/summary.txt
+for e in fofso links vahc vpot tens cpaint; do
+    echo "$e $(ls run/halos/ | grep -c "\.$e$") files $(du -cb --apparent-size run/halos/*.$e 2>/dev/null | tail -1 | cut -f1) bytes"
+done >> $R/summary.txt
+echo "pkc $(ls run/ | grep -c '\.pkc$') files $(du -cb --apparent-size run/*.pkc 2>/dev/null | tail -1 | cut -f1) bytes" >> $R/summary.txt
+cp run.log run.time mem.tsv meminfo.tsv drain.log $R/
+echo "$rc $(hostname) $LOC" > $R/fastpm_rc
+
+# the whole run to NFS (no rate limit now), checked; the local copy is removed only when no copy differs
+t2=$(date +%s)
+rsync -a $LOC/run/ $R/run/
+n=$(rsync -a --dry-run --out-format='%n' $LOC/run/ $R/run/ | grep -v '/$' | wc -l)
+echo "run: local $(du -sb --apparent-size $LOC/run | cut -f1) bytes, NFS $(du -sb --apparent-size $R/run | cut -f1) bytes, $n files differ, final copy $(( $(date +%s) - t2 )) s" >> $R/summary.txt
+keep=0; [ "$n" -eq 0 ] || { keep=1; log "$TAG: $n files differ in the copy of run/"; }
+cleanup() { if [ $keep = 0 ]; then cd / && rm -rf $LOC; log "$TAG: local copy removed"
+            else log "$TAG: local copy kept in $LOC on $(hostname)"; fi; }
+[ "$rc" -ne 0 ] && { log "fastpm failed"; cleanup; exit 1; }
+
+# the tables (job_tables2048.pbs) and, for pkdgrav3 partners, the comparisons (job_cmp2048_pair.pbs) are separate jobs
+# that start after this one ends without error (qsub -W depend=afterok; submit_fpm2048.sh): a copy that differs or a
+# failed run exits non-zero here, so PBS deletes them
+cleanup
+[ $keep = 0 ] || exit 2
+log "$TAG done"

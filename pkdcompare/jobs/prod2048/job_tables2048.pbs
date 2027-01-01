@@ -1,0 +1,66 @@
+#!/bin/bash -l
+#PBS -N tab2048
+#PBS -l select=1:ncpus=16:mem=300gb
+#PBS -l walltime=08:00:00
+#PBS -j oe
+# The Parquet halo tables of a 2048^3 FastPM run (job_fpm2048_run.pbs), as a job of its own that starts after the run
+# (qsub -W depend=afterok:<run job>; submit_fpm2048.sh): 16 cores and the converter's memory instead of the run's
+# whole node. It reads the halo files from NFS ($R/run/halos) and writes the tables to NFS ($R/pq): basic, extended,
+# vahc, tens; host rule 'cal'; the mass map and painting of calib/cpaint_L200N2048_ysl15v24jr105_hc.json (as 2540271).
+# Then the check of 2540271's job (no host inside a bigger halo's table Rvir) and the sizes of the tables.
+#   qsub -N tab2048r6 -W depend=afterok:<job> -v RR=6 job_tables2048.pbs     (RUN=<dir> for another run directory,
+#   CONV=<converter>, CAL=<calibration>, NPROC=<worker processes> to change the defaults below)
+# Memory: the converter keeps the tree columns of every halo (~1.06e9 halos for r3); measured at 512^3 and scaled by
+# the number of halos (notes, converter section). The production pkdgrav3 / Rockstar products are not read here.
+set -u
+RR=${RR:?set RR with qsub -v}
+W=/storage/shadab/fastpm_dev/prod2048
+RUN=${RUN:-r${RR}_v50}
+R=$W/$RUN
+T=/storage/shadab/fastpm_dev/tools
+CONV=${CONV:-$T/otf_to_parquet.py}
+CAL=${CAL:-/storage/shadab/fastpm_dev/calib/cpaint_L200N2048_ysl15v24jr105_hc.json}
+NPROC=${NPROC:-8}
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process                    # production code, read only
+TAG="tab2048 r$RR"
+log() { echo "$* $(date)" | tee -a $W/job.log $R/summary.txt; }
+read rc host loc < $R/fastpm_rc || { log "$TAG: no $R/fastpm_rc: stop"; exit 1; }
+[ "$rc" = 0 ] || { log "$TAG: FastPM rc=$rc: stop"; exit 1; }
+nf=$(ls $R/run/halos | grep -c '\.fofso$')
+log "$TAG node $(hostname) ncpus=${NCPUS:-?} nproc=$NPROC conv=$CONV: $nf fofso files in $R/run/halos start"
+[ -d $R/pq ] && [ -n "$(ls -A $R/pq)" ] && { log "$TAG: $R/pq is not empty: stop"; exit 1; }
+mkdir -p $R/pq
+md5sum $CONV $T/cpaint.py $CAL >> $R/source_md5.txt
+export OMP_NUM_THREADS=1
+t0=$(date +%s)
+/usr/bin/time -v $PYP $CONV --otf $R/run/halos --out $R/pq --pp $PP --cal $CAL --box 200 --npart 2048 \
+    --tables basic,extended,vahc,tens --nproc $NPROC --workers 2 > $R/convert.log 2>&1 &
+pid=$!
+bash $T/memmon.sh $pid $R/convert_mem.tsv 10
+wait $pid; crc=$?
+pk=$(awk '!/^#/ && $3 > m {m = $3} END {printf "%.1f", m / 1e6}' $R/convert_mem.tsv)
+log "$TAG: convert rc=$crc $(( $(date +%s) - t0 )) s, PSS peak of the process tree ${pk} GB, $(grep -E 'Elapsed|Maximum resident' $R/convert.log | tr -s ' ' | tr '\n' ' ')"
+[ $crc -eq 0 ] || exit 1
+for t in basic extended vahc tens; do
+    echo "pq $t $(ls $R/pq | grep -c "_$t\.parquet$") files $(du -cb --apparent-size $R/pq/*_$t.parquet | tail -1 | cut -f1) bytes"
+done >> $R/summary.txt
+# host rule 'cal': no host inside a bigger halo's Rvir of the tables (as job_fpm2048_v50.pbs)
+$PYP - $T $R/pq <<'PYEOF' 2>&1 | tee -a $R/summary.txt
+import sys
+import numpy as np
+import pyarrow.parquet as pq
+sys.path.insert(0, sys.argv[1])
+import cpaint
+for s in (100, 52, 20):
+    b = pq.read_table('%s/out_%d_basic.parquet' % (sys.argv[2], s), columns=['pid', 'Mvir', 'Rvir', 'x', 'y', 'z'])
+    t = {c: b.column(c).to_numpy() for c in b.column_names}
+    pr, _ = cpaint.host_parents(np.stack([t['x'], t['y'], t['z']], 1), t['Mvir'].astype(float),
+                                t['Rvir'].astype(float) / 1000.0, 200.0, workers=16)
+    host = (t['pid'] == -1) & (t['Mvir'] > 0)
+    print('check out_%d: hosts %d, inside a bigger halo\'s table Rvir %d' % (s, host.sum(), (host & (pr >= 0)).sum()),
+          flush=True)
+PYEOF
+n=$(ls $R/pq | grep -c '\.parquet$')
+[ "$n" -eq $((4 * nf)) ] || { log "$TAG: $n tables for $nf outputs"; exit 1; }
+log "$TAG done"

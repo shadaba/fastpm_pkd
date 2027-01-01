@@ -297,7 +297,7 @@ def tree_columns(T, sl=slice(None)):
         'num_prog': T['nprog'][sl], 'mmp?': np.where(d >= 0, T['prog'][np.maximum(d, 0)] == np.arange(len(T['desc']))[sl], 1).astype(int),
         'desc_scale': np.where(d >= 0, O.scale_of(T, np.maximum(d, 0)), 0.0),
         'desc_pid': np.where(d >= 0, T['pid'][np.maximum(d, 0)], -1),
-        'scale_of_last_MM': T['last_mm'][sl], 'Mpeak': T['mpeak'][sl], 'Vpeak': T['vpeak'][sl],
+        'scale_of_last_MM': O.last_mm_of(T, sl), 'Mpeak': T['mpeak'][sl], 'Vpeak': T['vpeak'][sl],
         'Macc': T['macc'][sl], 'Vacc': T['vacc'][sl], 'Halfmass_Scale': T['halfmass'][sl],
         'Acc_Rate_Inst': T['acc_inst'][sl], 'Acc_Rate_100Myr': T['acc_100'][sl], 'Acc_Rate_1*Tdyn': T['acc_dyn'][sl],
         'Acc_Rate_2*Tdyn': T['acc_2dyn'][sl], 'Acc_Rate_Mpeak': T['acc_mpeak'][sl],
@@ -396,10 +396,11 @@ def main():
             d = e['desc_id'].to_numpy()
             run = json.loads(pq.read_schema(f).metadata[b'fastpm_run'])
             P.append(dict(snap=s, n=len(b), a=float(run['scale']),
-                          hid=b['id'].to_numpy(), M=b['Mvir'].to_numpy(float), V=e['vmax'].to_numpy(float),
+                          hid=b['id'].to_numpy(), M=b['Mvir'].to_numpy(float),
+                          V=e['vmax_fastpm' if 'vmax_fastpm' in e else 'vmax'].to_numpy(float),
                           pid=b['pid'].to_numpy(), upid=e['upid'].to_numpy(),
                           lprog=b['id'].to_numpy()[d >= 0], ldesc=d[d >= 0]))
-            G.append(pd.concat([b[['id', 'Mvir', 'Mpeak', 'Vpeak']], e], axis=1))
+            G.append(pd.concat([b[['id', 'Mvir', 'Mpeak'] + [c for c in ('Vpeak', 'Vpeak_fastpm') if c in b]], e], axis=1))
         # links grouped by the output of the descendant (build_trees input)
         lp = np.concatenate([p['lprog'] for p in P])
         ld = np.concatenate([p['ldesc'] for p in P])
@@ -407,6 +408,9 @@ def main():
         for k, p in enumerate(P):
             p['lprog'], p['ldesc'] = lp[kd == k], ld[kd == k]
         got = pd.concat(G, ignore_index=True)
+        for c in O.RAW_BASIC + O.RAW_EXT:        # converter 1.2: FastPM's own values in <name>_fastpm
+            if c + '_fastpm' in got:
+                got[c] = got[c + '_fastpm']
         ids = np.concatenate([p['hid'] for p in P])
         H = reference(P, a.om, a.hubble)
         ref = ref_columns(H, ids)

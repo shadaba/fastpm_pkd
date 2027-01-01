@@ -1,0 +1,35 @@
+#!/bin/bash -l
+#PBS -N convprof
+#PBS -l select=1:ncpus=4:mem=8gb
+#PBS -l walltime=03:00:00
+#PBS -j oe
+# Converter profile (jobs/conv/prof_trees.py: build_trees timed statement by statement) on
+#   (a) the 512^3 twin twin512/ysl15v24jr105_all_s63048 (101 outputs; read only), with --check;
+#   ((b), the 2048^3 outputs, is job_prof_r3.pbs);
+# and (c) two end-to-end conversions of (a) with the production converter into conv/ref512_pq{1,2}: their timing,
+# and whether the converter writes the same bytes run to run (the reference for the faster converter).
+set -u
+T=/storage/shadab/fastpm_dev/tools
+O=/storage/shadab/fastpm_dev/conv
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+CAL=/storage/shadab/fastpm_dev/calib/cpaint_L200N2048_ysl15v24jr105_hc.json
+TW=/storage/shadab/fastpm_dev/twin512/ysl15v24jr105_all_s63048/halos
+R3=/storage/shadab/fastpm_dev/prod2048/r3_v50/run/halos
+mkdir -p $O && cd $O
+export OMP_NUM_THREADS=1
+md5sum $T/otf_to_parquet.py $T/cpaint.py $O/prof_trees.py $CAL > prof.md5
+tm() { /usr/bin/time -v "$@" 2> >(grep -E 'Elapsed|Maximum resident' >&2); }
+echo "== (a) twin512 $(date)"
+tm $PYP $O/prof_trees.py --tools $T --otf $TW --pp $PP --cal $CAL --box 50 --npart 512 --nproc 4 --workers 1 --check > prof_twin512.txt 2>&1
+echo "rc=$?"
+for i in 1 2; do
+  echo "== (c$i) conversion of the twin $(date)"
+  rm -rf $O/ref512_pq$i
+  tm $PYP $T/otf_to_parquet.py --otf $TW --out $O/ref512_pq$i --pp $PP --cal $CAL --box 50 --npart 512 \
+      --tables basic,extended,vahc --nproc 4 --workers 1 > conv512_$i.log 2>&1
+  echo "rc=$?"
+done
+n=0; for f in $O/ref512_pq1/*.parquet; do cmp -s $f $O/ref512_pq2/$(basename $f) || n=$((n+1)); done
+echo "ref512: $(ls $O/ref512_pq1/*.parquet | wc -l) files, $n differ between the two conversions"
+echo "done $(date)"

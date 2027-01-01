@@ -1,0 +1,27 @@
+#!/bin/bash -l
+#PBS -N v12twin
+#PBS -l select=1:ncpus=4:mem=10gb
+#PBS -l walltime=01:30:00
+#PBS -j oe
+# Converter 1.2 (tools_dev: painted SO masses, raw columns in <name>_fastpm, the faster tree step) on the 512^3 twin
+# (read only) with the mdelta calibration of job_mdelta_fit.pbs, compared column by column with the 1.1 conversion
+# (conv/ref512_pq1, job_prof.pbs) by jobs/mdelta/cmp_v12.py. Submitted with -W depend=afterok on the fit.
+set -u
+F=/storage/shadab/fastpm_dev
+T=$F/tools_dev
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+CAL=$F/calib/cpaint_L200N2048_ysl15v24jr105_hc_md1.json
+TW=$F/twin512/ysl15v24jr105_all_s63048/halos
+W=$F/mdelta; cd $W
+export OMP_NUM_THREADS=1
+rm -rf $W/v12_512_pq
+md5sum $T/otf_to_parquet.py $T/mdpaint.py $T/cpaint.py $CAL > v12twin.md5
+/usr/bin/time -v $PYP $T/otf_to_parquet.py --otf $TW --out $W/v12_512_pq --pp $PP --cal $CAL --box 50 --npart 512 \
+    --tables basic,extended,vahc --nproc 4 --workers 1 > v12twin.log 2>&1 &
+pid=$!
+bash $F/tools/memmon.sh $pid v12twin_mem.tsv 2
+wait $pid; echo "rc=$? $(date)" >> v12twin.log
+awk '!/^#/ && $3 > m {m = $3} END {printf "PSS peak of the process tree %.2f GB\n", m / 1e6}' v12twin_mem.tsv >> v12twin.log
+$PYP $W/cmp_v12.py --old $F/conv/ref512_pq1 --new $W/v12_512_pq --tools $T > v12twin_cmp.txt 2>&1
+echo "rc=$? $(date)" >> v12twin_cmp.txt

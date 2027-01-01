@@ -1,0 +1,30 @@
+#!/bin/bash -l
+#PBS -N v12r3sub
+#PBS -l select=1:ncpus=4:mem=32gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+# Converter 1.2 (tools_dev) on four outputs (100, 82, 52, 30) of the 2048^3 r3 FastPM run (prod2048/r3_v50, read
+# only), basic table only, with the mdelta calibration of job_mdelta_fit.pbs; then tools/mdelta_val.py against the
+# production pkdgrav3 r3 tables (read only): abundances, mass functions, conditional ratios and b1 per SO-mass bin.
+# One output at a time (--nproc 1): ~25 GB peak expected (prep ~9 GB, emit ~16 GB per output at 2048^3).
+set -u
+F=/storage/shadab/fastpm_dev
+T=$F/tools_dev
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+CAL=$F/calib/cpaint_L200N2048_ysl15v24jr105_hc_md1.json
+R3=$F/prod2048/r3_v50/run/halos
+PKD=/storage/shadab/sahyadri_sims/halos/Sahyadri_L200N2048/default2048/r3/parquet      # read only
+W=$F/mdelta; cd $W
+export OMP_NUM_THREADS=1
+O=$W/v12_r3sub_pq
+rm -rf $O
+md5sum $T/otf_to_parquet.py $T/mdpaint.py $T/cpaint.py $T/mdelta_val.py $CAL > v12r3sub.md5
+/usr/bin/time -v $PYP $T/otf_to_parquet.py --otf $R3 --out $O --pp $PP --cal $CAL --box 200 --npart 2048 \
+    --tables basic --snaps 100,82,52,30 --nproc 1 --workers 4 > v12r3sub.log 2>&1 &
+pid=$!
+bash $F/tools/memmon.sh $pid v12r3sub_mem.tsv 5
+wait $pid; echo "rc=$? $(date)" >> v12r3sub.log
+awk '!/^#/ && $3 > m {m = $3} END {printf "PSS peak of the process tree %.2f GB\n", m / 1e6}' v12r3sub_mem.tsv >> v12r3sub.log
+$PYP $T/mdelta_val.py --fpm-pq $O --pkd-pq $PKD --snaps 100,82,52,30 --out $W/val_r3 > val_r3.log 2>&1
+echo "rc=$? $(date)" >> val_r3.log

@@ -42,8 +42,12 @@ ID_OFFSET = np.int64(1) << np.int64(50)
 def read(d, snap, fastpm):
     import pyarrow.parquet as pq
     cols = ['id', 'pid', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'Mvir', 'Rvir', 'rs', 'M200b']
-    t = pq.read_table(os.path.join(d, 'out_%d_basic.parquet' % snap), columns=cols)
-    T = {c: t.column(c).to_numpy() for c in cols}
+    fn = os.path.join(d, 'out_%d_basic.parquet' % snap)
+    v12 = fastpm and 'M200b_fastpm' in pq.read_schema(fn).names
+    t = pq.read_table(fn, columns=cols + (['M200b_fastpm'] if v12 else []))
+    T = {c: t.column(c).to_numpy() for c in t.column_names}
+    if v12:                   # converter 1.2: M200b is painted, FastPM's own is M200b_fastpm (this tool's input)
+        T['M200b_paint'], T['M200b'] = T['M200b'], T.pop('M200b_fastpm')
     sel = (T['pid'] == -1) & (T['Mvir'] > 0)
     H = {c: v[sel] for c, v in T.items()}
     with np.errstate(divide='ignore', invalid='ignore'):
@@ -148,6 +152,8 @@ def main():
                  vx=f32(F['vx']), vy=f32(F['vy']), vz=f32(F['vz']), M200b=f32(M200F), rs=f32(F['rs']),
                  Mvir=f32(F['Mvir']), Rvir=f32(F['Rvir']), M200b_fastpm=f32(F['M200b']),
                  id_fastpm=F['id'].astype(np.int64), matched=matched)
+    if 'M200b_paint' in F:
+        colsF['M200b_paint'] = f32(F['M200b_paint'])
     note = dict(made_by='pkdcompare/tools/fpm_hod_halos.py', fastpm_tables=a.fpm_pq, snap=a.snap,
                 header_cards_from=src, m200b='Mvir (calibrated) x 10^g(log Mvir, log c), g from pkdgrav3 hosts of '
                 + a.cal_pq, ids='pkdgrav3 id if matched, else FastPM id + 2^50', hosts_only=True)

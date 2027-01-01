@@ -58,8 +58,16 @@ def read_parquet(base, s, want):
             continue
         names = pq.read_schema(fn).names
         cols = [c for c in names if c in want and all(c not in p for p in parts)]
+        # converter 1.2: FastPM's own profile quantities in <name>_fastpm, the production name NaN (compare own)
+        cols += [c + '_fastpm' for c in cols if c + '_fastpm' in names and c not in ('Mvir', 'Rvir', 'rs')]
         if cols:
-            parts.append(pq.read_table(fn, columns=cols).to_pandas())
+            t = pq.read_table(fn, columns=cols).to_pandas()
+            for c in [c for c in t.columns if c.endswith('_fastpm')]:
+                b = c[:-len('_fastpm')]
+                if t[b].isna().all():
+                    t[b] = t[c]
+                t = t.drop(columns=c)
+            parts.append(t)
     return pd.concat(parts, axis=1)
 
 

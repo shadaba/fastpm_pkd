@@ -63,14 +63,20 @@ def read_tab(d, snap, fastpm):
     want = ['id', 'pid', 'Mvir', 'Rvir', 'rs', 'vrms', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'M200b', 'b1']
     if fastpm:
         want += ['Mvir_fastpm', 'Rvir_fastpm', 'rs_fastpm']
+    own = fastpm and 'vrms_fastpm' in pq.read_schema(p('basic')).names
+    if own:               # converter 1.2: FastPM's own vrms, vmax, SO masses in <name>_fastpm; M200b painted
+        want = [c for c in want if c != 'vrms'] + ['vrms_fastpm', 'M200b_fastpm']
     b = pq.read_table(p('basic'), columns=want)
     T = {c: b.column(c).to_numpy() for c in want}
+    if own:
+        T['vrms'] = T['vrms_fastpm']
     nrow = b.num_rows
     del b
-    e = pq.read_table(p('extended'), columns=['vmax'])
+    ecol = 'vmax_fastpm' if own else 'vmax'
+    e = pq.read_table(p('extended'), columns=[ecol])
     if e.num_rows != nrow:
         raise RuntimeError('%s: %d rows, basic %d' % (p('extended'), e.num_rows, nrow))
-    T['vmax'] = e.column('vmax').to_numpy()
+    T['vmax'] = e.column(ecol).to_numpy()
     v = pq.read_table(p('vahc'), columns=['haloID'] + LAM)
     if v.num_rows != nrow or not np.array_equal(v.column('haloID').to_numpy(), T['id']):
         raise RuntimeError('%s: rows are not those of basic' % p('vahc'))

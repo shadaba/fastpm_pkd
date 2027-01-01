@@ -1,0 +1,22 @@
+#!/bin/bash -l
+#PBS -N cmpr3sub
+#PBS -l select=1:ncpus=8:mem=64gb
+#PBS -l walltime=03:00:00
+#PBS -j oe
+# The tree step of the faster, lower-memory converter (tools_dev) against the production one (tools/, 1.1) at scale:
+# outputs 80-100 of the 2048^3 r3 v50 run (prod2048/r3_v50/run/halos, read only; ~220 million halos, arrays well beyond
+# the caches), each version in its own process: identical arrays (sha1)?, times, peaks, and the new one's statement
+# profile (jobs/conv/cmp_trees.py). Memory: phase-1 records ~13 GB + the production tree step's ~190 bytes per halo.
+set -u
+O=/storage/shadab/fastpm_dev/conv
+T=/storage/shadab/fastpm_dev/tools
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+CAL=/storage/shadab/fastpm_dev/calib/cpaint_L200N2048_ysl15v24jr105_hc.json
+R3=/storage/shadab/fastpm_dev/prod2048/r3_v50/run/halos
+cd $O
+export OMP_NUM_THREADS=1
+md5sum $T/otf_to_parquet.py /storage/shadab/fastpm_dev/tools_dev/otf_to_parquet.py > cmp_r3sub.md5
+/usr/bin/time -v $PYP $O/cmp_trees.py --old $T --new /storage/shadab/fastpm_dev/tools_dev --otf $R3 --pp $PP --cal $CAL \
+    --box 200 --npart 2048 --snaps 80-100 --nproc 8 --profile --top 40 > cmp_r3sub.txt 2> cmp_r3sub.time
+echo "rc=$? $(date)" >> cmp_r3sub.txt
