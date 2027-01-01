@@ -1,12 +1,13 @@
 #!/bin/bash -l
 #PBS -N v12r3sub
-#PBS -l select=1:ncpus=4:mem=32gb
+#PBS -l select=1:ncpus=4:mem=24gb
 #PBS -l walltime=02:00:00
 #PBS -j oe
 # Converter 1.2 (tools_dev) on four outputs (100, 82, 52, 30) of the 2048^3 r3 FastPM run (prod2048/r3_v50, read
 # only), basic table only, with the mdelta calibration of job_mdelta_fit.pbs; then tools/mdelta_val.py against the
 # production pkdgrav3 r3 tables (read only): abundances, mass functions, conditional ratios and b1 per SO-mass bin.
-# One output at a time (--nproc 1): ~25 GB peak expected (prep ~9 GB, emit ~16 GB per output at 2048^3).
+# One output at a time (--nproc 1, in the main process): ~20 GB peak expected (one 2048^3 output converted in 11.6 GB, notes
+# sec:r3ysl; plus the trees of the four outputs).
 set -u
 F=/storage/shadab/fastpm_dev
 T=$F/tools_dev

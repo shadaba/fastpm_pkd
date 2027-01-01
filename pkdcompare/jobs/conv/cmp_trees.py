@@ -11,6 +11,7 @@ import argparse
 import glob
 import importlib.util
 import os
+import queue
 import re
 import resource
 import sys
@@ -98,7 +99,14 @@ def main():
         q = ctx.Queue()
         pr = ctx.Process(target=child, args=(name, q))
         pr.start()
-        res[name] = q.get()
+        while True:                                # a child killed by a signal (e.g. the OOM killer) sends nothing
+            try:
+                res[name] = q.get(timeout=30)
+                break
+            except queue.Empty:
+                if not pr.is_alive():
+                    raise RuntimeError('build_trees %s: the child process died, exit code %s (-9: killed, e.g. by '
+                                       'the OOM killer; -11: segfault)' % (name, pr.exitcode))
         pr.join()
         r = res[name]
         print('build_trees %s: %.1f s; RSS at the start %.2f GB, peak %.2f GB (+%.2f GB)'

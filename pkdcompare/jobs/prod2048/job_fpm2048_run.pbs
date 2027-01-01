@@ -126,9 +126,10 @@ swap0=$(awk '/^SwapFree:/ {print $2}' /proc/meminfo)
   done ) > meminfo.tsv 2>&1 &
 ( while kill -0 $pid 2>/dev/null; do
       sleep 1200
+      cp $LOC/run.log $LOC/mem.tsv $LOC/meminfo.tsv $R/ 2>/dev/null     # first, so that the logs on NFS stay current
+      d0=$(date +%s)
       rsync -a --exclude '*.part' --bwlimit=60000 $LOC/run/ $R/run/
-      cp $LOC/run.log $LOC/mem.tsv $LOC/meminfo.tsv $R/ 2>/dev/null
-      echo "drain $(date) $(du -sb $R/run | cut -f1) bytes on NFS, local disk avail $(df -B1 --output=avail /var/tmp | tail -1)"
+      echo "drain $(date) $(( $(date +%s) - d0 )) s, $(du -sb $R/run | cut -f1) bytes on NFS, local disk avail $(df -B1 --output=avail /var/tmp | tail -1)"
   done ) > drain.log 2>&1 &
 dpid=$!
 wait $pid; rc=$?

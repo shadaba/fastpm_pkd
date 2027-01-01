@@ -1,6 +1,6 @@
 #!/bin/bash -l
 #PBS -N tab2048
-#PBS -l select=1:ncpus=16:mem=300gb
+#PBS -l select=1:ncpus=16:mem=330gb
 #PBS -l walltime=08:00:00
 #PBS -j oe
 # The Parquet halo tables of a 2048^3 FastPM run (job_fpm2048_run.pbs), as a job of its own that starts after the run
@@ -20,7 +20,10 @@ R=$W/$RUN
 T=/storage/shadab/fastpm_dev/tools
 CONV=${CONV:-$T/otf_to_parquet.py}
 CAL=${CAL:-/storage/shadab/fastpm_dev/calib/cpaint_L200N2048_ysl15v24jr105_hc.json}
-NPROC=${NPROC:-8}
+# 4 workers: main process ~220 GB (tree columns) + ~16 GB per emit worker at 2048^3, scaled from the 512^3 twin
+# (2540329, 2540339): ~285 GB of the 330 GB reserved. pawna does not enforce memory requests, so keep the margin.
+# The at-scale measurement (2540330) was lost to a node-wide OOM kill on node4 and must be redone.
+NPROC=${NPROC:-4}
 PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
 PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process                    # production code, read only
 TAG="tab2048 r$RR"

@@ -66,6 +66,17 @@ matched-IC runs (notes, section "What FastPM can and cannot give").
     `results/steps512/ramp/cpysl15v24jr105`.
   - Map at z = 0: +0.195 dex at 10^10, +0.061 at 10^11, +0.018 at 10^12, +0.035 to +0.049 above 10^13.
 
+- `cpaint_L200N2048_ysl15v24jr105_hc_md1.json` (2027-01-01; **in test**, for converter 1.2): the production
+  calibration above, unchanged, with an `mdelta` block added (5.3 MB). The block paints M200b, M200c, M500c and M2500c
+  from the calibrated Mvir, the painted c and the environment (`tools/mdpaint.py`).
+  - The model: the chained log ratios y1 = log M200b/Mvir, y2 = log M200c/M200b, y3 = log M500c/M200c,
+    y4 = log M2500c/M500c, as a Gaussian copula at fixed Mvir on the normal scores of c and the environment. M2500c = 0
+    keeps pkdgrav3's fraction.
+  - Fitted on pkdgrav3 r3, r4 and r5 hosts above 10^10 (`tools/mdelta_fit.py`, job 2540331, `jobs/mdelta`).
+  - Checked on FastPM r3 against pkdgrav3 r3 at outputs 100, 82, 52, 30 (`tools/mdelta_val.py`, job 2540333): the
+    abundance above 10^11 and 10^12 is 1.002-1.023 of pkdgrav3's, against 0.27-1.00 for FastPM's own masses.
+  - Converter 1.2 writes the painted masses under the production names, and FastPM's own as `<name>_fastpm`.
+
 ## Use
 
 ```

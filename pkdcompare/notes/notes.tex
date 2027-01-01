@@ -6680,6 +6680,188 @@ $2048^3$ force mesh, and fewer TLB misses in the FFTs' strided passes. Their cos
 fragmented and nearly full, which is why they are off by default. The $512^3$ test t7 (2540235; $P(k)$ at every force,
 readout cores 24, as production) compares v41, with and without them, against v39.
 
+\subsection{Converter 1.2: painted SO masses, and FastPM's own values in their own columns}\label{sec:v12}
+The user asked on 2027-01-01 for four things:
+\begin{itemize}
+  \item calibrate $M_{200b}$, $M_{200c}$, $M_{500c}$ and $M_{2500c}$ as well;
+  \item mark every raw FastPM value, in the user's words: ``anything which is raw fastpm values should indicate it by
+        adding something like \_fpm like mvir does for fastpm version even if we decide to not calibrate some of
+        these'';
+  \item build the split job, the faster drain and the faster converter;
+  \item submit r6 only once all this is set up and tested. Its job, 2540301, was deleted while still queued.
+\end{itemize}
+
+\paragraph{FastPM's own SO masses against pkdgrav3} (\code{tools/mdelta_check.py}, job 2540323; v50's r3 tables
+against production r3; hosts; pairs matched as in \code{halo_cmp_pq.py}; \path{fastpm_dev/mdelta/check_r3.txt}).
+FastPM's own inner masses are low, as its $v_\mathrm{max}$ is (Section~\ref{sec:saving}). The table gives the ratio
+of the host counts above each mass, FastPM's own over pkdgrav3's:
+\begin{center}\small
+\begin{tabular}{lcccc}\toprule
+$z=0$ & $>10^{11}$ & $>10^{12}$ & $>10^{13}$ & $>10^{14}$ \\\midrule
+$M_{200b}$ & 0.940 & 0.997 & 0.918 & 0.842 \\
+$M_{200c}$ & 0.791 & 0.927 & 0.840 & 0.784 \\
+$M_{500c}$ & 0.618 & 0.797 & 0.673 & 0.551 \\
+$M_{2500c}$ & 0.293 & 0.358 & 0.138 & -- \\\bottomrule
+\end{tabular}\end{center}
+The other three outputs (82, 52, 30) are alike.
+
+At $10^{10}$, 69\,\% of FastPM's hosts have $M_{2500c}=0$: their centre is below $2\,500\rho_c$. In pkdgrav3 the
+fraction is 0.4\,\%.
+
+The ratios are written as a chain, $y_1=\log M_{200b}/M_\mathrm{vir}$, $y_2=\log M_{200c}/M_{200b}$,
+$y_3=\log M_{500c}/M_{200c}$ and $y_4=\log M_{2500c}/M_{500c}$. At fixed $M_\mathrm{vir}$, pkdgrav3's ratios follow
+its concentration. At $z=0$ the correlations of the normal scores with $c$, from $10^{10}$ to $10^{14}$, are:
+\begin{itemize}
+  \item $y_1$: $-0.30$ to $-0.57$;
+  \item $y_2$: 0.59 to 0.74;
+  \item $y_3$: 0.80 to 0.90;
+  \item $y_4$: 0.67 to 0.83.
+\end{itemize}
+The environment adds little ($R^2$ 0.03--0.31). Given $c$ and the environment, the residuals of adjacent ratios
+correlate: $y_1$--$y_2$ at $-0.76$ to $-0.90$, $y_2$--$y_3$ within $\pm0.11$, and $y_3$--$y_4$ at $-0.31$ to
+$-0.46$.
+
+The painted $c$ hardly follows pkdgrav3's $c$ of the matched halo: the correlation is 0.01--0.16. A painted SO
+mass therefore gets the right distribution and the right dependence on $c$ and environment, but it cannot follow the
+individual pkdgrav3 halo. FastPM's own ratios do carry that information above $10^{12}$. Their scores correlate with
+pkdgrav3's at 0.5--0.7, and adding them to FastPM's environment raises $R^2$ for pkdgrav3's ratio from 0.1--0.3 to
+0.4--0.6. This is an option for later, for $c$ as well; the user decides.
+
+\paragraph{The model} (\code{tools/mdpaint.py}, fitted by \code{tools/mdelta_fit.py}). Every $y$ is $\le0$ except
+$y_1$, so any draw keeps $M_{200b}>M_{200c}>M_{500c}>M_{2500c}$.
+
+At fixed mass, the normal scores of $c$, of the seven environment features of the $c$ model and of the four $y$ form
+a Gaussian copula: $z_y=B\,(z_c,z_E)+L\,n$. $B$ and $L$ come from the correlation matrix of pkdgrav3's hosts, in the
+windows of $\log M_\mathrm{vir}$ of the normal-score $c$ model. Each $y$ has its quantile table per window. Zeros
+($M_{2500c}=0$) are ranked lowest, and their fraction $f_0$ is kept.
+
+In the painting:
+\begin{itemize}
+  \item $z_c$ is the score of the painted $c$, so $c$ and the SO masses are drawn together;
+  \item $z_E$ is FastPM's environment;
+  \item the four uniforms come from their own splitmix stream of the halo ID, so the painted $c$ is unchanged;
+  \item rows without an environment use $B$ and $L$ conditional on $z_c$ alone;
+  \item the masses scale the stored calibrated $M_\mathrm{vir}$.
+\end{itemize}
+
+It is fitted on pkdgrav3 r3, r4 and r5, the calibration's sources, with hosts above $10^{10}$ (job 2540331):
+\path{calib/cpaint_L200N2048_ysl15v24jr105_hc_md1.json}.
+
+Local checks:
+\begin{itemize}
+  \item A synthetic copula is recovered: $B=0.85$ (true 0.85), residual correlations $-0.60$ and $-0.40$ (true
+        $-0.60$ and $-0.40$), $f_0$ 0.0049 (true 0.0047).
+  \item The painted $c$ is \code{cpaint.paint}'s bit for bit.
+  \item Painted with the true $c$ scores, tables reproduce their own distributions: $M_{2500c}$ zero fraction 0.0021
+        against 0.0017, percentiles of $y_1$ within $10^{-4}$.
+\end{itemize}
+The same test shows what the painting assumes: FastPM's painted $c$ must have pkdgrav3's correlation with the
+environment. On tables where $c$ does not follow the environment ($-0.002$), but the $c$ model makes it do so
+($-0.17$ to $-0.29$), the $M_{2500c}$ zero fraction came out 5--7 times too high and $y_1$ 20\,\% too wide.
+
+\paragraph{The columns of 1.2.} Production-named columns now hold only calibrated or painted values, or NaN:
+\begin{itemize}
+  \item \code{M200b}, \code{M200c}, \code{M500c}, \code{M2500c} are painted, and FastPM's own values are in
+        \code{<name>_fastpm}.
+  \item The production columns that held FastPM's own profile measurements are NaN, and those values are in
+        \code{<name>_fastpm}. These columns are \code{vrms}, \code{Vpeak}, \code{vmax}, $\mathbf{J}$, \code{Xoff},
+        \code{Voff}, \code{Spin_Bullock}, \code{Halfmass_Radius}, \code{Vacc}, \code{Acc_Log_Vmax_*},
+        \code{First_Acc_Vmax}, \code{Vmax\@Mpeak} and \code{Log_}.
+  \item FastPM's radii are renamed: \code{R200b_fastpm} to \code{R2500c_fastpm}, and \code{Rvmax_fastpm}.
+\end{itemize}
+
+Some columns keep their production names although FastPM measures them:
+\begin{itemize}
+  \item positions, velocities, IDs and links;
+  \item \code{pid} and \code{upid}, from the host rule on the calibrated masses;
+  \item \code{Acc_Scale} and \code{First_Acc_Scale}.
+\end{itemize}
+The environment (\code{b1} and the \code{vahc} and \code{tens} columns) keeps its production names for now; the
+user decides.
+
+The readers of FastPM tables now take FastPM's own values from \code{<name>_fastpm}: \code{halo_cmp_pq.py},
+\code{cmp_otf_parquet.py}, \code{fpm_hod_halos.py} and \code{test_otf_to_parquet.py}.
+
+The SO masses are painted in \code{prep}, together with $c$ and from the same normal scores. They are kept in a file
+per output (\code{<out>/.mdp/out_<snap>.npy}, 16\,B per halo, $\sim$17\,GB for r3), which \code{emit} reads and
+deletes. This way the main process does not hold them through the tree step.
+
+A first version painted them in \code{emit} instead, repainting $c$ there. On the laptop, one output of 10 million
+halos costs 78.5\,s for $c$ alone and 89.9\,s for $c$ with the SO masses. 69.8\,s of that goes to the normal scores
+of the environment, so repainting in \code{emit} doubled the cost. At $2048^3$ on node4 it took 111--245\,s of each
+output's 137--277\,s. The tables of the two versions are byte-identical (job 2540339, all 303 files of the twin).
+
+\paragraph{1.2 against 1.1 on the $512^3$ twin} (job 2540332, \code{jobs/mdelta/cmp_v12.py}). Of the 303 files:
+\begin{itemize}
+  \item 10\,807 columns are identical;
+  \item the 2\,525 moved columns hold 1.1's values;
+  \item nothing else differs, and the painted masses are ordered at every output.
+\end{itemize}
+The hosts' median painted $M/M_\mathrm{vir}$ at $z=0$, with FastPM's own over the calibrated $M_\mathrm{vir}$ in
+brackets, are:
+\begin{itemize}
+  \item $M_{200b}$: 1.073 (0.793);
+  \item $M_{200c}$: 0.890 (0.322);
+  \item $M_{500c}$: 0.728 (0.077);
+  \item $M_{2500c}$: 0.453 (0).
+\end{itemize}
+The painted $M_{2500c}$ is 0 for 0.35\,\% of the hosts at $z=0$ and for 13.7\,\% at output 10. Most hosts there are
+below $10^{10}$, and they take the model of the lowest mass window.
+
+With the painting in \code{emit}, the PSS peak of the process tree was 4.72\,GB, against 4.40 before the schema
+change. With the painting in \code{prep} (job 2540339) it is 4.39\,GB, and the whole conversion takes 117.5\,s: read
+and paint 60.1, trees 15.8 and write 41.6\,s. At $2048^3$ this means a main process of $\sim$220\,GB and $\sim$16\,GB
+per emit worker, scaled by the number of halos: $\sim$285\,GB with 4 workers.
+
+\paragraph{FastPM r3 against pkdgrav3 r3 with the painted masses} (job 2540333). Converter 1.2 was run on outputs 100,
+82, 52 and 30 of v50's r3 run (basic table) and compared with production r3 by \code{tools/mdelta_val.py}, hosts
+only (\path{fastpm_dev/mdelta/val_r3.txt}).
+\begin{itemize}
+  \item Abundance, FastPM over pkdgrav3, for all four masses at all four outputs:
+        \begin{itemize}
+          \item above $10^{11}$ and $10^{12}$: 1.002--1.023 painted, against 0.27--1.00 for FastPM's own;
+          \item above $10^{13}$: 0.94--1.08 painted, except $M_{2500c}$ at output 30 (0.83);
+          \item above $10^{14}$ the counts are small.
+        \end{itemize}
+  \item Mass functions in 0.25-dex bins at $z=0$: painted over pkdgrav3 0.98--1.05 in every bin up to $10^{12.6}$,
+        against 0.07--1.02 for FastPM's own.
+  \item The ratios at fixed $M_\mathrm{vir}$, in 0.25-dex bins below $10^{13.5}$: the 16th, 50th and 84th
+        percentiles follow pkdgrav3's within 0.002 dex for $y_1$, 0.009 for $y_2$, 0.013 for $y_3$ and 0.015 for
+        $y_4$. Above $10^{13.5}$ the differences are at most 0.038 dex, where the bins are small.
+  \item Their correlation with $c$ at fixed mass matches pkdgrav3's within $-0.14$ to $+0.13$, and within 0.06 for
+        $y_3$. FastPM's own ratios do not correlate with the painted $c$.
+  \item The fraction of $M_{2500c}=0$ at $10^{10}$, painted against pkdgrav3: 0.34 against 0.39\,\% ($z=0$), 0.45 against
+        0.50 (output 82), 1.07 against 1.14 (52) and 3.50 against 3.70\,\% (30). FastPM's own: 69, 59, 45 and 43\,\%.
+  \item Mean \code{b1} of the hosts per bin of the SO mass: painted and own are within 0.02 of each other, so the
+        painting barely changes it. At $z=0$ in $M_{200b}$, both are 1--3\,\% below pkdgrav3's at $10^{10.1}$--$10^{10.6}$
+        (2.7--4.8 standard errors) and 0.4--9\,\% above it at $10^{11}$--$10^{12.4}$ (0.3--2.8).
+\end{itemize}
+The test above, on tables where $c$ does not follow the environment, showed what the painting assumes. On FastPM's
+own r3 tables the risk does not appear: the painted $c$ follows the environment as pkdgrav3's does.
+
+The cost was measured at $2048^3$ with one process on node4, then heavily loaded. Read and paint took 2\,646\,s for
+the four outputs, reading from NFS; the tree step 107\,s; the basic table 892\,s. The peak was 17.6\,GB.
+
+\paragraph{The tree step, faster} (jobs 2540328, 2540329; the $512^3$ twin).
+\begin{itemize}
+  \item Each version in its own process: 16.0\,s and $+2.61$\,GB, against 24.2\,s and $+3.20$\,GB. All 38 arrays
+        are identical (sha1, dtype, shape).
+  \item The whole conversion: 96.8\,s (read and paint 44.1, trees 19.4, write 33.3\,s), largest RSS 3.42\,GB.
+        The 303 Parquet files are identical to version 1.1's; this was before the schema change.
+  \item The PSS peak of the process tree with 4 emit workers is 4.40\,GB.
+\end{itemize}
+
+\paragraph{The split job} (\code{jobs/prod2048/}). It has three jobs:
+\begin{enumerate}
+  \item \code{job_fpm2048_run.pbs}: FastPM. It drains to NFS every 20\,min at 60\,MB/s, copying the logs first so
+        that they stay current. It makes the final copy and checks it, and it exits non-zero if the run failed or a
+        file differs.
+  \item \code{job_tables2048.pbs}: the tables, on 16 cores with 330\,GB and 4 emit workers ($\sim$285\,GB
+        expected).
+  \item \code{job_cmp2048_pair.pbs}: the comparisons with the pkdgrav3 partner, on 32 cores with 64\,GB.
+\end{enumerate}
+\code{submit_fpm2048.sh} chains them with \code{afterok}.
+
 \section{Galaxy tests on the r3 boxes}\label{sec:galaxies}
 %======================================================================
 The user asked (2026-12-31) for the full report on v50 against pkdgrav3 and for galaxy, response, small-scale and
@@ -6777,6 +6959,15 @@ $z=0.1$, 0.2, 0.4 is 590, 1\,140, $2\,160\Mpch$ on a side.
         under \code{/storage/shadab/fastpm_dev} and refuses the kept paths (references, calibration twins, emulator
         inputs and models, the new run). Its log, with each path, size and time, is
         \code{fastpm_dev/disk/cleanup_20261225.log}.
+  \item Memory requests are not enforced on pawna, and node4's reservations add up to nearly all of its memory.
+        On 2027-01-01 the kernel ran out of memory there (\code{global_oom}) and killed processes at 02:39 and 03:49
+        (two python processes under our account, each $\sim$600\,GB, not from this project's jobs), 35 times between
+        18:08 and 18:38 (another user's python processes, 7--14\,GB each) and at 18:48. That last kill hit the child
+        of \code{jobs/conv/cmp_trees.py} (31\,GB) while its job used $\sim$43 of its 64\,GB. A forked child killed
+        this way sends nothing, so the parent waited until it was deleted; \code{cmp_trees.py} now checks that the
+        child is alive. To see kills: \code{journalctl -k | grep "Out of memory"} on the node.
+  \item In a heredoc sent to the login node, \code{ssh <node> ...} reads the rest of the heredoc from stdin; use
+        \code{ssh -n}.
   \item A job that others wait on with \code{depend=afterok} must exit with its tool's status. The first cap job
         (\code{job_cam.pbs}) failed in a second but exited 0, so its dependent spectra and comparison jobs ran
         and failed too; the script now ends with \code{exit \$RC}.
@@ -7206,6 +7397,19 @@ $z=0.1$, 0.2, 0.4 is 590, 1\,140, $2\,160\Mpch$ on a side.
     realisation's \code{p.par} has the seed and r3's other lines, but for the name, paths and run control (r6 ran on
     swarm; its transfer table has r3's numbers). Outputs in \path{prod2048/r4_v50} and \path{prod2048/r6_v50}, then
     the tables and the comparisons with the realisation's own pkdgrav3 products.
+  \item[2027-01-01, 20:00] Converter 1.2 (Section~\ref{sec:v12}), at the user's request.
+    \begin{itemize}
+      \item SO masses painted by a copula fitted on pkdgrav3 r3--r5 (2540331). Painted over pkdgrav3 on r3, above
+            $10^{11}$ and $10^{12}$: 1.002--1.023, against 0.27--1.00 for FastPM's own (2540333).
+      \item Raw FastPM values moved to \code{<name>_fastpm}; the twin's tables agree with 1.1 column by column
+            (2540332).
+      \item SO masses painted in \code{prep} with $c$: byte-identical tables, memory back to 1.1's (2540339).
+      \item The split 2048$^3$ job is written.
+      \item r6 (2540301) was deleted while queued, to be submitted once the new pipeline is tested.
+      \item r4 (2540300): node2 lost NFS at about 17:30. The drain stopped mid-file and ssh to node2 hangs at
+            login; PBS still shows the job running.
+      \item The at-scale tree test (2540330) lost its child to node4's OOM killer and was deleted.
+    \end{itemize}
 \end{description}
 
 \end{document}

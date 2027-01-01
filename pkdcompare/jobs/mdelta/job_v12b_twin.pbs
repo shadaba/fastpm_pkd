@@ -1,0 +1,28 @@
+#!/bin/bash -l
+#PBS -N v12btwin
+#PBS -l select=1:ncpus=4:mem=10gb
+#PBS -l walltime=01:30:00
+#PBS -j oe
+# Converter 1.2 with the SO masses painted in prep (with c, from the same normal scores) and kept in a file until emit,
+# in place of the repainting in emit, on the 512^3 twin (read only). Expected: every Parquet file byte-identical to
+# the first 1.2 conversion (job_v12_twin.pbs, mdelta/v12_512_pq). Also the memory and the phase times.
+set -u
+F=/storage/shadab/fastpm_dev
+T=$F/tools_dev
+PYP=/user/shadab/sahyadri_prod/codes/venv/bin/python
+PP=/user/shadab/sahyadri_prod/sahyadri-sandbox/scripts/post-process
+CAL=$F/calib/cpaint_L200N2048_ysl15v24jr105_hc_md1.json
+TW=$F/twin512/ysl15v24jr105_all_s63048/halos
+W=$F/mdelta; cd $W
+export OMP_NUM_THREADS=1
+rm -rf $W/v12b_512_pq
+md5sum $T/otf_to_parquet.py $T/mdpaint.py $T/cpaint.py $CAL > v12btwin.md5
+/usr/bin/time -v $PYP $T/otf_to_parquet.py --otf $TW --out $W/v12b_512_pq --pp $PP --cal $CAL --box 50 --npart 512 \
+    --tables basic,extended,vahc --nproc 4 --workers 1 > v12btwin.log 2>&1 &
+pid=$!
+bash $F/tools/memmon.sh $pid v12btwin_mem.tsv 2
+wait $pid; echo "rc=$? $(date)" >> v12btwin.log
+awk '!/^#/ && $3 > m {m = $3} END {printf "PSS peak of the process tree %.2f GB\n", m / 1e6}' v12btwin_mem.tsv >> v12btwin.log
+n=0; nf=0
+for f in $W/v12_512_pq/*.parquet; do nf=$((nf+1)); cmp -s $f $W/v12b_512_pq/$(basename $f) || n=$((n+1)); done
+echo "$nf files, $n differ from v12_512_pq; temporary directory left: $(ls -d $W/v12b_512_pq/.mdp 2>/dev/null || echo none)" >> v12btwin.log

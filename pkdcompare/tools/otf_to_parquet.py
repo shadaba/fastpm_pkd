@@ -375,7 +375,12 @@ def prep(s):
         pr, ur = cpaint.host_parents(xyz, mc, rc, A.box, workers=A.workers)
         pid, upid = np.where(pr >= 0, hid[np.maximum(pr, 0)], -1), np.where(ur >= 0, hid[np.maximum(ur, 0)], -1)
     host = pid < 0
-    if n:
+    Y = None
+    if n and 'mdelta' in cpaint.model_for(CAL, cs):
+        # c exactly as cpaint.paint, and the SO masses from the same normal scores (mdpaint.py)
+        import mdpaint
+        c, mu, model, mmap, Y = mdpaint.paint_all(CAL, cs, mf, v, hid, seed=A.seed, host=host, want_ratios=True)
+    elif n:
         c, mu, model, mmap = cpaint.paint(CAL, cs, mf, v, hid, seed=A.seed, host=host)
     else:
         c = mu = mmap = np.zeros(0)
@@ -383,10 +388,16 @@ def prep(s):
     # the history and forest use the stored (float32) masses: FastPM masses are particle counts, so equal or exactly
     # proportional masses are common, and their ties must be decided as anyone recomputing from the tables would
     mcal = np.where(mf > 0, np.asarray(mmap, float), 0.0).astype(np.float32)
+    if Y is not None:
+        # the painted SO masses scale the stored Mvir; kept in a file until emit, not in the main process through the
+        # tree step (16 B per halo, ~17 GB for the 1.06e9 halos of r3)
+        np.save(mdp_path(s), mdpaint.masses(mcal, Y).astype(np.float32))
+    has_mdp = Y is not None
+    del Y
     out = dict(snap=s, n=n, a=info['a'], info=info, cal_snap=cs, cal_a=ca, M=mcal, Mf=mf.astype(np.float32),
                V=np.asarray(o['Vmax'], np.float32), pid=pid, upid=upid, c=np.asarray(c, np.float32),
                logc=np.asarray(mu, np.float32), model=np.asarray(model, np.int8), nsub_otf=nsub_otf,
-               nsub=int((pid >= 0).sum()))
+               nsub=int((pid >= 0).sum()), mdp=has_mdp)
     lp = ld = np.zeros(0, np.int64)
     if os.path.exists(path(s, 'links')):
         L = HTI.read_records(path(s, 'links'))
@@ -766,28 +777,9 @@ def write_parquet(fn, cols, names, meta, split):
     return os.path.getsize(fn)
 
 
-def paint_mdelta(p, o, hid, vahc, pid, mstore):
-    """the painted SO masses of one output, (N, 4) float32 in the order MDP, or None without the calibration's mdelta
-    model: mdpaint.paint_all on the inputs of prep's cpaint.paint (FastPM's Mvir, the environment, the host flags of
-    the host rule, the halo IDs, the seed), so with prep's normal scores of c (the painted c is checked against
-    prep's), scaling the stored calibrated Mvir. Done here and not in prep, so that the main process does not hold
-    them (16 B per halo, ~27 GB at 2048^3) through the tree step"""
-    import pandas as pd
-    import cpaint
-    n, cs = len(hid), p['cal_snap']
-    if not n or 'mdelta' not in cpaint.model_for(CAL, cs):
-        return None
-    import mdpaint
-    env = ['b1'] + cpaint.VAHC_COLS
-    if vahc:
-        v = pd.DataFrame({c: vahc[c] for c in ['haloID'] + env})       # prep's frame: read_aligned of the same file
-    else:
-        v = pd.DataFrame({c: np.full(n, np.nan) for c in env})
-    c, mu, model, mmap, Y = mdpaint.paint_all(CAL, cs, np.asarray(o['Mvir'], float), v, hid, seed=A.seed,
-                                              host=pid < 0, want_ratios=True)
-    if not np.array_equal(np.asarray(c, np.float32), p['c'], equal_nan=True):
-        raise RuntimeError('out_%d: the concentrations painted with the SO masses are not those of prep' % p['snap'])
-    return mdpaint.masses(mstore, Y).astype(np.float32)
+def mdp_path(s):
+    """temporary file of the painted SO masses of output s, written by prep and removed by emit"""
+    return os.path.join(A.out, '.mdp', 'out_%d.npy' % s)
 
 
 def emit(k):
@@ -830,9 +822,12 @@ def emit(k):
     gi = np.arange(sl.start, sl.stop)
     desc = T['desc'][sl]
     pid = T['pid'][sl]
-    t1 = time.time()
-    mdp = paint_mdelta(p, o, hid, vahc, pid, T['M'][sl])
-    t_md = time.time() - t1
+    mdp = None
+    if p.get('mdp'):
+        mdp = np.load(mdp_path(s))
+        if mdp.shape != (n, len(MDP)):
+            raise RuntimeError('%s: shape %s, expected (%d, %d)' % (mdp_path(s), mdp.shape, n, len(MDP)))
+        os.remove(mdp_path(s))
     w = desc >= 0
     dpid = np.where(w, T['pid'][np.maximum(desc, 0)], -1)
     mmp = np.where(desc >= 0, (T['prog'][np.maximum(desc, 0)] == gi).astype(np.int64), 1)
@@ -923,8 +918,6 @@ def emit(k):
         fn = os.path.join(A.out, 'out_%d_%s.parquet' % (s, t))
         stats[t + '_bytes'] = write_parquet(fn, C, names_t, meta, split)
     stats['seconds'] = round(time.time() - t0, 2)
-    if mdp is not None:
-        stats['seconds_mdelta'] = round(t_md, 2)
     return stats
 
 
@@ -994,6 +987,7 @@ def main():
         want = {int(v) for v in A.snaps.split(',')}
         snaps = [s for s in snaps if s in want]
     t0 = time.time()
+    os.makedirs(os.path.dirname(mdp_path(0)), exist_ok=True)
     P_ALL = pmap(prep, snaps)
     t1 = time.time()
     da = max(abs(p['a'] - p['cal_a']) for p in P_ALL)
@@ -1004,6 +998,7 @@ def main():
     print('trees: %d roots, %d links dropped (halo not in the catalogue), %.1f s; %s'
           % (int((TREE['desc'] < 0).sum()), TREE['nbad_links'], t2 - t1, mem_gb()), flush=True)
     log = sorted(pmap(emit, range(len(P_ALL))), key=lambda r: r['snap'])
+    os.rmdir(os.path.dirname(mdp_path(0)))          # emptied by emit: an error here means a file was not used
     with open(os.path.join(A.out, 'otf_to_parquet.jsonl'), 'a') as f:
         for r in log:
             f.write(json.dumps(r) + '\n')
