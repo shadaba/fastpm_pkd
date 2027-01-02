@@ -6851,14 +6851,34 @@ the four outputs, reading from NFS; the tree step 107\,s; the basic table 892\,s
   \item The PSS peak of the process tree with 4 emit workers is 4.40\,GB.
 \end{itemize}
 
+\paragraph{The tree step at scale} (job 2540375, \code{jobs/conv/job_cmp_r3sub.pbs}; 8 cores and 64\,GB on node4).
+\code{jobs/conv/cmp_trees.py} read r3's outputs 80--100 once with 1.1's \code{prep} (220\,113\,923 halos), then ran
+each version's tree step in a forked child.
+\begin{itemize}
+  \item 1.2: 626.7\,s, peak RSS 46.83\,GB from 12.24\,GB at the start. 1.1: 1\,192.4\,s and 56.73\,GB. All 38
+        arrays are identical (sha1, dtype, shape).
+  \item 46.83\,GB is 213\,B per halo, so $\sim$225\,GB for r3's $1.06\times10^9$ halos, as the tables job assumes
+        for its main process.
+  \item node4 was loaded, and the job ran slowly. It spent 25\,721\,s in the kernel against 2\,305\,s of user time,
+        with 190.9 million minor page faults. \code{prep} took 3\,376\,s for 21 outputs on 8 processes, while 1.1's
+        \code{prep} of all 101 outputs in 2540271 took 394.5\,s on 28 processes, on a node of its own.
+\end{itemize}
+
 \paragraph{The split job} (\code{jobs/prod2048/}). It has three jobs:
 \begin{enumerate}
   \item \code{job_fpm2048_run.pbs}: FastPM. It drains to NFS every 20\,min at 60\,MB/s, copying the logs first so
         that they stay current. It makes the final copy and checks it, and it exits non-zero if the run failed or a
         file differs.
   \item \code{job_tables2048.pbs}: the tables, on 16 cores with 330\,GB and 4 emit workers ($\sim$285\,GB
-        expected).
-  \item \code{job_cmp2048_pair.pbs}: the comparisons with the pkdgrav3 partner, on 32 cores with 64\,GB.
+        expected). Its limit is 24\,h, for $\sim$2--3.5\,h expected:
+        \begin{itemize}
+          \item 1.1's conversion in 2540271 (28 processes, local disk: prep 394.5, trees 2\,928, write 414.0\,s),
+                scaled to 4 processes and 1.2's faster tree step, is $\sim$2.1\,h of compute;
+          \item the job moves $\sim$1.36\,TB through NFS, $\sim$1.3\,h at the 282\,MB/s of 2540271's final copy;
+          \item the margin is for a loaded node (2540375 above).
+        \end{itemize}
+  \item \code{job_cmp2048_pair.pbs}: the comparisons with the pkdgrav3 partner, on 32 cores with 64\,GB and a 12\,h
+        limit. In 2540271 they took 11.2, 12.4, 16.7 and 37.9\,min, 78\,min in sequence.
 \end{enumerate}
 \code{submit_fpm2048.sh} chains them with \code{afterok}.
 
@@ -7431,6 +7451,26 @@ $z=0.1$, 0.2, 0.4 is 590, 1\,140, $2\,160\Mpch$ on a side.
       \item The at-scale tree test was resubmitted unchanged as 2540375. It is queued for 64\,GB on node4.
       \item The user's plan: if that test passes, 1.2 goes to \path{tools/}, and r4 alone is rerun on the split job
             (\code{submit_fpm2048.sh 4 114160 cmp}). r6 is not submitted now.
+    \end{itemize}
+  \item[2027-01-02, 19:45] The tree test passed. 1.2 is in \path{tools/}, and r4 is submitted on the split job.
+    \begin{itemize}
+      \item 2540375 ran on node4 from 17:55 to 19:30. The trees of 1.2 are 1.1's, and its tree step peaks at
+            46.8\,GB, against 56.7\,GB for 1.1 (Section~\ref{sec:v12}).
+      \item \path{tools/} now holds 1.2: the converter, \code{mdpaint.py}, the readers, \code{mdelta_fit.py},
+            \code{mdelta_val.py} and the tests. 1.1's files are kept in \path{tools/v1.1/}. The 14 deployed files match
+            the repo (md5), and 1.2 writes its data model there.
+      \item The limits are raised from 8 to 24\,h for the tables job and from 6 to 12\,h for the comparisons
+            (Section~\ref{sec:v12}).
+      \item At 19:41, \code{submit_fpm2048.sh 4 114160 cmp} gave three jobs, each after the one before:
+            \begin{itemize}
+              \item 2540383, the run, queued and not held;
+              \item 2540384, the tables;
+              \item 2540385, the comparisons.
+            \end{itemize}
+      \item The run waits for a whole node. The earliest is node1, when its production run reaches its 168\,h limit
+            (2027-01-05, 20:31). That holds only if the job ahead of it in the queue (64 cores, 480\,GB) has started
+            elsewhere by then.
+      \item r6 is not submitted.
     \end{itemize}
 \end{description}
 
