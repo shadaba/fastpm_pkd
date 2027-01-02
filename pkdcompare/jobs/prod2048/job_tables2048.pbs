@@ -6,7 +6,9 @@
 # The Parquet halo tables of a 2048^3 FastPM run (job_fpm2048_run.pbs), as a job of its own that starts after the run
 # (qsub -W depend=afterok:<run job>; submit_fpm2048.sh): 16 cores and the converter's memory instead of the run's
 # whole node. It reads the halo files from NFS ($R/run/halos) and writes the tables to NFS ($R/pq): basic, extended,
-# vahc, tens; host rule 'cal'; the mass map and painting of calib/cpaint_L200N2048_ysl15v24jr105_hc.json (as 2540271).
+# vahc, tens; host rule 'cal'; converter 1.2 (tools/otf_to_parquet.py) with the mass map, the painting of c and the
+# painted SO masses (M200b ... M2500c; FastPM's own in <name>_fastpm) of calib/cpaint_L200N2048_ysl15v24jr105_hc_md1.json.
+# The environment columns (b1, vahc, tens) keep their production names (the user, 2027-01-02).
 # Then the check of 2540271's job (no host inside a bigger halo's table Rvir) and the sizes of the tables.
 #   qsub -N tab2048r6 -W depend=afterok:<job> -v RR=6 job_tables2048.pbs     (RUN=<dir> for another run directory,
 #   CONV=<converter>, CAL=<calibration>, NPROC=<worker processes> to change the defaults below)
@@ -19,7 +21,7 @@ RUN=${RUN:-r${RR}_v50}
 R=$W/$RUN
 T=/storage/shadab/fastpm_dev/tools
 CONV=${CONV:-$T/otf_to_parquet.py}
-CAL=${CAL:-/storage/shadab/fastpm_dev/calib/cpaint_L200N2048_ysl15v24jr105_hc.json}
+CAL=${CAL:-/storage/shadab/fastpm_dev/calib/cpaint_L200N2048_ysl15v24jr105_hc_md1.json}   # the mdelta block: without it the SO masses are NaN
 # 4 workers: main process ~220 GB (tree columns) + ~16 GB per emit worker at 2048^3, scaled from the 512^3 twin
 # (2540329, 2540339): ~285 GB of the 330 GB reserved. pawna does not enforce memory requests, so keep the margin.
 # The at-scale measurement (2540330) was lost to a node-wide OOM kill on node4 and must be redone.
@@ -34,7 +36,7 @@ nf=$(ls $R/run/halos | grep -c '\.fofso$')
 log "$TAG node $(hostname) ncpus=${NCPUS:-?} nproc=$NPROC conv=$CONV: $nf fofso files in $R/run/halos start"
 [ -d $R/pq ] && [ -n "$(ls -A $R/pq)" ] && { log "$TAG: $R/pq is not empty: stop"; exit 1; }
 mkdir -p $R/pq
-md5sum $CONV $T/cpaint.py $CAL >> $R/source_md5.txt
+md5sum $CONV $T/cpaint.py $T/mdpaint.py $CAL >> $R/source_md5.txt
 export OMP_NUM_THREADS=1
 t0=$(date +%s)
 /usr/bin/time -v $PYP $CONV --otf $R/run/halos --out $R/pq --pp $PP --cal $CAL --box 200 --npart 2048 \

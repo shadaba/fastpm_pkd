@@ -6776,8 +6776,8 @@ Some columns keep their production names although FastPM measures them:
   \item \code{pid} and \code{upid}, from the host rule on the calibrated masses;
   \item \code{Acc_Scale} and \code{First_Acc_Scale}.
 \end{itemize}
-The environment (\code{b1} and the \code{vahc} and \code{tens} columns) keeps its production names for now; the
-user decides.
+The environment (\code{b1} and the \code{vahc} and \code{tens} columns) keeps its production names, as the user
+decided on 2027-01-02.
 
 The readers of FastPM tables now take FastPM's own values from \code{<name>_fastpm}: \code{halo_cmp_pq.py},
 \code{cmp_otf_parquet.py}, \code{fpm_hod_halos.py} and \code{test_otf_to_parquet.py}.
@@ -7410,6 +7410,27 @@ $z=0.1$, 0.2, 0.4 is 590, 1\,140, $2\,160\Mpch$ on a side.
       \item r4 (2540300): node2 lost NFS at about 17:30. The drain stopped mid-file and ssh to node2 hangs at
             login; PBS still shows the job running.
       \item The at-scale tree test (2540330) lost its child to node4's OOM killer and was deleted.
+    \end{itemize}
+  \item[2027-01-02, 17:00] r4 is lost. The rest of the pipeline waits on the tree test.
+    \begin{itemize}
+      \item The user cancelled r4 (2540300) at 22:35 on 2027-01-01, while it hung.
+      \item node2 rebooted at 22:41--22:44 (its pbs\_mom log, ganglia).
+      \item At the user's request:
+            \begin{itemize}
+              \item its node-local copy (outputs 52 to about 90, 555\,GB) was removed at 00:14;
+              \item the requeued, held job was deleted at 00:17;
+              \item the 298\,GB of outputs 0--51 on NFS were deleted at 16:40.
+            \end{itemize}
+      \item The hang: pawna's own NFS server (\path{/user}, \path{/apps}) ran the default 8 threads, and by 23:15
+            every node was stalled on \path{/user}. The server was restarted at 00:13 and raised to 64 threads at
+            00:22. No node had logged an NFS stall by 16:00. The 64 threads are not in \path{/etc/nfs.conf}, so a
+            restart goes back to 8.
+      \item The environment columns keep their production names (the user).
+      \item The tables job now defaults to the calibration with the SO-mass model, \path{calib/cpaint_L200N2048_ysl15v24jr105_hc_md1.json}. Without that model,
+            1.2 writes the SO masses as NaN.
+      \item The at-scale tree test was resubmitted unchanged as 2540375. It is queued for 64\,GB on node4.
+      \item The user's plan: if that test passes, 1.2 goes to \path{tools/}, and r4 alone is rerun on the split job
+            (\code{submit_fpm2048.sh 4 114160 cmp}). r6 is not submitted now.
     \end{itemize}
 \end{description}
 
